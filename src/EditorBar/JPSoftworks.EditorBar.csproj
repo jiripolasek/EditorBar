@@ -89,16 +89,35 @@
     <Compile Include="Configuration\LayoutElement.cs" />
     <Compile Include="Configuration\MachineConfiguration.cs" />
     <Compile Include="Configuration\MemberListConfiguration.cs" />
+    <Compile Include="Configuration\Migration\ILegacySettingsStore.cs" />
     <Compile Include="Configuration\Migration\LegacyConfigurationMigrator.cs" />
     <Compile Include="Configuration\Migration\LegacyMigrationResult.cs" />
     <Compile Include="Configuration\Migration\LegacySettingConflict.cs" />
     <Compile Include="Configuration\Migration\LegacySettingDefinition.cs" />
+    <Compile Include="Configuration\Migration\LegacySettingsBackup.cs" />
     <Compile Include="Configuration\Migration\LegacySettingsCatalog.cs" />
+    <Compile Include="Configuration\Migration\LegacySettingsDecoder.cs" />
+    <Compile Include="Configuration\Migration\LegacySettingsReader.cs" />
     <Compile Include="Configuration\Migration\LegacySettingsSnapshot.cs" />
+    <Compile Include="Configuration\Migration\LegacyStorageType.cs" />
+    <Compile Include="Configuration\Migration\LegacyStoreSnapshot.cs" />
+    <Compile Include="Configuration\Migration\LegacyStoredValue.cs" />
+    <Compile Include="Configuration\Persistence\ConfigurationColorConverter.cs" />
+    <Compile Include="Configuration\Persistence\ConfigurationContentHash.cs" />
+    <Compile Include="Configuration\Persistence\ConfigurationJsonSerializer.cs" />
+    <Compile Include="Configuration\Persistence\ConfigurationMigrationCommit.cs" />
+    <Compile Include="Configuration\Persistence\ConfigurationMigrationCoordinator.cs" />
+    <Compile Include="Configuration\Persistence\ConfigurationMigrationOutcome.cs" />
+    <Compile Include="Configuration\Persistence\ConfigurationValidator.cs" />
+    <Compile Include="Configuration\Persistence\FileConfigurationMigrationStore.cs" />
+    <Compile Include="Configuration\Persistence\IConfigurationMigrationStore.cs" />
+    <Compile Include="Configuration\Persistence\LegacyStoredValueConverter.cs" />
+    <Compile Include="Configuration\Persistence\StrictJson.cs" />
     <Compile Include="Configuration\PortableConfiguration.cs" />
     <Compile Include="Configuration\ProfileMatchKind.cs" />
     <Compile Include="Configuration\ProfileRule.cs" />
     <Compile Include="Configuration\SurfaceLayout.cs" />
+    <Compile Include="Configuration\VisualStudio\VisualStudioLegacySettingsStore.cs" />
     <Compile Include="Commands\Abstractions\BaseMenuContextCommand`2.cs" />
     <Compile Include="Commands\Abstractions\IMenuContextService.cs" />
     <Compile Include="Commands\Abstractions\MenuContext.cs" />
@@ -456,6 +475,7 @@
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>
       <PrivateAssets>all</PrivateAssets>
     </PackageReference>
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
     <PackageReference Include="StyleCop.Analyzers">
       <Version>1.2.0-beta.556</Version>
       <IncludeAssets>runtime; build; native; contentfiles; analyzers; buildtransitive</IncludeAssets>

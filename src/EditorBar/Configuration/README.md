@@ -1,6 +1,6 @@
 # Configuration foundation
 
-Status: side-by-side foundation only. The live extension still uses `GeneralOptionsModel` and the #159 synchronization bridge. Nothing here reads, saves, deletes, or activates user settings yet.
+Status: side-by-side foundation and migration persistence. The live extension still uses `GeneralOptionsModel` and the #159 synchronization bridge. The new reader, serializer, and migration coordinator are tested but are not invoked by package startup. No live user settings have been migrated or changed.
 
 ## Ownership contract
 
@@ -12,7 +12,7 @@ One future configuration service will publish an immutable `EditorBarConfigurati
 | Machine | External editor and terminal configuration; debug mode | Integrations, Advanced |
 | Application state | Welcome completion, last acknowledged release, rating count, last-used member-tree view | Not normal preferences |
 
-The master `Enabled` value remains portable to preserve existing Import/Export behavior. Its early-queryable scalar at `JPSoftworks.EditorBar.Options.GeneralPage\\Enabled` is a service-owned bootstrap projection, not another authority. That query must keep working before package initialization.
+The master `Enabled` value remains portable to preserve existing Import/Export behavior. Its early-queryable scalar at `JPSoftworks.EditorBar.Options.GeneralPage\Enabled` is a service-owned bootstrap projection, not another authority. That query must keep working before package initialization.
 
 A profile owns location-breadcrumb choices, file-label actions/style, member-list defaults, display style, both color palettes, and the three surface layouts. The layouts have permanent Top, Bottom, and BottomControl identities with independently enabled leading/trailing element lists. The old selected position enables exactly one surface; globally disabling the bar does not forget that selection.
 
@@ -32,8 +32,8 @@ The pure migration boundary accepts decoded scalar values from both legacy store
 4. Overlay explicitly present profile keys, including the historical `Dark*` aliases. This preserves the current startup precedence for overlapping values while preventing old schema transforms from overwriting explicitly imported current-format profile settings.
 5. Record every conflicting value from both stores. The effective/profile value wins, but the local alternative stays in the source snapshot for recovery; there are no timestamps from which to infer the newest choice.
 6. Project the normalized values into one classic default profile, machine settings, and local application state.
-7. Reject invalid known values or unknown newer legacy schemas instead of silently resetting them. Preserve unknown keys and the original values in the source snapshot for the future backup writer.
-8. The future persistence coordinator must back up the original sources, validate and durably save all new documents, and only then mark migration committed. On retry, resume/rebuild the same result; never remigrate over an already committed new configuration.
+7. Reject invalid known values or unknown newer legacy schemas instead of silently resetting them. Preserve unknown keys and the original raw values in the local backup.
+8. The persistence coordinator backs up the original sources, validates and durably saves all new documents, and only then marks migration committed. On retry, rebuild from the retained backup; never remigrate over an already committed new configuration.
 
 Legacy local `Version` is the old schema, not a VSIX release. It belongs to migration provenance, not the new document's `SchemaVersion`. `VsixVersion` is the last acknowledged What's New release and maps to local `LastAcknowledgedReleaseVersion` without being advanced during migration.
 
@@ -43,32 +43,44 @@ No legacy data may be deleted at cutover. Preference reset/import/roaming must n
 
 The [full property inventory](MIGRATION-INVENTORY.md) records all 69 model properties and 60 profile properties. The cached documentation for Community.VisualStudio.Toolkit 17.0.545 confirms that `OptionModelPropertyWrapper.Load` leaves a property unchanged when its stored key is missing; this is why the constructor initializers, rather than UI default attributes, are the baseline.
 
-## Scope of this first slice
+## Implemented slices
 
 - Immutable target contracts.
 - Exhaustive legacy property inventory (including scope, page, default, and aliases).
 - Pure historical normalization and migration, with source/conflict retention.
 - Host-independent tests, including source-coverage checks against both actual legacy classes.
+- Strict versioned JSON for portable settings, machine settings, application state, raw legacy backups, and commit metadata.
+- Presence-aware legacy capture and separate toolkit/profile decoders; a read-only Visual Studio store adapter.
+- Append-only migration persistence with an exclusive lease, readback verification, content hashes, and a final atomic commit marker.
+- Interruption/retry, corruption, unknown-data retention, real-file tests, and a .NET Framework check against the built VSIX assembly.
 
-Not yet implemented: Visual Studio store decoding/adapters, versioned document serialization, durable backup/commit/recovery, the canonical service, shared options draft lifecycle, OOBE cutover, rule resolver, new pages, or multi-surface rendering. The legacy runtime path must remain until those pieces and host smoke tests are complete.
+See [persistence and recovery](PERSISTENCE.md) for the wire format, disk layout, safety boundaries, and host integration requirements.
+
+Not yet implemented: the canonical service and ordinary configuration saves, host startup/import/export/roaming wiring, shared options draft lifecycle, OOBE cutover, rule resolver, new pages, or multi-surface rendering. The legacy runtime path must remain until those pieces and host smoke tests are complete.
 
 ## Remaining sequence
 
-1. Versioned serialization and lossless backup format (including named/system/empty colors).
-2. Presence-aware read-only legacy store adapters and a migration persistence coordinator.
-3. Canonical configuration service, bootstrap projection, and actual Import/Export/roaming validation.
-4. Shared options editing session; split pages and consumer cutover.
-5. OOBE state cutover and restart/upgrade/recovery validation.
-6. Profile resolver and management UI.
-7. Shared editor session, element catalog/renderers, independent surfaces.
-8. Layout designer and removal of obsolete runtime models.
+1. Canonical configuration service and ordinary save transactions; resolve host store paths, integrate the migration gate and bootstrap projection, and validate actual Import/Export/roaming behavior.
+2. Shared options editing session; split pages and consumer cutover.
+3. OOBE state cutover and restart/upgrade/recovery validation.
+4. Profile resolver and management UI.
+5. Shared editor session, element catalog/renderers, independent surfaces.
+6. Layout designer and removal of obsolete runtime models.
 
 ## Validation
 
 Run the isolated tests from the extension directory:
 
 ```powershell
-dotnet test .\\Tests\\JPSoftworks.EditorBar.Configuration.Tests\\JPSoftworks.EditorBar.Configuration.Tests.csproj
+dotnet test .\Tests\JPSoftworks.EditorBar.Configuration.Tests\JPSoftworks.EditorBar.Configuration.Tests.csproj
 ```
 
-The test project links the same pure source files compiled into the VSIX and uses the actual legacy source declarations for coverage. It does not load a Visual Studio hive. Build the VSIX with VS MSBuild and `DeployExtension=false`; this slice does not require installing or launching a new extension build.
+The test project links the same pure source files compiled into the VSIX and uses the actual legacy source declarations for coverage. It does not load a Visual Studio hive. The Visual Studio adapter is compiled by the main project; host-independent tests exercise the same capture/decoding pipeline through a read-only fake.
+
+Build the VSIX with VS MSBuild, `DeployExtension=false`, and `CreateVsixContainer=false`. After building, run the .NET Framework serialization smoke check with Windows PowerShell 5.1:
+
+```powershell
+& "$env:WINDIR\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -File .\Tests\JPSoftworks.EditorBar.Configuration.Tests\Verify-NetFrameworkSerialization.ps1 -AssemblyPath .\bin\Debug\EditorBar.dll
+```
+
+The smoke script only loads the built assembly and known dependencies into its own process; it uses in-memory test data and no Visual Studio services. An execution policy requiring signed scripts may require an explicitly approved process-only policy override. This check is not a substitute for a later Visual Studio hive/import/export/roaming smoke test.
