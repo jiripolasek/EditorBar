@@ -9,12 +9,13 @@ using System;
 namespace JPSoftworks.EditorBar.Configuration.Persistence;
 
 /// <summary>
-/// Local, non-roaming migration storage. All operations run under the exclusive lease.
-/// Writes must flush and publish atomically without replacing existing files. Null means genuinely absent, not unreadable.
+/// Installation-local storage. All operations run under the exclusive lease.
+/// Documents and backups are create-only; only the current marker can be atomically replaced.
+/// Null means genuinely absent, not unreadable.
 /// </summary>
-internal interface IConfigurationMigrationStore
+internal interface IConfigurationStore
 {
-    IDisposable AcquireMigrationLock();
+    IDisposable AcquireWriteLock();
 
     string? ReadCommit();
 
@@ -26,5 +27,9 @@ internal interface IConfigurationMigrationStore
 
     void WriteDocument(string generation, ConfigurationScope scope, string contents);
 
-    void WriteCommit(string contents);
+    bool HasCommitHistory();
+
+    void CreateCommit(string contents);
+
+    void ReplaceCommit(string expectedContents, string contents);
 }

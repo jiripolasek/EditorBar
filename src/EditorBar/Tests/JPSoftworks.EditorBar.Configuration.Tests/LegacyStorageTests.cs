@@ -219,7 +219,7 @@ public sealed class LegacyStorageTests
         var enabled = properties["Enabled"]!;
         switch (damage)
         {
-            case "schema": json["schemaVersion"] = 2; break;
+            case "schema": json["schemaVersion"] = LegacySettingsBackup.CurrentSchemaVersion + 1; break;
             case "unknown-kind": enabled["type"] = "ClrObject"; break;
             case "null": properties["Enabled"] = null; break;
             case "wrong-type": enabled["value"] = "1"; break;

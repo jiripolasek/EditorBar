@@ -7,6 +7,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
+using System.Drawing;
 using System.Linq;
 
 namespace JPSoftworks.EditorBar.Configuration.Migration;
@@ -16,6 +17,8 @@ namespace JPSoftworks.EditorBar.Configuration.Migration;
 /// </summary>
 internal sealed class LegacyStoredValue
 {
+    private static readonly object NullValue = new();
+
     private LegacyStoredValue(LegacyStorageType type, object value)
     {
         this.Type = type;
@@ -29,6 +32,12 @@ internal sealed class LegacyStoredValue
     internal static LegacyStoredValue FromInt32(int value) => new(LegacyStorageType.Int32, value);
 
     internal static LegacyStoredValue FromInt64(long value) => new(LegacyStorageType.Int64, value);
+
+    internal static LegacyStoredValue FromBoolean(bool value) => new(LegacyStorageType.Boolean, value);
+
+    internal static LegacyStoredValue FromColor(Color value) => new(LegacyStorageType.Color, value);
+
+    internal static LegacyStoredValue FromNull() => new(LegacyStorageType.Null, NullValue);
 
     internal static LegacyStoredValue FromString(string value)
     {

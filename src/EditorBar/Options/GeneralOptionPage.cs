@@ -25,8 +25,12 @@ public class GeneralOptionPage : UIElementDialogPage
     private GeneralOptionsControl? _control;
     private bool _isSavingSettingsToStorage;
 
+    // Expose the SDK-owned moniker only for the future read-only migration capture.
+    // SettingsRegistryPath is a different, historical backend.
+    internal string LegacySharedSettingsPath => this.SharedSettingsStorePath;
+
     /// <summary>
-    /// Gets the automation object whose properties Visual Studio persists for roaming and Import/Export.
+    /// Gets the automation object whose properties Visual Studio persists and includes in Import/Export.
     /// </summary>
     [Browsable(false)]
     public override object AutomationObject => this._settings;

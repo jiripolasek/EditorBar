@@ -8,5 +8,5 @@ namespace JPSoftworks.EditorBar.Configuration.Persistence;
 
 internal sealed record ConfigurationMigrationOutcome(
     EditorBarConfiguration Configuration,
-    ConfigurationMigrationCommit Commit,
+    ConfigurationCommit Commit,
     bool WasMigrated);

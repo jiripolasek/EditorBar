@@ -8,7 +8,7 @@ using JPSoftworks.EditorBar.Configuration.Persistence;
 
 namespace JPSoftworks.EditorBar.Configuration.Tests;
 
-internal sealed class InMemoryMigrationStore : IConfigurationMigrationStore
+internal sealed class InMemoryMigrationStore : IConfigurationStore
 {
     private bool _locked;
 
@@ -20,6 +20,14 @@ internal sealed class InMemoryMigrationStore : IConfigurationMigrationStore
 
     internal List<string> Writes { get; } = [];
 
+    internal Dictionary<string, string> History { get; } = [];
+
+    internal Action<string>? AfterWrite { get; set; }
+
+    internal bool FailCommitReads { get; set; }
+
+    internal bool IsLocked => this._locked;
+
     internal int? FailAtWrite { get; set; }
 
     internal bool FailAfterWrite { get; set; }
@@ -30,7 +38,7 @@ internal sealed class InMemoryMigrationStore : IConfigurationMigrationStore
 
     internal bool RefuseLock { get; set; }
 
-    public IDisposable AcquireMigrationLock()
+    public IDisposable AcquireWriteLock()
     {
         if (this._locked || this.RefuseLock)
         {
@@ -41,7 +49,9 @@ internal sealed class InMemoryMigrationStore : IConfigurationMigrationStore
         return new Lease(() => this._locked = false);
     }
 
-    public string? ReadCommit() => this.Commit;
+    public string? ReadCommit() => this.FailCommitReads ? throw new IOException("Unreadable marker.") : this.Commit;
+
+    public bool HasCommitHistory() => this.History.Count != 0;
 
     public string? ReadLegacyBackup() => this.Backup != null && this.CorruptBackupReadback ? "corrupt backup" : this.Backup;
 
@@ -64,7 +74,7 @@ internal sealed class InMemoryMigrationStore : IConfigurationMigrationStore
     public void WriteDocument(string generation, ConfigurationScope scope, string contents) =>
         this.Write(scope.ToString(), () => this.Documents.Add((generation, scope), contents));
 
-    public void WriteCommit(string contents)
+    public void CreateCommit(string contents)
     {
         this.Write("commit", () =>
         {
@@ -75,6 +85,19 @@ internal sealed class InMemoryMigrationStore : IConfigurationMigrationStore
 
             this.Commit = contents;
         });
+    }
+
+    public void ReplaceCommit(string expectedContents, string contents)
+    {
+        ConfigurationStoreReader.RequireEqual(this.Commit, expectedContents);
+        var generation = ConfigurationJsonSerializer.DeserializeCommit(expectedContents).Generation;
+        if (!this.History.ContainsKey(generation))
+        {
+            this.Write("history", () => this.History.Add(generation, expectedContents));
+        }
+
+        ConfigurationStoreReader.RequireEqual(this.History[generation], expectedContents);
+        this.Write("replace", () => this.Commit = contents);
     }
 
     private void Write(string name, Action action)
@@ -91,6 +114,7 @@ internal sealed class InMemoryMigrationStore : IConfigurationMigrationStore
         }
 
         action();
+        this.AfterWrite?.Invoke(name);
         if (this.Writes.Count == this.FailAtWrite && this.FailAfterWrite)
         {
             throw new IOException("Simulated interruption after write.");

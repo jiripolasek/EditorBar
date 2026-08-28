@@ -7,7 +7,7 @@
 namespace JPSoftworks.EditorBar.Configuration;
 
 /// <summary>
-/// An immutable configuration snapshot. Only the future configuration service will publish it.
+/// Immutable configuration documents. Only the configuration service publishes committed snapshots.
 /// </summary>
 internal sealed record EditorBarConfiguration(
     PortableConfiguration Portable,

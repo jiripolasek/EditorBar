@@ -10,6 +10,7 @@
   <ItemGroup>
     <PackageReference Include="Microsoft.NET.Test.Sdk" Version="17.14.1" />
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.4.0" />
+    <PackageReference Include="Microsoft.VisualStudio.Utilities" Version="17.14.40264" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
     <PackageReference Include="xunit" Version="2.9.3" />
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.3">
@@ -19,6 +20,7 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="../../Configuration/**/*.cs" Exclude="../../Configuration/VisualStudio/**/*.cs" LinkBase="Configuration" />
+    <Compile Include="../../Configuration/VisualStudio/VisualStudioSharedSettingsStore.cs" Link="Configuration/VisualStudio/VisualStudioSharedSettingsStore.cs" />
     <Compile Include="../../Options/BarPosition.cs" Link="Options/BarPosition.cs" />
     <Compile Include="../../Options/DisplayStyle.cs" Link="Options/DisplayStyle.cs" />
     <Compile Include="../../Options/VisualStyle.cs" Link="Options/VisualStyle.cs" />

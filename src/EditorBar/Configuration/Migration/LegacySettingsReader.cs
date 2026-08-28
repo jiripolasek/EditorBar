@@ -15,12 +15,20 @@ internal static class LegacySettingsReader
 {
     internal const string LocalCollectionPath = "JPSoftworks.EditorBar.Options.GeneralPage";
 
-    // The caller must supply the actual DialogPage.SettingsRegistryPath. Do not infer it from the UI page label.
-    internal static LegacySettingsBackup Read(ILegacySettingsStore store, string profileCollectionPath)
+    internal static LegacySettingsBackup Read(ILegacySettingsStore store, string profileCollectionPath) =>
+        Read(store, store, profileCollectionPath);
+
+    // The caller supplies the actual backend and path, not a UI label or a default-initialized automation object.
+    internal static LegacySettingsBackup Read(ILegacySettingsStore localStore, ILegacySettingsStore profileStore, string profileCollectionPath)
     {
-        if (store == null)
+        if (localStore == null)
         {
-            throw new ArgumentNullException(nameof(store));
+            throw new ArgumentNullException(nameof(localStore));
+        }
+
+        if (profileStore == null)
+        {
+            throw new ArgumentNullException(nameof(profileStore));
         }
 
         if (string.IsNullOrWhiteSpace(profileCollectionPath) ||
@@ -31,8 +39,8 @@ internal static class LegacySettingsReader
 
         return new LegacySettingsBackup(
             LegacySettingsBackup.CurrentSchemaVersion,
-            ReadCollection(store, LocalCollectionPath),
-            ReadCollection(store, profileCollectionPath));
+            ReadCollection(localStore, LocalCollectionPath),
+            ReadCollection(profileStore, profileCollectionPath));
     }
 
     private static LegacyStoreSnapshot ReadCollection(ILegacySettingsStore store, string collectionPath)

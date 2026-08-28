@@ -72,5 +72,83 @@ if (!$proposal.Configuration.Portable.Profiles[0].Appearance.DarkColors.Solution
 }
 if ($proposal.Configuration.Portable.General.Enabled) { throw 'The legacy boolean did not decode under .NET Framework.' }
 
+$sharedBackupJson = '{"schemaVersion":2,"local":{"collectionPath":"Local","properties":{}},"profile":{"collectionPath":"SharedProfile","properties":{"Enabled":{"type":"Boolean","value":false},"DarkSolutionBackground":{"type":"Color","value":{"kind":"known","name":"Control"}},"FutureNull":{"type":"Null","value":null}}}}'
+$sharedBackup = Invoke-ConfigurationMethod $serializerType 'DeserializeBackup' $sharedBackupJson
+$sharedDecoded = Invoke-ConfigurationMethod $decoderType 'Decode' $sharedBackup
+$sharedProposal = Invoke-ConfigurationMethod $migratorType 'Migrate' $sharedDecoded
+if ($sharedProposal.Configuration.Portable.General.Enabled -or
+    !$sharedProposal.Configuration.Portable.Profiles[0].Appearance.DarkColors.SolutionBackground.Equals([Drawing.SystemColors]::Control)) {
+    throw 'Native shared settings did not survive the .NET Framework backup/decoding path.'
+}
+
+function Invoke-ConfigurationInstanceMethod([object] $Target, [string] $Name, [object[]] $Values) {
+    $arguments = [object[]]@($Values | ForEach-Object { if ($null -eq $_) { $null } else { $_.PSObject.BaseObject } })
+    $Target.GetType().GetMethod($Name, [Reflection.BindingFlags]'Public,NonPublic,Instance').Invoke($Target.PSObject.BaseObject, $arguments)
+}
+
+# Exercise the built net48 File.Replace implementation only in this process's unique temporary directory.
+$smokeParent = [IO.Path]::GetFullPath([IO.Path]::GetTempPath()).TrimEnd([IO.Path]::DirectorySeparatorChar)
+$smokeId = 'EditorBar.Configuration.Smoke.' + [Guid]::NewGuid().ToString('N')
+$smokeDirectory = [IO.Path]::Combine($smokeParent, $smokeId)
+$storeType = $configurationAssembly.GetType('JPSoftworks.EditorBar.Configuration.Persistence.FileConfigurationStore', $true)
+$repositoryType = $configurationAssembly.GetType('JPSoftworks.EditorBar.Configuration.Persistence.ConfigurationRepository', $true)
+$scopeType = $configurationAssembly.GetType('JPSoftworks.EditorBar.Configuration.ConfigurationScope', $true)
+$hashType = $configurationAssembly.GetType('JPSoftworks.EditorBar.Configuration.Persistence.ConfigurationContentHash', $true)
+$documentType = $configurationAssembly.GetType('JPSoftworks.EditorBar.Configuration.EditorBarConfiguration', $true)
+$store = $storeType.GetConstructors($instanceFlags)[0].Invoke([object[]]@($smokeDirectory))
+$lease = $null
+try {
+    $lease = Invoke-ConfigurationInstanceMethod $store 'AcquireWriteLock' @()
+    Invoke-ConfigurationInstanceMethod $store 'WriteLegacyBackup' @($backupJson)
+    $generation = [Guid]::NewGuid().ToString('N')
+    $documents = @{}
+    foreach ($scope in @('Portable', 'Machine', 'State')) {
+        $documents[$scope] = Invoke-ConfigurationMethod $serializerType ('Serialize' + $scope) $proposal.Configuration.$scope
+        $scopeName = if ($scope -eq 'State') { 'ApplicationState' } else { $scope }
+        Invoke-ConfigurationInstanceMethod $store 'WriteDocument' @($generation, [Enum]::Parse($scopeType, $scopeName), $documents[$scope])
+    }
+
+    $marker = @{
+        schemaVersion = 1
+        generation = $generation
+        legacySchemaVersion = 9
+        legacyBackupHash = Invoke-ConfigurationMethod $hashType 'Compute' $backupJson
+        portableHash = Invoke-ConfigurationMethod $hashType 'Compute' $documents['Portable']
+        machineHash = Invoke-ConfigurationMethod $hashType 'Compute' $documents['Machine']
+        applicationStateHash = Invoke-ConfigurationMethod $hashType 'Compute' $documents['State']
+        conflictingSettings = @()
+        unknownLocalKeys = @()
+        unknownProfileKeys = @()
+    } | ConvertTo-Json -Depth 3 -Compress
+    Invoke-ConfigurationInstanceMethod $store 'CreateCommit' @($marker)
+    $repository = $repositoryType.GetConstructors($instanceFlags)[0].Invoke([object[]]@($store.PSObject.BaseObject))
+    $current = Invoke-ConfigurationInstanceMethod $repository 'ReadCurrent' @()
+    $editedState = $documents['State'] | ConvertFrom-Json
+    $editedState.ratingRequests = 99
+    $state = Invoke-ConfigurationMethod $serializerType 'DeserializeState' ($editedState | ConvertTo-Json -Compress)
+    $documentConstructor = $documentType.GetConstructors() | Where-Object { $_.GetParameters().Count -eq 3 }
+    $edited = $documentConstructor.Invoke([object[]]@(
+        $current.Snapshot.Configuration.Portable.PSObject.BaseObject,
+        $current.Snapshot.Configuration.Machine.PSObject.BaseObject,
+        $state.PSObject.BaseObject))
+    $saved = Invoke-ConfigurationInstanceMethod $repository 'Save' @($current, $edited, [Threading.CancellationToken]::None)
+    $reloaded = Invoke-ConfigurationInstanceMethod $repository 'ReadCurrent' @()
+    if ($saved.Snapshot.Revision -eq $generation -or $reloaded.Snapshot.Configuration.State.RatingRequests -ne 99) {
+        throw 'The net48 ordinary-save transaction did not publish and reload the new generation.'
+    }
+
+    $historyPath = [IO.Path]::Combine($smokeDirectory, 'history', $generation + '.json')
+    if ([IO.File]::ReadAllText($historyPath) -cne $marker) { throw 'The previous head was not retained for recovery.' }
+    if ((Invoke-ConfigurationInstanceMethod $store 'ReadLegacyBackup' @()) -cne $backupJson) { throw 'The source backup changed.' }
+}
+finally {
+    if ($null -ne $lease) { $lease.Dispose() }
+    $resolvedSmokeDirectory = [IO.Path]::GetFullPath($smokeDirectory)
+    if ([IO.Path]::GetDirectoryName($resolvedSmokeDirectory) -cne $smokeParent -or [IO.Path]::GetFileName($resolvedSmokeDirectory) -cne $smokeId) {
+        throw 'Refusing cleanup outside the exact temporary smoke directory.'
+    }
+    if ([IO.Directory]::Exists($resolvedSmokeDirectory)) { Remove-Item -LiteralPath $resolvedSmokeDirectory -Recurse -Force }
+}
+
 [AppDomain]::CurrentDomain.remove_AssemblyResolve($dependencyResolver)
-Write-Output 'PASS: built VSIX assembly on .NET Framework; all three document scopes, four color identities, raw backup, and legacy decoding.'
+Write-Output 'PASS: built VSIX assembly on .NET Framework; codec/color identity, v1/v2 legacy decoding, atomic ordinary save, reload, and retained head history.'

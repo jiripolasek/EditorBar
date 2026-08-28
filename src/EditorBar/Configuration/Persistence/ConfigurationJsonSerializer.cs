@@ -52,22 +52,28 @@ internal static class ConfigurationJsonSerializer
     }
 
     internal static LegacySettingsBackup DeserializeBackup(string json) =>
-        Deserialize<LegacySettingsBackup>(json, LegacySettingsBackup.CurrentSchemaVersion, ValidateBackup);
+        Deserialize<LegacySettingsBackup>(json, LegacySettingsBackup.CurrentSchemaVersion, ValidateBackup, previousSchemaVersion: 1);
 
     internal static bool BackupsMatch(LegacySettingsBackup original, LegacySettingsBackup current)
     {
-        // Object property order/JSON formatting is irrelevant; raw types, values, names and collection identities are not.
-        return JToken.DeepEquals(StrictJson.Parse(SerializeBackup(original)), StrictJson.Parse(SerializeBackup(current)));
+        ValidateBackup(original);
+        ValidateBackup(current);
+
+        // A supported backup encoding version is not a source change. Retain the original bytes on disk.
+        // Property order/JSON formatting is irrelevant; value kinds, values, names and collection identities are not.
+        return JToken.DeepEquals(
+            StrictJson.Parse(SerializeBackup(original with { SchemaVersion = LegacySettingsBackup.CurrentSchemaVersion })),
+            StrictJson.Parse(SerializeBackup(current with { SchemaVersion = LegacySettingsBackup.CurrentSchemaVersion })));
     }
 
-    internal static string SerializeCommit(ConfigurationMigrationCommit value)
+    internal static string SerializeCommit(ConfigurationCommit value)
     {
         ValidateCommit(value);
         return Serialize(value);
     }
 
-    internal static ConfigurationMigrationCommit DeserializeCommit(string json) =>
-        Deserialize<ConfigurationMigrationCommit>(json, ConfigurationMigrationCommit.CurrentSchemaVersion, ValidateCommit);
+    internal static ConfigurationCommit DeserializeCommit(string json) =>
+        Deserialize<ConfigurationCommit>(json, ConfigurationCommit.CurrentSchemaVersion, ValidateCommit);
 
     internal static void ValidateGeneration(string generation)
     {
@@ -85,7 +91,7 @@ internal static class ConfigurationJsonSerializer
         return textWriter.ToString();
     }
 
-    private static T Deserialize<T>(string json, int schemaVersion, Action<T> validate)
+    private static T Deserialize<T>(string json, int schemaVersion, Action<T> validate, int? previousSchemaVersion = null)
         where T : class
     {
         if (json == null)
@@ -96,7 +102,8 @@ internal static class ConfigurationJsonSerializer
         try
         {
             var document = StrictJson.Parse(json);
-            if (StrictJson.Int32(document["schemaVersion"]) != schemaVersion)
+            var version = StrictJson.Int32(document["schemaVersion"]);
+            if (version != schemaVersion && version != previousSchemaVersion)
             {
                 throw new InvalidDataException("Unsupported configuration document schema. Original data must be retained.");
             }
@@ -116,26 +123,27 @@ internal static class ConfigurationJsonSerializer
 
     private static void ValidateBackup(LegacySettingsBackup backup)
     {
-        ConfigurationValidator.Require(backup != null && backup.SchemaVersion == LegacySettingsBackup.CurrentSchemaVersion, "backup schema");
-        ValidateStore(backup!.Local);
-        ValidateStore(backup.Profile);
+        ConfigurationValidator.Require(backup != null && LegacySettingsBackup.IsSupportedSchema(backup.SchemaVersion), "backup schema");
+        ValidateStore(backup!.Local, backup.SchemaVersion);
+        ValidateStore(backup.Profile, backup.SchemaVersion);
         ConfigurationValidator.Require(
             !string.Equals(backup.Local.CollectionPath, backup.Profile.CollectionPath, StringComparison.OrdinalIgnoreCase), "legacy source paths");
     }
 
-    private static void ValidateStore(LegacyStoreSnapshot store)
+    private static void ValidateStore(LegacyStoreSnapshot store, int schemaVersion)
     {
         ConfigurationValidator.Require(store != null && !string.IsNullOrWhiteSpace(store.CollectionPath) && store.Properties != null, "legacy store");
         var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
         foreach (var property in store!.Properties!)
         {
             ConfigurationValidator.Require(property.Key != null && names.Add(property.Key) && property.Value != null, "legacy property");
+            ConfigurationValidator.Require(schemaVersion != 1 || property.Value!.Type <= LegacyStorageType.MultiString, "legacy storage schema");
         }
     }
 
-    private static void ValidateCommit(ConfigurationMigrationCommit commit)
+    private static void ValidateCommit(ConfigurationCommit commit)
     {
-        ConfigurationValidator.Require(commit != null && commit.SchemaVersion == ConfigurationMigrationCommit.CurrentSchemaVersion, "commit schema");
+        ConfigurationValidator.Require(commit != null && commit.SchemaVersion == ConfigurationCommit.CurrentSchemaVersion, "commit schema");
         ValidateGeneration(commit!.Generation);
         ConfigurationValidator.Require(commit.LegacySchemaVersion >= 0 && commit.LegacySchemaVersion <= LegacySettingsCatalog.LatestSchemaVersion, "legacy schema");
         ValidateHash(commit.LegacyBackupHash);

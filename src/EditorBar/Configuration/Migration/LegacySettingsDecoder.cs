@@ -22,7 +22,7 @@ internal static class LegacySettingsDecoder
             throw new ArgumentNullException(nameof(backup));
         }
 
-        if (backup.SchemaVersion != LegacySettingsBackup.CurrentSchemaVersion)
+        if (!LegacySettingsBackup.IsSupportedSchema(backup.SchemaVersion))
         {
             throw new InvalidDataException("Unsupported legacy backup schema.");
         }
@@ -103,12 +103,31 @@ internal static class LegacySettingsDecoder
 
     private static object? DecodeProfileValue(Type type, LegacyStoredValue stored)
     {
-        if (stored.Type != LegacyStorageType.String)
+        if (stored.Type == LegacyStorageType.String)
         {
-            throw new InvalidCastException();
+            // Old string persistence and .vssettings values use invariant converters.
+            return TypeDescriptor.GetConverter(type).ConvertFromInvariantString((string)stored.Value);
         }
 
-        // These exact legacy types have no custom TypeConverter attributes on the automation properties.
-        return TypeDescriptor.GetConverter(type).ConvertFromInvariantString((string)stored.Value);
+        // Current DialogPage uses ISettingsManager and retains native property values unless a custom
+        // property converter is specified. These legacy automation properties have no such attributes.
+        if ((type == typeof(bool) && stored.Type == LegacyStorageType.Boolean) ||
+            (type == typeof(Color) && stored.Type == LegacyStorageType.Color) ||
+            (type == typeof(int) && stored.Type == LegacyStorageType.Int32))
+        {
+            return stored.Value;
+        }
+
+        if (type.IsEnum && stored.Type == LegacyStorageType.Int32)
+        {
+            return Enum.ToObject(type, (int)stored.Value);
+        }
+
+        if (type == typeof(string) && stored.Type == LegacyStorageType.Null)
+        {
+            return null;
+        }
+
+        throw new InvalidCastException();
     }
 }

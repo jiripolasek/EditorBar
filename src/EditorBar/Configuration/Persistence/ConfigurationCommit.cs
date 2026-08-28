@@ -9,9 +9,9 @@ using System.Collections.Immutable;
 namespace JPSoftworks.EditorBar.Configuration.Persistence;
 
 /// <summary>
-/// The last file published by migration. A generation is not authoritative without this marker.
+/// The current generation and original migration provenance. Only the current marker makes a generation authoritative.
 /// </summary>
-internal sealed record ConfigurationMigrationCommit(
+internal sealed record ConfigurationCommit(
     int SchemaVersion,
     string Generation,
     int LegacySchemaVersion,

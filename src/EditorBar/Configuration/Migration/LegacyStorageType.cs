@@ -6,7 +6,8 @@
 
 namespace JPSoftworks.EditorBar.Configuration.Migration;
 
-// The storage type, not the CLR type of the option. Boolean, enum and ARGB values use Int32.
+// Toolkit registry values use Int32 for booleans, enums and ARGB.
+// The shared settings API also returns typed booleans/colors and explicit nulls.
 internal enum LegacyStorageType
 {
     Int32,
@@ -14,4 +15,7 @@ internal enum LegacyStorageType
     String,
     Binary,
     MultiString,
+    Boolean,
+    Color,
+    Null,
 }

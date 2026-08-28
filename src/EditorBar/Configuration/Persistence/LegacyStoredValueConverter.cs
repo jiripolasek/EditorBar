@@ -6,6 +6,7 @@
 
 using System;
 using System.Collections.Immutable;
+using System.Drawing;
 using System.Linq;
 using JPSoftworks.EditorBar.Configuration.Migration;
 using Newtonsoft.Json;
@@ -26,6 +27,15 @@ internal sealed class LegacyStoredValueConverter : JsonConverter
         writer.WritePropertyName("value");
         switch (stored.Type)
         {
+            case LegacyStorageType.Null:
+                writer.WriteNull();
+                break;
+            case LegacyStorageType.Boolean:
+                writer.WriteValue((bool)stored.Value);
+                break;
+            case LegacyStorageType.Color:
+                serializer.Serialize(writer, (Color)stored.Value);
+                break;
             case LegacyStorageType.Int32:
                 writer.WriteValue((int)stored.Value);
                 break;
@@ -61,6 +71,22 @@ internal sealed class LegacyStoredValueConverter : JsonConverter
         StrictJson.RequireProperties(value, "type", "value");
         switch (StrictJson.String(value["type"]))
         {
+            case nameof(LegacyStorageType.Null):
+                if (value["value"]!.Type != JTokenType.Null)
+                {
+                    throw new JsonSerializationException("Expected a null legacy value.");
+                }
+
+                return LegacyStoredValue.FromNull();
+            case nameof(LegacyStorageType.Boolean):
+                if (value["value"]!.Type != JTokenType.Boolean)
+                {
+                    throw new JsonSerializationException("Expected a boolean legacy value.");
+                }
+
+                return LegacyStoredValue.FromBoolean(value["value"]!.Value<bool>());
+            case nameof(LegacyStorageType.Color):
+                return LegacyStoredValue.FromColor(value["value"]!.ToObject<Color>(serializer));
             case nameof(LegacyStorageType.Int32):
                 return LegacyStoredValue.FromInt32(StrictJson.Int32(value["value"]));
             case nameof(LegacyStorageType.Int64):

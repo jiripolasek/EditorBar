@@ -14,5 +14,7 @@ internal sealed record LegacySettingsBackup(
     LegacyStoreSnapshot Local,
     LegacyStoreSnapshot Profile)
 {
-    internal const int CurrentSchemaVersion = 1;
+    internal const int CurrentSchemaVersion = 2;
+
+    internal static bool IsSupportedSchema(int version) => version == 1 || version == CurrentSchemaVersion;
 }

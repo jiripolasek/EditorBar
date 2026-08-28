@@ -1,10 +1,10 @@
 # Configuration foundation
 
-Status: side-by-side foundation and migration persistence. The live extension still uses `GeneralOptionsModel` and the #159 synchronization bridge. The new reader, serializer, and migration coordinator are tested but are not invoked by package startup. No live user settings have been migrated or changed.
+Status: side-by-side configuration service, migration, ordinary-save persistence, and host adapters. The live extension still uses `GeneralOptionsModel` and the #159 synchronization bridge. The new service and adapters are tested/compiled but are not registered or invoked by package startup. No live user settings have been migrated or changed.
 
 ## Ownership contract
 
-One future configuration service will publish an immutable `EditorBarConfiguration` and be the only writer. Options pages and the designer edit drafts; they do not own persistence. One portable adapter serves Import/Export and roaming, subject to host validation.
+`ConfigurationService` publishes immutable, revisioned snapshots and owns all new-format writes. Options pages and the designer will edit drafts; they do not own persistence. `PortableConfigurationTransfer` defines the only eligible Import/Export/roaming payload. The XML adapter exists; registration and actual roaming transport are not active yet.
 
 | Document | Contents | Options surface |
 | --- | --- | --- |
@@ -50,19 +50,25 @@ The [full property inventory](MIGRATION-INVENTORY.md) records all 69 model prope
 - Pure historical normalization and migration, with source/conflict retention.
 - Host-independent tests, including source-coverage checks against both actual legacy classes.
 - Strict versioned JSON for portable settings, machine settings, application state, raw legacy backups, and commit metadata.
-- Presence-aware legacy capture and separate toolkit/profile decoders; a read-only Visual Studio store adapter.
-- Append-only migration persistence with an exclusive lease, readback verification, content hashes, and a final atomic commit marker.
-- Interruption/retry, corruption, unknown-data retention, real-file tests, and a .NET Framework check against the built VSIX assembly.
+- Presence-aware toolkit registry and native Visual Studio shared-settings capture, with separate decoders.
+- Migration persistence with an exclusive lease, readback verification, content hashes, and a final atomic commit marker.
+- Canonical service, document-level optimistic conflicts, atomic update operations, and ordered post-commit notifications.
+- Ordinary saves with immutable generations, retained previous commit markers, atomic head replacement, and explicit uncertain-outcome recovery.
+- Enable-before-save/disable-after-save bootstrap projection, with reported repair status.
+- Per-instance VS host factory and portable-only JSON/XML adapters, deliberately inactive until consumer cutover.
+- Interruption/retry, corruption, stale drafts, concurrent updates, shared SDK interface capture, real-file tests, and .NET Framework checks against the built VSIX assembly.
 
 See [persistence and recovery](PERSISTENCE.md) for the wire format, disk layout, safety boundaries, and host integration requirements.
 
-Not yet implemented: the canonical service and ordinary configuration saves, host startup/import/export/roaming wiring, shared options draft lifecycle, OOBE cutover, rule resolver, new pages, or multi-surface rendering. The legacy runtime path must remain until those pieces and host smoke tests are complete.
+See [service and host cutover](SERVICE.md) for the edit contract, notifications, bootstrap ordering, SDK findings, and remaining activation gate.
+
+Not yet implemented: host startup/import/export/roaming wiring, cross-instance refresh notifications, shared options draft lifecycle, OOBE cutover, rule resolver, new pages, or multi-surface rendering. The legacy runtime path must remain until its consumers can switch together and host smoke tests are complete.
 
 ## Remaining sequence
 
-1. Canonical configuration service and ordinary save transactions; resolve host store paths, integrate the migration gate and bootstrap projection, and validate actual Import/Export/roaming behavior.
-2. Shared options editing session; split pages and consumer cutover.
-3. OOBE state cutover and restart/upgrade/recovery validation.
+1. Shared options editing session and split pages, backed by the new edit contract.
+2. Coordinated startup/consumer cutover, including commands, editor refresh, integrations, rating, and OOBE; activate portable Import/Export and verify real roaming support.
+3. Real-host restart/upgrade/recovery and multiple-instance validation, including error/repair UI.
 4. Profile resolver and management UI.
 5. Shared editor session, element catalog/renderers, independent surfaces.
 6. Layout designer and removal of obsolete runtime models.
@@ -75,7 +81,7 @@ Run the isolated tests from the extension directory:
 dotnet test .\Tests\JPSoftworks.EditorBar.Configuration.Tests\JPSoftworks.EditorBar.Configuration.Tests.csproj
 ```
 
-The test project links the same pure source files compiled into the VSIX and uses the actual legacy source declarations for coverage. It does not load a Visual Studio hive. The Visual Studio adapter is compiled by the main project; host-independent tests exercise the same capture/decoding pipeline through a read-only fake.
+The test project links the same configuration sources compiled into the VSIX and uses the actual legacy source declarations for coverage. It also tests shared-settings capture against the actual SDK interface with a read-only fake. It does not load a Visual Studio hive. Other host adapters are compiled by the main project.
 
 Build the VSIX with VS MSBuild, `DeployExtension=false`, and `CreateVsixContainer=false`. After building, run the .NET Framework serialization smoke check with Windows PowerShell 5.1:
 
@@ -83,4 +89,4 @@ Build the VSIX with VS MSBuild, `DeployExtension=false`, and `CreateVsixContaine
 & "$env:WINDIR\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -File .\Tests\JPSoftworks.EditorBar.Configuration.Tests\Verify-NetFrameworkSerialization.ps1 -AssemblyPath .\bin\Debug\EditorBar.dll
 ```
 
-The smoke script only loads the built assembly and known dependencies into its own process; it uses in-memory test data and no Visual Studio services. An execution policy requiring signed scripts may require an explicitly approved process-only policy override. This check is not a substitute for a later Visual Studio hive/import/export/roaming smoke test.
+The smoke script loads the built assembly and known dependencies into its own process. It checks codecs, old/native legacy decoding, and an ordinary atomic save/reload with retained history in a uniquely named temporary directory, then removes only that directory. It uses no Visual Studio services. An execution policy requiring signed scripts may require an explicitly approved process-only policy override. This is not a substitute for a later Visual Studio hive/import/export/roaming smoke test.

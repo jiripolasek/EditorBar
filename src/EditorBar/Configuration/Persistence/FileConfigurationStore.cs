@@ -11,15 +11,14 @@ using System.Text;
 namespace JPSoftworks.EditorBar.Configuration.Persistence;
 
 /// <summary>
-/// Append-only migration storage. The host must supply an installation-local directory, never a roaming/export directory.
-/// Same-directory temporary files and a final create-only rename keep partial writes invisible.
+/// Immutable generations with an atomic current marker. The host supplies an installation-local directory, never a roaming directory.
 /// </summary>
-internal sealed class FileConfigurationMigrationStore : IConfigurationMigrationStore
+internal sealed class FileConfigurationStore : IConfigurationStore
 {
     private static readonly Encoding Utf8 = new UTF8Encoding(false, true);
     private readonly string _directory;
 
-    internal FileConfigurationMigrationStore(string directory)
+    internal FileConfigurationStore(string directory)
     {
         if (string.IsNullOrWhiteSpace(directory) || !Path.IsPathRooted(directory))
         {
@@ -29,11 +28,12 @@ internal sealed class FileConfigurationMigrationStore : IConfigurationMigrationS
         this._directory = Path.GetFullPath(directory);
     }
 
-    public IDisposable AcquireMigrationLock()
+    public IDisposable AcquireWriteLock()
     {
         Directory.CreateDirectory(this._directory);
 
-        // No stale-lock deletion: process exit releases the handle, and the same file can then be opened again.
+        // Keep the original filename so migration and ordinary saves in every instance share one lease.
+        // No stale-lock deletion: process exit releases the handle.
         return new FileStream(Path.Combine(this._directory, "migration.lock"), FileMode.OpenOrCreate, FileAccess.ReadWrite, FileShare.None);
     }
 
@@ -52,7 +52,44 @@ internal sealed class FileConfigurationMigrationStore : IConfigurationMigrationS
         WriteNewFile(path, contents);
     }
 
-    public void WriteCommit(string contents) => WriteNewFile(Path.Combine(this._directory, "current.json"), contents);
+    public bool HasCommitHistory()
+    {
+        try
+        {
+            using var files = Directory.EnumerateFiles(Path.Combine(this._directory, "history")).GetEnumerator();
+            return files.MoveNext();
+        }
+        catch (DirectoryNotFoundException)
+        {
+            return false;
+        }
+    }
+
+    public void CreateCommit(string contents) => WriteNewFile(Path.Combine(this._directory, "current.json"), contents);
+
+    public void ReplaceCommit(string expectedContents, string contents)
+    {
+        var previous = ConfigurationJsonSerializer.DeserializeCommit(expectedContents);
+        var next = ConfigurationJsonSerializer.DeserializeCommit(contents);
+        if (previous.Generation == next.Generation)
+        {
+            throw new InvalidDataException("A replacement must use a new configuration generation.");
+        }
+
+        ConfigurationStoreReader.RequireEqual(this.ReadCommit(), expectedContents);
+        var historyDirectory = Path.Combine(this._directory, "history");
+        Directory.CreateDirectory(historyDirectory);
+        var historyPath = Path.Combine(historyDirectory, previous.Generation + ".json");
+        var saved = ReadOptional(historyPath);
+        if (saved == null)
+        {
+            WriteNewFile(historyPath, expectedContents);
+        }
+
+        // A prior interrupted replacement can have archived this head already. Never overwrite a different archive.
+        ConfigurationStoreReader.RequireEqual(ReadOptional(historyPath), expectedContents);
+        WriteFile(Path.Combine(this._directory, "current.json"), contents, replace: true);
+    }
 
     private static string? ReadOptional(string path)
     {
@@ -71,7 +108,9 @@ internal sealed class FileConfigurationMigrationStore : IConfigurationMigrationS
         }
     }
 
-    private static void WriteNewFile(string path, string contents)
+    private static void WriteNewFile(string path, string contents) => WriteFile(path, contents, replace: false);
+
+    private static void WriteFile(string path, string contents, bool replace)
     {
         var temporaryPath = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
         var ownsTemporaryFile = false;
@@ -85,8 +124,16 @@ internal sealed class FileConfigurationMigrationStore : IConfigurationMigrationS
                 stream.Flush(true);
             }
 
-            // No overwrite overload: backups and the first committed generation are immutable.
-            File.Move(temporaryPath, path);
+            if (replace)
+            {
+                // The previous marker was archived and verified before this atomic replacement.
+                File.Replace(temporaryPath, path, null);
+            }
+            else
+            {
+                File.Move(temporaryPath, path);
+            }
+
             ownsTemporaryFile = false;
         }
         finally
