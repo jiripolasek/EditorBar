@@ -75,6 +75,30 @@
     <DebugSymbols>true</DebugSymbols>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="Configuration\AppearanceConfiguration.cs" />
+    <Compile Include="Configuration\ApplicationState.cs" />
+    <Compile Include="Configuration\BreadcrumbConfiguration.cs" />
+    <Compile Include="Configuration\BuiltInElementIds.cs" />
+    <Compile Include="Configuration\ConfigurationSchema.cs" />
+    <Compile Include="Configuration\ConfigurationScope.cs" />
+    <Compile Include="Configuration\EditorBarConfiguration.cs" />
+    <Compile Include="Configuration\EditorBarLayouts.cs" />
+    <Compile Include="Configuration\EditorBarProfile.cs" />
+    <Compile Include="Configuration\FileLabelConfiguration.cs" />
+    <Compile Include="Configuration\GeneralConfiguration.cs" />
+    <Compile Include="Configuration\LayoutElement.cs" />
+    <Compile Include="Configuration\MachineConfiguration.cs" />
+    <Compile Include="Configuration\MemberListConfiguration.cs" />
+    <Compile Include="Configuration\Migration\LegacyConfigurationMigrator.cs" />
+    <Compile Include="Configuration\Migration\LegacyMigrationResult.cs" />
+    <Compile Include="Configuration\Migration\LegacySettingConflict.cs" />
+    <Compile Include="Configuration\Migration\LegacySettingDefinition.cs" />
+    <Compile Include="Configuration\Migration\LegacySettingsCatalog.cs" />
+    <Compile Include="Configuration\Migration\LegacySettingsSnapshot.cs" />
+    <Compile Include="Configuration\PortableConfiguration.cs" />
+    <Compile Include="Configuration\ProfileMatchKind.cs" />
+    <Compile Include="Configuration\ProfileRule.cs" />
+    <Compile Include="Configuration\SurfaceLayout.cs" />
     <Compile Include="Commands\Abstractions\BaseMenuContextCommand`2.cs" />
     <Compile Include="Commands\Abstractions\IMenuContextService.cs" />
     <Compile Include="Commands\Abstractions\MenuContext.cs" />
