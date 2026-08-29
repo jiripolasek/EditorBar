@@ -78,7 +78,6 @@
     <Compile Include="Configuration\AdvancedOptionsSectionEditor.cs" />
     <Compile Include="Configuration\AppearanceConfiguration.cs" />
     <Compile Include="Configuration\ApplicationState.cs" />
-    <Compile Include="Configuration\BreadcrumbConfiguration.cs" />
     <Compile Include="Configuration\BuiltInElementIds.cs" />
     <Compile Include="Configuration\ConfigurationChangedEventArgs.cs" />
     <Compile Include="Configuration\ConfigurationConflictException.cs" />
@@ -95,7 +94,8 @@
     <Compile Include="Configuration\EditorBarLayouts.cs" />
     <Compile Include="Configuration\EditorBarProfile.cs" />
     <Compile Include="Configuration\EditorBarSurface.cs" />
-    <Compile Include="Configuration\FileLabelConfiguration.cs" />
+    <Compile Include="Configuration\FileLabelDisplay.cs" />
+    <Compile Include="Configuration\FileLabelElementSettings.cs" />
     <Compile Include="Configuration\GeneralConfiguration.cs" />
     <Compile Include="Configuration\GeneralOptionsSectionEditor.cs" />
     <Compile Include="Configuration\IConfigurationBootstrap.cs" />
@@ -103,13 +103,15 @@
     <Compile Include="Configuration\LayoutElement.cs" />
     <Compile Include="Configuration\LayoutElementCatalog.cs" />
     <Compile Include="Configuration\LayoutElementDefinition.cs" />
+    <Compile Include="Configuration\LayoutElementSettings.cs" />
     <Compile Include="Configuration\LayoutElementSummary.cs" />
     <Compile Include="Configuration\LayoutAlignment.cs" />
     <Compile Include="Configuration\LayoutOverflowBehavior.cs" />
     <Compile Include="Configuration\MachineConfiguration.cs" />
     <Compile Include="Configuration\MatchingOptionsSectionEditor.cs" />
     <Compile Include="Configuration\MatchingRuleSummary.cs" />
-    <Compile Include="Configuration\MemberListConfiguration.cs" />
+    <Compile Include="Configuration\LocationBreadcrumbElementSettings.cs" />
+    <Compile Include="Configuration\NoLayoutElementSettings.cs" />
     <Compile Include="Configuration\Migration\ILegacySettingsStore.cs" />
     <Compile Include="Configuration\Migration\LegacyConfigurationMigrator.cs" />
     <Compile Include="Configuration\Migration\LegacyMigrationResult.cs" />
@@ -138,6 +140,7 @@
     <Compile Include="Configuration\Persistence\IConfigurationStore.cs" />
     <Compile Include="Configuration\Persistence\InMemoryConfigurationStore.cs" />
     <Compile Include="Configuration\Persistence\LegacyStoredValueConverter.cs" />
+    <Compile Include="Configuration\Persistence\LayoutElementJsonConverter.cs" />
     <Compile Include="Configuration\Persistence\PortableConfigurationDocumentMigrator.cs" />
     <Compile Include="Configuration\Persistence\StrictJson.cs" />
     <Compile Include="Configuration\Persistence\StoredConfiguration.cs" />
@@ -157,8 +160,10 @@
     <Compile Include="Configuration\ProfileLayoutsOptionsEditor.cs" />
     <Compile Include="Configuration\ProfilesOptionsSectionEditor.cs" />
     <Compile Include="Configuration\SurfaceLayout.cs" />
+    <Compile Include="Configuration\StructureBreadcrumbElementSettings.cs" />
     <Compile Include="Configuration\TerminalPresetCatalog.cs" />
     <Compile Include="Configuration\TerminalPresetDefinition.cs" />
+    <Compile Include="Configuration\UnavailableLayoutElementSettings.cs" />
     <Compile Include="Configuration\VisualStudio\VisualStudioLegacySettingsStore.cs" />
     <Compile Include="Configuration\VisualStudio\VisualStudioSharedSettingsStore.cs" />
     <Compile Include="Configuration\VisualStudio\VisualStudioConfigurationBootstrap.cs" />
@@ -423,6 +428,9 @@
       <DependentUpon>AdvancedOptionsSectionControl.xaml</DependentUpon>
     </Compile>
     <Compile Include="Controls\Options\DesignerOptionsSectionControl.xaml.cs">
+      <DependentUpon>DesignerOptionsSectionControl.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Controls\Options\DesignerOptionsSectionControl.ElementSettings.cs">
       <DependentUpon>DesignerOptionsSectionControl.xaml</DependentUpon>
     </Compile>
     <Compile Include="Controls\Options\EditorBarOptionsControl.cs" />

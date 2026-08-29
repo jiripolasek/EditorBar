@@ -103,9 +103,41 @@ foreach ($scope in @('Portable', 'Machine')) {
         $versionOne = $defaultsJson | ConvertFrom-Json
         $versionOne.schemaVersion = 1
         foreach ($profile in $versionOne.profiles) {
+            $layoutElements = @()
+            foreach ($surface in @($profile.layouts.top, $profile.layouts.bottom, $profile.layouts.bottomControl)) {
+                $layoutElements += @($surface.leading) + @($surface.trailing)
+            }
+
+            $location = $layoutElements | Where-Object { $_.elementId -ceq 'location-breadcrumbs' } | Select-Object -First 1
+            $fileLabel = $layoutElements | Where-Object { $_.elementId -ceq 'file-label' } | Select-Object -First 1
+            $structure = $layoutElements | Where-Object { $_.elementId -ceq 'structure-breadcrumbs' } | Select-Object -First 1
+            if ($null -eq $location -or $null -eq $fileLabel -or $null -eq $structure) {
+                throw 'The current defaults do not contain the classic configurable elements.'
+            }
+
+            $profile | Add-Member -MemberType NoteProperty -Name breadcrumbs -Value ([pscustomobject]@{
+                showSolutionFolders = $location.settings.showSolutionFolders
+                showProjectFolders = $location.settings.showProjectFolders
+                showParentFolder = $location.settings.showParentFolder
+                showSolutionRoot = $location.settings.showSolutionRoot
+                showProject = $location.settings.showProject
+                showFileNameBreadcrumb = $location.settings.showFileName
+            })
+            $profile | Add-Member -MemberType NoteProperty -Name fileLabel -Value ([pscustomobject]@{
+                style = if ($fileLabel.enabled) { $fileLabel.settings.display } else { 'Hidden' }
+                showPathRelativeToSolutionRoot = $true
+                action = $fileLabel.settings.doubleClickAction
+                alternateAction = $fileLabel.settings.controlDoubleClickAction
+            })
+            $profile | Add-Member -MemberType NoteProperty -Name memberList -Value ([pscustomobject]@{
+                showFilterBoxWhenEmpty = $structure.settings.showFilterBoxWhenEmpty
+                searchResultViewDefault = $structure.settings.searchResultViewDefault
+            })
+
             foreach ($surface in @($profile.layouts.top, $profile.layouts.bottom, $profile.layouts.bottomControl)) {
                 foreach ($element in @($surface.leading) + @($surface.trailing)) {
                     $element.PSObject.Properties.Remove('overflowBehavior')
+                    $element.PSObject.Properties.Remove('settings')
                 }
             }
         }

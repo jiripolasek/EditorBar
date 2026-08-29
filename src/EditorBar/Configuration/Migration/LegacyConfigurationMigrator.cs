@@ -195,21 +195,6 @@ internal static class LegacyConfigurationMigrator
                 Get<VisualStyle>(values, "VisualStyle"),
                 ReadColors(values, string.Empty),
                 ReadColors(values, "Light")),
-            new BreadcrumbConfiguration(
-                Get<bool>(values, "ShowSolutionFolders"),
-                Get<bool>(values, "ShowProjectFolders"),
-                Get<bool>(values, "ShowParentFolder"),
-                Get<bool>(values, "ShowSolutionRoot"),
-                Get<bool>(values, "ShowProject"),
-                Get<bool>(values, "ShowFileNameBreadcrumb")),
-            new FileLabelConfiguration(
-                Get<FileLabel>(values, "FileLabelStyle"),
-                Get<bool>(values, "ShowPathRelativeToSolutionRoot"),
-                Get<FileAction>(values, "FileAction"),
-                Get<FileAction>(values, "AlternateFileAction")),
-            new MemberListConfiguration(
-                Get<bool>(values, "ShowMemberListFilterBoxWhenEmpty"),
-                Get<MemberTreeSearchResultView>(values, "MemberTreeSearchResultViewDefault")),
             new EditorBarLayouts(
                 CreateLayout("top", selectedPosition == BarPosition.Top, values),
                 CreateLayout("bottom", selectedPosition == BarPosition.Bottom, values),
@@ -283,7 +268,8 @@ internal static class LegacyConfigurationMigrator
                 surfaceId + "/" + id,
                 id,
                 visible,
-                LayoutElementCatalog.GetDefaultOverflowBehavior(id));
+                LayoutElementCatalog.GetDefaultOverflowBehavior(id),
+                CreateElementSettings(id, values));
         }
 
         return new SurfaceLayout(
@@ -291,7 +277,7 @@ internal static class LegacyConfigurationMigrator
             ImmutableArray.Create(
                 Element(BuiltInElementIds.LocationBreadcrumbs),
                 Element(BuiltInElementIds.StructureBreadcrumbs, Get<bool>(values, "ShowCodeStructureBreadcrumbs")),
-                Element(BuiltInElementIds.FileLabel)),
+                Element(BuiltInElementIds.FileLabel, Get<FileLabel>(values, "FileLabelStyle") != FileLabel.Hidden)),
             ImmutableArray.Create(
                 Element(BuiltInElementIds.LocateInSolutionExplorer, Get<bool>(values, "ShowLocateInSolutionExplorerButton")),
                 Element(BuiltInElementIds.DebugInformation),
@@ -301,6 +287,35 @@ internal static class LegacyConfigurationMigrator
                 Element(BuiltInElementIds.OpenTerminal, Get<bool>(values, "ShowOpenTerminalButton")),
                 Element(BuiltInElementIds.Options)));
     }
+
+    private static LayoutElementSettings CreateElementSettings(string elementId, IDictionary<string, object?> values) =>
+        elementId switch
+        {
+            BuiltInElementIds.LocationBreadcrumbs => new LocationBreadcrumbElementSettings(
+                Get<bool>(values, "ShowSolutionFolders"),
+                Get<bool>(values, "ShowProjectFolders"),
+                Get<bool>(values, "ShowParentFolder"),
+                Get<bool>(values, "ShowSolutionRoot"),
+                Get<bool>(values, "ShowProject"),
+                Get<bool>(values, "ShowFileNameBreadcrumb")),
+            BuiltInElementIds.StructureBreadcrumbs => new StructureBreadcrumbElementSettings(
+                Get<bool>(values, "ShowMemberListFilterBoxWhenEmpty"),
+                Get<MemberTreeSearchResultView>(values, "MemberTreeSearchResultViewDefault")),
+            BuiltInElementIds.FileLabel => new FileLabelElementSettings(
+                ToFileLabelDisplay(Get<FileLabel>(values, "FileLabelStyle")),
+                Get<FileAction>(values, "FileAction"),
+                Get<FileAction>(values, "AlternateFileAction")),
+            _ => LayoutElementCatalog.CreateDefaultSettings(elementId),
+        };
+
+    private static FileLabelDisplay ToFileLabelDisplay(FileLabel value) => value switch
+    {
+        FileLabel.FileName or FileLabel.Hidden => FileLabelDisplay.FileName,
+        FileLabel.RelativePathInProject => FileLabelDisplay.RelativePathInProject,
+        FileLabel.RelativePathInSolution => FileLabelDisplay.RelativePathInSolution,
+        FileLabel.AbsolutePath => FileLabelDisplay.AbsolutePath,
+        _ => throw new ArgumentOutOfRangeException(nameof(value)),
+    };
 
     private static T Get<T>(IDictionary<string, object?> values, string name)
     {

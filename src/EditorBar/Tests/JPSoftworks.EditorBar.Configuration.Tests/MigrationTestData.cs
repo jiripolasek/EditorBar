@@ -70,20 +70,25 @@ internal static class MigrationTestData
             _ => profile.Layouts.BottomControl
         };
         var elements = layout.Leading.Concat(layout.Trailing).ToDictionary(element => element.ElementId);
+        var location = AssertSettings<LocationBreadcrumbElementSettings>(elements[BuiltInElementIds.LocationBreadcrumbs]);
+        var structure = AssertSettings<StructureBreadcrumbElementSettings>(elements[BuiltInElementIds.StructureBreadcrumbs]);
+        var fileLabelElement = elements[BuiltInElementIds.FileLabel];
+        var fileLabel = AssertSettings<FileLabelElementSettings>(fileLabelElement);
         var values = new Dictionary<string, object?>
         {
             ["BarPosition"] = position,
-            ["ShowPathRelativeToSolutionRoot"] = profile.FileLabel.ShowPathRelativeToSolutionRoot,
-            ["FileLabelStyle"] = profile.FileLabel.Style,
-            ["ShowSolutionFolders"] = profile.Breadcrumbs.ShowSolutionFolders,
-            ["ShowProjectFolders"] = profile.Breadcrumbs.ShowProjectFolders,
-            ["ShowParentFolder"] = profile.Breadcrumbs.ShowParentFolder,
-            ["ShowSolutionRoot"] = profile.Breadcrumbs.ShowSolutionRoot,
-            ["ShowProject"] = profile.Breadcrumbs.ShowProject,
+            // This flag was superseded by FileLabelStyle. Verify its retained source value without inventing a current option.
+            ["ShowPathRelativeToSolutionRoot"] = GetRetainedSourceValue(result, "ShowPathRelativeToSolutionRoot"),
+            ["FileLabelStyle"] = fileLabelElement.Enabled ? ToLegacyFileLabel(fileLabel.Display) : FileLabel.Hidden,
+            ["ShowSolutionFolders"] = location.ShowSolutionFolders,
+            ["ShowProjectFolders"] = location.ShowProjectFolders,
+            ["ShowParentFolder"] = location.ShowParentFolder,
+            ["ShowSolutionRoot"] = location.ShowSolutionRoot,
+            ["ShowProject"] = location.ShowProject,
             ["DisplayStyle"] = profile.Appearance.DisplayStyle,
             ["VisualStyle"] = profile.Appearance.VisualStyle,
             ["ShowCodeStructureBreadcrumbs"] = elements[BuiltInElementIds.StructureBreadcrumbs].Enabled,
-            ["ShowFileNameBreadcrumb"] = profile.Breadcrumbs.ShowFileNameBreadcrumb,
+            ["ShowFileNameBreadcrumb"] = location.ShowFileName,
             ["Enabled"] = general.Enabled,
             ["ShowLocateInSolutionExplorerButton"] = elements[BuiltInElementIds.LocateInSolutionExplorer].Enabled,
             ["ShowOpenDefaultEditorButton"] = elements[BuiltInElementIds.OpenDefaultEditor].Enabled,
@@ -100,10 +105,10 @@ internal static class MigrationTestData
             ["DisplayInNonEditableDocuments"] = general.DisplayInNonEditableDocuments,
             ["DisplayInBlame"] = general.DisplayInBlame,
             ["DisplayInTempFiles"] = general.DisplayInTempFiles,
-            ["FileAction"] = profile.FileLabel.Action,
-            ["AlternateFileAction"] = profile.FileLabel.AlternateAction,
-            ["ShowMemberListFilterBoxWhenEmpty"] = profile.MemberList.ShowFilterBoxWhenEmpty,
-            ["MemberTreeSearchResultViewDefault"] = profile.MemberList.SearchResultViewDefault,
+            ["FileAction"] = fileLabel.DoubleClickAction,
+            ["AlternateFileAction"] = fileLabel.ControlDoubleClickAction,
+            ["ShowMemberListFilterBoxWhenEmpty"] = structure.ShowFilterBoxWhenEmpty,
+            ["MemberTreeSearchResultViewDefault"] = structure.SearchResultViewDefault,
             ["DebugMode"] = machine.DebugMode,
             ["Version"] = result.SourceSchemaVersion,
             ["VsixVersion"] = state.LastAcknowledgedReleaseVersion,
@@ -118,5 +123,31 @@ internal static class MigrationTestData
         }
 
         return values;
+    }
+
+    private static TSettings AssertSettings<TSettings>(LayoutElement element)
+        where TSettings : LayoutElementSettings =>
+        element.Settings as TSettings ?? throw new InvalidOperationException("Migrated element settings do not match their element type.");
+
+    private static FileLabel ToLegacyFileLabel(FileLabelDisplay display) => display switch
+    {
+        FileLabelDisplay.FileName => FileLabel.FileName,
+        FileLabelDisplay.RelativePathInProject => FileLabel.RelativePathInProject,
+        FileLabelDisplay.RelativePathInSolution => FileLabel.RelativePathInSolution,
+        FileLabelDisplay.AbsolutePath => FileLabel.AbsolutePath,
+        _ => throw new ArgumentOutOfRangeException(nameof(display)),
+    };
+
+    private static object? GetRetainedSourceValue(LegacyMigrationResult result, string name)
+    {
+        var setting = LegacySettingsCatalog.ByName[name];
+        if (setting.ProfileName != null && result.Source.ProfileValues.TryGetValue(setting.ProfileName, out var profileValue))
+        {
+            return profileValue;
+        }
+
+        return result.Source.LocalValues.TryGetValue(name, out var localValue)
+            ? localValue
+            : setting.DefaultValue;
     }
 }

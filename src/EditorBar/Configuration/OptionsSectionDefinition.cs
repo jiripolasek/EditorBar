@@ -22,7 +22,7 @@ internal sealed class OptionsSectionDefinition
         new OptionsSectionDefinition(
             OptionsSection.Profiles,
             "Profiles",
-            "Reusable appearance and behavior."),
+            "Manage reusable configurations and shared appearance."),
         new OptionsSectionDefinition(
             OptionsSection.Designer,
             "Designer",

@@ -574,7 +574,21 @@ public partial class DesignerOptionsSectionControl
             nameof(this.CanMoveLayoutElementEarlier),
             nameof(this.CanMoveLayoutElementLater),
             nameof(this.CanMoveLayoutElementToOtherSide),
-            nameof(this.MoveLayoutElementToOtherSideText));
+            nameof(this.MoveLayoutElementToOtherSideText),
+            nameof(this.HasSelectedLocationBreadcrumbSettings),
+            nameof(this.HasSelectedFileLabelSettings),
+            nameof(this.HasSelectedStructureBreadcrumbSettings),
+            nameof(this.SelectedLocationShowSolutionRoot),
+            nameof(this.SelectedLocationShowSolutionFolders),
+            nameof(this.SelectedLocationShowProject),
+            nameof(this.SelectedLocationShowProjectFolders),
+            nameof(this.SelectedLocationShowParentFolder),
+            nameof(this.SelectedLocationShowFileName),
+            nameof(this.SelectedFileLabelDisplay),
+            nameof(this.SelectedFileLabelDoubleClickAction),
+            nameof(this.SelectedFileLabelControlDoubleClickAction),
+            nameof(this.SelectedStructureSearchResultView),
+            nameof(this.SelectedStructureShowFilterBoxWhenEmpty));
     }
 
     private sealed class LayoutDragPayload

@@ -39,6 +39,7 @@ internal static class StrictJson
         serializer.Converters.Add(new StringEnumConverter { AllowIntegerValues = false });
         serializer.Converters.Add(new ConfigurationColorConverter());
         serializer.Converters.Add(new LegacyStoredValueConverter());
+        serializer.Converters.Add(new LayoutElementJsonConverter());
         return serializer;
     }
 

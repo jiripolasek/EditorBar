@@ -91,6 +91,7 @@ public sealed class ConfigurationSerializationTests
         }
 
         Assert.DoesNotContain("custom value for", json);
+        Assert.DoesNotContain("showPathRelativeToSolutionRoot", json, StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
@@ -98,7 +99,20 @@ public sealed class ConfigurationSerializationTests
     {
         var configuration = PersistenceTestData.Configuration().Portable;
         var profile = configuration.Profiles[0];
-        var top = profile.Layouts.Top with { Leading = profile.Layouts.Top.Leading.Add(new LayoutElement("top/future", "future-element", false)) };
+        var unavailableSettings = new JObject
+        {
+            ["futureFlag"] = true,
+            ["nested"] = new JObject { ["mode"] = "future-value" },
+        };
+        var top = profile.Layouts.Top with
+        {
+            Leading = profile.Layouts.Top.Leading.Add(new LayoutElement(
+                "top/future",
+                "future-element",
+                false,
+                LayoutOverflowBehavior.OverflowFirst,
+                new UnavailableLayoutElementSettings(unavailableSettings))),
+        };
         profile = profile with { Layouts = profile.Layouts with { Top = top } };
         var second = profile with { Id = "csharp", Name = "C#" };
         configuration = configuration with
@@ -107,7 +121,10 @@ public sealed class ConfigurationSerializationTests
             Rules = [new ProfileRule("first", ProfileMatchKind.FileExtension, ".cs", "csharp"), new ProfileRule("second", ProfileMatchKind.ContentType, "text", profile.Id)],
         };
         var json = ConfigurationJsonSerializer.SerializePortable(configuration);
-        Assert.Equal(json, ConfigurationJsonSerializer.SerializePortable(ConfigurationJsonSerializer.DeserializePortable(json)));
+        var restored = ConfigurationJsonSerializer.DeserializePortable(json);
+        Assert.Equal(json, ConfigurationJsonSerializer.SerializePortable(restored));
+        var unavailable = (UnavailableLayoutElementSettings)restored.Profiles[0].Layouts.Top.Leading[^1].Settings;
+        Assert.True(JToken.DeepEquals(unavailableSettings, unavailable.Value));
     }
 
     [Theory]
@@ -128,6 +145,11 @@ public sealed class ConfigurationSerializationTests
     [InlineData("invalid-enum")]
     [InlineData("integer-enum")]
     [InlineData("missing-overflow-behavior")]
+    [InlineData("missing-settings")]
+    [InlineData("settings-not-object")]
+    [InlineData("settings-extra")]
+    [InlineData("invalid-settings-enum")]
+    [InlineData("integer-settings-enum")]
     [InlineData("null-elements")]
     [InlineData("duplicate-instance")]
     public void InvalidOrUnsupportedDocumentsFailClosed(string damage)
@@ -156,6 +178,11 @@ public sealed class ConfigurationSerializationTests
             case "invalid-enum": profile["appearance"]!["displayStyle"] = "Unsupported"; break;
             case "integer-enum": profile["appearance"]!["displayStyle"] = 0; break;
             case "missing-overflow-behavior": ((JObject)populatedLeading[0]!).Remove("overflowBehavior"); break;
+            case "missing-settings": ((JObject)populatedLeading[0]!).Remove("settings"); break;
+            case "settings-not-object": populatedLeading[0]!["settings"] = false; break;
+            case "settings-extra": FindElement(json, BuiltInElementIds.LocationBreadcrumbs)["settings"]!["unknown"] = true; break;
+            case "invalid-settings-enum": FindElement(json, BuiltInElementIds.FileLabel)["settings"]!["display"] = "Unsupported"; break;
+            case "integer-settings-enum": FindElement(json, BuiltInElementIds.FileLabel)["settings"]!["display"] = 0; break;
             case "null-elements": profile["layouts"]!["top"]!["leading"] = null; break;
             case "duplicate-instance": populatedLeading[1]!["instanceId"] = populatedLeading[0]!["instanceId"]!.DeepClone(); break;
         }
@@ -163,24 +190,32 @@ public sealed class ConfigurationSerializationTests
         Assert.Throws<InvalidDataException>(() => ConfigurationJsonSerializer.DeserializePortable(json.ToString()));
     }
 
-    [Fact]
-    public void VersionOnePortableDocumentsGainExplicitOverflowBehavior()
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void PreviousPortableDocumentsGainElementOwnedSettings(int schemaVersion)
     {
-        var document = JObject.Parse(ConfigurationJsonSerializer.SerializePortable(ConfigurationDefaults.CreatePortable()));
-        document["schemaVersion"] = 1;
-        foreach (var element in GetLayoutElements(document))
-        {
-            element.Remove("overflowBehavior");
-        }
+        var document = CreatePreviousPortableDocument(schemaVersion);
 
         var upgraded = ConfigurationJsonSerializer.DeserializePortable(document.ToString());
 
         Assert.Equal(ConfigurationSchema.Portable, upgraded.SchemaVersion);
+        var profile = upgraded.Profiles[0];
+        Assert.Equal(
+            LayoutElementCatalog.CreateDefaultSettings(BuiltInElementIds.LocationBreadcrumbs),
+            LayoutElementTestData.Settings<LocationBreadcrumbElementSettings>(profile, BuiltInElementIds.LocationBreadcrumbs));
+        Assert.Equal(
+            LayoutElementCatalog.CreateDefaultSettings(BuiltInElementIds.StructureBreadcrumbs),
+            LayoutElementTestData.Settings<StructureBreadcrumbElementSettings>(profile, BuiltInElementIds.StructureBreadcrumbs));
+        Assert.Equal(
+            LayoutElementCatalog.CreateDefaultSettings(BuiltInElementIds.FileLabel),
+            LayoutElementTestData.Settings<FileLabelElementSettings>(profile, BuiltInElementIds.FileLabel));
+        Assert.False(LayoutElementTestData.Find(profile, BuiltInElementIds.FileLabel).Enabled);
         foreach (var surface in new[]
         {
-            upgraded.Profiles[0].Layouts.Top,
-            upgraded.Profiles[0].Layouts.Bottom,
-            upgraded.Profiles[0].Layouts.BottomControl,
+            profile.Layouts.Top,
+            profile.Layouts.Bottom,
+            profile.Layouts.BottomControl,
         })
         {
             foreach (var element in surface.Leading.Concat(surface.Trailing))
@@ -194,18 +229,74 @@ public sealed class ConfigurationSerializationTests
         var serialized = JObject.Parse(ConfigurationJsonSerializer.SerializePortable(upgraded));
         Assert.Equal(ConfigurationSchema.Portable, (int)serialized["schemaVersion"]!);
         Assert.All(GetLayoutElements(serialized), element => Assert.NotNull(element["overflowBehavior"]));
+        Assert.All(GetLayoutElements(serialized), element => Assert.IsType<JObject>(element["settings"]));
+        Assert.Null(serialized["profiles"]![0]!["breadcrumbs"]);
+        Assert.Null(serialized["profiles"]![0]!["fileLabel"]);
+        Assert.Null(serialized["profiles"]![0]!["memberList"]);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void PreviousMigrationsRejectHybridElementShapes(int schemaVersion)
+    {
+        var document = CreatePreviousPortableDocument(schemaVersion);
+        var element = GetLayoutElements(document).First();
+        if (schemaVersion == 1)
+        {
+            element["overflowBehavior"] = "Automatic";
+        }
+        else
+        {
+            element["settings"] = new JObject();
+        }
+
+        Assert.Throws<InvalidDataException>(() => ConfigurationJsonSerializer.DeserializePortable(document.ToString()));
     }
 
     [Fact]
-    public void VersionOneMigrationRejectsAHybridOrMalformedElementShape()
+    public void VersionTwoProfileBehaviorIsCopiedIntoEveryCorrespondingElementInstance()
     {
-        var document = JObject.Parse(ConfigurationJsonSerializer.SerializePortable(ConfigurationDefaults.CreatePortable()));
-        document["schemaVersion"] = 1;
-        var elements = GetLayoutElements(document).ToArray();
-        foreach (var element in elements.Skip(1))
+        var document = CreatePreviousPortableDocument(2);
+        var profile = (JObject)document["profiles"]![0]!;
+        var layouts = (JObject)profile["layouts"]!;
+        var secondLocation = (JObject)FindElement(profile, BuiltInElementIds.LocationBreadcrumbs).DeepClone();
+        secondLocation["instanceId"] = "bottom/location-breadcrumbs";
+        layouts["bottom"]!["enabled"] = true;
+        ((JArray)layouts["bottom"]!["leading"]!).Add(secondLocation);
+        profile["breadcrumbs"]!["showProjectFolders"] = false;
+        profile["breadcrumbs"]!["showFileNameBreadcrumb"] = false;
+
+        var upgraded = ConfigurationJsonSerializer.DeserializePortable(document.ToString());
+        var locations = upgraded.Profiles[0].Layouts.Top.Leading
+            .Concat(upgraded.Profiles[0].Layouts.Bottom.Leading)
+            .Where(element => element.ElementId == BuiltInElementIds.LocationBreadcrumbs)
+            .Select(element => Assert.IsType<LocationBreadcrumbElementSettings>(element.Settings))
+            .ToArray();
+
+        Assert.Equal(2, locations.Length);
+        Assert.All(locations, settings =>
         {
-            element.Remove("overflowBehavior");
-        }
+            Assert.False(settings.ShowProjectFolders);
+            Assert.False(settings.ShowFileName);
+        });
+        Assert.NotSame(locations[0], locations[1]);
+    }
+
+    [Fact]
+    public void VersionTwoMigrationDoesNotSilentlyDiscardUnknownProfileBehaviorFields()
+    {
+        var document = CreatePreviousPortableDocument(2);
+        document["profiles"]![0]!["breadcrumbs"]!["futureBehavior"] = true;
+
+        Assert.Throws<InvalidDataException>(() => ConfigurationJsonSerializer.DeserializePortable(document.ToString()));
+    }
+
+    [Fact]
+    public void VersionTwoMigrationValidatesTheSupersededPathFlagBeforeDiscardingIt()
+    {
+        var document = CreatePreviousPortableDocument(2);
+        document["profiles"]![0]!["fileLabel"]!["showPathRelativeToSolutionRoot"] = "true";
 
         Assert.Throws<InvalidDataException>(() => ConfigurationJsonSerializer.DeserializePortable(document.ToString()));
     }
@@ -238,20 +329,84 @@ public sealed class ConfigurationSerializationTests
         Assert.Throws<InvalidDataException>(() => ConfigurationJsonSerializer.SerializePortable(configuration.Portable with { Rules = [new ProfileRule("rule", ProfileMatchKind.FileExtension, ".cs", "missing")] }));
     }
 
-    private static IEnumerable<JObject> GetLayoutElements(JObject document)
+    private static JObject CreatePreviousPortableDocument(int schemaVersion)
     {
-        foreach (var profile in (JArray)document["profiles"]!)
+        var document = JObject.Parse(ConfigurationJsonSerializer.SerializePortable(ConfigurationDefaults.CreatePortable()));
+        foreach (var profileToken in (JArray)document["profiles"]!)
         {
-            var layouts = profile!["layouts"]!;
-            foreach (var surfaceName in new[] { "top", "bottom", "bottomControl" })
+            var profile = (JObject)profileToken;
+            var location = FindElement(profile, BuiltInElementIds.LocationBreadcrumbs);
+            var locationSettings = (JObject)location["settings"]!;
+            var fileLabel = FindElement(profile, BuiltInElementIds.FileLabel);
+            var fileLabelSettings = (JObject)fileLabel["settings"]!;
+            var structure = FindElement(profile, BuiltInElementIds.StructureBreadcrumbs);
+            var structureSettings = (JObject)structure["settings"]!;
+
+            profile["breadcrumbs"] = new JObject
             {
-                var surface = layouts[surfaceName]!;
-                foreach (var alignment in new[] { "leading", "trailing" })
+                ["showSolutionFolders"] = locationSettings["showSolutionFolders"]!.DeepClone(),
+                ["showProjectFolders"] = locationSettings["showProjectFolders"]!.DeepClone(),
+                ["showParentFolder"] = locationSettings["showParentFolder"]!.DeepClone(),
+                ["showSolutionRoot"] = locationSettings["showSolutionRoot"]!.DeepClone(),
+                ["showProject"] = locationSettings["showProject"]!.DeepClone(),
+                ["showFileNameBreadcrumb"] = locationSettings["showFileName"]!.DeepClone(),
+            };
+            profile["fileLabel"] = new JObject
+            {
+                ["style"] = fileLabel["enabled"]!.Value<bool>()
+                    ? fileLabelSettings["display"]!.DeepClone()
+                    : new JValue("Hidden"),
+                ["showPathRelativeToSolutionRoot"] = true,
+                ["action"] = fileLabelSettings["doubleClickAction"]!.DeepClone(),
+                ["alternateAction"] = fileLabelSettings["controlDoubleClickAction"]!.DeepClone(),
+            };
+            profile["memberList"] = new JObject
+            {
+                ["showFilterBoxWhenEmpty"] = structureSettings["showFilterBoxWhenEmpty"]!.DeepClone(),
+                ["searchResultViewDefault"] = structureSettings["searchResultViewDefault"]!.DeepClone(),
+            };
+
+            foreach (var element in GetLayoutElements(profile))
+            {
+                element.Remove("settings");
+                if (schemaVersion == 1)
                 {
-                    foreach (var element in (JArray)surface[alignment]!)
-                    {
-                        yield return (JObject)element;
-                    }
+                    element.Remove("overflowBehavior");
+                }
+            }
+        }
+
+        document["schemaVersion"] = schemaVersion;
+        return document;
+    }
+
+    private static JObject FindElement(JObject documentOrProfile, string elementId) =>
+        GetLayoutElements(documentOrProfile).First(element => string.Equals((string?)element["elementId"], elementId, StringComparison.Ordinal));
+
+    private static IEnumerable<JObject> GetLayoutElements(JObject documentOrProfile)
+    {
+        if (documentOrProfile["profiles"] is JArray profiles)
+        {
+            foreach (var profile in profiles.Cast<JObject>())
+            {
+                foreach (var element in GetLayoutElements(profile))
+                {
+                    yield return element;
+                }
+            }
+
+            yield break;
+        }
+
+        var layouts = documentOrProfile["layouts"]!;
+        foreach (var surfaceName in new[] { "top", "bottom", "bottomControl" })
+        {
+            var surface = layouts[surfaceName]!;
+            foreach (var alignment in new[] { "leading", "trailing" })
+            {
+                foreach (var element in (JArray)surface[alignment]!)
+                {
+                    yield return (JObject)element;
                 }
             }
         }

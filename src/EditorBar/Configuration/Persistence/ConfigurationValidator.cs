@@ -113,19 +113,6 @@ internal static class ConfigurationValidator
             errors.CheckEnum(profile.Appearance.VisualStyle, path + ".Appearance.VisualStyle");
         }
 
-        errors.Check(profile.Breadcrumbs != null, path + ".Breadcrumbs", "Breadcrumb settings are required.");
-        if (errors.Check(profile.FileLabel != null, path + ".FileLabel", "File label settings are required."))
-        {
-            errors.CheckEnum(profile.FileLabel!.Style, path + ".FileLabel.Style");
-            errors.CheckEnum(profile.FileLabel.Action, path + ".FileLabel.Action");
-            errors.CheckEnum(profile.FileLabel.AlternateAction, path + ".FileLabel.AlternateAction");
-        }
-
-        if (errors.Check(profile.MemberList != null, path + ".MemberList", "Member list settings are required."))
-        {
-            errors.CheckEnum(profile.MemberList!.SearchResultViewDefault, path + ".MemberList.SearchResultViewDefault");
-        }
-
         if (errors.Check(profile.Layouts != null, path + ".Layouts", "Surface layouts are required."))
         {
             var instanceIds = new HashSet<string>(StringComparer.Ordinal);
@@ -167,6 +154,59 @@ internal static class ConfigurationValidator
             // An unavailable element is not a malformed document. Keep its stable ID for a future renderer/version.
             errors.Check(!string.IsNullOrWhiteSpace(element.ElementId), elementPath + ".ElementId", "An element type is required.");
             errors.CheckEnum(element.OverflowBehavior, elementPath + ".OverflowBehavior");
+            ValidateElementSettings(element, elementPath + ".Settings", errors);
+        }
+    }
+
+    private static void ValidateElementSettings(LayoutElement element, string path, ValidationContext errors)
+    {
+        if (!errors.Check(element.Settings != null, path, "Element settings are required."))
+        {
+            return;
+        }
+
+        switch (element.ElementId)
+        {
+            case BuiltInElementIds.LocationBreadcrumbs:
+                errors.Check(element.Settings is LocationBreadcrumbElementSettings, path, "Choose Location breadcrumb settings.");
+                break;
+
+            case BuiltInElementIds.StructureBreadcrumbs:
+                if (element.Settings is StructureBreadcrumbElementSettings structure)
+                {
+                    errors.CheckEnum(
+                        structure.SearchResultViewDefault,
+                        path + ".SearchResultViewDefault");
+                }
+                else
+                {
+                    errors.Check(false, path, "Choose Code structure settings.");
+                }
+
+                break;
+
+            case BuiltInElementIds.FileLabel:
+                if (element.Settings is FileLabelElementSettings fileLabel)
+                {
+                    errors.CheckEnum(fileLabel.Display, path + ".Display");
+                    errors.CheckEnum(fileLabel.DoubleClickAction, path + ".DoubleClickAction");
+                    errors.CheckEnum(fileLabel.ControlDoubleClickAction, path + ".ControlDoubleClickAction");
+                }
+                else
+                {
+                    errors.Check(false, path, "Choose File label settings.");
+                }
+
+                break;
+
+            default:
+                errors.Check(
+                    LayoutElementCatalog.Find(element.ElementId) == null
+                        ? element.Settings is UnavailableLayoutElementSettings
+                        : element.Settings is NoLayoutElementSettings,
+                    path,
+                    "The settings must match the element type.");
+                break;
         }
     }
 

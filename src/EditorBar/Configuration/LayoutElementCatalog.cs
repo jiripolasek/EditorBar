@@ -5,6 +5,8 @@
 #nullable enable
 
 using System.Collections.Immutable;
+using JPSoftworks.EditorBar.Options;
+using Newtonsoft.Json.Linq;
 
 namespace JPSoftworks.EditorBar.Configuration;
 
@@ -31,7 +33,7 @@ internal static class LayoutElementCatalog
             BuiltInElementIds.FileLabel,
             "File label",
             "File",
-            "Show the configured file name or path and its profile actions.",
+            "Show the configured file name or path and its actions.",
             LayoutOverflowBehavior.OverflowFirst),
         new(
             BuiltInElementIds.LocateInSolutionExplorer,
@@ -99,4 +101,24 @@ internal static class LayoutElementCatalog
 
     internal static LayoutOverflowBehavior GetDefaultOverflowBehavior(string? elementId) =>
         Find(elementId)?.DefaultOverflowBehavior ?? LayoutOverflowBehavior.Automatic;
+
+    internal static LayoutElementSettings CreateDefaultSettings(string? elementId) => elementId switch
+    {
+        BuiltInElementIds.LocationBreadcrumbs => new LocationBreadcrumbElementSettings(
+            true,
+            true,
+            true,
+            true,
+            true,
+            true),
+        BuiltInElementIds.StructureBreadcrumbs => new StructureBreadcrumbElementSettings(
+            false,
+            MemberTreeSearchResultView.Tree),
+        BuiltInElementIds.FileLabel => new FileLabelElementSettings(
+            FileLabelDisplay.FileName,
+            FileAction.OpenContainingFolder,
+            FileAction.OpenInExternalEditor),
+        _ when Find(elementId) != null => NoLayoutElementSettings.Instance,
+        _ => new UnavailableLayoutElementSettings(new JObject()),
+    };
 }

@@ -8,18 +8,18 @@ This is the reviewed inventory for legacy schema 9 (69 model properties, 60 prof
 
 | Legacy model property | Profile property | New scope | Destination | Options page |
 | --- | --- | --- | --- | --- |
-| `BarPosition` | `BarPosition` | Portable | Profile.Layouts (selected surface) | Profiles |
-| `ShowPathRelativeToSolutionRoot` | `ShowPathRelativeToSolutionRoot` | Portable | Profile.FileLabel.ShowPathRelativeToSolutionRoot | Profiles |
-| `FileLabelStyle` | `FileLabelStyle` | Portable | Profile.FileLabel.Style | Profiles |
-| `ShowSolutionFolders` | `ShowSolutionFolders` | Portable | Profile.Breadcrumbs.ShowSolutionFolders | Profiles |
-| `ShowProjectFolders` | `ShowProjectFolders` | Portable | Profile.Breadcrumbs.ShowProjectFolders | Profiles |
-| `ShowParentFolder` | `ShowParentFolder` | Portable | Profile.Breadcrumbs.ShowParentFolder | Profiles |
-| `ShowSolutionRoot` | `ShowSolutionRoot` | Portable | Profile.Breadcrumbs.ShowSolutionRoot | Profiles |
-| `ShowProject` | `ShowProject` | Portable | Profile.Breadcrumbs.ShowProject | Profiles |
+| `BarPosition` | `BarPosition` | Portable | Profile.Layouts (selected surface) | Designer |
+| `ShowPathRelativeToSolutionRoot` | `ShowPathRelativeToSolutionRoot` | Portable | Recovery source; pre-v2 FileLabelStyle normalization | None |
+| `FileLabelStyle` | `FileLabelStyle` | Portable | Profile.Layouts.file-label.Enabled/Settings.Display | Designer |
+| `ShowSolutionFolders` | `ShowSolutionFolders` | Portable | Profile.Layouts.location-breadcrumbs.Settings.ShowSolutionFolders | Designer |
+| `ShowProjectFolders` | `ShowProjectFolders` | Portable | Profile.Layouts.location-breadcrumbs.Settings.ShowProjectFolders | Designer |
+| `ShowParentFolder` | `ShowParentFolder` | Portable | Profile.Layouts.location-breadcrumbs.Settings.ShowParentFolder | Designer |
+| `ShowSolutionRoot` | `ShowSolutionRoot` | Portable | Profile.Layouts.location-breadcrumbs.Settings.ShowSolutionRoot | Designer |
+| `ShowProject` | `ShowProject` | Portable | Profile.Layouts.location-breadcrumbs.Settings.ShowProject | Designer |
 | `DisplayStyle` | `DisplayStyle` | Portable | Profile.Appearance.DisplayStyle | Profiles |
 | `VisualStyle` | `VisualStyle` | Portable | Profile.Appearance.VisualStyle | Profiles |
 | `ShowCodeStructureBreadcrumbs` | `ShowCodeStructureBreadcrumbs` | Portable | Profile.Layouts.structure-breadcrumbs.Enabled | Designer |
-| `ShowFileNameBreadcrumb` | `ShowFileNameBreadcrumb` | Portable | Profile.Breadcrumbs.ShowFileNameBreadcrumb | Profiles |
+| `ShowFileNameBreadcrumb` | `ShowFileNameBreadcrumb` | Portable | Profile.Layouts.location-breadcrumbs.Settings.ShowFileName | Designer |
 | `Enabled` | `Enabled` | Portable | General.Enabled (bootstrap projection required) | General |
 | `ShowLocateInSolutionExplorerButton` | `ShowLocateInSolutionExplorerButton` | Portable | Profile.Layouts.locate-in-solution-explorer.Enabled | Designer |
 | `ShowOpenDefaultEditorButton` | `ShowOpenDefaultEditorButton` | Portable | Profile.Layouts.open-default-editor.Enabled | Designer |
@@ -36,10 +36,10 @@ This is the reviewed inventory for legacy schema 9 (69 model properties, 60 prof
 | `DisplayInNonEditableDocuments` | `DisplayInNonEditableDocuments` | Portable | General.DisplayInNonEditableDocuments | General |
 | `DisplayInBlame` | `DisplayInBlame` | Portable | General.DisplayInBlame | General |
 | `DisplayInTempFiles` | `DisplayInTempFiles` | Portable | General.DisplayInTempFiles | General |
-| `FileAction` | `FileAction` | Portable | Profile.FileLabel.Action | Profiles |
-| `AlternateFileAction` | `AlternateFileAction` | Portable | Profile.FileLabel.AlternateAction | Profiles |
-| `ShowMemberListFilterBoxWhenEmpty` | `ShowMemberListFilterBoxWhenEmpty` | Portable | Profile.MemberList.ShowFilterBoxWhenEmpty | Profiles |
-| `MemberTreeSearchResultViewDefault` | `MemberTreeSearchResultViewDefault` | Portable | Profile.MemberList.SearchResultViewDefault | Profiles |
+| `FileAction` | `FileAction` | Portable | Profile.Layouts.file-label.Settings.DoubleClickAction | Designer |
+| `AlternateFileAction` | `AlternateFileAction` | Portable | Profile.Layouts.file-label.Settings.ControlDoubleClickAction | Designer |
+| `ShowMemberListFilterBoxWhenEmpty` | `ShowMemberListFilterBoxWhenEmpty` | Portable | Profile.Layouts.structure-breadcrumbs.Settings.ShowFilterBoxWhenEmpty | Designer |
+| `MemberTreeSearchResultViewDefault` | `MemberTreeSearchResultViewDefault` | Portable | Profile.Layouts.structure-breadcrumbs.Settings.SearchResultViewDefault | Designer |
 | `DebugMode` | `DebugMode` | Machine | Machine.DebugMode | Advanced |
 | `Version` | — | MigrationMetadata | SourceSchemaVersion | None |
 | `VsixVersion` | — | ApplicationState | State.LastAcknowledgedReleaseVersion | None |
@@ -85,4 +85,4 @@ Colors retain their full `System.Drawing.Color` identity in this first in-memory
 | `StructureBreadcrumbForeground` | `DarkStructureBreadcrumbForeground` | Profile.Appearance.DarkColors.StructureBreadcrumbForeground |
 | `LightStructureBreadcrumbForeground` | `LightStructureBreadcrumbForeground` | Profile.Appearance.LightColors.StructureBreadcrumbForeground |
 
-All color rows are portable, profile-scoped values edited from Profiles/Designer. No stored property is intentionally dropped. The old schema `Version` remains migration provenance in the retained source/result rather than becoming the new document version. Unknown names stay in the original source snapshot and are reported for the future backup/diagnostics layer.
+All color rows are portable, profile-scoped values edited from Profiles. No source value is discarded: the obsolete `ShowPathRelativeToSolutionRoot` flag remains in the recovery source and participates in its historical pre-v2 normalization, but it does not become a fake current setting after `FileLabelStyle` superseded it. The old schema `Version` remains migration provenance in the retained source/result rather than becoming the new document version. Unknown names stay in the original source snapshot and are reported for the future backup/diagnostics layer.

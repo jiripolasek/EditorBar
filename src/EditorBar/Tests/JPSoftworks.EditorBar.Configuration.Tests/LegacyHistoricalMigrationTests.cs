@@ -42,7 +42,7 @@ public sealed class LegacyHistoricalMigrationTests
     public void PreV2PathPreferenceUsesTheExistingHistoricalConversion(int version, bool relative, FileLabel expected)
     {
         var local = new Dictionary<string, object?> { ["Version"] = version, ["ShowPathRelativeToSolutionRoot"] = relative };
-        Assert.Equal(expected, MigrationTestData.Migrate(local).Configuration.Portable.Profiles.Single().FileLabel.Style);
+        Assert.Equal(expected, LayoutElementTestData.LegacyFileLabel(MigrationTestData.Migrate(local).Configuration.Portable.Profiles.Single()));
     }
 
     [Theory]
@@ -53,7 +53,7 @@ public sealed class LegacyHistoricalMigrationTests
     public void FilenameReplacementOnlyAppliesBeforeV3(int version, FileLabel before, FileLabel after)
     {
         var local = new Dictionary<string, object?> { ["Version"] = version, ["FileLabelStyle"] = before };
-        Assert.Equal(after, MigrationTestData.Migrate(local).Configuration.Portable.Profiles.Single().FileLabel.Style);
+        Assert.Equal(after, LayoutElementTestData.LegacyFileLabel(MigrationTestData.Migrate(local).Configuration.Portable.Profiles.Single()));
     }
 
     [Fact]
@@ -94,9 +94,12 @@ public sealed class LegacyHistoricalMigrationTests
             ["LastUsedMemberTreeSearchResultViewIsList"] = true
         };
         var configuration = MigrationTestData.Migrate(local).Configuration;
+        var structure = LayoutElementTestData.Settings<StructureBreadcrumbElementSettings>(
+            configuration.Portable.Profiles.Single(),
+            BuiltInElementIds.StructureBreadcrumbs);
         Assert.Equal(TerminalProfile.PowerShell, configuration.Machine.TerminalProfile);
-        Assert.True(configuration.Portable.Profiles.Single().MemberList.ShowFilterBoxWhenEmpty);
-        Assert.Equal(MemberTreeSearchResultView.List, configuration.Portable.Profiles.Single().MemberList.SearchResultViewDefault);
+        Assert.True(structure.ShowFilterBoxWhenEmpty);
+        Assert.Equal(MemberTreeSearchResultView.List, structure.SearchResultViewDefault);
         Assert.True(configuration.State.LastUsedMemberTreeSearchResultViewIsList);
     }
 
@@ -153,10 +156,11 @@ public sealed class LegacyHistoricalMigrationTests
             ["MemberTreeSearchResultViewDefault"] = MemberTreeSearchResultView.RememberLastUsed
         };
         var result = MigrationTestData.Migrate(local, profile).Configuration.Portable.Profiles.Single();
-        Assert.Equal(FileLabel.FileName, result.FileLabel.Style);
+        var structure = LayoutElementTestData.Settings<StructureBreadcrumbElementSettings>(result, BuiltInElementIds.StructureBreadcrumbs);
+        Assert.Equal(FileLabel.FileName, LayoutElementTestData.LegacyFileLabel(result));
         Assert.Equal(Color.Blue, result.Appearance.DarkColors.SolutionBackground);
         Assert.Equal(Color.Green, result.Appearance.LightColors.SolutionBackground);
-        Assert.True(result.MemberList.ShowFilterBoxWhenEmpty);
-        Assert.Equal(MemberTreeSearchResultView.RememberLastUsed, result.MemberList.SearchResultViewDefault);
+        Assert.True(structure.ShowFilterBoxWhenEmpty);
+        Assert.Equal(MemberTreeSearchResultView.RememberLastUsed, structure.SearchResultViewDefault);
     }
 }

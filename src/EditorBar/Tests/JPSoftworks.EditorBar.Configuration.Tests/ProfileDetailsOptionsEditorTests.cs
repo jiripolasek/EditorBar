@@ -27,7 +27,7 @@ public sealed class ProfileDetailsOptionsEditorTests
     }
 
     [Fact]
-    public async Task BehaviorEditsOnlyTheSelectedCompleteProfile()
+    public async Task SharedAppearanceEditsOnlyTheSelectedCompleteProfile()
     {
         var context = await ServiceTestContext.CreateAsync();
         using var coordinator = new OptionsDialogCoordinator(context.Service, context.Reports.Enqueue);
@@ -40,36 +40,12 @@ public sealed class ProfileDetailsOptionsEditorTests
 
         editor.DisplayStyle = Other(editor.DisplayStyle);
         editor.VisualStyle = Other(editor.VisualStyle);
-        editor.ShowSolutionFolders = !editor.ShowSolutionFolders;
-        editor.ShowProjectFolders = !editor.ShowProjectFolders;
-        editor.ShowParentFolder = !editor.ShowParentFolder;
-        editor.ShowSolutionRoot = !editor.ShowSolutionRoot;
-        editor.ShowProject = !editor.ShowProject;
-        editor.ShowFileNameBreadcrumb = !editor.ShowFileNameBreadcrumb;
-        editor.FileLabelStyle = Other(editor.FileLabelStyle);
-        editor.ShowPathRelativeToSolutionRoot = !editor.ShowPathRelativeToSolutionRoot;
-        editor.FileLabelAction = Other(editor.FileLabelAction);
-        editor.AlternateFileLabelAction = Other(editor.AlternateFileLabelAction);
-        editor.ShowMemberListFilterBoxWhenEmpty = !editor.ShowMemberListFilterBoxWhenEmpty;
-        editor.MemberTreeSearchResultViewDefault = Other(editor.MemberTreeSearchResultViewDefault);
 
         var after = coordinator.Draft;
         var edited = after.Portable.Profiles.Single(profile => profile.Id == selected.Id);
         Assert.Same(unchangedProfile, after.Portable.Profiles[0]);
         Assert.Equal(Other(selected.Appearance.DisplayStyle), edited.Appearance.DisplayStyle);
         Assert.Equal(Other(selected.Appearance.VisualStyle), edited.Appearance.VisualStyle);
-        Assert.Equal(!selected.Breadcrumbs.ShowSolutionFolders, edited.Breadcrumbs.ShowSolutionFolders);
-        Assert.Equal(!selected.Breadcrumbs.ShowProjectFolders, edited.Breadcrumbs.ShowProjectFolders);
-        Assert.Equal(!selected.Breadcrumbs.ShowParentFolder, edited.Breadcrumbs.ShowParentFolder);
-        Assert.Equal(!selected.Breadcrumbs.ShowSolutionRoot, edited.Breadcrumbs.ShowSolutionRoot);
-        Assert.Equal(!selected.Breadcrumbs.ShowProject, edited.Breadcrumbs.ShowProject);
-        Assert.Equal(!selected.Breadcrumbs.ShowFileNameBreadcrumb, edited.Breadcrumbs.ShowFileNameBreadcrumb);
-        Assert.Equal(Other(selected.FileLabel.Style), edited.FileLabel.Style);
-        Assert.Equal(!selected.FileLabel.ShowPathRelativeToSolutionRoot, edited.FileLabel.ShowPathRelativeToSolutionRoot);
-        Assert.Equal(Other(selected.FileLabel.Action), edited.FileLabel.Action);
-        Assert.Equal(Other(selected.FileLabel.AlternateAction), edited.FileLabel.AlternateAction);
-        Assert.Equal(!selected.MemberList.ShowFilterBoxWhenEmpty, edited.MemberList.ShowFilterBoxWhenEmpty);
-        Assert.Equal(Other(selected.MemberList.SearchResultViewDefault), edited.MemberList.SearchResultViewDefault);
         Assert.Equal(selected.Id, edited.Id);
         Assert.Equal(selected.Name, edited.Name);
         Assert.Same(selected.Layouts, edited.Layouts);
@@ -154,18 +130,6 @@ public sealed class ProfileDetailsOptionsEditorTests
 
         editor.DisplayStyle = editor.DisplayStyle;
         editor.VisualStyle = editor.VisualStyle;
-        editor.ShowSolutionFolders = editor.ShowSolutionFolders;
-        editor.ShowProjectFolders = editor.ShowProjectFolders;
-        editor.ShowParentFolder = editor.ShowParentFolder;
-        editor.ShowSolutionRoot = editor.ShowSolutionRoot;
-        editor.ShowProject = editor.ShowProject;
-        editor.ShowFileNameBreadcrumb = editor.ShowFileNameBreadcrumb;
-        editor.FileLabelStyle = editor.FileLabelStyle;
-        editor.ShowPathRelativeToSolutionRoot = editor.ShowPathRelativeToSolutionRoot;
-        editor.FileLabelAction = editor.FileLabelAction;
-        editor.AlternateFileLabelAction = editor.AlternateFileLabelAction;
-        editor.ShowMemberListFilterBoxWhenEmpty = editor.ShowMemberListFilterBoxWhenEmpty;
-        editor.MemberTreeSearchResultViewDefault = editor.MemberTreeSearchResultViewDefault;
         editor.SetColor(
             EditorColorMode.Dark,
             ProfileColorField.SolutionBackground,

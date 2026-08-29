@@ -30,13 +30,14 @@ public sealed class ConfigurationValidationTests
     [InlineData("light-colors")]
     [InlineData("display-style")]
     [InlineData("visual-style")]
-    [InlineData("breadcrumbs")]
-    [InlineData("file-label")]
-    [InlineData("file-style")]
+    [InlineData("element-settings")]
+    [InlineData("location-settings")]
+    [InlineData("file-display")]
     [InlineData("file-action")]
     [InlineData("alternate-action")]
-    [InlineData("member-list")]
     [InlineData("member-view")]
+    [InlineData("known-settings")]
+    [InlineData("unavailable-settings")]
     [InlineData("layouts")]
     [InlineData("top")]
     [InlineData("bottom")]
@@ -70,13 +71,14 @@ public sealed class ConfigurationValidationTests
             "light-colors" => profile with { Appearance = profile.Appearance with { LightColors = null! } },
             "display-style" => profile with { Appearance = profile.Appearance with { DisplayStyle = (DisplayStyle)999 } },
             "visual-style" => profile with { Appearance = profile.Appearance with { VisualStyle = (VisualStyle)999 } },
-            "breadcrumbs" => profile with { Breadcrumbs = null! },
-            "file-label" => profile with { FileLabel = null! },
-            "file-style" => profile with { FileLabel = profile.FileLabel with { Style = (FileLabel)999 } },
-            "file-action" => profile with { FileLabel = profile.FileLabel with { Action = (FileAction)999 } },
-            "alternate-action" => profile with { FileLabel = profile.FileLabel with { AlternateAction = (FileAction)999 } },
-            "member-list" => profile with { MemberList = null! },
-            "member-view" => profile with { MemberList = profile.MemberList with { SearchResultViewDefault = (MemberTreeSearchResultView)999 } },
+            "element-settings" => UpdateElement(profile, BuiltInElementIds.LocationBreadcrumbs, element => element with { Settings = null! }),
+            "location-settings" => UpdateElement(profile, BuiltInElementIds.LocationBreadcrumbs, element => element with { Settings = NoLayoutElementSettings.Instance }),
+            "file-display" => UpdateElement(profile, BuiltInElementIds.FileLabel, element => element with { Settings = ((FileLabelElementSettings)element.Settings) with { Display = (FileLabelDisplay)999 } }),
+            "file-action" => UpdateElement(profile, BuiltInElementIds.FileLabel, element => element with { Settings = ((FileLabelElementSettings)element.Settings) with { DoubleClickAction = (FileAction)999 } }),
+            "alternate-action" => UpdateElement(profile, BuiltInElementIds.FileLabel, element => element with { Settings = ((FileLabelElementSettings)element.Settings) with { ControlDoubleClickAction = (FileAction)999 } }),
+            "member-view" => UpdateElement(profile, BuiltInElementIds.StructureBreadcrumbs, element => element with { Settings = ((StructureBreadcrumbElementSettings)element.Settings) with { SearchResultViewDefault = (MemberTreeSearchResultView)999 } }),
+            "known-settings" => UpdateElement(profile, BuiltInElementIds.Options, element => element with { Settings = LayoutElementCatalog.CreateDefaultSettings(BuiltInElementIds.LocationBreadcrumbs) }),
+            "unavailable-settings" => UpdateElement(profile, BuiltInElementIds.Options, element => element with { ElementId = "future-element", Settings = NoLayoutElementSettings.Instance }),
             "layouts" => profile with { Layouts = null! },
             "top" => profile with { Layouts = profile.Layouts with { Top = null! } },
             "bottom" => profile with { Layouts = profile.Layouts with { Bottom = null! } },
@@ -123,7 +125,7 @@ public sealed class ConfigurationValidationTests
     public void ValidationReportsIndependentErrorsEvenWhenOtherBranchesAreMissing()
     {
         var portable = ConfigurationDefaults.CreatePortable();
-        var profile = portable.Profiles[0] with { Appearance = null!, Breadcrumbs = null!, Name = string.Empty, Layouts = null! };
+        var profile = portable.Profiles[0] with { Appearance = null!, Name = string.Empty, Layouts = null! };
         portable = portable with
         {
             General = null!,
@@ -131,16 +133,48 @@ public sealed class ConfigurationValidationTests
             Rules = [new ProfileRule("rule", (ProfileMatchKind)999, string.Empty, "missing")],
         };
         var errors = ConfigurationValidator.GetErrors(portable);
-        Assert.Equal(9, errors.Length);
+        Assert.Equal(8, errors.Length);
         Assert.Contains(errors, error => error.Path == "General");
         Assert.Contains(errors, error => error.Path == "Profiles[0].Appearance");
-        Assert.Contains(errors, error => error.Path == "Profiles[0].Breadcrumbs");
         Assert.Contains(errors, error => error.Path == "Profiles[0].Name");
         Assert.Contains(errors, error => error.Path == "Profiles[0].Layouts");
         Assert.Contains(errors, error => error.Path == "Profiles[1]");
         Assert.Contains(errors, error => error.Path == "Rules[0].Kind");
         Assert.Contains(errors, error => error.Path == "Rules[0].Pattern");
         Assert.Contains(errors, error => error.Path == "Rules[0].ProfileId");
+    }
+
+    private static EditorBarProfile UpdateElement(
+        EditorBarProfile profile,
+        string elementId,
+        Func<LayoutElement, LayoutElement> update)
+    {
+        var top = profile.Layouts.Top;
+        var leadingIndex = FindElementIndex(top.Leading, elementId);
+        if (leadingIndex >= 0)
+        {
+            top = top with { Leading = top.Leading.SetItem(leadingIndex, update(top.Leading[leadingIndex])) };
+        }
+        else
+        {
+            var trailingIndex = FindElementIndex(top.Trailing, elementId);
+            top = top with { Trailing = top.Trailing.SetItem(trailingIndex, update(top.Trailing[trailingIndex])) };
+        }
+
+        return profile with { Layouts = profile.Layouts with { Top = top } };
+    }
+
+    private static int FindElementIndex(System.Collections.Immutable.ImmutableArray<LayoutElement> elements, string elementId)
+    {
+        for (var index = 0; index < elements.Length; index++)
+        {
+            if (elements[index].ElementId == elementId)
+            {
+                return index;
+            }
+        }
+
+        return -1;
     }
 
     [Fact]

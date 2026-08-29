@@ -105,7 +105,7 @@
                 Opacity="{Binding Opacity}"
                 PreviewMouseLeftButtonDown="LayoutElementTile_OnPreviewMouseLeftButtonDown"
                 Style="{StaticResource PlacedTileStyle}"
-                ToolTip="{Binding DisplayName}">
+                ToolTip="{Binding PreviewName}">
                 <TextBlock
                     MaxWidth="116"
                     Text="{Binding PreviewName}"
@@ -551,6 +551,61 @@
                                         <TextBlock Margin="0,3,0,0" Style="{StaticResource HintTextStyle}" Text="{Binding SelectedLayoutElementAlignment}" />
                                         <TextBlock Margin="0,8,0,14" Style="{StaticResource HintTextStyle}" Text="{Binding SelectedLayoutElementDescription}" />
 
+                                        <StackPanel Visibility="{Binding HasSelectedLocationBreadcrumbSettings, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                            <TextBlock Margin="0,0,0,8" FontWeight="SemiBold" Text="Breadcrumb content" />
+                                            <CheckBox Margin="0,0,0,7" Content="Solution root" IsChecked="{Binding SelectedLocationShowSolutionRoot, Mode=TwoWay}" />
+                                            <CheckBox Margin="0,0,0,7" Content="Solution folders" IsChecked="{Binding SelectedLocationShowSolutionFolders, Mode=TwoWay}" />
+                                            <CheckBox Margin="0,0,0,7" Content="Project" IsChecked="{Binding SelectedLocationShowProject, Mode=TwoWay}" />
+                                            <CheckBox Margin="0,0,0,7" Content="Project folders" IsChecked="{Binding SelectedLocationShowProjectFolders, Mode=TwoWay}" />
+                                            <CheckBox Margin="0,0,0,7" Content="Parent folder outside solutions" IsChecked="{Binding SelectedLocationShowParentFolder, Mode=TwoWay}" />
+                                            <CheckBox Content="File name" IsChecked="{Binding SelectedLocationShowFileName, Mode=TwoWay}" />
+                                            <Separator Margin="0,14,0,12" />
+                                        </StackPanel>
+
+                                        <StackPanel Visibility="{Binding HasSelectedFileLabelSettings, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                            <TextBlock Margin="0,0,0,8" FontWeight="SemiBold" Text="Content and actions" />
+                                            <TextBlock x:Name="FileLabelContentLabel" Margin="0,0,0,4" Text="Content" />
+                                            <ComboBox
+                                                AutomationProperties.LabeledBy="{Binding ElementName=FileLabelContentLabel}"
+                                                DisplayMemberPath="DisplayName"
+                                                ItemsSource="{Binding FileLabelDisplays}"
+                                                SelectedValue="{Binding SelectedFileLabelDisplay, Mode=TwoWay}"
+                                                SelectedValuePath="Value" />
+                                            <TextBlock x:Name="FileLabelDoubleClickLabel" Margin="0,10,0,4" Text="Double-click" />
+                                            <ComboBox
+                                                Margin="0,0,0,8"
+                                                AutomationProperties.LabeledBy="{Binding ElementName=FileLabelDoubleClickLabel}"
+                                                DisplayMemberPath="DisplayName"
+                                                ItemsSource="{Binding FileLabelActions}"
+                                                SelectedValue="{Binding SelectedFileLabelDoubleClickAction, Mode=TwoWay}"
+                                                SelectedValuePath="Value" />
+                                            <TextBlock x:Name="FileLabelControlDoubleClickLabel" Margin="0,0,0,4" Text="Ctrl + double-click" />
+                                            <ComboBox
+                                                AutomationProperties.LabeledBy="{Binding ElementName=FileLabelControlDoubleClickLabel}"
+                                                DisplayMemberPath="DisplayName"
+                                                ItemsSource="{Binding FileLabelActions}"
+                                                SelectedValue="{Binding SelectedFileLabelControlDoubleClickAction, Mode=TwoWay}"
+                                                SelectedValuePath="Value" />
+                                            <Separator Margin="0,14,0,12" />
+                                        </StackPanel>
+
+                                        <StackPanel Visibility="{Binding HasSelectedStructureBreadcrumbSettings, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                            <TextBlock Margin="0,0,0,8" FontWeight="SemiBold" Text="Member list" />
+                                            <TextBlock x:Name="MemberResultViewLabel" Margin="0,0,0,4" Text="Filtered results" />
+                                            <ComboBox
+                                                AutomationProperties.LabeledBy="{Binding ElementName=MemberResultViewLabel}"
+                                                DisplayMemberPath="DisplayName"
+                                                ItemsSource="{Binding MemberResultViews}"
+                                                SelectedValue="{Binding SelectedStructureSearchResultView, Mode=TwoWay}"
+                                                SelectedValuePath="Value" />
+                                            <CheckBox
+                                                Margin="0,8,0,0"
+                                                Content="Show the filter box before typing"
+                                                IsChecked="{Binding SelectedStructureShowFilterBoxWhenEmpty, Mode=TwoWay}" />
+                                            <Separator Margin="0,14,0,12" />
+                                        </StackPanel>
+
+                                        <TextBlock Margin="0,0,0,8" FontWeight="SemiBold" Text="Layout behavior" />
                                         <CheckBox
                                             Margin="0,0,0,14"
                                             Content="Show this _element"

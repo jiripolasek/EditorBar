@@ -6,6 +6,7 @@
 
 using System.Drawing;
 using JPSoftworks.EditorBar.Configuration.Migration;
+using JPSoftworks.EditorBar.Configuration.Persistence;
 using JPSoftworks.EditorBar.Options;
 using Xunit;
 
@@ -75,8 +76,23 @@ public sealed class LegacyConfigurationMigratorTests
         }
 
         Assert.True(result.Configuration.Portable.General.Enabled);
-        Assert.Equal(FileLabel.Hidden, result.Configuration.Portable.Profiles.Single().FileLabel.Style);
+        Assert.Equal(FileLabel.Hidden, LayoutElementTestData.LegacyFileLabel(result.Configuration.Portable.Profiles.Single()));
         Assert.False(result.Configuration.State.WelcomeCompleted);
+    }
+
+    [Fact]
+    public void SupersededPathPreferenceRemainsRecoverableWithoutBecomingACurrentOption()
+    {
+        var local = MigrationTestData.LocalV9();
+        local["ShowPathRelativeToSolutionRoot"] = false;
+
+        var result = MigrationTestData.Migrate(local);
+
+        Assert.False((bool)result.Source.LocalValues["ShowPathRelativeToSolutionRoot"]!);
+        Assert.DoesNotContain(
+            "showPathRelativeToSolutionRoot",
+            ConfigurationJsonSerializer.SerializePortable(result.Configuration.Portable),
+            StringComparison.OrdinalIgnoreCase);
     }
 
     [Fact]
@@ -256,7 +272,7 @@ public sealed class LegacyConfigurationMigratorTests
         profile.Clear();
         var result = LegacyConfigurationMigrator.Migrate(source);
 
-        Assert.Equal(FileLabel.AbsolutePath, result.Configuration.Portable.Profiles.Single().FileLabel.Style);
+        Assert.Equal(FileLabel.AbsolutePath, LayoutElementTestData.LegacyFileLabel(result.Configuration.Portable.Profiles.Single()));
         Assert.Equal(1, result.Source.LocalValues["Version"]);
         Assert.Equal("keep me", result.Source.LocalValues["UnknownLocal"]);
         Assert.Equal(123, result.Source.ProfileValues["UnknownProfile"]);

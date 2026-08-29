@@ -60,9 +60,8 @@ public sealed class ProfileLayoutsOptionsEditorTests
         Assert.True(after.Layouts.Bottom.IsDisplayed);
         Assert.True(after.Layouts.BottomControl.IsDisplayed);
         Assert.Equal(before.Appearance, after.Appearance);
-        Assert.Equal(before.Breadcrumbs, after.Breadcrumbs);
-        Assert.Equal(before.FileLabel, after.FileLabel);
-        Assert.Equal(before.MemberList, after.MemberList);
+        Assert.Equal(before.Layouts.Top, after.Layouts.Top);
+        Assert.IsType<LocationBreadcrumbElementSettings>(after.Layouts.Bottom.Leading.Single().Settings);
         Assert.Empty(context.Store.Writes);
     }
 
@@ -207,6 +206,75 @@ public sealed class ProfileLayoutsOptionsEditorTests
     }
 
     [Fact]
+    public async Task ElementSettingsBelongToTheSelectedInstanceAndMoveWithIt()
+    {
+        var context = await ServiceTestContext.CreateAsync();
+        using var coordinator = new OptionsDialogCoordinator(context.Service, context.Reports.Enqueue);
+        var profiles = new ProfilesOptionsSectionEditor(coordinator);
+        var editor = new ProfileLayoutsOptionsEditor(profiles, () => "bottom-location");
+        var topLocationBefore = LayoutElementTestData.Settings<LocationBreadcrumbElementSettings>(
+            profiles.SelectedProfile!,
+            BuiltInElementIds.LocationBreadcrumbs,
+            EditorBarSurface.Top);
+
+        var instanceId = editor.AddElement(
+            BuiltInElementIds.LocationBreadcrumbs,
+            EditorBarSurface.Bottom,
+            LayoutAlignment.Leading,
+            0);
+        editor.UpdateSelectedElementSettings<LocationBreadcrumbElementSettings>(
+            settings => settings with { ShowProjectFolders = false, ShowFileName = false });
+
+        var bottomLocation = profiles.SelectedProfile!.Layouts.Bottom.Leading.Single();
+        Assert.Equal(instanceId, bottomLocation.InstanceId);
+        var bottomSettings = Assert.IsType<LocationBreadcrumbElementSettings>(bottomLocation.Settings);
+        Assert.False(bottomSettings.ShowProjectFolders);
+        Assert.False(bottomSettings.ShowFileName);
+        Assert.Equal(
+            topLocationBefore,
+            LayoutElementTestData.Settings<LocationBreadcrumbElementSettings>(
+                profiles.SelectedProfile,
+                BuiltInElementIds.LocationBreadcrumbs,
+                EditorBarSurface.Top));
+        Assert.Throws<InvalidOperationException>(
+            () => editor.UpdateSelectedElementSettings<FileLabelElementSettings>(settings => settings));
+
+        editor.MoveElement(instanceId, EditorBarSurface.BottomControl, LayoutAlignment.Trailing, 0);
+
+        var moved = profiles.SelectedProfile.Layouts.BottomControl.Trailing.Single();
+        Assert.Equal(bottomSettings, moved.Settings);
+        Assert.Empty(context.Store.Writes);
+    }
+
+    [Fact]
+    public async Task FileLabelContentChangesTheCanvasPreviewWithoutChangingElementIdentity()
+    {
+        var context = await ServiceTestContext.CreateAsync();
+        using var coordinator = new OptionsDialogCoordinator(context.Service, context.Reports.Enqueue);
+        var profiles = new ProfilesOptionsSectionEditor(coordinator);
+        var editor = new ProfileLayoutsOptionsEditor(profiles);
+        var fileLabel = editor.LeadingElements.Single(element => element.ElementId == BuiltInElementIds.FileLabel);
+        Assert.True(editor.TrySelectElement(fileLabel.InstanceId));
+
+        var cases = new[]
+        {
+            (FileLabelDisplay.FileName, "SampleDocument.cs"),
+            (FileLabelDisplay.RelativePathInProject, @"Views\SampleDocument.cs"),
+            (FileLabelDisplay.RelativePathInSolution, @"SampleProject\Views\SampleDocument.cs"),
+            (FileLabelDisplay.AbsolutePath, @"C:\src\SampleProject\Views\SampleDocument.cs"),
+        };
+        foreach (var (content, preview) in cases)
+        {
+            editor.UpdateSelectedElementSettings<FileLabelElementSettings>(settings => settings with { Display = content });
+            var summary = editor.LeadingElements.Single(element => element.InstanceId == fileLabel.InstanceId);
+            Assert.Equal(preview, summary.PreviewName);
+            Assert.Equal(fileLabel.InstanceId, summary.InstanceId);
+        }
+
+        Assert.Empty(context.Store.Writes);
+    }
+
+    [Fact]
     public async Task UnavailableElementsStayEditableAndPreservedByStableIdentity()
     {
         var context = await ServiceTestContext.CreateAsync();
@@ -273,6 +341,7 @@ public sealed class ProfileLayoutsOptionsEditorTests
         editor.SurfaceEnabled = editor.SurfaceEnabled;
         editor.SelectedElementEnabled = editor.SelectedElementEnabled;
         editor.SelectedElementOverflowBehavior = editor.SelectedElementOverflowBehavior;
+        editor.UpdateSelectedElementSettings<LocationBreadcrumbElementSettings>(settings => settings);
         editor.MoveSelectedElementEarlier();
         editor.MoveSelectedElementToLeading();
 

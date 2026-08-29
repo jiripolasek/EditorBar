@@ -24,9 +24,6 @@ internal static class ConfigurationDefaults
             "default",
             "Default",
             new AppearanceConfiguration(DisplayStyle.Normal, VisualStyle.FullRowTransparent, CreateDarkColors(), CreateLightColors()),
-            new BreadcrumbConfiguration(true, true, true, true, true, true),
-            new FileLabelConfiguration(FileLabel.Hidden, true, FileAction.OpenContainingFolder, FileAction.OpenInExternalEditor),
-            new MemberListConfiguration(false, MemberTreeSearchResultView.Tree),
             new EditorBarLayouts(CreateLayout("top", true), CreateLayout("bottom", false), CreateLayout("bottom-control", false)))),
         ImmutableArray<ProfileRule>.Empty);
 
@@ -49,10 +46,10 @@ internal static class ConfigurationDefaults
                 ImmutableArray<LayoutElement>.Empty);
         }
 
-        LayoutElement Element(string id) => new(
+        LayoutElement Element(string id, bool visible = true) => new(
             surfaceId + "/" + id,
             id,
-            true,
+            visible,
             LayoutElementCatalog.GetDefaultOverflowBehavior(id));
 
         return new SurfaceLayout(
@@ -60,7 +57,7 @@ internal static class ConfigurationDefaults
             ImmutableArray.Create(
                 Element(BuiltInElementIds.LocationBreadcrumbs),
                 Element(BuiltInElementIds.StructureBreadcrumbs),
-                Element(BuiltInElementIds.FileLabel)),
+                Element(BuiltInElementIds.FileLabel, false)),
             ImmutableArray.Create(
                 Element(BuiltInElementIds.LocateInSolutionExplorer),
                 Element(BuiltInElementIds.DebugInformation),

@@ -54,6 +54,13 @@ internal sealed class ProfileLayoutsOptionsEditor
 
     internal bool HasSelectedElement => this.TryFindSelectedElement(out _, out _, out _);
 
+    internal string? SelectedElementId => this.TryFindSelectedElement(out var element, out _, out _)
+        ? element.ElementId
+        : null;
+
+    internal LayoutElementSettings? SelectedElementSettings =>
+        this.TryFindSelectedElement(out var element, out _, out _) ? element.Settings : null;
+
     internal bool HasSelectedAvailableElement =>
         FindDefinition(this.AvailableElements, this.ResolveSelectedAvailableElementId()) != null;
 
@@ -466,6 +473,28 @@ internal sealed class ProfileLayoutsOptionsEditor
 
     internal void MoveSelectedElementToTrailing() => this.MoveSelectedElementTo(LayoutAlignment.Trailing);
 
+    internal void UpdateSelectedElementSettings<TSettings>(Func<TSettings, TSettings> update)
+        where TSettings : LayoutElementSettings
+    {
+        if (update == null)
+        {
+            throw new ArgumentNullException(nameof(update));
+        }
+
+        if (this.SelectedElementSettings is not TSettings current)
+        {
+            throw new InvalidOperationException("The selected element does not own those settings.");
+        }
+
+        var updated = update(current) ?? throw new InvalidOperationException("Element settings are required.");
+        if (Equals(current, updated))
+        {
+            return;
+        }
+
+        this.UpdateSelectedElement(element => element with { Settings = updated });
+    }
+
     private EditorBarProfile Profile =>
         this._profiles.SelectedProfile ?? throw new InvalidOperationException("Select an existing profile first.");
 
@@ -563,7 +592,7 @@ internal sealed class ProfileLayoutsOptionsEditor
                 element.InstanceId,
                 element.ElementId,
                 definition?.DisplayName ?? "Unavailable: " + element.ElementId,
-                definition?.PreviewName ?? "Unavailable",
+                GetPreviewName(element, definition),
                 element.Enabled,
                 element.OverflowBehavior,
                 definition != null,
@@ -572,6 +601,23 @@ internal sealed class ProfileLayoutsOptionsEditor
         }
 
         return builder.ToImmutable();
+    }
+
+    private static string GetPreviewName(LayoutElement element, LayoutElementDefinition? definition)
+    {
+        if (element.Settings is FileLabelElementSettings fileLabel)
+        {
+            return fileLabel.Display switch
+            {
+                FileLabelDisplay.FileName => "SampleDocument.cs",
+                FileLabelDisplay.RelativePathInProject => @"Views\SampleDocument.cs",
+                FileLabelDisplay.RelativePathInSolution => @"SampleProject\Views\SampleDocument.cs",
+                FileLabelDisplay.AbsolutePath => @"C:\src\SampleProject\Views\SampleDocument.cs",
+                _ => definition?.PreviewName ?? "File",
+            };
+        }
+
+        return definition?.PreviewName ?? "Unavailable";
     }
 
     private static LayoutElementDefinition? FindDefinition(

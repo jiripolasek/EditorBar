@@ -12,7 +12,7 @@ using JPSoftworks.EditorBar.Options;
 namespace JPSoftworks.EditorBar.Configuration;
 
 /// <summary>
-/// Projects the appearance and behavior of the selected complete profile onto the shared options draft.
+/// Projects appearance shared by every surface of the selected profile onto the options draft.
 /// </summary>
 internal sealed class ProfileDetailsOptionsEditor
 {
@@ -39,114 +39,6 @@ internal sealed class ProfileDetailsOptionsEditor
             this.Profile.Appearance.VisualStyle,
             value,
             profile => profile with { Appearance = profile.Appearance with { VisualStyle = value } });
-    }
-
-    internal bool ShowSolutionFolders
-    {
-        get => this.Profile.Breadcrumbs.ShowSolutionFolders;
-        set => this.SetValue(
-            this.Profile.Breadcrumbs.ShowSolutionFolders,
-            value,
-            profile => profile with { Breadcrumbs = profile.Breadcrumbs with { ShowSolutionFolders = value } });
-    }
-
-    internal bool ShowProjectFolders
-    {
-        get => this.Profile.Breadcrumbs.ShowProjectFolders;
-        set => this.SetValue(
-            this.Profile.Breadcrumbs.ShowProjectFolders,
-            value,
-            profile => profile with { Breadcrumbs = profile.Breadcrumbs with { ShowProjectFolders = value } });
-    }
-
-    internal bool ShowParentFolder
-    {
-        get => this.Profile.Breadcrumbs.ShowParentFolder;
-        set => this.SetValue(
-            this.Profile.Breadcrumbs.ShowParentFolder,
-            value,
-            profile => profile with { Breadcrumbs = profile.Breadcrumbs with { ShowParentFolder = value } });
-    }
-
-    internal bool ShowSolutionRoot
-    {
-        get => this.Profile.Breadcrumbs.ShowSolutionRoot;
-        set => this.SetValue(
-            this.Profile.Breadcrumbs.ShowSolutionRoot,
-            value,
-            profile => profile with { Breadcrumbs = profile.Breadcrumbs with { ShowSolutionRoot = value } });
-    }
-
-    internal bool ShowProject
-    {
-        get => this.Profile.Breadcrumbs.ShowProject;
-        set => this.SetValue(
-            this.Profile.Breadcrumbs.ShowProject,
-            value,
-            profile => profile with { Breadcrumbs = profile.Breadcrumbs with { ShowProject = value } });
-    }
-
-    internal bool ShowFileNameBreadcrumb
-    {
-        get => this.Profile.Breadcrumbs.ShowFileNameBreadcrumb;
-        set => this.SetValue(
-            this.Profile.Breadcrumbs.ShowFileNameBreadcrumb,
-            value,
-            profile => profile with { Breadcrumbs = profile.Breadcrumbs with { ShowFileNameBreadcrumb = value } });
-    }
-
-    internal FileLabel FileLabelStyle
-    {
-        get => this.Profile.FileLabel.Style;
-        set => this.SetValue(
-            this.Profile.FileLabel.Style,
-            value,
-            profile => profile with { FileLabel = profile.FileLabel with { Style = value } });
-    }
-
-    internal bool ShowPathRelativeToSolutionRoot
-    {
-        get => this.Profile.FileLabel.ShowPathRelativeToSolutionRoot;
-        set => this.SetValue(
-            this.Profile.FileLabel.ShowPathRelativeToSolutionRoot,
-            value,
-            profile => profile with { FileLabel = profile.FileLabel with { ShowPathRelativeToSolutionRoot = value } });
-    }
-
-    internal FileAction FileLabelAction
-    {
-        get => this.Profile.FileLabel.Action;
-        set => this.SetValue(
-            this.Profile.FileLabel.Action,
-            value,
-            profile => profile with { FileLabel = profile.FileLabel with { Action = value } });
-    }
-
-    internal FileAction AlternateFileLabelAction
-    {
-        get => this.Profile.FileLabel.AlternateAction;
-        set => this.SetValue(
-            this.Profile.FileLabel.AlternateAction,
-            value,
-            profile => profile with { FileLabel = profile.FileLabel with { AlternateAction = value } });
-    }
-
-    internal bool ShowMemberListFilterBoxWhenEmpty
-    {
-        get => this.Profile.MemberList.ShowFilterBoxWhenEmpty;
-        set => this.SetValue(
-            this.Profile.MemberList.ShowFilterBoxWhenEmpty,
-            value,
-            profile => profile with { MemberList = profile.MemberList with { ShowFilterBoxWhenEmpty = value } });
-    }
-
-    internal MemberTreeSearchResultView MemberTreeSearchResultViewDefault
-    {
-        get => this.Profile.MemberList.SearchResultViewDefault;
-        set => this.SetValue(
-            this.Profile.MemberList.SearchResultViewDefault,
-            value,
-            profile => profile with { MemberList = profile.MemberList with { SearchResultViewDefault = value } });
     }
 
     internal Color GetColor(EditorColorMode mode, ProfileColorField field) =>

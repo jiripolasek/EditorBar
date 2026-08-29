@@ -134,183 +134,47 @@
             HorizontalScrollBarVisibility="Disabled"
             VerticalScrollBarVisibility="Auto">
             <StackPanel IsEnabled="{Binding HasSelectedProfile}">
-                <Grid>
+                <TextBlock Style="{StaticResource SectionHeadingStyle}" Text="Shared appearance" />
+                <TextBlock
+                    Margin="0,3,0,12"
+                    Style="{StaticResource HintTextStyle}"
+                    Text="Applies to every surface in this profile. Element content and behavior are configured per tile in Designer." />
+                <Grid Width="520" HorizontalAlignment="Left">
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="34" />
+                        <ColumnDefinition Width="125" />
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
-
-                    <StackPanel Grid.Column="0">
-                        <TextBlock Style="{StaticResource SectionHeadingStyle}" Text="Appearance" />
-                        <TextBlock
-                            Margin="0,3,0,12"
-                            Style="{StaticResource HintTextStyle}"
-                            Text="Choose how much space the bar uses and how it blends into the editor." />
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="125" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="8" />
-                                <RowDefinition Height="Auto" />
-                            </Grid.RowDefinitions>
-                            <Label
-                                Padding="0,3,8,3"
-                                VerticalAlignment="Center"
-                                Content="_Density"
-                                Target="{Binding ElementName=DisplayStyleComboBox}" />
-                            <ComboBox
-                                x:Name="DisplayStyleComboBox"
-                                Grid.Column="1"
-                                DisplayMemberPath="DisplayName"
-                                ItemsSource="{Binding DisplayStyles}"
-                                SelectedValue="{Binding DisplayStyle, Mode=TwoWay}"
-                                SelectedValuePath="Value" />
-                            <Label
-                                Grid.Row="2"
-                                Padding="0,3,8,3"
-                                VerticalAlignment="Center"
-                                Content="_Background"
-                                Target="{Binding ElementName=VisualStyleComboBox}" />
-                            <ComboBox
-                                x:Name="VisualStyleComboBox"
-                                Grid.Row="2"
-                                Grid.Column="1"
-                                DisplayMemberPath="DisplayName"
-                                ItemsSource="{Binding VisualStyles}"
-                                SelectedValue="{Binding VisualStyle, Mode=TwoWay}"
-                                SelectedValuePath="Value" />
-                        </Grid>
-
-                        <Separator Margin="0,20,0,18" />
-
-                        <TextBlock Style="{StaticResource SectionHeadingStyle}" Text="Location breadcrumbs" />
-                        <TextBlock
-                            Margin="0,3,0,12"
-                            Style="{StaticResource HintTextStyle}"
-                            Text="Choose which parts of the current document path are shown." />
-                        <UniformGrid Columns="2">
-                            <CheckBox Margin="0,0,12,9" Content="Solution root" IsChecked="{Binding ShowSolutionRoot, Mode=TwoWay}" />
-                            <CheckBox Margin="0,0,0,9" Content="Solution folders" IsChecked="{Binding ShowSolutionFolders, Mode=TwoWay}" />
-                            <CheckBox Margin="0,0,12,9" Content="Project" IsChecked="{Binding ShowProject, Mode=TwoWay}" />
-                            <CheckBox Margin="0,0,0,9" Content="Project folders" IsChecked="{Binding ShowProjectFolders, Mode=TwoWay}" />
-                            <CheckBox Margin="0,0,12,0" Content="Parent folder outside solutions" IsChecked="{Binding ShowParentFolder, Mode=TwoWay}" />
-                            <CheckBox Content="File name" IsChecked="{Binding ShowFileNameBreadcrumb, Mode=TwoWay}" />
-                        </UniformGrid>
-                    </StackPanel>
-
-                    <Border
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="8" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <Label
+                        Padding="0,3,8,3"
+                        VerticalAlignment="Center"
+                        Content="_Density"
+                        Target="{Binding ElementName=DisplayStyleComboBox}" />
+                    <ComboBox
+                        x:Name="DisplayStyleComboBox"
                         Grid.Column="1"
-                        Width="1"
-                        HorizontalAlignment="Center"
-                        Background="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBorderBrushKey}}" />
-
-                    <StackPanel Grid.Column="2">
-                        <TextBlock Style="{StaticResource SectionHeadingStyle}" Text="File label" />
-                        <TextBlock
-                            Margin="0,3,0,12"
-                            Style="{StaticResource HintTextStyle}"
-                            Text="Control the file text and what happens when it is activated." />
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="140" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="10" />
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="10" />
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="8" />
-                                <RowDefinition Height="Auto" />
-                            </Grid.RowDefinitions>
-                            <Label
-                                Padding="0,3,8,3"
-                                VerticalAlignment="Center"
-                                Content="_Display"
-                                Target="{Binding ElementName=FileLabelStyleComboBox}" />
-                            <ComboBox
-                                x:Name="FileLabelStyleComboBox"
-                                Grid.Column="1"
-                                DisplayMemberPath="DisplayName"
-                                ItemsSource="{Binding FileLabelStyles}"
-                                SelectedValue="{Binding FileLabelStyle, Mode=TwoWay}"
-                                SelectedValuePath="Value" />
-                            <CheckBox
-                                Grid.Row="2"
-                                Grid.ColumnSpan="2"
-                                Content="Prefer a path relative to the solution root"
-                                IsChecked="{Binding ShowPathRelativeToSolutionRoot, Mode=TwoWay}" />
-                            <Label
-                                Grid.Row="4"
-                                Padding="0,3,8,3"
-                                VerticalAlignment="Center"
-                                Content="_Double-click"
-                                Target="{Binding ElementName=FileLabelActionComboBox}" />
-                            <ComboBox
-                                x:Name="FileLabelActionComboBox"
-                                Grid.Row="4"
-                                Grid.Column="1"
-                                DisplayMemberPath="DisplayName"
-                                ItemsSource="{Binding FileLabelActions}"
-                                SelectedValue="{Binding FileLabelAction, Mode=TwoWay}"
-                                SelectedValuePath="Value" />
-                            <Label
-                                Grid.Row="6"
-                                Padding="0,3,8,3"
-                                VerticalAlignment="Center"
-                                Content="_Ctrl + double-click"
-                                Target="{Binding ElementName=AlternateFileLabelActionComboBox}" />
-                            <ComboBox
-                                x:Name="AlternateFileLabelActionComboBox"
-                                Grid.Row="6"
-                                Grid.Column="1"
-                                DisplayMemberPath="DisplayName"
-                                ItemsSource="{Binding FileLabelActions}"
-                                SelectedValue="{Binding AlternateFileLabelAction, Mode=TwoWay}"
-                                SelectedValuePath="Value" />
-                        </Grid>
-
-                        <Separator Margin="0,20,0,18" />
-
-                        <TextBlock Style="{StaticResource SectionHeadingStyle}" Text="Member list" />
-                        <TextBlock
-                            Margin="0,3,0,12"
-                            Style="{StaticResource HintTextStyle}"
-                            Text="Choose how filtered members are presented." />
-                        <Grid>
-                            <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="140" />
-                                <ColumnDefinition Width="*" />
-                            </Grid.ColumnDefinitions>
-                            <Grid.RowDefinitions>
-                                <RowDefinition Height="Auto" />
-                                <RowDefinition Height="10" />
-                                <RowDefinition Height="Auto" />
-                            </Grid.RowDefinitions>
-                            <Label
-                                Padding="0,3,8,3"
-                                VerticalAlignment="Center"
-                                Content="Filtered _results"
-                                Target="{Binding ElementName=MemberResultViewComboBox}" />
-                            <ComboBox
-                                x:Name="MemberResultViewComboBox"
-                                Grid.Column="1"
-                                DisplayMemberPath="DisplayName"
-                                ItemsSource="{Binding MemberResultViews}"
-                                SelectedValue="{Binding MemberTreeSearchResultViewDefault, Mode=TwoWay}"
-                                SelectedValuePath="Value" />
-                            <CheckBox
-                                Grid.Row="2"
-                                Grid.ColumnSpan="2"
-                                Content="Show the filter box before typing"
-                                IsChecked="{Binding ShowMemberListFilterBoxWhenEmpty, Mode=TwoWay}" />
-                        </Grid>
-                    </StackPanel>
+                        DisplayMemberPath="DisplayName"
+                        ItemsSource="{Binding DisplayStyles}"
+                        SelectedValue="{Binding DisplayStyle, Mode=TwoWay}"
+                        SelectedValuePath="Value" />
+                    <Label
+                        Grid.Row="2"
+                        Padding="0,3,8,3"
+                        VerticalAlignment="Center"
+                        Content="_Background"
+                        Target="{Binding ElementName=VisualStyleComboBox}" />
+                    <ComboBox
+                        x:Name="VisualStyleComboBox"
+                        Grid.Row="2"
+                        Grid.Column="1"
+                        DisplayMemberPath="DisplayName"
+                        ItemsSource="{Binding VisualStyles}"
+                        SelectedValue="{Binding VisualStyle, Mode=TwoWay}"
+                        SelectedValuePath="Value" />
                 </Grid>
 
                 <Separator Margin="0,22,0,14" />

@@ -1,4 +1,4 @@
-﻿// ------------------------------------------------------------
+// ------------------------------------------------------------
 // Copyright (c) Jiří Polášek. All rights reserved.
 // ------------------------------------------------------------
 
@@ -7,12 +7,12 @@
 namespace JPSoftworks.EditorBar.Configuration;
 
 /// <summary>
-/// Options for the location-breadcrumb element. Structure visibility is represented by its layout entry.
+/// Chooses the path segments rendered by one Location breadcrumbs element.
 /// </summary>
-internal sealed record BreadcrumbConfiguration(
+internal sealed record LocationBreadcrumbElementSettings(
     bool ShowSolutionFolders,
     bool ShowProjectFolders,
     bool ShowParentFolder,
     bool ShowSolutionRoot,
     bool ShowProject,
-    bool ShowFileNameBreadcrumb);
+    bool ShowFileName) : LayoutElementSettings;

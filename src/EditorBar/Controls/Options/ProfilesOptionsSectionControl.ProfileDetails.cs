@@ -30,33 +30,6 @@ public partial class ProfilesOptionsSectionControl
         new(VisualStyle.FullRowToolWindow, "Tool window"),
     ];
 
-    private static readonly EnumViewModel<FileLabel>[] FileLabelStyleOptions =
-    [
-        new(FileLabel.Hidden, "Hidden"),
-        new(FileLabel.FileName, "File name"),
-        new(FileLabel.RelativePathInProject, "Relative path in project"),
-        new(FileLabel.RelativePathInSolution, "Relative path in solution"),
-        new(FileLabel.AbsolutePath, "Absolute path"),
-    ];
-
-    private static readonly EnumViewModel<FileAction>[] FileActionOptions =
-    [
-        new(FileAction.None, "Do nothing"),
-        new(FileAction.OpenContainingFolder, "Open containing folder"),
-        new(FileAction.OpenInTerminal, "Open in terminal"),
-        new(FileAction.OpenInExternalEditor, "Open in external editor"),
-        new(FileAction.OpenInDefaultEditor, "Open in default editor"),
-        new(FileAction.CopyRelativePath, "Copy relative path"),
-        new(FileAction.CopyAbsolutePath, "Copy full path"),
-    ];
-
-    private static readonly EnumViewModel<MemberTreeSearchResultView>[] MemberResultViewOptions =
-    [
-        new(MemberTreeSearchResultView.Tree, "Tree"),
-        new(MemberTreeSearchResultView.List, "List"),
-        new(MemberTreeSearchResultView.RememberLastUsed, "Remember last used"),
-    ];
-
     private ProfileDetailsOptionsEditor? _detailsEditor;
     private EditorColorMode _selectedColorMode = EditorColorMode.Dark;
 
@@ -69,21 +42,6 @@ public partial class ProfilesOptionsSectionControl
     /// Gets the available profile background choices.
     /// </summary>
     public IEnumerable VisualStyles => VisualStyleOptions;
-
-    /// <summary>
-    /// Gets the available file-label presentation choices.
-    /// </summary>
-    public IEnumerable FileLabelStyles => FileLabelStyleOptions;
-
-    /// <summary>
-    /// Gets the available file-label interaction choices.
-    /// </summary>
-    public IEnumerable FileLabelActions => FileActionOptions;
-
-    /// <summary>
-    /// Gets the available filtered member-result presentations.
-    /// </summary>
-    public IEnumerable MemberResultViews => MemberResultViewOptions;
 
     /// <summary>
     /// Gets or sets the selected profile's display density.
@@ -101,114 +59,6 @@ public partial class ProfilesOptionsSectionControl
     {
         get => this.DetailsEditor.VisualStyle;
         set => this.DetailsEditor.VisualStyle = value;
-    }
-
-    /// <summary>
-    /// Gets or sets a value indicating whether solution folders appear in location breadcrumbs.
-    /// </summary>
-    public bool ShowSolutionFolders
-    {
-        get => this.DetailsEditor.ShowSolutionFolders;
-        set => this.DetailsEditor.ShowSolutionFolders = value;
-    }
-
-    /// <summary>
-    /// Gets or sets a value indicating whether project folders appear in location breadcrumbs.
-    /// </summary>
-    public bool ShowProjectFolders
-    {
-        get => this.DetailsEditor.ShowProjectFolders;
-        set => this.DetailsEditor.ShowProjectFolders = value;
-    }
-
-    /// <summary>
-    /// Gets or sets a value indicating whether a parent folder appears for non-solution documents.
-    /// </summary>
-    public bool ShowParentFolder
-    {
-        get => this.DetailsEditor.ShowParentFolder;
-        set => this.DetailsEditor.ShowParentFolder = value;
-    }
-
-    /// <summary>
-    /// Gets or sets a value indicating whether the solution root appears in location breadcrumbs.
-    /// </summary>
-    public bool ShowSolutionRoot
-    {
-        get => this.DetailsEditor.ShowSolutionRoot;
-        set => this.DetailsEditor.ShowSolutionRoot = value;
-    }
-
-    /// <summary>
-    /// Gets or sets a value indicating whether the project appears in location breadcrumbs.
-    /// </summary>
-    public bool ShowProject
-    {
-        get => this.DetailsEditor.ShowProject;
-        set => this.DetailsEditor.ShowProject = value;
-    }
-
-    /// <summary>
-    /// Gets or sets a value indicating whether the file name appears in location breadcrumbs.
-    /// </summary>
-    public bool ShowFileNameBreadcrumb
-    {
-        get => this.DetailsEditor.ShowFileNameBreadcrumb;
-        set => this.DetailsEditor.ShowFileNameBreadcrumb = value;
-    }
-
-    /// <summary>
-    /// Gets or sets the selected profile's file-label presentation.
-    /// </summary>
-    public FileLabel FileLabelStyle
-    {
-        get => this.DetailsEditor.FileLabelStyle;
-        set => this.DetailsEditor.FileLabelStyle = value;
-    }
-
-    /// <summary>
-    /// Gets or sets a value indicating whether the retained legacy solution-relative path preference is enabled.
-    /// </summary>
-    public bool ShowPathRelativeToSolutionRoot
-    {
-        get => this.DetailsEditor.ShowPathRelativeToSolutionRoot;
-        set => this.DetailsEditor.ShowPathRelativeToSolutionRoot = value;
-    }
-
-    /// <summary>
-    /// Gets or sets the file label's primary action.
-    /// </summary>
-    public FileAction FileLabelAction
-    {
-        get => this.DetailsEditor.FileLabelAction;
-        set => this.DetailsEditor.FileLabelAction = value;
-    }
-
-    /// <summary>
-    /// Gets or sets the file label's modified action.
-    /// </summary>
-    public FileAction AlternateFileLabelAction
-    {
-        get => this.DetailsEditor.AlternateFileLabelAction;
-        set => this.DetailsEditor.AlternateFileLabelAction = value;
-    }
-
-    /// <summary>
-    /// Gets or sets a value indicating whether an empty member list shows its filter box.
-    /// </summary>
-    public bool ShowMemberListFilterBoxWhenEmpty
-    {
-        get => this.DetailsEditor.ShowMemberListFilterBoxWhenEmpty;
-        set => this.DetailsEditor.ShowMemberListFilterBoxWhenEmpty = value;
-    }
-
-    /// <summary>
-    /// Gets or sets the default filtered member-result presentation.
-    /// </summary>
-    public MemberTreeSearchResultView MemberTreeSearchResultViewDefault
-    {
-        get => this.DetailsEditor.MemberTreeSearchResultViewDefault;
-        set => this.DetailsEditor.MemberTreeSearchResultViewDefault = value;
     }
 
     /// <summary>
@@ -420,19 +270,7 @@ public partial class ProfilesOptionsSectionControl
         ThreadHelper.ThrowIfNotOnUIThread();
         this.RaisePropertyChanged(
             nameof(this.DisplayStyle),
-            nameof(this.VisualStyle),
-            nameof(this.ShowSolutionFolders),
-            nameof(this.ShowProjectFolders),
-            nameof(this.ShowParentFolder),
-            nameof(this.ShowSolutionRoot),
-            nameof(this.ShowProject),
-            nameof(this.ShowFileNameBreadcrumb),
-            nameof(this.FileLabelStyle),
-            nameof(this.ShowPathRelativeToSolutionRoot),
-            nameof(this.FileLabelAction),
-            nameof(this.AlternateFileLabelAction),
-            nameof(this.ShowMemberListFilterBoxWhenEmpty),
-            nameof(this.MemberTreeSearchResultViewDefault));
+            nameof(this.VisualStyle));
         this.RaiseColorProperties();
     }
 

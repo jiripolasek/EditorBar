@@ -10,7 +10,4 @@ internal sealed record EditorBarProfile(
     string Id,
     string Name,
     AppearanceConfiguration Appearance,
-    BreadcrumbConfiguration Breadcrumbs,
-    FileLabelConfiguration FileLabel,
-    MemberListConfiguration MemberList,
     EditorBarLayouts Layouts);
