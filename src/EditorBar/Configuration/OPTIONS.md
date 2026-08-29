@@ -1,6 +1,6 @@
 # Shared options editing
 
-Status: implemented and tested without registering new Visual Studio pages or changing the live options UI. The new configuration service remains inactive until the coordinated consumer cutover.
+Status: the shared transaction and internal-section coordinator are implemented and tested without registering new Visual Studio pages or changing the live options UI. The new configuration service remains inactive until the coordinated consumer cutover.
 
 ## Ownership and lifecycle
 
@@ -39,6 +39,14 @@ await session.ApplyAsync(cancellationToken);
 
 The host releases the shared session on dialog close. Reopening creates a new session from the current service snapshot; cancellation is not a storage reload. A clean/repeated Apply is safe: the service treats untouched documents as untouched and returns the latest head without creating another generation.
 
+## Visual Studio page boundary
+
+Keep the existing registered `GeneralOptionPage` identity and host all five sections inside its WPF child. `OptionsDialogCoordinator` owns exactly one `OptionsEditingSession` and one selected internal section for each open-dialog lifetime. It routes aggregate validation to General, Profiles, Matching, Integrations, or Advanced without giving those section controls their own persistence callbacks.
+
+At cutover, `OnActivate` creates the coordinator only when a new dialog lifetime begins. Internal navigation never recreates it. The synchronous Visual Studio Apply callback must flush any active binding edit and bridge once to `ApplyAsync` through the package's `JoinableTaskFactory`; individual controls must not block on tasks. A successful Apply leaves the coordinator open with a new clean baseline. `OnClosed` disposes and releases it after any in-flight Apply has completed; dropping an unapplied in-memory draft is the Cancel behavior and does not require a storage reload or save.
+
+The old uncompiled `ColorsOptionPage` is not another section host and must not be revived. The current `GeneralOptionPage`/`GeneralOptionsControl` remain active until startup, commands, consumers, portable Import/Export, and this new host switch to `ConfigurationService` together.
+
 ## Validation and dirty state
 
 `IsPortableDirty` and `IsMachineDirty` compare canonical document content with the baseline, not record/array/color-object reference equality. Reverting a value clears its dirty state. Distinct known/named/ARGB color identities remain distinct even if their displayed ARGB values match.
@@ -67,6 +75,6 @@ An uncertain commit leaves the draft intact and requires a validated refresh. `R
 
 ## Next integration slice
 
-Build the paged UI and its dialog-level coordinator around this session: General, Profiles, Matching & Overrides, Integrations, and Advanced. The coordinator must collect all pending page edits/validation and invoke Apply once. Individual page callbacks must not save independently, reset on activation, or call the old `GeneralOptionsModel` path.
+Build the WPF shell and section editors around the coordinator: General, Profiles, Matching, Integrations, and Advanced. Matching rules select complete profiles; sparse per-setting inheritance is not part of the first schema. Every editor must update the shared draft, and the page host must collect pending binding validation before invoking Apply once. Individual section callbacks must not save independently, reset on activation, or call the old `GeneralOptionsModel` path.
 
 Keep page/service activation separate until startup, commands, editor refresh, integrations, rating, OOBE, and Import/Export can switch together. Profile rule resolution, real-host lifecycle/roaming validation, and the layout designer remain later work. The isolated session tests and VSIX build do not prove Visual Studio dialog-close or per-page Apply callback behavior.

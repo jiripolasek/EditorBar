@@ -57,6 +57,7 @@ The [full property inventory](MIGRATION-INVENTORY.md) records all 69 model prope
 - Enable-before-save/disable-after-save bootstrap projection, with reported repair status.
 - Per-instance VS host factory and portable-only JSON/XML adapters, deliberately inactive until consumer cutover.
 - Shared options session with one immutable preference draft, aggregate validation, content-based dirty tracking, one atomic Apply, and discard on Cancel.
+- One dialog coordinator with internal General, Profiles, Matching, Integrations, and Advanced navigation plus validation-error routing; it is not connected to the live page yet.
 - Current fresh-install defaults kept separate from frozen legacy migration defaults; reset scope remains a paged-UI decision.
 - Options lifecycle, cross-instance conflicts, interrupted/uncertain Apply, cancellation, busy-operation guards, and validation-path tests.
 - Interruption/retry, corruption, stale drafts, concurrent updates, shared SDK interface capture, real-file tests, and .NET Framework checks against the built VSIX assembly.

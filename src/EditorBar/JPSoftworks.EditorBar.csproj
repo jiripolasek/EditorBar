@@ -130,6 +130,8 @@
     <Compile Include="Configuration\Persistence\StoredConfiguration.cs" />
     <Compile Include="Configuration\PortableConfiguration.cs" />
     <Compile Include="Configuration\OptionsEditingSession.cs" />
+    <Compile Include="Configuration\OptionsDialogCoordinator.cs" />
+    <Compile Include="Configuration\OptionsSection.cs" />
     <Compile Include="Configuration\PortableConfigurationTransfer.cs" />
     <Compile Include="Configuration\ProfileMatchKind.cs" />
     <Compile Include="Configuration\ProfileRule.cs" />
