@@ -41,6 +41,14 @@ internal static class ConfigurationDefaults
 
     private static SurfaceLayout CreateLayout(string surfaceId, bool enabled)
     {
+        if (!enabled)
+        {
+            return new SurfaceLayout(
+                false,
+                ImmutableArray<LayoutElement>.Empty,
+                ImmutableArray<LayoutElement>.Empty);
+        }
+
         LayoutElement Element(string id) => new(
             surfaceId + "/" + id,
             id,

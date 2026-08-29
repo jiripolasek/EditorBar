@@ -232,6 +232,11 @@ internal sealed class OptionsDialogCoordinator : IDisposable
             return OptionsSection.General;
         }
 
+        if (IsProfileLayoutsPath(error.Path))
+        {
+            return OptionsSection.Designer;
+        }
+
         if (IsPathOrChild(error.Path, "Profiles") ||
             IsPathOrChild(error.Path, "DefaultProfileId"))
         {
@@ -250,6 +255,10 @@ internal sealed class OptionsDialogCoordinator : IDisposable
         string.Equals(path, root, StringComparison.Ordinal) ||
         path.StartsWith(root + ".", StringComparison.Ordinal) ||
         path.StartsWith(root + "[", StringComparison.Ordinal);
+
+    private static bool IsProfileLayoutsPath(string path) =>
+        path.StartsWith("Profiles[", StringComparison.Ordinal) &&
+        path.IndexOf("].Layouts", StringComparison.Ordinal) >= 0;
 
     private void OnSessionChanged(object? sender, EventArgs e) => this.RaiseChanged();
 

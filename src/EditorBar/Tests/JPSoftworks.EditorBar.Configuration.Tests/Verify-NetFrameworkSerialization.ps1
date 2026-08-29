@@ -211,6 +211,10 @@ $optionsShellType = $configurationAssembly.GetType('JPSoftworks.EditorBar.Contro
 $optionsShell = [Activator]::CreateInstance($optionsShellType)
 if ($null -eq $optionsShell) { throw 'The WPF options shell constructor returned null.' }
 $optionsShell.Dispose()
+$composedOptionsType = $configurationAssembly.GetType('JPSoftworks.EditorBar.Controls.EditorBarOptionsControl', $true)
+$composedOptions = [Activator]::CreateInstance($composedOptionsType)
+if ($null -eq $composedOptions) { throw 'The composed WPF options control constructor returned null.' }
+$composedOptions.Dispose()
 $generalSectionType = $configurationAssembly.GetType('JPSoftworks.EditorBar.Controls.GeneralOptionsSectionControl', $true)
 $generalConfigurationType = $configurationAssembly.GetType('JPSoftworks.EditorBar.Configuration.GeneralConfiguration', $true)
 $generalSchemaProperties = @($generalConfigurationType.GetProperties() | Where-Object { $_.PropertyType -eq [bool] } | ForEach-Object Name | Sort-Object)
@@ -225,6 +229,10 @@ $profilesSectionType = $configurationAssembly.GetType('JPSoftworks.EditorBar.Con
 $profilesSection = [Activator]::CreateInstance($profilesSectionType)
 if ($null -eq $profilesSection) { throw 'The WPF Profiles options section constructor returned null.' }
 $profilesSection.Dispose()
+$designerSectionType = $configurationAssembly.GetType('JPSoftworks.EditorBar.Controls.DesignerOptionsSectionControl', $true)
+$designerSection = [Activator]::CreateInstance($designerSectionType)
+if ($null -eq $designerSection) { throw 'The WPF Designer options section constructor returned null.' }
+$designerSection.Dispose()
 $matchingSectionType = $configurationAssembly.GetType('JPSoftworks.EditorBar.Controls.MatchingOptionsSectionControl', $true)
 $matchingSection = [Activator]::CreateInstance($matchingSectionType)
 if ($null -eq $matchingSection) { throw 'The WPF Matching options section constructor returned null.' }
@@ -239,4 +247,4 @@ if ($null -eq $advancedSection) { throw 'The WPF Advanced options section constr
 $advancedSection.Dispose()
 
 [AppDomain]::CurrentDomain.remove_AssemblyResolve($dependencyResolver)
-Write-Output 'PASS: built VSIX assembly on .NET Framework; codec/color identity, legacy decoding, portable v1 upgrade, fresh-install defaults, aggregate validation, preference-only draft, atomic save/reload, bounded head history, and WPF options-shell/General/Profiles/Matching/Integrations/Advanced construction.'
+Write-Output 'PASS: built VSIX assembly on .NET Framework; codec/color identity, legacy decoding, portable v1 upgrade, fresh-install defaults, aggregate validation, preference-only draft, atomic save/reload, bounded head history, and composed WPF options-shell/General/Profiles/Designer/Matching/Integrations/Advanced construction.'

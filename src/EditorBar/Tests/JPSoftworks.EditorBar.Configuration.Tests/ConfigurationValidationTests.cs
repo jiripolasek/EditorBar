@@ -215,6 +215,20 @@ public sealed class ConfigurationValidationTests
         Assert.True(portable.Profiles[0].Layouts.Top.Enabled);
         Assert.False(portable.Profiles[0].Layouts.Bottom.Enabled);
         Assert.False(portable.Profiles[0].Layouts.BottomControl.Enabled);
+        Assert.True(portable.Profiles[0].Layouts.Top.IsDisplayed);
+        Assert.Empty(portable.Profiles[0].Layouts.Bottom.Leading);
+        Assert.Empty(portable.Profiles[0].Layouts.Bottom.Trailing);
+        Assert.Empty(portable.Profiles[0].Layouts.BottomControl.Leading);
+        Assert.Empty(portable.Profiles[0].Layouts.BottomControl.Trailing);
+    }
+
+    [Fact]
+    public void EmptyOrFullyHiddenSurfacesHaveNoRuntimePresence()
+    {
+        Assert.False(new SurfaceLayout(true, [], []).IsDisplayed);
+        Assert.False(new SurfaceLayout(true, [new LayoutElement("hidden", "known", false)], []).IsDisplayed);
+        Assert.False(new SurfaceLayout(false, [new LayoutElement("visible", "known", true)], []).IsDisplayed);
+        Assert.True(new SurfaceLayout(true, [new LayoutElement("visible", "known", true)], []).IsDisplayed);
     }
 
     [Fact]

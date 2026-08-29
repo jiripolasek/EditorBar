@@ -16,7 +16,8 @@ internal sealed record LayoutElementSummary(
     string PreviewName,
     bool Enabled,
     LayoutOverflowBehavior OverflowBehavior,
-    bool IsAvailable)
+    bool IsAvailable,
+    bool IsSelected)
 {
     /// <summary>Gets the concise visibility and responsive status.</summary>
     public string Status => Enabled

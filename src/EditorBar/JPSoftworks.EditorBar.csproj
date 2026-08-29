@@ -418,6 +418,10 @@
     <Compile Include="Controls\Options\AdvancedOptionsSectionControl.xaml.cs">
       <DependentUpon>AdvancedOptionsSectionControl.xaml</DependentUpon>
     </Compile>
+    <Compile Include="Controls\Options\DesignerOptionsSectionControl.xaml.cs">
+      <DependentUpon>DesignerOptionsSectionControl.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Controls\Options\EditorBarOptionsControl.cs" />
     <Compile Include="Controls\Options\GeneralOptionsControl.xaml.cs">
       <DependentUpon>GeneralOptionsControl.xaml</DependentUpon>
     </Compile>
@@ -438,9 +442,6 @@
       <DependentUpon>ProfilesOptionsSectionControl.xaml</DependentUpon>
     </Compile>
     <Compile Include="Controls\Options\ProfilesOptionsSectionControl.ProfileDetails.cs">
-      <DependentUpon>ProfilesOptionsSectionControl.xaml</DependentUpon>
-    </Compile>
-    <Compile Include="Controls\Options\ProfilesOptionsSectionControl.Layouts.cs">
       <DependentUpon>ProfilesOptionsSectionControl.xaml</DependentUpon>
     </Compile>
     <Compile Include="Dialogs\WhatsNewDialog.xaml.cs">
@@ -580,6 +581,10 @@
       <Generator>MSBuild:Compile</Generator>
     </Page>
     <Page Include="Controls\Options\GeneralOptionsControl.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Controls\Options\DesignerOptionsSectionControl.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>

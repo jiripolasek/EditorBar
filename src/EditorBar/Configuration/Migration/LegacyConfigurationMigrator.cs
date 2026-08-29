@@ -269,6 +269,14 @@ internal static class LegacyConfigurationMigrator
 
     private static SurfaceLayout CreateLayout(string surfaceId, bool enabled, IDictionary<string, object?> values)
     {
+        if (!enabled)
+        {
+            return new SurfaceLayout(
+                false,
+                ImmutableArray<LayoutElement>.Empty,
+                ImmutableArray<LayoutElement>.Empty);
+        }
+
         LayoutElement Element(string id, bool visible = true)
         {
             return new LayoutElement(

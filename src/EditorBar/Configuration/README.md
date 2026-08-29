@@ -1,6 +1,6 @@
 # Configuration foundation
 
-Status: side-by-side configuration service, migration, ordinary-save persistence, host adapters, shared options editing, and an inactive WPF options shell with all five section editors. The live extension still uses `GeneralOptionsModel` and the #159 synchronization bridge. The new service, adapters, session, coordinator, shell, and section editors are tested/compiled but are not registered or invoked by the live UI or package startup. No live user settings have been migrated or changed.
+Status: side-by-side configuration service, migration, ordinary-save persistence, host adapters, shared options editing, and an inactive WPF options shell with all six section editors. The live extension still uses `GeneralOptionsModel` and the #159 synchronization bridge. The new service, adapters, session, coordinator, shell, and section editors are tested/compiled but are not registered or invoked by the live UI or package startup. No live user settings have been migrated or changed.
 
 ## Ownership contract
 
@@ -14,7 +14,7 @@ Status: side-by-side configuration service, migration, ordinary-save persistence
 
 The master `Enabled` value remains portable to preserve existing Import/Export behavior. Its early-queryable scalar at `JPSoftworks.EditorBar.Options.GeneralPage\Enabled` is a service-owned bootstrap projection, not another authority. That query must keep working before package initialization.
 
-A profile owns location-breadcrumb choices, file-label actions/style, member-list defaults, display style, both color palettes, and the three surface layouts. The layouts have permanent Top, Bottom, and BottomControl identities with independently enabled leading/trailing element lists. The old selected position enables exactly one surface; globally disabling the bar does not forget that selection.
+A profile owns location-breadcrumb choices, file-label actions/style, member-list defaults, display style, both color palettes, and the three surface layouts. The layouts have permanent Top, Bottom, and BottomControl identities with independently enabled leading/trailing element lists. All three populated surfaces may be displayed simultaneously. An enabled surface with no enabled elements has no runtime presence. Legacy migration populates only the formerly selected surface and leaves the other two empty; globally disabling the bar does not forget that layout.
 
 Element IDs describe existing functionality, not controls or CLR types. Entries have per-surface instance IDs and an explicit responsive overflow policy: Keep visible, Automatic, or Overflow first. Overflow first candidates leave before Automatic candidates; Keep visible candidates leave only after both. Within one policy, elements nearest the center leave before elements nearest their leading/trailing anchor. Hidden commands remain disabled entries in the classic order, preserving their position. Debug and external-editor availability are runtime capability gates; device-specific paths/debug mode do not leak into the portable layout. The overflow affordance belongs to the renderer and is not another persisted catalog element.
 
@@ -57,15 +57,16 @@ The [full property inventory](MIGRATION-INVENTORY.md) records all 69 model prope
 - Enable-before-save/disable-after-save bootstrap projection, with reported repair status.
 - Per-instance VS host factory and portable-only JSON/XML adapters, deliberately inactive until consumer cutover.
 - Shared options session with one immutable preference draft, aggregate validation, content-based dirty tracking, one atomic Apply, and discard on Cancel.
-- One dialog coordinator with internal General, Profiles, Matching, Integrations, and Advanced navigation plus validation-error routing; it is not connected to the live page yet.
+- One dialog coordinator with internal General, Profiles, Designer, Matching, Integrations, and Advanced navigation plus validation-error routing; it is not connected to the live page yet.
 - Inactive, Visual Studio-themed WPF shell with accessible internal navigation, exact section-content registration, binding commit on navigation, aggregate validation, busy state, and worker-to-UI invalidation marshalling.
+- One inactive `EditorBarOptionsControl` composition root that owns the shell and all six live section instances, with transactional attach/detach and one pending-edit commit boundary for the future registered page.
 - Inactive General editor for global enable and five document-eligibility switches, backed directly by `Portable.General`; profile, machine, and application-state fields are excluded.
 - Inactive Profiles foundation with ID-stable selection, rename, create-from-current-defaults, complete-profile duplication, fallback-profile selection, and guarded deletion that cannot orphan the default or a matching rule.
 - Profile Appearance and Behavior tabs covering both complete color palettes, display treatment, breadcrumb visibility, file-label presentation/actions, and member-list behavior, with palette-scoped copy/reset.
 - Ordered first-match-wins Matching editor with stable rule identities, explicit complete-profile targets, live pattern validation, duplication, deletion, and deterministic move-up/move-down operations.
 - Machine-local Integrations editor with external-editor browsing, shared runtime terminal presets, read-only built-in commands, and retained Custom command values.
 - Advanced editor with machine-local diagnostics and strict portable-draft import/export that participates in the dialog's single Apply/Cancel transaction and excludes application state.
-- Responsive Profiles layout designer for the permanent Top, Bottom, and Bottom Control surfaces, with independent enablement, leading/trailing order, catalog add/remove, stable instance selection, and explicit per-element overflow intent.
+- Dedicated three-pane Designer page for the permanent Top, Bottom, and Bottom Control surfaces, with a draggable element library, three simultaneous leading/trailing canvases, cross-surface moves, a selected-element inspector, independent enablement, empty-surface suppression, stable instance identities, and explicit per-element overflow intent.
 - Portable schema v2 plus a strict v1-to-v2 document upgrade that adds catalog-derived overflow behavior without accepting hybrid, malformed, or unknown future documents.
 - Current fresh-install defaults kept separate from frozen legacy migration defaults; reset scope remains a paged-UI decision.
 - Options lifecycle, cross-instance conflicts, interrupted/uncertain Apply, cancellation, busy-operation guards, and validation-path tests.
@@ -81,7 +82,7 @@ Not yet implemented: host startup/Visual Studio Import-Export/roaming wiring; cr
 
 ## Remaining sequence
 
-1. Assemble and polish the completed inactive shell before dialog-host integration.
+1. Review the completed inactive shell and its designer before dialog-host integration.
 2. Coordinated startup/consumer cutover, including commands, editor refresh, integrations, rating, and OOBE; activate portable Import/Export and verify real roaming support.
 3. Real-host restart/upgrade/recovery and multiple-instance validation, including error/repair UI.
 4. Profile resolver and management UI.
@@ -104,4 +105,4 @@ Build the VSIX with VS MSBuild, `DeployExtension=false`, and `CreateVsixContaine
 & "$env:WINDIR\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -File .\Tests\JPSoftworks.EditorBar.Configuration.Tests\Verify-NetFrameworkSerialization.ps1 -AssemblyPath .\bin\Debug\EditorBar.dll
 ```
 
-The smoke script loads the built assembly and known dependencies into its own STA process. It checks codecs, old/native legacy decoding, current fresh-install defaults, aggregate validation, the preference-only draft, an ordinary atomic save/reload with bounded recovery history in a uniquely named temporary directory, and construction/disposal of the compiled WPF shell, General section, and Profiles section. It then removes only that directory and uses no Visual Studio services. An execution policy requiring signed scripts may require an explicitly approved process-only policy override. This is not a substitute for a later Visual Studio hive/import/export/roaming smoke test.
+The smoke script loads the built assembly and known dependencies into its own STA process. It checks codecs, old/native legacy decoding, current fresh-install defaults, aggregate validation, the preference-only draft, an ordinary atomic save/reload with bounded recovery history in a uniquely named temporary directory, and construction/disposal of the compiled WPF shell and all six sections, including the Designer. It then removes only that directory and uses no Visual Studio services. An execution policy requiring signed scripts may require an explicitly approved process-only policy override. This is not a substitute for a later Visual Studio hive/import/export/roaming smoke test.

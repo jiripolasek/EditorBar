@@ -134,6 +134,9 @@ public sealed class ConfigurationSerializationTests
     {
         var json = JObject.Parse(PersistenceTestData.PortableJson(PersistenceTestData.Configuration()));
         var profile = json["profiles"]![0]!;
+        var populatedLeading = ((JObject)profile["layouts"]!).Properties()
+            .Select(property => (JArray)property.Value["leading"]!)
+            .First(elements => elements.Count >= 2);
         switch (damage)
         {
             case "missing": ((JObject)json["general"]!).Remove("enabled"); break;
@@ -152,9 +155,9 @@ public sealed class ConfigurationSerializationTests
             case "missing-color": ((JObject)profile["appearance"]!["darkColors"]!).Remove("solutionBackground"); break;
             case "invalid-enum": profile["appearance"]!["displayStyle"] = "Unsupported"; break;
             case "integer-enum": profile["appearance"]!["displayStyle"] = 0; break;
-            case "missing-overflow-behavior": ((JObject)profile["layouts"]!["top"]!["leading"]![0]!).Remove("overflowBehavior"); break;
+            case "missing-overflow-behavior": ((JObject)populatedLeading[0]!).Remove("overflowBehavior"); break;
             case "null-elements": profile["layouts"]!["top"]!["leading"] = null; break;
-            case "duplicate-instance": profile["layouts"]!["top"]!["leading"]![1]!["instanceId"] = profile["layouts"]!["top"]!["leading"]![0]!["instanceId"]!.DeepClone(); break;
+            case "duplicate-instance": populatedLeading[1]!["instanceId"] = populatedLeading[0]!["instanceId"]!.DeepClone(); break;
         }
 
         Assert.Throws<InvalidDataException>(() => ConfigurationJsonSerializer.DeserializePortable(json.ToString()));

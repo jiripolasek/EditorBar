@@ -18,11 +18,15 @@ internal sealed class OptionsSectionDefinition
         new OptionsSectionDefinition(
             OptionsSection.General,
             "General",
-            "Startup, visibility, and global behavior."),
+            "Global enable and document eligibility."),
         new OptionsSectionDefinition(
             OptionsSection.Profiles,
             "Profiles",
-            "Reusable Editor Bar layouts and appearance."),
+            "Reusable appearance and behavior."),
+        new OptionsSectionDefinition(
+            OptionsSection.Designer,
+            "Designer",
+            "Arrange all three Editor Bar surfaces by dragging elements."),
         new OptionsSectionDefinition(
             OptionsSection.Matching,
             "Matching",

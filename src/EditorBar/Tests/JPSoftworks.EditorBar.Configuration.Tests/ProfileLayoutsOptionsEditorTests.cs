@@ -40,24 +40,25 @@ public sealed class ProfileLayoutsOptionsEditorTests
     }
 
     [Fact]
-    public async Task SurfaceEnablementEditsThreeIndependentPermanentSurfaces()
+    public async Task AllThreePopulatedSurfacesCanBeDisplayedSimultaneously()
     {
         var context = await ServiceTestContext.CreateAsync();
         using var coordinator = new OptionsDialogCoordinator(context.Service, context.Reports.Enqueue);
         var profiles = new ProfilesOptionsSectionEditor(coordinator);
-        var editor = new ProfileLayoutsOptionsEditor(profiles);
+        var identities = new Queue<string>(["bottom-location", "bottom-control-options"]);
+        var editor = new ProfileLayoutsOptionsEditor(profiles, identities.Dequeue);
         var before = profiles.SelectedProfile!;
 
-        editor.SurfaceEnabled = false;
-        editor.TrySelectSurface(EditorBarSurface.Bottom);
-        editor.SurfaceEnabled = true;
-        editor.TrySelectSurface(EditorBarSurface.BottomControl);
-        editor.SurfaceEnabled = true;
+        editor.AddElement(BuiltInElementIds.LocationBreadcrumbs, EditorBarSurface.Bottom, LayoutAlignment.Leading, 0);
+        editor.AddElement(BuiltInElementIds.Options, EditorBarSurface.BottomControl, LayoutAlignment.Trailing, 0);
 
         var after = profiles.SelectedProfile!;
-        Assert.False(after.Layouts.Top.Enabled);
+        Assert.True(after.Layouts.Top.Enabled);
         Assert.True(after.Layouts.Bottom.Enabled);
         Assert.True(after.Layouts.BottomControl.Enabled);
+        Assert.True(after.Layouts.Top.IsDisplayed);
+        Assert.True(after.Layouts.Bottom.IsDisplayed);
+        Assert.True(after.Layouts.BottomControl.IsDisplayed);
         Assert.Equal(before.Appearance, after.Appearance);
         Assert.Equal(before.Breadcrumbs, after.Breadcrumbs);
         Assert.Equal(before.FileLabel, after.FileLabel);
@@ -115,6 +116,71 @@ public sealed class ProfileLayoutsOptionsEditorTests
         Assert.Equal(selectedId, editor.SelectedElementInstanceId);
         Assert.True(editor.CanMoveSelectedElementToLeading);
         Assert.False(editor.CanMoveSelectedElementToTrailing);
+        Assert.Empty(context.Store.Writes);
+    }
+
+    [Fact]
+    public async Task DragStyleMovePreservesIdentityAcrossSurfacesAndEnablesTheTarget()
+    {
+        var context = await ServiceTestContext.CreateAsync();
+        using var coordinator = new OptionsDialogCoordinator(context.Service, context.Reports.Enqueue);
+        var profiles = new ProfilesOptionsSectionEditor(coordinator);
+        var editor = new ProfileLayoutsOptionsEditor(profiles);
+        var moved = editor.LeadingElements[0];
+
+        editor.MoveElement(moved.InstanceId, EditorBarSurface.Bottom, LayoutAlignment.Trailing, 0);
+
+        var layouts = profiles.SelectedProfile!.Layouts;
+        Assert.DoesNotContain(layouts.Top.Leading, element => element.InstanceId == moved.InstanceId);
+        Assert.Equal(moved.InstanceId, layouts.Bottom.Trailing.Single().InstanceId);
+        Assert.True(layouts.Bottom.Enabled);
+        Assert.True(layouts.Bottom.IsDisplayed);
+        Assert.Equal(EditorBarSurface.Bottom, editor.SelectedSurface);
+        Assert.Equal(moved.InstanceId, editor.SelectedElementInstanceId);
+        Assert.Empty(context.Store.Writes);
+    }
+
+    [Fact]
+    public async Task RemovingTheLastVisibleElementRemovesTheSurfaceFromEffectiveDisplay()
+    {
+        var context = await ServiceTestContext.CreateAsync();
+        using var coordinator = new OptionsDialogCoordinator(context.Service, context.Reports.Enqueue);
+        var profiles = new ProfilesOptionsSectionEditor(coordinator);
+        var editor = new ProfileLayoutsOptionsEditor(profiles, () => "only-bottom-element");
+        var instanceId = editor.AddElement(
+            BuiltInElementIds.OpenTerminal,
+            EditorBarSurface.Bottom,
+            LayoutAlignment.Trailing,
+            0);
+
+        Assert.True(profiles.SelectedProfile!.Layouts.Bottom.IsDisplayed);
+
+        editor.RemoveElement(instanceId);
+
+        Assert.True(profiles.SelectedProfile!.Layouts.Bottom.Enabled);
+        Assert.False(profiles.SelectedProfile.Layouts.Bottom.IsDisplayed);
+        Assert.Equal("Not displayed · add or show an element", editor.GetSurfaceStatus(EditorBarSurface.Bottom));
+        Assert.Empty(context.Store.Writes);
+    }
+
+    [Fact]
+    public async Task ATypeCannotBeDuplicatedWithinOneSurfaceButCanAppearOnAllThree()
+    {
+        var context = await ServiceTestContext.CreateAsync();
+        using var coordinator = new OptionsDialogCoordinator(context.Service, context.Reports.Enqueue);
+        var profiles = new ProfilesOptionsSectionEditor(coordinator);
+        var identities = new Queue<string>(["bottom-options", "bottom-control-options"]);
+        var editor = new ProfileLayoutsOptionsEditor(profiles, identities.Dequeue);
+
+        Assert.False(editor.CanPlaceElement(BuiltInElementIds.Options, EditorBarSurface.Top));
+        Assert.True(editor.CanPlaceElement(BuiltInElementIds.Options, EditorBarSurface.Bottom));
+        editor.AddElement(BuiltInElementIds.Options, EditorBarSurface.Bottom, LayoutAlignment.Trailing, 0);
+        editor.AddElement(BuiltInElementIds.Options, EditorBarSurface.BottomControl, LayoutAlignment.Trailing, 0);
+
+        Assert.False(editor.CanPlaceElement(BuiltInElementIds.Options, EditorBarSurface.Bottom));
+        Assert.Single(profiles.SelectedProfile!.Layouts.Top.Trailing, element => element.ElementId == BuiltInElementIds.Options);
+        Assert.Single(profiles.SelectedProfile.Layouts.Bottom.Trailing, element => element.ElementId == BuiltInElementIds.Options);
+        Assert.Single(profiles.SelectedProfile.Layouts.BottomControl.Trailing, element => element.ElementId == BuiltInElementIds.Options);
         Assert.Empty(context.Store.Writes);
     }
 
@@ -182,16 +248,15 @@ public sealed class ProfileLayoutsOptionsEditorTests
         var profiles = new ProfilesOptionsSectionEditor(coordinator, () => "second");
         var original = profiles.SelectedProfile!;
         profiles.CreateProfile();
-        var editor = new ProfileLayoutsOptionsEditor(profiles);
+        var editor = new ProfileLayoutsOptionsEditor(profiles, () => "second-bottom-location");
 
-        editor.TrySelectSurface(EditorBarSurface.Bottom);
-        editor.SurfaceEnabled = true;
+        editor.AddElement(BuiltInElementIds.LocationBreadcrumbs, EditorBarSurface.Bottom, LayoutAlignment.Leading, 0);
         editor.SelectedElementEnabled = false;
 
         var allProfiles = coordinator.Draft.Portable.Profiles;
         Assert.Equal(original.Layouts, allProfiles.Single(profile => profile.Id == original.Id).Layouts);
         Assert.True(allProfiles.Single(profile => profile.Id == "second").Layouts.Bottom.Enabled);
-        Assert.False(allProfiles.Single(profile => profile.Id == "second").Layouts.Bottom.Leading[0].Enabled);
+        Assert.False(allProfiles.Single(profile => profile.Id == "second").Layouts.Bottom.Leading.Single().Enabled);
         Assert.Empty(context.Store.Writes);
     }
 

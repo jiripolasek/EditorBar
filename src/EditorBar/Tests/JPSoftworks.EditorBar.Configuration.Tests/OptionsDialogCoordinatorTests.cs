@@ -17,7 +17,7 @@ public sealed class OptionsDialogCoordinatorTests
         var context = await ServiceTestContext.CreateAsync();
         using var coordinator = new OptionsDialogCoordinator(context.Service, context.Reports.Enqueue);
         Assert.Equal(
-            new[] { OptionsSection.General, OptionsSection.Profiles, OptionsSection.Matching, OptionsSection.Integrations, OptionsSection.Advanced },
+            new[] { OptionsSection.General, OptionsSection.Profiles, OptionsSection.Designer, OptionsSection.Matching, OptionsSection.Integrations, OptionsSection.Advanced },
             OptionsDialogCoordinator.Sections);
         Assert.Equal(OptionsSection.General, coordinator.SelectedSection);
         Assert.False(coordinator.NavigateToFirstError());
@@ -59,6 +59,7 @@ public sealed class OptionsDialogCoordinatorTests
     [InlineData("general", (int)OptionsSection.General)]
     [InlineData("profiles", (int)OptionsSection.Profiles)]
     [InlineData("default-profile", (int)OptionsSection.Profiles)]
+    [InlineData("layouts", (int)OptionsSection.Designer)]
     [InlineData("rules", (int)OptionsSection.Matching)]
     [InlineData("integrations", (int)OptionsSection.Integrations)]
     [InlineData("advanced", (int)OptionsSection.Advanced)]
@@ -74,6 +75,13 @@ public sealed class OptionsDialogCoordinatorTests
             "general" => draft with { Portable = draft.Portable with { General = null! } },
             "profiles" => draft with { Portable = ServiceTestContext.RenameProfile(draft.Portable, string.Empty) },
             "default-profile" => draft with { Portable = draft.Portable with { DefaultProfileId = "missing" } },
+            "layouts" => draft with
+            {
+                Portable = draft.Portable with
+                {
+                    Profiles = [draft.Portable.Profiles[0] with { Layouts = null! }],
+                },
+            },
             "rules" => draft with
             {
                 Portable = draft.Portable with

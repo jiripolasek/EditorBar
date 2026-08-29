@@ -152,35 +152,49 @@ public sealed class LegacyConfigurationMigratorTests
         Assert.Equal(position == BarPosition.Top, layouts.Top.Enabled);
         Assert.Equal(position == BarPosition.Bottom, layouts.Bottom.Enabled);
         Assert.Equal(position == BarPosition.BottomControl, layouts.BottomControl.Enabled);
-        Assert.All(new[] { layouts.Top, layouts.Bottom, layouts.BottomControl }, layout => Assert.False(layout.Leading.IsEmpty));
+        var selected = position switch
+        {
+            BarPosition.Top => layouts.Top,
+            BarPosition.Bottom => layouts.Bottom,
+            _ => layouts.BottomControl,
+        };
+        Assert.False(selected.Leading.IsEmpty);
+        Assert.All(
+            new[] { layouts.Top, layouts.Bottom, layouts.BottomControl }.Where(layout => !ReferenceEquals(layout, selected)),
+            layout =>
+            {
+                Assert.Empty(layout.Leading);
+                Assert.Empty(layout.Trailing);
+                Assert.False(layout.IsDisplayed);
+            });
     }
 
     [Fact]
-    public void ClassicOrderHiddenEntriesAndInstanceIdsArePreservedOnAllSurfaces()
+    public void ClassicOrderHiddenEntriesAndInstanceIdsArePreservedOnTheSelectedSurface()
     {
         var local = MigrationTestData.LocalV9();
         local["ShowCodeStructureBreadcrumbs"] = false;
         local["ShowOpenDefaultEditorButton"] = false;
         local["ShowOpenTerminalButton"] = false;
         var layouts = MigrationTestData.Migrate(local).Configuration.Portable.Profiles.Single().Layouts;
-        var surfaces = new[] { layouts.Top, layouts.Bottom, layouts.BottomControl };
+        var surface = layouts.Top;
         var instanceIds = new HashSet<string>(StringComparer.Ordinal);
 
-        foreach (var surface in surfaces)
-        {
-            Assert.Equal(new[] { "location-breadcrumbs", "structure-breadcrumbs", "file-label" }, surface.Leading.Select(item => item.ElementId));
-            Assert.Equal(
-                new[] { "locate-in-solution-explorer", "debug-information", "open-default-editor", "open-external-editor", "open-containing-folder", "open-terminal", "options" },
-                surface.Trailing.Select(item => item.ElementId));
-            Assert.False(surface.Leading[1].Enabled);
-            Assert.False(surface.Trailing[2].Enabled);
-            Assert.False(surface.Trailing[5].Enabled);
-            Assert.True(surface.Trailing[1].Enabled); // Machine.DebugMode controls availability, not the portable layout.
-            Assert.True(surface.Trailing[6].Enabled);
-            Assert.All(surface.Leading.Concat(surface.Trailing), item => Assert.True(instanceIds.Add(item.InstanceId)));
-        }
-
-        Assert.Equal(30, instanceIds.Count);
+        Assert.Equal(new[] { "location-breadcrumbs", "structure-breadcrumbs", "file-label" }, surface.Leading.Select(item => item.ElementId));
+        Assert.Equal(
+            new[] { "locate-in-solution-explorer", "debug-information", "open-default-editor", "open-external-editor", "open-containing-folder", "open-terminal", "options" },
+            surface.Trailing.Select(item => item.ElementId));
+        Assert.False(surface.Leading[1].Enabled);
+        Assert.False(surface.Trailing[2].Enabled);
+        Assert.False(surface.Trailing[5].Enabled);
+        Assert.True(surface.Trailing[1].Enabled); // Machine.DebugMode controls availability, not the portable layout.
+        Assert.True(surface.Trailing[6].Enabled);
+        Assert.All(surface.Leading.Concat(surface.Trailing), item => Assert.True(instanceIds.Add(item.InstanceId)));
+        Assert.Equal(10, instanceIds.Count);
+        Assert.Empty(layouts.Bottom.Leading);
+        Assert.Empty(layouts.Bottom.Trailing);
+        Assert.Empty(layouts.BottomControl.Leading);
+        Assert.Empty(layouts.BottomControl.Trailing);
     }
 
     [Fact]

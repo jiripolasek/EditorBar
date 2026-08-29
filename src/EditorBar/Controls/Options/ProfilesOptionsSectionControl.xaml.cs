@@ -99,7 +99,6 @@ public partial class ProfilesOptionsSectionControl
     {
         this._editor = new ProfilesOptionsSectionEditor(this.Coordinator);
         this.AttachProfileDetails(this._editor);
-        this.AttachProfileLayouts(this._editor);
         this._presentedProfiles = default;
         this._presentedRules = default;
         this._presentedDefaultProfileId = null;
@@ -127,7 +126,6 @@ public partial class ProfilesOptionsSectionControl
     internal override void OnDetached()
     {
         this.DataContext = null;
-        this.DetachProfileLayouts();
         this.DetachProfileDetails();
         this._presentedProfiles = default;
         this._presentedRules = default;
@@ -181,6 +179,5 @@ public partial class ProfilesOptionsSectionControl
             nameof(this.CanSetSelectedProfileAsDefault),
             nameof(this.DefaultProfileStatus));
         this.RaiseProfileDetailsProperties();
-        this.RaiseLayoutProperties();
     }
 }

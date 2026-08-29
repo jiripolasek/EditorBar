@@ -13,6 +13,7 @@ internal enum OptionsSection
 {
     General,
     Profiles,
+    Designer,
     Matching,
     Integrations,
     Advanced,

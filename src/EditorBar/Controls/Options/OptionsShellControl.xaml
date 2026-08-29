@@ -6,8 +6,8 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:platformUI="clr-namespace:Microsoft.VisualStudio.PlatformUI;assembly=Microsoft.VisualStudio.Shell.15.0"
     xmlns:shell="clr-namespace:Microsoft.VisualStudio.Shell;assembly=Microsoft.VisualStudio.Shell.15.0"
-    MinWidth="680"
-    MinHeight="420"
+    MinWidth="1040"
+    MinHeight="650"
     AutomationProperties.Name="Editor Bar options"
     Background="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBackgroundBrushKey}}"
     FontFamily="{DynamicResource {x:Static shell:VsFonts.EnvironmentFontFamilyKey}}"
@@ -15,8 +15,8 @@
     Foreground="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowTextBrushKey}}"
     SnapsToDevicePixels="True"
     UseLayoutRounding="True"
-    d:DesignHeight="520"
-    d:DesignWidth="860"
+    d:DesignHeight="720"
+    d:DesignWidth="1280"
     mc:Ignorable="d">
     <UserControl.Resources>
         <Style x:Key="OptionsNavigationItemStyle" TargetType="{x:Type ListBoxItem}">
@@ -82,7 +82,7 @@
 
     <Grid>
         <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="220" />
+            <ColumnDefinition Width="195" />
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
 
@@ -91,29 +91,39 @@
             Padding="10,14"
             BorderBrush="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBorderBrushKey}}"
             BorderThickness="0,0,1,0">
-            <ListBox
-                x:Name="SectionListBox"
-                AutomationProperties.Name="Options sections"
-                Background="Transparent"
-                BorderThickness="0"
-                ItemContainerStyle="{StaticResource OptionsNavigationItemStyle}"
-                ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                SelectedValuePath="Section"
-                SelectionChanged="SectionListBox_OnSelectionChanged">
-                <ListBox.ItemTemplate>
-                    <DataTemplate>
-                        <StackPanel>
-                            <TextBlock FontWeight="SemiBold" Text="{Binding Title}" />
-                            <TextBlock
-                                Margin="0,3,0,0"
-                                Foreground="{DynamicResource {x:Static platformUI:EnvironmentColors.SystemGrayTextBrushKey}}"
-                                Text="{Binding Description}"
-                                TextTrimming="CharacterEllipsis"
-                                TextWrapping="Wrap" />
-                        </StackPanel>
-                    </DataTemplate>
-                </ListBox.ItemTemplate>
-            </ListBox>
+            <DockPanel LastChildFill="True">
+                <StackPanel DockPanel.Dock="Top" Margin="6,2,6,12">
+                    <TextBlock FontSize="17" FontWeight="SemiBold" Text="Editor Bar" />
+                    <TextBlock
+                        Margin="0,2,0,0"
+                        Foreground="{DynamicResource {x:Static platformUI:EnvironmentColors.SystemGrayTextBrushKey}}"
+                        Text="Settings"
+                        TextWrapping="Wrap" />
+                </StackPanel>
+                <ListBox
+                    x:Name="SectionListBox"
+                    AutomationProperties.Name="Options sections"
+                    Background="Transparent"
+                    BorderThickness="0"
+                    ItemContainerStyle="{StaticResource OptionsNavigationItemStyle}"
+                    ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                    SelectedValuePath="Section"
+                    SelectionChanged="SectionListBox_OnSelectionChanged">
+                    <ListBox.ItemTemplate>
+                        <DataTemplate>
+                            <StackPanel>
+                                <TextBlock FontWeight="SemiBold" Text="{Binding Title}" />
+                                <TextBlock
+                                    Margin="0,3,0,0"
+                                    Foreground="{DynamicResource {x:Static platformUI:EnvironmentColors.SystemGrayTextBrushKey}}"
+                                    Text="{Binding Description}"
+                                    TextTrimming="CharacterEllipsis"
+                                    TextWrapping="Wrap" />
+                            </StackPanel>
+                        </DataTemplate>
+                    </ListBox.ItemTemplate>
+                </ListBox>
+            </DockPanel>
         </Border>
 
         <Grid Grid.Column="1" Margin="24,20,24,18">
