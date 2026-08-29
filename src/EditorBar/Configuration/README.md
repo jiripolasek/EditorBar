@@ -1,6 +1,6 @@
 # Configuration foundation
 
-Status: side-by-side configuration service, migration, ordinary-save persistence, host adapters, shared options editing, an inactive WPF options shell, and its General editor. The live extension still uses `GeneralOptionsModel` and the #159 synchronization bridge. The new service, adapters, session, coordinator, shell, and section editor are tested/compiled but are not registered or invoked by the live UI or package startup. No live user settings have been migrated or changed.
+Status: side-by-side configuration service, migration, ordinary-save persistence, host adapters, shared options editing, an inactive WPF options shell, its General editor, and the Profiles selection/collection foundation. The live extension still uses `GeneralOptionsModel` and the #159 synchronization bridge. The new service, adapters, session, coordinator, shell, and section editors are tested/compiled but are not registered or invoked by the live UI or package startup. No live user settings have been migrated or changed.
 
 ## Ownership contract
 
@@ -60,6 +60,7 @@ The [full property inventory](MIGRATION-INVENTORY.md) records all 69 model prope
 - One dialog coordinator with internal General, Profiles, Matching, Integrations, and Advanced navigation plus validation-error routing; it is not connected to the live page yet.
 - Inactive, Visual Studio-themed WPF shell with accessible internal navigation, exact section-content registration, binding commit on navigation, aggregate validation, busy state, and worker-to-UI invalidation marshalling.
 - Inactive General editor for global enable and five document-eligibility switches, backed directly by `Portable.General`; profile, machine, and application-state fields are excluded.
+- Inactive Profiles foundation with ID-stable selection, rename, create-from-current-defaults, complete-profile duplication, fallback-profile selection, and guarded deletion that cannot orphan the default or a matching rule.
 - Current fresh-install defaults kept separate from frozen legacy migration defaults; reset scope remains a paged-UI decision.
 - Options lifecycle, cross-instance conflicts, interrupted/uncertain Apply, cancellation, busy-operation guards, and validation-path tests.
 - Interruption/retry, corruption, stale drafts, concurrent updates, shared SDK interface capture, real-file tests, and .NET Framework checks against the built VSIX assembly.
@@ -70,11 +71,11 @@ See [service and host cutover](SERVICE.md) for the edit contract, notifications,
 
 See [shared options editing](OPTIONS.md) for draft ownership, validation, Apply/Cancel semantics, and the page-coordinator contract.
 
-Not yet implemented: Profiles, Matching, Integrations, and Advanced editors; host startup/import/export/roaming wiring; cross-instance refresh notifications; options page/dialog integration; OOBE cutover; rule resolver; or multi-surface rendering. The legacy runtime path must remain until its consumers can switch together and host smoke tests are complete.
+Not yet implemented: profile-owned appearance/behavior/layout editors; Matching, Integrations, and Advanced editors; host startup/import/export/roaming wiring; cross-instance refresh notifications; options page/dialog integration; OOBE cutover; rule resolver; or multi-surface rendering. The legacy runtime path must remain until its consumers can switch together and host smoke tests are complete.
 
 ## Remaining sequence
 
-1. Profiles, Matching, Integrations, and Advanced editors inside the completed shell, followed by its dialog-host integration.
+1. Complete the Profiles appearance/behavior/layout slices, then Matching, Integrations, and Advanced inside the shell, followed by its dialog-host integration.
 2. Coordinated startup/consumer cutover, including commands, editor refresh, integrations, rating, and OOBE; activate portable Import/Export and verify real roaming support.
 3. Real-host restart/upgrade/recovery and multiple-instance validation, including error/repair UI.
 4. Profile resolver and management UI.
@@ -97,4 +98,4 @@ Build the VSIX with VS MSBuild, `DeployExtension=false`, and `CreateVsixContaine
 & "$env:WINDIR\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -File .\Tests\JPSoftworks.EditorBar.Configuration.Tests\Verify-NetFrameworkSerialization.ps1 -AssemblyPath .\bin\Debug\EditorBar.dll
 ```
 
-The smoke script loads the built assembly and known dependencies into its own STA process. It checks codecs, old/native legacy decoding, current fresh-install defaults, aggregate validation, the preference-only draft, an ordinary atomic save/reload with bounded recovery history in a uniquely named temporary directory, and construction/disposal of the compiled WPF shell and General section. It then removes only that directory and uses no Visual Studio services. An execution policy requiring signed scripts may require an explicitly approved process-only policy override. This is not a substitute for a later Visual Studio hive/import/export/roaming smoke test.
+The smoke script loads the built assembly and known dependencies into its own STA process. It checks codecs, old/native legacy decoding, current fresh-install defaults, aggregate validation, the preference-only draft, an ordinary atomic save/reload with bounded recovery history in a uniquely named temporary directory, and construction/disposal of the compiled WPF shell, General section, and Profiles section. It then removes only that directory and uses no Visual Studio services. An execution policy requiring signed scripts may require an explicitly approved process-only policy override. This is not a substitute for a later Visual Studio hive/import/export/roaming smoke test.

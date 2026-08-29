@@ -194,6 +194,10 @@ if (@(Compare-Object $generalSchemaProperties $generalControlProperties).Count -
 $generalSection = [Activator]::CreateInstance($generalSectionType)
 if ($null -eq $generalSection) { throw 'The WPF General options section constructor returned null.' }
 $generalSection.Dispose()
+$profilesSectionType = $configurationAssembly.GetType('JPSoftworks.EditorBar.Controls.ProfilesOptionsSectionControl', $true)
+$profilesSection = [Activator]::CreateInstance($profilesSectionType)
+if ($null -eq $profilesSection) { throw 'The WPF Profiles options section constructor returned null.' }
+$profilesSection.Dispose()
 
 [AppDomain]::CurrentDomain.remove_AssemblyResolve($dependencyResolver)
-Write-Output 'PASS: built VSIX assembly on .NET Framework; codec/color identity, legacy decoding, fresh-install defaults, aggregate validation, preference-only draft, atomic save/reload, bounded head history, and WPF options-shell/General-section construction.'
+Write-Output 'PASS: built VSIX assembly on .NET Framework; codec/color identity, legacy decoding, fresh-install defaults, aggregate validation, preference-only draft, atomic save/reload, bounded head history, and WPF options-shell/General/Profiles construction.'

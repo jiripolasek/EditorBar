@@ -135,8 +135,10 @@
     <Compile Include="Configuration\OptionsSection.cs" />
     <Compile Include="Configuration\OptionsSectionDefinition.cs" />
     <Compile Include="Configuration\PortableConfigurationTransfer.cs" />
+    <Compile Include="Configuration\ProfileDeletionBlockReason.cs" />
     <Compile Include="Configuration\ProfileMatchKind.cs" />
     <Compile Include="Configuration\ProfileRule.cs" />
+    <Compile Include="Configuration\ProfilesOptionsSectionEditor.cs" />
     <Compile Include="Configuration\SurfaceLayout.cs" />
     <Compile Include="Configuration\VisualStudio\VisualStudioLegacySettingsStore.cs" />
     <Compile Include="Configuration\VisualStudio\VisualStudioSharedSettingsStore.cs" />
@@ -406,6 +408,9 @@
     <Compile Include="Controls\Options\OptionsShellControl.xaml.cs">
       <DependentUpon>OptionsShellControl.xaml</DependentUpon>
     </Compile>
+    <Compile Include="Controls\Options\ProfilesOptionsSectionControl.xaml.cs">
+      <DependentUpon>ProfilesOptionsSectionControl.xaml</DependentUpon>
+    </Compile>
     <Compile Include="Dialogs\WhatsNewDialog.xaml.cs">
       <DependentUpon>WhatsNewDialog.xaml</DependentUpon>
     </Compile>
@@ -547,6 +552,10 @@
       <Generator>MSBuild:Compile</Generator>
     </Page>
     <Page Include="Controls\Options\OptionsShellControl.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Controls\Options\ProfilesOptionsSectionControl.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>

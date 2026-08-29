@@ -1,6 +1,6 @@
 # Shared options editing
 
-Status: the shared transaction, internal-section coordinator, inactive WPF shell, and General section editor are implemented and tested without registering new Visual Studio pages or changing the live options UI. The new configuration service remains inactive until the coordinated consumer cutover.
+Status: the shared transaction, internal-section coordinator, inactive WPF shell, General editor, and Profiles collection foundation are implemented and tested without registering new Visual Studio pages or changing the live options UI. The new configuration service remains inactive until the coordinated consumer cutover.
 
 ## Ownership and lifecycle
 
@@ -47,6 +47,10 @@ Keep the existing registered `GeneralOptionPage` identity and host all five sect
 
 `GeneralOptionsSectionEditor` reads every value from the latest shared draft and updates only `Portable.General`. It owns no copied settings object and performs no save. `GeneralOptionsSectionControl` exposes only global enable plus eligibility for comparison, auxiliary, non-editable, blame, and temporary-file views. Position, appearance, breadcrumbs, file actions, member behavior, and all three layouts remain profile-owned. The reusable section-control base marshals coordinator invalidations before raising WPF binding notifications; a no-op assignment does not invalidate the session, and reverting all General fields clears dirty state.
 
+`ProfilesOptionsSectionEditor` keeps selection as dialog-local state keyed by the profile's stable `Id`; rename and default changes never replace that identity. Create starts from current product defaults, while Duplicate copies the selected complete profile under a fresh identity. Both choose readable unique names without making names part of the reference contract. Delete is deliberately conservative: it refuses the last profile, the current default, or any profile referenced by a matching rule. The user must first choose another default or explicitly retarget/remove the matching rule, so collection editing cannot silently discard or redirect existing behavior. Successful collection operations still update only the shared portable draft and are reversible through dialog Cancel until Apply.
+
+`ProfilesOptionsSectionControl` exposes that foundation in the inactive shell: stable selection, live rename validation, create, duplicate, guarded delete, and default selection. It intentionally does not flatten profile-owned settings into this collection layer. Appearance, breadcrumbs, file actions, member behavior, and independent Top, Bottom, and Bottom Control layout editors remain later Profiles subpages/slices.
+
 At cutover, `OnActivate` creates the coordinator only when a new dialog lifetime begins. Internal navigation never recreates it. The synchronous Visual Studio Apply callback must flush any active binding edit and bridge once to `ApplyAsync` through the package's `JoinableTaskFactory`; individual controls must not block on tasks. A successful Apply leaves the coordinator open with a new clean baseline. `OnClosed` disposes and releases it after any in-flight Apply has completed; dropping an unapplied in-memory draft is the Cancel behavior and does not require a storage reload or save.
 
 The old uncompiled `ColorsOptionPage` is not another section host and must not be revived. The current `GeneralOptionPage`/`GeneralOptionsControl` remain active until startup, commands, consumers, portable Import/Export, and this new host switch to `ConfigurationService` together.
@@ -79,6 +83,6 @@ An uncertain commit leaves the draft intact and requires a validated refresh. `R
 
 ## Next integration slice
 
-Build the Profiles section next, starting with selection and collection operations before profile-owned appearance, behavior, and layout editors. Then add Matching, Integrations, and Advanced. Matching rules select complete profiles; sparse per-setting inheritance is not part of the first schema. Every editor must update the shared draft, and the page host must call `TryCommitPendingEdit` before invoking Apply once. Individual section callbacks must not save independently, reset on activation, or call the old `GeneralOptionsModel` path.
+Extend the Profiles section with profile-owned appearance and behavior editors, then the independent-surface layout entry points. After that, add Matching, Integrations, and Advanced. Matching rules select complete profiles; sparse per-setting inheritance is not part of the first schema. Every editor must update the shared draft, and the page host must call `TryCommitPendingEdit` before invoking Apply once. Individual section callbacks must not save independently, reset on activation, or call the old `GeneralOptionsModel` path.
 
 Keep page/service activation separate until startup, commands, editor refresh, integrations, rating, OOBE, and Import/Export can switch together. Profile rule resolution, real-host lifecycle/roaming validation, and the layout designer remain later work. The isolated session tests and VSIX build do not prove Visual Studio dialog-close or per-page Apply callback behavior.
