@@ -35,6 +35,26 @@ public sealed class OptionsDialogCoordinatorTests
         Assert.Empty(context.Store.Writes);
     }
 
+    [Fact]
+    public void SectionDefinitionsMatchNavigationOrderAndHaveDistinctText()
+    {
+        var definitions = OptionsDialogCoordinator.SectionDefinitions;
+
+        Assert.Equal(OptionsDialogCoordinator.Sections, definitions.Select(static item => item.Section));
+        Assert.Equal(definitions.Length, definitions.Select(static item => item.Title).Distinct(StringComparer.Ordinal).Count());
+        Assert.All(definitions, static item =>
+        {
+            Assert.False(string.IsNullOrWhiteSpace(item.Title));
+            Assert.False(string.IsNullOrWhiteSpace(item.Description));
+        });
+    }
+
+    [Fact]
+    public void SectionDefinitionLookupRejectsUnknownSection()
+    {
+        Assert.Throws<ArgumentOutOfRangeException>(() => OptionsSectionDefinition.Get((OptionsSection)99));
+    }
+
     [Theory]
     [InlineData("general", (int)OptionsSection.General)]
     [InlineData("profiles", (int)OptionsSection.Profiles)]

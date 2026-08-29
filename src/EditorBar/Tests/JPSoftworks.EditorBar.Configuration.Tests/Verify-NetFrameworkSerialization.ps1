@@ -180,5 +180,10 @@ finally {
     if ([IO.Directory]::Exists($resolvedSmokeDirectory)) { Remove-Item -LiteralPath $resolvedSmokeDirectory -Recurse -Force }
 }
 
+$optionsShellType = $configurationAssembly.GetType('JPSoftworks.EditorBar.Controls.OptionsShellControl', $true)
+$optionsShell = [Activator]::CreateInstance($optionsShellType)
+if ($null -eq $optionsShell) { throw 'The WPF options shell constructor returned null.' }
+$optionsShell.Dispose()
+
 [AppDomain]::CurrentDomain.remove_AssemblyResolve($dependencyResolver)
-Write-Output 'PASS: built VSIX assembly on .NET Framework; codec/color identity, legacy decoding, fresh-install defaults, aggregate validation, preference-only draft, atomic save/reload, and bounded head history.'
+Write-Output 'PASS: built VSIX assembly on .NET Framework; codec/color identity, legacy decoding, fresh-install defaults, aggregate validation, preference-only draft, atomic save/reload, bounded head history, and WPF options-shell construction.'

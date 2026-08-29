@@ -63,7 +63,7 @@ The XML adapter is not a second persistence authority and is not registered on t
 
 ## Next slice and activation checks
 
-Build the paged WPF options shell around the implemented `OptionsDialogCoordinator`: keep the existing registered page identity, share its draft across internal navigation, collect all pending control edits/validation, invoke Apply once, and discard by releasing the coordinator on Cancel. Define section-specific reset scope before adding reset actions, keep application state outside the options draft, and do not give individual sections their own save authority.
+Build the section editors inside the implemented `OptionsShellControl`, then connect that shell to the existing registered page only as part of the coordinated cutover. Share the coordinator draft across internal navigation, call the shell's binding commit before invoking Apply once, and discard by releasing the coordinator on Cancel. Define section-specific reset scope before adding reset actions, keep application state outside the options draft, and do not give individual sections their own save authority.
 
 Before activating the service, replace every old writer, not just the package's first load:
 

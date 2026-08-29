@@ -132,6 +132,7 @@
     <Compile Include="Configuration\OptionsEditingSession.cs" />
     <Compile Include="Configuration\OptionsDialogCoordinator.cs" />
     <Compile Include="Configuration\OptionsSection.cs" />
+    <Compile Include="Configuration\OptionsSectionDefinition.cs" />
     <Compile Include="Configuration\PortableConfigurationTransfer.cs" />
     <Compile Include="Configuration\ProfileMatchKind.cs" />
     <Compile Include="Configuration\ProfileRule.cs" />
@@ -397,6 +398,9 @@
     <Compile Include="Controls\Options\GeneralOptionsControl.xaml.cs">
       <DependentUpon>GeneralOptionsControl.xaml</DependentUpon>
     </Compile>
+    <Compile Include="Controls\Options\OptionsShellControl.xaml.cs">
+      <DependentUpon>OptionsShellControl.xaml</DependentUpon>
+    </Compile>
     <Compile Include="Dialogs\WhatsNewDialog.xaml.cs">
       <DependentUpon>WhatsNewDialog.xaml</DependentUpon>
     </Compile>
@@ -530,6 +534,10 @@
       <Generator>MSBuild:Compile</Generator>
     </Page>
     <Page Include="Controls\Options\GeneralOptionsControl.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Controls\Options\OptionsShellControl.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>

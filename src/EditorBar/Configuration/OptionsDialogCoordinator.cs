@@ -16,12 +16,7 @@ namespace JPSoftworks.EditorBar.Configuration;
 /// </summary>
 internal sealed class OptionsDialogCoordinator : IDisposable
 {
-    private static readonly ImmutableArray<OptionsSection> OrderedSections = ImmutableArray.Create(
-        OptionsSection.General,
-        OptionsSection.Profiles,
-        OptionsSection.Matching,
-        OptionsSection.Integrations,
-        OptionsSection.Advanced);
+    private static readonly ImmutableArray<OptionsSection> OrderedSections = CreateOrderedSections();
 
     private readonly OptionsEditingSession _session;
     private readonly Action<Exception> _reportFailure;
@@ -39,6 +34,8 @@ internal sealed class OptionsDialogCoordinator : IDisposable
     internal event EventHandler? Changed;
 
     internal static ImmutableArray<OptionsSection> Sections => OrderedSections;
+
+    internal static ImmutableArray<OptionsSectionDefinition> SectionDefinitions => OptionsSectionDefinition.Ordered;
 
     internal OptionsSection SelectedSection
     {
@@ -184,6 +181,17 @@ internal sealed class OptionsDialogCoordinator : IDisposable
             this._disposed = true;
             this._session.Changed -= this.OnSessionChanged;
         }
+    }
+
+    private static ImmutableArray<OptionsSection> CreateOrderedSections()
+    {
+        var builder = ImmutableArray.CreateBuilder<OptionsSection>(OptionsSectionDefinition.Ordered.Length);
+        foreach (var definition in OptionsSectionDefinition.Ordered)
+        {
+            builder.Add(definition.Section);
+        }
+
+        return builder.MoveToImmutable();
     }
 
     private static OptionsSection GetSection(ConfigurationValidationError error)
