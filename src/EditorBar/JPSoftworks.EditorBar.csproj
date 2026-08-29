@@ -99,6 +99,8 @@
     <Compile Include="Configuration\IConfigurationBootstrap.cs" />
     <Compile Include="Configuration\LayoutElement.cs" />
     <Compile Include="Configuration\MachineConfiguration.cs" />
+    <Compile Include="Configuration\MatchingOptionsSectionEditor.cs" />
+    <Compile Include="Configuration\MatchingRuleSummary.cs" />
     <Compile Include="Configuration\MemberListConfiguration.cs" />
     <Compile Include="Configuration\Migration\ILegacySettingsStore.cs" />
     <Compile Include="Configuration\Migration\LegacyConfigurationMigrator.cs" />
@@ -407,6 +409,9 @@
     <Compile Include="Controls\Options\GeneralOptionsSectionControl.xaml.cs">
       <DependentUpon>GeneralOptionsSectionControl.xaml</DependentUpon>
     </Compile>
+    <Compile Include="Controls\Options\MatchingOptionsSectionControl.xaml.cs">
+      <DependentUpon>MatchingOptionsSectionControl.xaml</DependentUpon>
+    </Compile>
     <Compile Include="Controls\Options\OptionsSectionControlBase.cs" />
     <Compile Include="Controls\Options\OptionsShellControl.xaml.cs">
       <DependentUpon>OptionsShellControl.xaml</DependentUpon>
@@ -554,6 +559,10 @@
       <Generator>MSBuild:Compile</Generator>
     </Page>
     <Page Include="Controls\Options\GeneralOptionsSectionControl.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Controls\Options\MatchingOptionsSectionControl.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>

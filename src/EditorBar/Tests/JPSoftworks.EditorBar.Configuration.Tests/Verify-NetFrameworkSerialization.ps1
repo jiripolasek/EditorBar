@@ -204,6 +204,10 @@ $profilesSectionType = $configurationAssembly.GetType('JPSoftworks.EditorBar.Con
 $profilesSection = [Activator]::CreateInstance($profilesSectionType)
 if ($null -eq $profilesSection) { throw 'The WPF Profiles options section constructor returned null.' }
 $profilesSection.Dispose()
+$matchingSectionType = $configurationAssembly.GetType('JPSoftworks.EditorBar.Controls.MatchingOptionsSectionControl', $true)
+$matchingSection = [Activator]::CreateInstance($matchingSectionType)
+if ($null -eq $matchingSection) { throw 'The WPF Matching options section constructor returned null.' }
+$matchingSection.Dispose()
 
 [AppDomain]::CurrentDomain.remove_AssemblyResolve($dependencyResolver)
-Write-Output 'PASS: built VSIX assembly on .NET Framework; codec/color identity, legacy decoding, fresh-install defaults, aggregate validation, preference-only draft, atomic save/reload, bounded head history, and WPF options-shell/General/Profiles construction.'
+Write-Output 'PASS: built VSIX assembly on .NET Framework; codec/color identity, legacy decoding, fresh-install defaults, aggregate validation, preference-only draft, atomic save/reload, bounded head history, and WPF options-shell/General/Profiles/Matching construction.'
