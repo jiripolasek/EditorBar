@@ -199,9 +199,19 @@ public partial class OptionsShellControl : IDisposable
                     {
                         Interlocked.Exchange(ref this._syncQueued, 0);
                         ThreadHelper.ThrowIfNotOnUIThread();
-                        if (this._coordinator != null)
+                        var coordinator = this._coordinator;
+                        if (coordinator == null)
                         {
-                            this.SynchronizeFromCoordinator(this._coordinator);
+                            return;
+                        }
+
+                        try
+                        {
+                            this.SynchronizeFromCoordinator(coordinator);
+                        }
+                        catch (Exception exception)
+                        {
+                            coordinator.ReportFailure(exception);
                         }
                     }));
 #pragma warning restore VSTHRD001

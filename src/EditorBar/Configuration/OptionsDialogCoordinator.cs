@@ -169,6 +169,23 @@ internal sealed class OptionsDialogCoordinator : IDisposable
         return this._session.ReloadAndDiscardChangesAsync(cancellationToken);
     }
 
+    internal void ReportFailure(Exception exception)
+    {
+        if (exception == null)
+        {
+            throw new ArgumentNullException(nameof(exception));
+        }
+
+        try
+        {
+            this._reportFailure(exception);
+        }
+        catch (Exception)
+        {
+            // Diagnostic failures cannot change an options UI or persistence outcome.
+        }
+    }
+
     public void Dispose()
     {
         lock (this._gate)
@@ -273,14 +290,7 @@ internal sealed class OptionsDialogCoordinator : IDisposable
             }
             catch (Exception exception)
             {
-                try
-                {
-                    this._reportFailure(exception);
-                }
-                catch (Exception)
-                {
-                    // UI and diagnostic failures cannot change a navigation or persistence outcome.
-                }
+                this.ReportFailure(exception);
             }
         }
     }

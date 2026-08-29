@@ -184,6 +184,16 @@ $optionsShellType = $configurationAssembly.GetType('JPSoftworks.EditorBar.Contro
 $optionsShell = [Activator]::CreateInstance($optionsShellType)
 if ($null -eq $optionsShell) { throw 'The WPF options shell constructor returned null.' }
 $optionsShell.Dispose()
+$generalSectionType = $configurationAssembly.GetType('JPSoftworks.EditorBar.Controls.GeneralOptionsSectionControl', $true)
+$generalConfigurationType = $configurationAssembly.GetType('JPSoftworks.EditorBar.Configuration.GeneralConfiguration', $true)
+$generalSchemaProperties = @($generalConfigurationType.GetProperties() | Where-Object { $_.PropertyType -eq [bool] } | ForEach-Object Name | Sort-Object)
+$generalControlProperties = @($generalSectionType.GetProperties([Reflection.BindingFlags]'Public,Instance,DeclaredOnly') | Where-Object { $_.PropertyType -eq [bool] } | ForEach-Object Name | Sort-Object)
+if (@(Compare-Object $generalSchemaProperties $generalControlProperties).Count -ne 0) {
+    throw 'The WPF General section does not cover the complete GeneralConfiguration schema.'
+}
+$generalSection = [Activator]::CreateInstance($generalSectionType)
+if ($null -eq $generalSection) { throw 'The WPF General options section constructor returned null.' }
+$generalSection.Dispose()
 
 [AppDomain]::CurrentDomain.remove_AssemblyResolve($dependencyResolver)
-Write-Output 'PASS: built VSIX assembly on .NET Framework; codec/color identity, legacy decoding, fresh-install defaults, aggregate validation, preference-only draft, atomic save/reload, bounded head history, and WPF options-shell construction.'
+Write-Output 'PASS: built VSIX assembly on .NET Framework; codec/color identity, legacy decoding, fresh-install defaults, aggregate validation, preference-only draft, atomic save/reload, bounded head history, and WPF options-shell/General-section construction.'

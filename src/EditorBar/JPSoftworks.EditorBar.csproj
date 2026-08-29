@@ -95,6 +95,7 @@
     <Compile Include="Configuration\EditorBarProfile.cs" />
     <Compile Include="Configuration\FileLabelConfiguration.cs" />
     <Compile Include="Configuration\GeneralConfiguration.cs" />
+    <Compile Include="Configuration\GeneralOptionsSectionEditor.cs" />
     <Compile Include="Configuration\IConfigurationBootstrap.cs" />
     <Compile Include="Configuration\LayoutElement.cs" />
     <Compile Include="Configuration\MachineConfiguration.cs" />
@@ -398,6 +399,10 @@
     <Compile Include="Controls\Options\GeneralOptionsControl.xaml.cs">
       <DependentUpon>GeneralOptionsControl.xaml</DependentUpon>
     </Compile>
+    <Compile Include="Controls\Options\GeneralOptionsSectionControl.xaml.cs">
+      <DependentUpon>GeneralOptionsSectionControl.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Controls\Options\OptionsSectionControlBase.cs" />
     <Compile Include="Controls\Options\OptionsShellControl.xaml.cs">
       <DependentUpon>OptionsShellControl.xaml</DependentUpon>
     </Compile>
@@ -534,6 +539,10 @@
       <Generator>MSBuild:Compile</Generator>
     </Page>
     <Page Include="Controls\Options\GeneralOptionsControl.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Controls\Options\GeneralOptionsSectionControl.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>
