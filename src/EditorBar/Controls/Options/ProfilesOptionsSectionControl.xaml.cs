@@ -7,6 +7,8 @@
 using System;
 using System.Collections;
 using System.Collections.Immutable;
+using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using JPSoftworks.EditorBar.Configuration;
 using Microsoft.VisualStudio.Shell;
 
@@ -137,6 +139,20 @@ public partial class ProfilesOptionsSectionControl
     {
         ThreadHelper.ThrowIfNotOnUIThread();
         this.Editor.CreateProfile();
+    }
+
+    private void ProfileActionsButton_OnClick(object sender, System.Windows.RoutedEventArgs e)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        if (sender is not Button button || button.ContextMenu is not { } menu)
+        {
+            return;
+        }
+
+        menu.DataContext = this;
+        menu.PlacementTarget = button;
+        menu.Placement = PlacementMode.Bottom;
+        menu.IsOpen = true;
     }
 
     private void DuplicateButton_OnClick(object sender, System.Windows.RoutedEventArgs e)
