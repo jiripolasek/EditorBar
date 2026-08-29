@@ -136,12 +136,14 @@
     <Compile Include="Configuration\Persistence\ConfigurationValidator.cs" />
     <Compile Include="Configuration\Persistence\FileConfigurationStore.cs" />
     <Compile Include="Configuration\Persistence\IConfigurationStore.cs" />
+    <Compile Include="Configuration\Persistence\InMemoryConfigurationStore.cs" />
     <Compile Include="Configuration\Persistence\LegacyStoredValueConverter.cs" />
     <Compile Include="Configuration\Persistence\PortableConfigurationDocumentMigrator.cs" />
     <Compile Include="Configuration\Persistence\StrictJson.cs" />
     <Compile Include="Configuration\Persistence\StoredConfiguration.cs" />
     <Compile Include="Configuration\PortableConfiguration.cs" />
     <Compile Include="Configuration\OptionsEditingSession.cs" />
+    <Compile Include="Configuration\OptionsPreviewConfigurationFactory.cs" />
     <Compile Include="Configuration\OptionsDialogCoordinator.cs" />
     <Compile Include="Configuration\OptionsSection.cs" />
     <Compile Include="Configuration\OptionsSectionDefinition.cs" />
@@ -310,6 +312,7 @@
     <Compile Include="Commands\File\CopyRelativePathToClipboardCommand.cs" />
     <Compile Include="Commands\File\FileActionMenuContext.cs" />
     <Compile Include="Commands\General\EditorBarOptionsCommand.cs" />
+    <Compile Include="Commands\General\PreviewV5OptionsCommand.cs" />
     <Compile Include="Commands\File\OpenContainingFolderCommand.cs" />
     <Compile Include="Commands\File\OpenInDefaultEditorCommand.cs" />
     <Compile Include="Commands\File\OpenInExternalEditorCommand.cs" />
@@ -394,6 +397,7 @@
     <Compile Include="Services\LocationProviders\WorkspaceLocationProvider.cs" />
     <Compile Include="Services\TextViewExtensions.cs" />
     <Compile Include="Services\WhatsNewService.cs" />
+    <Compile Include="Services\OptionsPreviewService.cs" />
     <Compile Include="Services\WorkspaceMonitor.cs" />
     <Compile Include="VSCommandTable.cs">
       <AutoGen>True</AutoGen>
@@ -446,6 +450,9 @@
     </Compile>
     <Compile Include="Dialogs\WhatsNewDialog.xaml.cs">
       <DependentUpon>WhatsNewDialog.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Dialogs\OptionsPreviewDialog.xaml.cs">
+      <DependentUpon>OptionsPreviewDialog.xaml</DependentUpon>
     </Compile>
     <Compile Include="Dialogs\WhatsNewDisplayContext.cs" />
     <Compile Include="Dialogs\WhatsNewPageDefinition.cs" />
@@ -609,6 +616,10 @@
       <Generator>MSBuild:Compile</Generator>
     </Page>
     <Page Include="Dialogs\WhatsNewDialog.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Dialogs\OptionsPreviewDialog.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>
