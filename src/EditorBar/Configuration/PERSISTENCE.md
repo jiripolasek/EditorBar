@@ -27,7 +27,7 @@ The toolkit's historical ARGB storage already discarded named/empty color identi
 
 ## New document format
 
-Portable, machine, application-state, recovery-backup, and commit documents each have their own `schemaVersion`. Their current schemas are all 1 and are unrelated to a VSIX release. No compatibility branch for an unreleased intermediate backup format is retained.
+Portable, machine, application-state, recovery-backup, and commit documents each have their own `schemaVersion`, unrelated to a VSIX release. Portable settings are schema 2; the other current documents remain schema 1. A strict portable v1 reader adds the explicit catalog-derived overflow policy to every layout element and then validates the complete v2 graph. It rejects hybrid v1/v2 element shapes, malformed documents, and unknown future versions rather than guessing. The next ordinary save publishes the upgraded portable document atomically while retaining the previous generation.
 
 The codec uses the already-resolved Newtonsoft.Json 13.0.3 version as an explicit dependency. It uses its own serializer settings, never another extension's process-global defaults. It does not deserialize CLR type names.
 

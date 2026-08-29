@@ -24,8 +24,24 @@ internal static class ConfigurationJsonSerializer
         return Serialize(value);
     }
 
-    internal static PortableConfiguration DeserializePortable(string json) =>
-        Deserialize<PortableConfiguration>(json, ConfigurationSchema.Portable, ConfigurationValidator.Validate);
+    internal static PortableConfiguration DeserializePortable(string json)
+    {
+        if (json == null)
+        {
+            throw new ArgumentNullException(nameof(json));
+        }
+
+        try
+        {
+            var document = PortableConfigurationDocumentMigrator.Upgrade(StrictJson.Parse(json));
+            return DeserializeDocument<PortableConfiguration>(document, ConfigurationSchema.Portable, ConfigurationValidator.Validate);
+        }
+        catch (Exception exception) when (IsDocumentFormatException(exception))
+        {
+            // JSON exceptions can embed private profile names or unavailable element IDs in their messages.
+            throw new InvalidDataException("Invalid configuration document. Original data must be retained.");
+        }
+    }
 
     internal static string SerializeMachine(MachineConfiguration value)
     {
@@ -100,25 +116,33 @@ internal static class ConfigurationJsonSerializer
 
         try
         {
-            var document = StrictJson.Parse(json);
-            var version = StrictJson.Int32(document["schemaVersion"]);
-            if (version != schemaVersion)
-            {
-                throw new InvalidDataException("Unsupported configuration document schema. Original data must be retained.");
-            }
-
-            var value = document.ToObject<T>(StrictJson.CreateSerializer());
-            ConfigurationValidator.Require(value != null, "document");
-            validate(value!);
-            return value!;
+            return DeserializeDocument(StrictJson.Parse(json), schemaVersion, validate);
         }
-        catch (Exception exception) when (exception is JsonException || exception is ArgumentException ||
-            exception is FormatException || exception is OverflowException || exception is InvalidCastException)
+        catch (Exception exception) when (IsDocumentFormatException(exception))
         {
             // JSON exceptions can embed executable arguments or other private values in their messages.
             throw new InvalidDataException("Invalid configuration document. Original data must be retained.");
         }
     }
+
+    private static T DeserializeDocument<T>(JObject document, int schemaVersion, Action<T> validate)
+        where T : class
+    {
+        var version = StrictJson.Int32(document["schemaVersion"]);
+        if (version != schemaVersion)
+        {
+            throw new InvalidDataException("Unsupported configuration document schema. Original data must be retained.");
+        }
+
+        var value = document.ToObject<T>(StrictJson.CreateSerializer());
+        ConfigurationValidator.Require(value != null, "document");
+        validate(value!);
+        return value!;
+    }
+
+    private static bool IsDocumentFormatException(Exception exception) =>
+        exception is JsonException || exception is ArgumentException || exception is FormatException ||
+        exception is OverflowException || exception is InvalidCastException;
 
     private static void ValidateBackup(LegacySettingsBackup backup)
     {

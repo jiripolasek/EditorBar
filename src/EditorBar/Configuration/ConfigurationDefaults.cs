@@ -41,7 +41,11 @@ internal static class ConfigurationDefaults
 
     private static SurfaceLayout CreateLayout(string surfaceId, bool enabled)
     {
-        LayoutElement Element(string id) => new(surfaceId + "/" + id, id, true);
+        LayoutElement Element(string id) => new(
+            surfaceId + "/" + id,
+            id,
+            true,
+            LayoutElementCatalog.GetDefaultOverflowBehavior(id));
 
         return new SurfaceLayout(
             enabled,

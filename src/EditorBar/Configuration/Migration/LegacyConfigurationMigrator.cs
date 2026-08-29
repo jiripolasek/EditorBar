@@ -271,7 +271,11 @@ internal static class LegacyConfigurationMigrator
     {
         LayoutElement Element(string id, bool visible = true)
         {
-            return new LayoutElement(surfaceId + "/" + id, id, visible);
+            return new LayoutElement(
+                surfaceId + "/" + id,
+                id,
+                visible,
+                LayoutElementCatalog.GetDefaultOverflowBehavior(id));
         }
 
         return new SurfaceLayout(

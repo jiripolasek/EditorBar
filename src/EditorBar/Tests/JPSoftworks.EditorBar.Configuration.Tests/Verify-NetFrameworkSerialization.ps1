@@ -99,6 +99,27 @@ foreach ($scope in @('Portable', 'Machine')) {
     if ((Invoke-ConfigurationMethod $serializerType ('Serialize' + $scope) $restoredDefaults) -cne $defaultsJson) {
         throw "The $scope fresh-install defaults did not round-trip under .NET Framework."
     }
+    if ($scope -eq 'Portable') {
+        $versionOne = $defaultsJson | ConvertFrom-Json
+        $versionOne.schemaVersion = 1
+        foreach ($profile in $versionOne.profiles) {
+            foreach ($surface in @($profile.layouts.top, $profile.layouts.bottom, $profile.layouts.bottomControl)) {
+                foreach ($element in @($surface.leading) + @($surface.trailing)) {
+                    $element.PSObject.Properties.Remove('overflowBehavior')
+                }
+            }
+        }
+
+        $upgraded = Invoke-ConfigurationMethod $serializerType 'DeserializePortable' ($versionOne | ConvertTo-Json -Depth 20 -Compress)
+        if ($upgraded.SchemaVersion -ne $defaults.SchemaVersion) {
+            throw 'The net48 portable v1 document did not upgrade to the current schema.'
+        }
+        foreach ($surface in @($upgraded.Profiles[0].Layouts.Top, $upgraded.Profiles[0].Layouts.Bottom, $upgraded.Profiles[0].Layouts.BottomControl)) {
+            foreach ($element in @($surface.Leading) + @($surface.Trailing)) {
+                if ($null -eq $element.OverflowBehavior) { throw 'The net48 portable v1 upgrade did not add responsive behavior.' }
+            }
+        }
+    }
 }
 
 # Deliberately malformed, isolated in-memory values exercise aggregate validation in the built assembly.
@@ -218,4 +239,4 @@ if ($null -eq $advancedSection) { throw 'The WPF Advanced options section constr
 $advancedSection.Dispose()
 
 [AppDomain]::CurrentDomain.remove_AssemblyResolve($dependencyResolver)
-Write-Output 'PASS: built VSIX assembly on .NET Framework; codec/color identity, legacy decoding, fresh-install defaults, aggregate validation, preference-only draft, atomic save/reload, bounded head history, and WPF options-shell/General/Profiles/Matching/Integrations/Advanced construction.'
+Write-Output 'PASS: built VSIX assembly on .NET Framework; codec/color identity, legacy decoding, portable v1 upgrade, fresh-install defaults, aggregate validation, preference-only draft, atomic save/reload, bounded head history, and WPF options-shell/General/Profiles/Matching/Integrations/Advanced construction.'

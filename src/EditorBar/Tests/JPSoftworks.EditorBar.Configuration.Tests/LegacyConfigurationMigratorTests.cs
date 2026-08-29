@@ -215,7 +215,7 @@ public sealed class LegacyConfigurationMigratorTests
         Assert.True(result.Configuration.State.WelcomeCompleted);
         Assert.Equal("4.5.0", result.Configuration.State.LastAcknowledgedReleaseVersion);
         Assert.Equal(9, result.SourceSchemaVersion);
-        Assert.Equal(1, result.Configuration.Portable.SchemaVersion);
+        Assert.Equal(ConfigurationSchema.Portable, result.Configuration.Portable.SchemaVersion);
         Assert.Equal(1, result.Configuration.Machine.SchemaVersion);
         Assert.Equal(1, result.Configuration.State.SchemaVersion);
     }

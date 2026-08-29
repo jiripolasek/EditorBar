@@ -127,6 +127,7 @@ public sealed class ConfigurationSerializationTests
     [InlineData("missing-color")]
     [InlineData("invalid-enum")]
     [InlineData("integer-enum")]
+    [InlineData("missing-overflow-behavior")]
     [InlineData("null-elements")]
     [InlineData("duplicate-instance")]
     public void InvalidOrUnsupportedDocumentsFailClosed(string damage)
@@ -139,7 +140,7 @@ public sealed class ConfigurationSerializationTests
             case "null": json["general"] = null; break;
             case "string-bool": json["general"]!["enabled"] = "false"; break;
             case "numeric-bool": json["general"]!["enabled"] = 0; break;
-            case "future-schema": json["schemaVersion"] = 2; break;
+            case "future-schema": json["schemaVersion"] = ConfigurationSchema.Portable + 1; break;
             case "old-schema": json["schemaVersion"] = 0; break;
             case "string-schema": json["schemaVersion"] = "1"; break;
             case "extra": json["unknown"] = "keep-me"; break;
@@ -151,11 +152,59 @@ public sealed class ConfigurationSerializationTests
             case "missing-color": ((JObject)profile["appearance"]!["darkColors"]!).Remove("solutionBackground"); break;
             case "invalid-enum": profile["appearance"]!["displayStyle"] = "Unsupported"; break;
             case "integer-enum": profile["appearance"]!["displayStyle"] = 0; break;
+            case "missing-overflow-behavior": ((JObject)profile["layouts"]!["top"]!["leading"]![0]!).Remove("overflowBehavior"); break;
             case "null-elements": profile["layouts"]!["top"]!["leading"] = null; break;
             case "duplicate-instance": profile["layouts"]!["top"]!["leading"]![1]!["instanceId"] = profile["layouts"]!["top"]!["leading"]![0]!["instanceId"]!.DeepClone(); break;
         }
 
         Assert.Throws<InvalidDataException>(() => ConfigurationJsonSerializer.DeserializePortable(json.ToString()));
+    }
+
+    [Fact]
+    public void VersionOnePortableDocumentsGainExplicitOverflowBehavior()
+    {
+        var document = JObject.Parse(ConfigurationJsonSerializer.SerializePortable(ConfigurationDefaults.CreatePortable()));
+        document["schemaVersion"] = 1;
+        foreach (var element in GetLayoutElements(document))
+        {
+            element.Remove("overflowBehavior");
+        }
+
+        var upgraded = ConfigurationJsonSerializer.DeserializePortable(document.ToString());
+
+        Assert.Equal(ConfigurationSchema.Portable, upgraded.SchemaVersion);
+        foreach (var surface in new[]
+        {
+            upgraded.Profiles[0].Layouts.Top,
+            upgraded.Profiles[0].Layouts.Bottom,
+            upgraded.Profiles[0].Layouts.BottomControl,
+        })
+        {
+            foreach (var element in surface.Leading.Concat(surface.Trailing))
+            {
+                Assert.Equal(
+                    LayoutElementCatalog.GetDefaultOverflowBehavior(element.ElementId),
+                    element.OverflowBehavior);
+            }
+        }
+
+        var serialized = JObject.Parse(ConfigurationJsonSerializer.SerializePortable(upgraded));
+        Assert.Equal(ConfigurationSchema.Portable, (int)serialized["schemaVersion"]!);
+        Assert.All(GetLayoutElements(serialized), element => Assert.NotNull(element["overflowBehavior"]));
+    }
+
+    [Fact]
+    public void VersionOneMigrationRejectsAHybridOrMalformedElementShape()
+    {
+        var document = JObject.Parse(ConfigurationJsonSerializer.SerializePortable(ConfigurationDefaults.CreatePortable()));
+        document["schemaVersion"] = 1;
+        var elements = GetLayoutElements(document).ToArray();
+        foreach (var element in elements.Skip(1))
+        {
+            element.Remove("overflowBehavior");
+        }
+
+        Assert.Throws<InvalidDataException>(() => ConfigurationJsonSerializer.DeserializePortable(document.ToString()));
     }
 
     [Theory]
@@ -184,5 +233,24 @@ public sealed class ConfigurationSerializationTests
         Assert.Throws<InvalidDataException>(() => ConfigurationJsonSerializer.SerializeMachine(configuration.Machine with { TerminalProfile = (TerminalProfile)999 }));
         Assert.Throws<InvalidDataException>(() => ConfigurationJsonSerializer.SerializePortable(configuration.Portable with { Profiles = default }));
         Assert.Throws<InvalidDataException>(() => ConfigurationJsonSerializer.SerializePortable(configuration.Portable with { Rules = [new ProfileRule("rule", ProfileMatchKind.FileExtension, ".cs", "missing")] }));
+    }
+
+    private static IEnumerable<JObject> GetLayoutElements(JObject document)
+    {
+        foreach (var profile in (JArray)document["profiles"]!)
+        {
+            var layouts = profile!["layouts"]!;
+            foreach (var surfaceName in new[] { "top", "bottom", "bottomControl" })
+            {
+                var surface = layouts[surfaceName]!;
+                foreach (var alignment in new[] { "leading", "trailing" })
+                {
+                    foreach (var element in (JArray)surface[alignment]!)
+                    {
+                        yield return (JObject)element;
+                    }
+                }
+            }
+        }
     }
 }

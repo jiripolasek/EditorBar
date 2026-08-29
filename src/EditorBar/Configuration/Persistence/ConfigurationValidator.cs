@@ -166,6 +166,7 @@ internal static class ConfigurationValidator
 
             // An unavailable element is not a malformed document. Keep its stable ID for a future renderer/version.
             errors.Check(!string.IsNullOrWhiteSpace(element.ElementId), elementPath + ".ElementId", "An element type is required.");
+            errors.CheckEnum(element.OverflowBehavior, elementPath + ".OverflowBehavior");
         }
     }
 

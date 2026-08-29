@@ -12,4 +12,5 @@ namespace JPSoftworks.EditorBar.Configuration;
 internal sealed record LayoutElement(
     string InstanceId,
     string ElementId,
-    bool Enabled = true);
+    bool Enabled = true,
+    LayoutOverflowBehavior OverflowBehavior = LayoutOverflowBehavior.Automatic);

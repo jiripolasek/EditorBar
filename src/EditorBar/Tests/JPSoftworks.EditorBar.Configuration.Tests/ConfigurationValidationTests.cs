@@ -47,6 +47,7 @@ public sealed class ConfigurationValidationTests
     [InlineData("instance-id")]
     [InlineData("duplicate-instance")]
     [InlineData("element-type")]
+    [InlineData("overflow-behavior")]
     [InlineData("default-profile")]
     [InlineData("missing-rules")]
     [InlineData("null-rule")]
@@ -85,6 +86,7 @@ public sealed class ConfigurationValidationTests
             "null-element" => profile with { Layouts = profile.Layouts with { Top = profile.Layouts.Top with { Leading = [null!] } } },
             "instance-id" => profile with { Layouts = profile.Layouts with { Top = profile.Layouts.Top with { Leading = [new LayoutElement(" ", "known", true)] } } },
             "element-type" => profile with { Layouts = profile.Layouts with { Top = profile.Layouts.Top with { Leading = [new LayoutElement("unique", " ", true)] } } },
+            "overflow-behavior" => profile with { Layouts = profile.Layouts with { Top = profile.Layouts.Top with { Leading = [new LayoutElement("unique", "known", true, (LayoutOverflowBehavior)999)] } } },
             "duplicate-instance" => profile with { Layouts = profile.Layouts with { BottomControl = profile.Layouts.Top } },
             _ => profile,
         };

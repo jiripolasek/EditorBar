@@ -94,12 +94,18 @@
     <Compile Include="Configuration\EditorBarConfiguration.cs" />
     <Compile Include="Configuration\EditorBarLayouts.cs" />
     <Compile Include="Configuration\EditorBarProfile.cs" />
+    <Compile Include="Configuration\EditorBarSurface.cs" />
     <Compile Include="Configuration\FileLabelConfiguration.cs" />
     <Compile Include="Configuration\GeneralConfiguration.cs" />
     <Compile Include="Configuration\GeneralOptionsSectionEditor.cs" />
     <Compile Include="Configuration\IConfigurationBootstrap.cs" />
     <Compile Include="Configuration\IntegrationsOptionsSectionEditor.cs" />
     <Compile Include="Configuration\LayoutElement.cs" />
+    <Compile Include="Configuration\LayoutElementCatalog.cs" />
+    <Compile Include="Configuration\LayoutElementDefinition.cs" />
+    <Compile Include="Configuration\LayoutElementSummary.cs" />
+    <Compile Include="Configuration\LayoutAlignment.cs" />
+    <Compile Include="Configuration\LayoutOverflowBehavior.cs" />
     <Compile Include="Configuration\MachineConfiguration.cs" />
     <Compile Include="Configuration\MatchingOptionsSectionEditor.cs" />
     <Compile Include="Configuration\MatchingRuleSummary.cs" />
@@ -131,6 +137,7 @@
     <Compile Include="Configuration\Persistence\FileConfigurationStore.cs" />
     <Compile Include="Configuration\Persistence\IConfigurationStore.cs" />
     <Compile Include="Configuration\Persistence\LegacyStoredValueConverter.cs" />
+    <Compile Include="Configuration\Persistence\PortableConfigurationDocumentMigrator.cs" />
     <Compile Include="Configuration\Persistence\StrictJson.cs" />
     <Compile Include="Configuration\Persistence\StoredConfiguration.cs" />
     <Compile Include="Configuration\PortableConfiguration.cs" />
@@ -145,6 +152,7 @@
     <Compile Include="Configuration\ProfileDetailsOptionsEditor.cs" />
     <Compile Include="Configuration\ProfileMatchKind.cs" />
     <Compile Include="Configuration\ProfileRule.cs" />
+    <Compile Include="Configuration\ProfileLayoutsOptionsEditor.cs" />
     <Compile Include="Configuration\ProfilesOptionsSectionEditor.cs" />
     <Compile Include="Configuration\SurfaceLayout.cs" />
     <Compile Include="Configuration\TerminalPresetCatalog.cs" />
@@ -430,6 +438,9 @@
       <DependentUpon>ProfilesOptionsSectionControl.xaml</DependentUpon>
     </Compile>
     <Compile Include="Controls\Options\ProfilesOptionsSectionControl.ProfileDetails.cs">
+      <DependentUpon>ProfilesOptionsSectionControl.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Controls\Options\ProfilesOptionsSectionControl.Layouts.cs">
       <DependentUpon>ProfilesOptionsSectionControl.xaml</DependentUpon>
     </Compile>
     <Compile Include="Dialogs\WhatsNewDialog.xaml.cs">

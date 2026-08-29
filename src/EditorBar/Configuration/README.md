@@ -16,7 +16,7 @@ The master `Enabled` value remains portable to preserve existing Import/Export b
 
 A profile owns location-breadcrumb choices, file-label actions/style, member-list defaults, display style, both color palettes, and the three surface layouts. The layouts have permanent Top, Bottom, and BottomControl identities with independently enabled leading/trailing element lists. The old selected position enables exactly one surface; globally disabling the bar does not forget that selection.
 
-Element IDs describe existing functionality, not controls or CLR types. Entries have per-surface instance IDs. Hidden commands remain disabled entries in the classic order, preserving their position. Debug and external-editor availability are runtime capability gates; device-specific paths/debug mode do not leak into the portable layout.
+Element IDs describe existing functionality, not controls or CLR types. Entries have per-surface instance IDs and an explicit responsive overflow policy: Keep visible, Automatic, or Overflow first. Overflow first candidates leave before Automatic candidates; Keep visible candidates leave only after both. Within one policy, elements nearest the center leave before elements nearest their leading/trailing anchor. Hidden commands remain disabled entries in the classic order, preserving their position. Debug and external-editor availability are runtime capability gates; device-specific paths/debug mode do not leak into the portable layout. The overflow affordance belongs to the renderer and is not another persisted catalog element.
 
 Profile rules will use ordered first-match-wins content-type or normalized extension matching. The first version has no profile inheritance or sparse property patches.
 
@@ -65,6 +65,8 @@ The [full property inventory](MIGRATION-INVENTORY.md) records all 69 model prope
 - Ordered first-match-wins Matching editor with stable rule identities, explicit complete-profile targets, live pattern validation, duplication, deletion, and deterministic move-up/move-down operations.
 - Machine-local Integrations editor with external-editor browsing, shared runtime terminal presets, read-only built-in commands, and retained Custom command values.
 - Advanced editor with machine-local diagnostics and strict portable-draft import/export that participates in the dialog's single Apply/Cancel transaction and excludes application state.
+- Responsive Profiles layout designer for the permanent Top, Bottom, and Bottom Control surfaces, with independent enablement, leading/trailing order, catalog add/remove, stable instance selection, and explicit per-element overflow intent.
+- Portable schema v2 plus a strict v1-to-v2 document upgrade that adds catalog-derived overflow behavior without accepting hybrid, malformed, or unknown future documents.
 - Current fresh-install defaults kept separate from frozen legacy migration defaults; reset scope remains a paged-UI decision.
 - Options lifecycle, cross-instance conflicts, interrupted/uncertain Apply, cancellation, busy-operation guards, and validation-path tests.
 - Interruption/retry, corruption, stale drafts, concurrent updates, shared SDK interface capture, real-file tests, and .NET Framework checks against the built VSIX assembly.
@@ -75,16 +77,16 @@ See [service and host cutover](SERVICE.md) for the edit contract, notifications,
 
 See [shared options editing](OPTIONS.md) for draft ownership, validation, Apply/Cancel semantics, and the page-coordinator contract.
 
-Not yet implemented: the responsive profile layout designer; host startup/Visual Studio Import-Export/roaming wiring; cross-instance refresh notifications; options page/dialog integration; OOBE cutover; rule resolver; or multi-surface rendering. The legacy runtime path must remain until its consumers can switch together and host smoke tests are complete.
+Not yet implemented: host startup/Visual Studio Import-Export/roaming wiring; cross-instance refresh notifications; options page/dialog integration; OOBE cutover; rule resolver; responsive overflow measurement; element renderers; or multi-surface rendering. The legacy runtime path must remain until its consumers can switch together and host smoke tests are complete.
 
 ## Remaining sequence
 
-1. Add Integrations and Advanced, complete the responsive Profiles layout designer, then assemble and polish the shell before dialog-host integration.
+1. Assemble and polish the completed inactive shell before dialog-host integration.
 2. Coordinated startup/consumer cutover, including commands, editor refresh, integrations, rating, and OOBE; activate portable Import/Export and verify real roaming support.
 3. Real-host restart/upgrade/recovery and multiple-instance validation, including error/repair UI.
 4. Profile resolver and management UI.
 5. Shared editor session, element catalog/renderers, independent surfaces.
-6. Layout designer and removal of obsolete runtime models.
+6. Remove obsolete runtime settings models only after the coordinated cutover is validated.
 
 ## Validation
 
