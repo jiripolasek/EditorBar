@@ -17,14 +17,6 @@ internal static class ConfigurationStoreReader
     internal static StoredConfiguration Read(IConfigurationStore store, string commitJson)
     {
         var commit = ConfigurationJsonSerializer.DeserializeCommit(commitJson);
-        var backup = store.ReadLegacyBackup();
-        if (backup == null)
-        {
-            throw new InvalidDataException("The committed legacy backup is missing. Configuration must not be remigrated.");
-        }
-
-        RequireEqual(ConfigurationContentHash.Compute(backup), commit.LegacyBackupHash);
-        ConfigurationJsonSerializer.DeserializeBackup(backup);
         var portable = ReadAndVerify(store, commit.Generation, ConfigurationScope.Portable, commit.PortableHash);
         var machine = ReadAndVerify(store, commit.Generation, ConfigurationScope.Machine, commit.MachineHash);
         var state = ReadAndVerify(store, commit.Generation, ConfigurationScope.ApplicationState, commit.ApplicationStateHash);
@@ -33,6 +25,18 @@ internal static class ConfigurationStoreReader
             ConfigurationJsonSerializer.DeserializeMachine(machine),
             ConfigurationJsonSerializer.DeserializeState(state));
         return new StoredConfiguration(commitJson, commit, new ConfigurationSnapshot(commit.Generation, configuration));
+    }
+
+    internal static void ValidateLegacyBackup(IConfigurationStore store, ConfigurationCommit commit)
+    {
+        var backup = store.ReadLegacyBackup();
+        if (backup == null)
+        {
+            throw new InvalidDataException("The migration recovery backup is missing. Configuration migration cannot be committed.");
+        }
+
+        RequireEqual(ConfigurationContentHash.Compute(backup), commit.LegacyBackupHash);
+        ConfigurationJsonSerializer.DeserializeBackup(backup);
     }
 
     internal static void RequireEqual(string? actual, string expected)

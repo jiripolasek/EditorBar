@@ -125,19 +125,6 @@ public sealed class SharedLegacySettingsTests
         Assert.Throws<InvalidDataException>(() => Capture(manager));
     }
 
-    [Fact]
-    public void VersionOnePendingBackupsRemainReadableAndAreNotRewrittenOnRetry()
-    {
-        var source = PersistenceTestData.CustomizedBackup();
-        var originalJson = ConfigurationJsonSerializer.SerializeBackup(source with { SchemaVersion = 1 });
-        var store = new InMemoryMigrationStore { Backup = originalJson };
-        var outcome = new ConfigurationMigrationCoordinator(store).MigrateIfNeeded(() => source);
-        Assert.True(outcome.WasMigrated);
-        Assert.Equal(originalJson, store.Backup);
-        Assert.DoesNotContain("backup", store.Writes);
-        Assert.Equal(1, ConfigurationJsonSerializer.DeserializeBackup(store.Backup!).SchemaVersion);
-    }
-
     [Theory]
     [InlineData("Boolean", "\"false\"")]
     [InlineData("Boolean", "0")]
@@ -150,16 +137,6 @@ public sealed class SharedLegacySettingsTests
         manager.Values.Add(ProfilePath + ".Enabled", false);
         var json = JObject.Parse(ConfigurationJsonSerializer.SerializeBackup(Capture(manager)));
         json["profile"]!["properties"]!["Enabled"] = new JObject { ["type"] = type, ["value"] = JToken.Parse(value) };
-        Assert.Throws<InvalidDataException>(() => ConfigurationJsonSerializer.DeserializeBackup(json.ToString()));
-    }
-
-    [Fact]
-    public void NewKindsCannotMasqueradeAsVersionOneBackups()
-    {
-        var manager = new TestSettingsManager();
-        manager.Values.Add(ProfilePath + ".Enabled", false);
-        var json = JObject.Parse(ConfigurationJsonSerializer.SerializeBackup(Capture(manager)));
-        json["schemaVersion"] = 1;
         Assert.Throws<InvalidDataException>(() => ConfigurationJsonSerializer.DeserializeBackup(json.ToString()));
     }
 

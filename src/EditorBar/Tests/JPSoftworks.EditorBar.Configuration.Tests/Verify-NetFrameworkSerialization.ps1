@@ -72,7 +72,7 @@ if (!$proposal.Configuration.Portable.Profiles[0].Appearance.DarkColors.Solution
 }
 if ($proposal.Configuration.Portable.General.Enabled) { throw 'The legacy boolean did not decode under .NET Framework.' }
 
-$sharedBackupJson = '{"schemaVersion":2,"local":{"collectionPath":"Local","properties":{}},"profile":{"collectionPath":"SharedProfile","properties":{"Enabled":{"type":"Boolean","value":false},"DarkSolutionBackground":{"type":"Color","value":{"kind":"known","name":"Control"}},"FutureNull":{"type":"Null","value":null}}}}'
+$sharedBackupJson = '{"schemaVersion":1,"local":{"collectionPath":"Local","properties":{}},"profile":{"collectionPath":"SharedProfile","properties":{"Enabled":{"type":"Boolean","value":false},"DarkSolutionBackground":{"type":"Color","value":{"kind":"known","name":"Control"}},"FutureNull":{"type":"Null","value":null}}}}'
 $sharedBackup = Invoke-ConfigurationMethod $serializerType 'DeserializeBackup' $sharedBackupJson
 $sharedDecoded = Invoke-ConfigurationMethod $decoderType 'Decode' $sharedBackup
 $sharedProposal = Invoke-ConfigurationMethod $migratorType 'Migrate' $sharedDecoded
@@ -80,6 +80,27 @@ if ($sharedProposal.Configuration.Portable.General.Enabled -or
     !$sharedProposal.Configuration.Portable.Profiles[0].Appearance.DarkColors.SolutionBackground.Equals([Drawing.SystemColors]::Control)) {
     throw 'Native shared settings did not survive the .NET Framework backup/decoding path.'
 }
+
+$defaultsType = $configurationAssembly.GetType('JPSoftworks.EditorBar.Configuration.ConfigurationDefaults', $true)
+$validatorType = $configurationAssembly.GetType('JPSoftworks.EditorBar.Configuration.Persistence.ConfigurationValidator', $true)
+foreach ($scope in @('Portable', 'Machine')) {
+    $defaults = $defaultsType.GetMethod(('Create' + $scope), $staticFlags).Invoke($null, @())
+    $validateDefaults = $validatorType.GetMethod('GetErrors', $staticFlags, $null, [Type[]]@($defaults.GetType()), $null)
+    $defaultErrors = $validateDefaults.Invoke($null, [object[]]@($defaults.PSObject.BaseObject))
+    if ($defaultErrors.Length -ne 0) { throw "The $scope fresh-install defaults failed net48 validation." }
+    $defaultsJson = Invoke-ConfigurationMethod $serializerType ('Serialize' + $scope) $defaults
+    $restoredDefaults = Invoke-ConfigurationMethod $serializerType ('Deserialize' + $scope) $defaultsJson
+    if ((Invoke-ConfigurationMethod $serializerType ('Serialize' + $scope) $restoredDefaults) -cne $defaultsJson) {
+        throw "The $scope fresh-install defaults did not round-trip under .NET Framework."
+    }
+}
+
+# Deliberately malformed, isolated in-memory values exercise aggregate validation in the built assembly.
+$defaults.GetType().GetProperty('SchemaVersion').SetValue($defaults.PSObject.BaseObject, 999)
+$terminalProperty = $defaults.GetType().GetProperty('TerminalProfile')
+$terminalProperty.SetValue($defaults.PSObject.BaseObject, [Enum]::ToObject($terminalProperty.PropertyType, 999))
+$defaultErrors = $validateDefaults.Invoke($null, [object[]]@($defaults.PSObject.BaseObject))
+if ($defaultErrors.Length -ne 2) { throw 'The net48 validator did not aggregate independent machine errors.' }
 
 function Invoke-ConfigurationInstanceMethod([object] $Target, [string] $Name, [object[]] $Values) {
     $arguments = [object[]]@($Values | ForEach-Object { if ($null -eq $_) { $null } else { $_.PSObject.BaseObject } })
@@ -137,6 +158,15 @@ try {
         throw 'The net48 ordinary-save transaction did not publish and reload the new generation.'
     }
 
+    $draftType = $configurationAssembly.GetType('JPSoftworks.EditorBar.Configuration.ConfigurationDraft', $true)
+    $draft = Invoke-ConfigurationMethod $draftType 'FromSnapshot' $reloaded.Snapshot
+    if ($null -ne $draftType.GetProperty('State')) { throw 'The options draft exposes editable lifecycle state.' }
+    foreach ($scope in @('Portable', 'Machine')) {
+        if ((Invoke-ConfigurationMethod $serializerType ('Serialize' + $scope) $draft.$scope) -cne $documents[$scope]) {
+            throw "The net48 options draft did not retain the $scope preferences."
+        }
+    }
+
     $historyPath = [IO.Path]::Combine($smokeDirectory, 'history', $generation + '.json')
     if ([IO.File]::ReadAllText($historyPath) -cne $marker) { throw 'The previous head was not retained for recovery.' }
     if ((Invoke-ConfigurationInstanceMethod $store 'ReadLegacyBackup' @()) -cne $backupJson) { throw 'The source backup changed.' }
@@ -151,4 +181,4 @@ finally {
 }
 
 [AppDomain]::CurrentDomain.remove_AssemblyResolve($dependencyResolver)
-Write-Output 'PASS: built VSIX assembly on .NET Framework; codec/color identity, v1/v2 legacy decoding, atomic ordinary save, reload, and retained head history.'
+Write-Output 'PASS: built VSIX assembly on .NET Framework; codec/color identity, legacy decoding, fresh-install defaults, aggregate validation, preference-only draft, atomic save/reload, and bounded head history.'

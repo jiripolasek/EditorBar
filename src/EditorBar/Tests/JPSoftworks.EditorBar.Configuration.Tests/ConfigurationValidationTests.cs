@@ -1,0 +1,239 @@
+﻿// ------------------------------------------------------------
+// Copyright (c) Jiří Polášek. All rights reserved.
+// ------------------------------------------------------------
+
+#nullable enable
+
+using System.Drawing;
+using JPSoftworks.EditorBar.Configuration.Migration;
+using JPSoftworks.EditorBar.Configuration.Persistence;
+using JPSoftworks.EditorBar.Options;
+using Newtonsoft.Json.Linq;
+using Xunit;
+
+namespace JPSoftworks.EditorBar.Configuration.Tests;
+
+public sealed class ConfigurationValidationTests
+{
+    [Theory]
+    [InlineData("null-document")]
+    [InlineData("schema")]
+    [InlineData("general")]
+    [InlineData("missing-profiles")]
+    [InlineData("empty-profiles")]
+    [InlineData("null-profile")]
+    [InlineData("profile-id")]
+    [InlineData("duplicate-profile")]
+    [InlineData("profile-name")]
+    [InlineData("appearance")]
+    [InlineData("dark-colors")]
+    [InlineData("light-colors")]
+    [InlineData("display-style")]
+    [InlineData("visual-style")]
+    [InlineData("breadcrumbs")]
+    [InlineData("file-label")]
+    [InlineData("file-style")]
+    [InlineData("file-action")]
+    [InlineData("alternate-action")]
+    [InlineData("member-list")]
+    [InlineData("member-view")]
+    [InlineData("layouts")]
+    [InlineData("top")]
+    [InlineData("bottom")]
+    [InlineData("bottom-control")]
+    [InlineData("leading")]
+    [InlineData("trailing")]
+    [InlineData("null-element")]
+    [InlineData("instance-id")]
+    [InlineData("duplicate-instance")]
+    [InlineData("element-type")]
+    [InlineData("default-profile")]
+    [InlineData("missing-rules")]
+    [InlineData("null-rule")]
+    [InlineData("rule-id")]
+    [InlineData("duplicate-rule")]
+    [InlineData("rule-pattern")]
+    [InlineData("rule-profile")]
+    [InlineData("rule-kind")]
+    public void InvalidPortableGraphsProduceRoutableErrorsAndAreRejectedByPersistence(string damage)
+    {
+        var portable = ConfigurationDefaults.CreatePortable();
+        var profile = portable.Profiles[0];
+        var rule = new ProfileRule("rule", ProfileMatchKind.FileExtension, ".cs", profile.Id);
+        var badProfile = damage switch
+        {
+            "profile-id" => profile with { Id = string.Empty },
+            "profile-name" => profile with { Name = " " },
+            "appearance" => profile with { Appearance = null! },
+            "dark-colors" => profile with { Appearance = profile.Appearance with { DarkColors = null! } },
+            "light-colors" => profile with { Appearance = profile.Appearance with { LightColors = null! } },
+            "display-style" => profile with { Appearance = profile.Appearance with { DisplayStyle = (DisplayStyle)999 } },
+            "visual-style" => profile with { Appearance = profile.Appearance with { VisualStyle = (VisualStyle)999 } },
+            "breadcrumbs" => profile with { Breadcrumbs = null! },
+            "file-label" => profile with { FileLabel = null! },
+            "file-style" => profile with { FileLabel = profile.FileLabel with { Style = (FileLabel)999 } },
+            "file-action" => profile with { FileLabel = profile.FileLabel with { Action = (FileAction)999 } },
+            "alternate-action" => profile with { FileLabel = profile.FileLabel with { AlternateAction = (FileAction)999 } },
+            "member-list" => profile with { MemberList = null! },
+            "member-view" => profile with { MemberList = profile.MemberList with { SearchResultViewDefault = (MemberTreeSearchResultView)999 } },
+            "layouts" => profile with { Layouts = null! },
+            "top" => profile with { Layouts = profile.Layouts with { Top = null! } },
+            "bottom" => profile with { Layouts = profile.Layouts with { Bottom = null! } },
+            "bottom-control" => profile with { Layouts = profile.Layouts with { BottomControl = null! } },
+            "leading" => profile with { Layouts = profile.Layouts with { Top = profile.Layouts.Top with { Leading = default } } },
+            "trailing" => profile with { Layouts = profile.Layouts with { Top = profile.Layouts.Top with { Trailing = default } } },
+            "null-element" => profile with { Layouts = profile.Layouts with { Top = profile.Layouts.Top with { Leading = [null!] } } },
+            "instance-id" => profile with { Layouts = profile.Layouts with { Top = profile.Layouts.Top with { Leading = [new LayoutElement(" ", "known", true)] } } },
+            "element-type" => profile with { Layouts = profile.Layouts with { Top = profile.Layouts.Top with { Leading = [new LayoutElement("unique", " ", true)] } } },
+            "duplicate-instance" => profile with { Layouts = profile.Layouts with { BottomControl = profile.Layouts.Top } },
+            _ => profile,
+        };
+        var damaged = damage switch
+        {
+            "null-document" => null,
+            "schema" => portable with { SchemaVersion = 999 },
+            "general" => portable with { General = null! },
+            "missing-profiles" => portable with { Profiles = default },
+            "empty-profiles" => portable with { Profiles = [] },
+            "null-profile" => portable with { Profiles = [null!] },
+            "duplicate-profile" => portable with { Profiles = [profile, profile] },
+            "default-profile" => portable with { DefaultProfileId = "missing" },
+            "missing-rules" => portable with { Rules = default },
+            "null-rule" => portable with { Rules = [null!] },
+            "rule-id" => portable with { Rules = [rule with { Id = " " }] },
+            "duplicate-rule" => portable with { Rules = [rule, rule] },
+            "rule-pattern" => portable with { Rules = [rule with { Pattern = " " }] },
+            "rule-profile" => portable with { Rules = [rule with { ProfileId = "missing" }] },
+            "rule-kind" => portable with { Rules = [rule with { Kind = (ProfileMatchKind)999 }] },
+            _ => portable with { Profiles = [badProfile] },
+        };
+        var errors = ConfigurationValidator.GetErrors(damaged);
+        Assert.NotEmpty(errors);
+        Assert.All(errors, error =>
+        {
+            Assert.Equal(ConfigurationScope.Portable, error.Scope);
+            Assert.False(string.IsNullOrWhiteSpace(error.Message));
+        });
+        Assert.Throws<InvalidDataException>(() => ConfigurationJsonSerializer.SerializePortable(damaged!));
+    }
+
+    [Fact]
+    public void ValidationReportsIndependentErrorsEvenWhenOtherBranchesAreMissing()
+    {
+        var portable = ConfigurationDefaults.CreatePortable();
+        var profile = portable.Profiles[0] with { Appearance = null!, Breadcrumbs = null!, Name = string.Empty, Layouts = null! };
+        portable = portable with
+        {
+            General = null!,
+            Profiles = [profile, null!],
+            Rules = [new ProfileRule("rule", (ProfileMatchKind)999, string.Empty, "missing")],
+        };
+        var errors = ConfigurationValidator.GetErrors(portable);
+        Assert.Equal(9, errors.Length);
+        Assert.Contains(errors, error => error.Path == "General");
+        Assert.Contains(errors, error => error.Path == "Profiles[0].Appearance");
+        Assert.Contains(errors, error => error.Path == "Profiles[0].Breadcrumbs");
+        Assert.Contains(errors, error => error.Path == "Profiles[0].Name");
+        Assert.Contains(errors, error => error.Path == "Profiles[0].Layouts");
+        Assert.Contains(errors, error => error.Path == "Profiles[1]");
+        Assert.Contains(errors, error => error.Path == "Rules[0].Kind");
+        Assert.Contains(errors, error => error.Path == "Rules[0].Pattern");
+        Assert.Contains(errors, error => error.Path == "Rules[0].ProfileId");
+    }
+
+    [Fact]
+    public void MachineValidationReportsBothSchemaAndEnumButRetainsNullableAndEmptyCommands()
+    {
+        var machine = ConfigurationDefaults.CreateMachine() with { SchemaVersion = 999, TerminalProfile = (TerminalProfile)999 };
+        var errors = ConfigurationValidator.GetErrors(machine);
+        Assert.Equal(new[] { "SchemaVersion", "TerminalProfile" }, errors.Select(error => error.Path));
+        Assert.All(errors, error => Assert.Equal(ConfigurationScope.Machine, error.Scope));
+        Assert.Throws<InvalidDataException>(() => ConfigurationJsonSerializer.SerializeMachine(machine));
+        Assert.Single(ConfigurationValidator.GetErrors((MachineConfiguration?)null));
+        var valid = ConfigurationDefaults.CreateMachine() with { ExternalEditorCommand = null, TerminalCommand = string.Empty };
+        Assert.Empty(ConfigurationValidator.GetErrors(valid));
+        Assert.Equal(valid, ConfigurationJsonSerializer.DeserializeMachine(ConfigurationJsonSerializer.SerializeMachine(valid)));
+    }
+
+    [Fact]
+    public void ErrorsNeverIncludeUserSuppliedIdsNamesPatternsOrArguments()
+    {
+        var portable = ConfigurationDefaults.CreatePortable();
+        var profile = portable.Profiles[0] with { Id = "secret-profile", Name = "private-name" };
+        portable = portable with
+        {
+            Profiles = [profile, profile],
+            DefaultProfileId = "secret-missing-profile",
+            Rules = [new ProfileRule("private-rule", (ProfileMatchKind)999, "private-pattern", "secret-rule-target")],
+        };
+        var errors = ConfigurationValidator.GetErrors(portable);
+        foreach (var error in errors)
+        {
+            Assert.DoesNotContain("secret", error.ToString());
+            Assert.DoesNotContain("private", error.ToString());
+        }
+
+        var failure = Assert.Throws<InvalidDataException>(() => ConfigurationJsonSerializer.SerializePortable(portable));
+        Assert.DoesNotContain("secret", failure.ToString());
+        Assert.DoesNotContain("private", failure.ToString());
+    }
+
+    [Fact]
+    public void UnavailableElementsAndOrderedRulesRemainValidAndPreserved()
+    {
+        var portable = ConfigurationDefaults.CreatePortable();
+        var profile = portable.Profiles[0];
+        profile = profile with
+        {
+            Layouts = profile.Layouts with
+            {
+                BottomControl = new SurfaceLayout(true, [new LayoutElement("custom-instance", "unavailable-element", false)], []),
+            },
+        };
+        portable = portable with
+        {
+            Profiles = [profile, profile with { Id = "second", Name = "Second" }],
+            Rules = [new ProfileRule("first", ProfileMatchKind.ContentType, "text", "second"), new ProfileRule("last", ProfileMatchKind.FileExtension, ".CS", profile.Id)],
+        };
+        Assert.Empty(ConfigurationValidator.GetErrors(portable));
+        var json = ConfigurationJsonSerializer.SerializePortable(portable);
+        Assert.Equal(json, ConfigurationJsonSerializer.SerializePortable(ConfigurationJsonSerializer.DeserializePortable(json)));
+    }
+
+    [Fact]
+    public void CurrentResetDefaultsStartAtTheExistingProductDefaultsWithoutUsingMigrationAtRuntime()
+    {
+        var legacyDefaults = LegacyConfigurationMigrator.Migrate(LegacySettingsDecoder.Decode(PersistenceTestData.Backup())).Configuration;
+        var portable = ConfigurationDefaults.CreatePortable();
+        var machine = ConfigurationDefaults.CreateMachine();
+        Assert.Empty(ConfigurationValidator.GetErrors(portable));
+        Assert.Empty(ConfigurationValidator.GetErrors(machine));
+        Assert.Equal(ConfigurationJsonSerializer.SerializePortable(legacyDefaults.Portable), ConfigurationJsonSerializer.SerializePortable(portable));
+        Assert.Equal(legacyDefaults.Machine, machine);
+        Assert.True(portable.Profiles[0].Layouts.Top.Enabled);
+        Assert.False(portable.Profiles[0].Layouts.Bottom.Enabled);
+        Assert.False(portable.Profiles[0].Layouts.BottomControl.Enabled);
+    }
+
+    [Fact]
+    public async Task DirtyTrackingPreservesKnownColorIdentityEvenWhenArgbIsUnchanged()
+    {
+        var context = await ServiceTestContext.CreateAsync();
+        var session = new OptionsEditingSession(context.Service, context.Reports.Enqueue);
+        var document = JObject.Parse(ConfigurationJsonSerializer.SerializePortable(session.Draft.Portable));
+        var original = session.Draft.Portable.Profiles[0].Appearance.LightColors.SolutionBackground;
+        Assert.Equal(Color.Purple, original);
+        document["profiles"]![0]!["appearance"]!["lightColors"]!["solutionBackground"] = new JObject
+        {
+            ["kind"] = "argb",
+            ["value"] = original.ToArgb(),
+        };
+        var edited = ConfigurationJsonSerializer.DeserializePortable(document.ToString());
+        Assert.Equal(original.ToArgb(), edited.Profiles[0].Appearance.LightColors.SolutionBackground.ToArgb());
+        session.UpdateDraft(draft => draft with { Portable = edited });
+        Assert.True(session.IsPortableDirty);
+        var saved = await session.ApplyAsync();
+        Assert.False(saved.Configuration.Portable.Profiles[0].Appearance.LightColors.SolutionBackground.IsKnownColor);
+        Assert.False(session.IsDirty);
+    }
+}

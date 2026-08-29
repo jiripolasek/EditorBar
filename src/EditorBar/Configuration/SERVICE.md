@@ -6,15 +6,15 @@ The service is implemented but deliberately inactive. Do not add a `GeneralOptio
 
 `InitializeAsync` performs/retries migration, loads the committed head, and repairs the bootstrap projection. `Current` is a synchronous immutable `ConfigurationSnapshot` containing an opaque local revision and all three documents. It throws before initialization or when storage must be refreshed after corruption/an uncertain commit.
 
-Options pages will share one baseline and draft:
+`OptionsEditingSession` now owns one baseline and preference draft shared by all future options pages:
 
 ```csharp
-var baseline = service.Current;
-// Edit draftPortable and draftMachine without touching the published snapshot.
-await service.SaveAsync(
-    new ConfigurationEdit(baseline, Portable: draftPortable, Machine: draftMachine),
-    cancellationToken);
+var session = new OptionsEditingSession(service, reportFailure);
+session.UpdateDraft(draft => draft with { Machine = draft.Machine with { DebugMode = true } });
+await session.ApplyAsync(cancellationToken);
 ```
+
+The session sends one `ConfigurationEdit`, omitting unchanged documents and always omitting application state. It retains the draft on failed/conflicting Apply and only advances its baseline after success. See [shared options editing](OPTIONS.md) for validation, refresh/discard, and UI lifecycle requirements.
 
 An edit proposes complete documents. Null means an untouched document, not a profile inheritance patch. At save time, the service rereads the current head under the cross-instance lease:
 
@@ -63,7 +63,7 @@ The XML adapter is not a second persistence authority and is not registered on t
 
 ## Next slice and activation checks
 
-Build `OptionsEditingSession` and paged options around `ConfigurationEdit`: one draft across navigation, aggregate validation, one Apply, and discard on Cancel. Keep application state out of normal preference resets.
+Build the paged options UI and dialog-level coordinator around the implemented `OptionsEditingSession`: share it across navigation, collect all pending control edits/validation, invoke Apply once, and discard on Cancel. Define page-specific reset scope before adding reset actions, keep application state outside the options draft, and do not give individual pages their own save authority.
 
 Before activating the service, replace every old writer, not just the package's first load:
 

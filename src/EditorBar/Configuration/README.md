@@ -1,10 +1,10 @@
 # Configuration foundation
 
-Status: side-by-side configuration service, migration, ordinary-save persistence, and host adapters. The live extension still uses `GeneralOptionsModel` and the #159 synchronization bridge. The new service and adapters are tested/compiled but are not registered or invoked by package startup. No live user settings have been migrated or changed.
+Status: side-by-side configuration service, migration, ordinary-save persistence, host adapters, and shared options editing session. The live extension still uses `GeneralOptionsModel` and the #159 synchronization bridge. The new service, adapters, and options session are tested/compiled but are not registered or invoked by the live UI or package startup. No live user settings have been migrated or changed.
 
 ## Ownership contract
 
-`ConfigurationService` publishes immutable, revisioned snapshots and owns all new-format writes. Options pages and the designer will edit drafts; they do not own persistence. `PortableConfigurationTransfer` defines the only eligible Import/Export/roaming payload. The XML adapter exists; registration and actual roaming transport are not active yet.
+`ConfigurationService` publishes immutable, revisioned snapshots and owns all new-format writes. `OptionsEditingSession` owns one shared preference draft and Apply/Cancel lifecycle for the future pages and designer; pages do not own persistence. `PortableConfigurationTransfer` defines the only eligible Import/Export/roaming payload. The XML adapter exists; registration and actual roaming transport are not active yet.
 
 | Document | Contents | Options surface |
 | --- | --- | --- |
@@ -33,7 +33,7 @@ The pure migration boundary accepts decoded scalar values from both legacy store
 5. Record every conflicting value from both stores. The effective/profile value wins, but the local alternative stays in the source snapshot for recovery; there are no timestamps from which to infer the newest choice.
 6. Project the normalized values into one classic default profile, machine settings, and local application state.
 7. Reject invalid known values or unknown newer legacy schemas instead of silently resetting them. Preserve unknown keys and the original raw values in the local backup.
-8. The persistence coordinator backs up the original sources, validates and durably saves all new documents, and only then marks migration committed. On retry, rebuild from the retained backup; never remigrate over an already committed new configuration.
+8. The persistence coordinator captures the current sources into a pending recovery backup, validates and durably saves all new documents, and only then marks migration committed. A failed attempt may refresh that pending backup from newer stable legacy settings; an already committed configuration is never remigrated.
 
 Legacy local `Version` is the old schema, not a VSIX release. It belongs to migration provenance, not the new document's `SchemaVersion`. `VsixVersion` is the last acknowledged What's New release and maps to local `LastAcknowledgedReleaseVersion` without being advanced during migration.
 
@@ -56,17 +56,22 @@ The [full property inventory](MIGRATION-INVENTORY.md) records all 69 model prope
 - Ordinary saves with immutable generations, retained previous commit markers, atomic head replacement, and explicit uncertain-outcome recovery.
 - Enable-before-save/disable-after-save bootstrap projection, with reported repair status.
 - Per-instance VS host factory and portable-only JSON/XML adapters, deliberately inactive until consumer cutover.
+- Shared options session with one immutable preference draft, aggregate validation, content-based dirty tracking, one atomic Apply, and discard on Cancel.
+- Current fresh-install defaults kept separate from frozen legacy migration defaults; reset scope remains a paged-UI decision.
+- Options lifecycle, cross-instance conflicts, interrupted/uncertain Apply, cancellation, busy-operation guards, and validation-path tests.
 - Interruption/retry, corruption, stale drafts, concurrent updates, shared SDK interface capture, real-file tests, and .NET Framework checks against the built VSIX assembly.
 
 See [persistence and recovery](PERSISTENCE.md) for the wire format, disk layout, safety boundaries, and host integration requirements.
 
 See [service and host cutover](SERVICE.md) for the edit contract, notifications, bootstrap ordering, SDK findings, and remaining activation gate.
 
-Not yet implemented: host startup/import/export/roaming wiring, cross-instance refresh notifications, shared options draft lifecycle, OOBE cutover, rule resolver, new pages, or multi-surface rendering. The legacy runtime path must remain until its consumers can switch together and host smoke tests are complete.
+See [shared options editing](OPTIONS.md) for draft ownership, validation, Apply/Cancel semantics, and the page-coordinator contract.
+
+Not yet implemented: host startup/import/export/roaming wiring, cross-instance refresh notifications, options page/dialog integration, OOBE cutover, rule resolver, new pages, or multi-surface rendering. The legacy runtime path must remain until its consumers can switch together and host smoke tests are complete.
 
 ## Remaining sequence
 
-1. Shared options editing session and split pages, backed by the new edit contract.
+1. Paged options UI and dialog-level coordinator, backed by the completed shared editing session.
 2. Coordinated startup/consumer cutover, including commands, editor refresh, integrations, rating, and OOBE; activate portable Import/Export and verify real roaming support.
 3. Real-host restart/upgrade/recovery and multiple-instance validation, including error/repair UI.
 4. Profile resolver and management UI.
@@ -89,4 +94,4 @@ Build the VSIX with VS MSBuild, `DeployExtension=false`, and `CreateVsixContaine
 & "$env:WINDIR\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -File .\Tests\JPSoftworks.EditorBar.Configuration.Tests\Verify-NetFrameworkSerialization.ps1 -AssemblyPath .\bin\Debug\EditorBar.dll
 ```
 
-The smoke script loads the built assembly and known dependencies into its own process. It checks codecs, old/native legacy decoding, and an ordinary atomic save/reload with retained history in a uniquely named temporary directory, then removes only that directory. It uses no Visual Studio services. An execution policy requiring signed scripts may require an explicitly approved process-only policy override. This is not a substitute for a later Visual Studio hive/import/export/roaming smoke test.
+The smoke script loads the built assembly and known dependencies into its own process. It checks codecs, old/native legacy decoding, current fresh-install defaults, aggregate validation, the preference-only draft, and an ordinary atomic save/reload with bounded recovery history in a uniquely named temporary directory, then removes only that directory. It uses no Visual Studio services. An execution policy requiring signed scripts may require an explicitly approved process-only policy override. This is not a substitute for a later Visual Studio hive/import/export/roaming smoke test.

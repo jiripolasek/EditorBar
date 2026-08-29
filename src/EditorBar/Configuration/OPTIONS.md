@@ -1,0 +1,72 @@
+# Shared options editing
+
+Status: implemented and tested without registering new Visual Studio pages or changing the live options UI. The new configuration service remains inactive until the coordinated consumer cutover.
+
+## Ownership and lifecycle
+
+Create one `OptionsEditingSession` from an initialized, readable `ConfigurationService` when opening the options dialog. Pass the same session to every page. Do not recreate it on page activation or persist an automation object per page.
+
+The session owns the opening `Baseline` and one immutable `ConfigurationDraft` containing only `Portable` and `Machine`. `ApplicationState` is not an editable draft property. Pages update typed slices of the latest shared draft:
+
+```csharp
+session.UpdateDraft(draft => draft with
+{
+    Portable = draft.Portable with
+    {
+        General = draft.Portable.General with { DisplayInBlame = true },
+    },
+});
+
+// Another page edits the same draft, not another copy of persisted settings.
+session.UpdateDraft(draft => draft with
+{
+    Machine = draft.Machine with { ExternalEditorCommand = command },
+});
+
+await session.ApplyAsync(cancellationToken);
+```
+
+`UpdateDraft` callbacks must be quick, pure, and non-reentrant. The session serializes mutations and rejects edits, cancellation/discard, or another async operation while Apply/refresh/reload is in flight. The host must disable those actions and await completion before releasing the dialog. An operation's cancellation token is distinct from the dialog's `Cancel` action.
+
+| Action | Draft and baseline | Preferences in storage |
+| --- | --- | --- |
+| Navigate between pages | Retain the same session and all edits | Unchanged |
+| Update | Change the draft; retain the baseline | Unchanged |
+| Apply | Validate every edited scope, then adopt the actual committed snapshot as the new baseline and clean draft | One atomic service transaction |
+| Cancel | Discard edits since opening or the last successful Apply | Unchanged; never undo a previous Apply |
+| Refresh | Retain the draft, validation errors, and original baseline | Read/validate the current head; may repair the bootstrap projection |
+| Reload and discard | Replace draft/baseline only after successful reload | Preferences unchanged |
+
+The host releases the shared session on dialog close. Reopening creates a new session from the current service snapshot; cancellation is not a storage reload. A clean/repeated Apply is safe: the service treats untouched documents as untouched and returns the latest head without creating another generation.
+
+## Validation and dirty state
+
+`IsPortableDirty` and `IsMachineDirty` compare canonical document content with the baseline, not record/array/color-object reference equality. Reverting a value clears its dirty state. Distinct known/named/ARGB color identities remain distinct even if their displayed ARGB values match.
+
+Invalid drafts remain available for correction. The shared persistence validator supplies all independent errors with a scope, property path, and value-free message. Paths such as `Profiles[0].Name` or `Rules[1].ProfileId` allow the UI to navigate to the relevant editor. Missing parents prune only their own subtree. Unsupported enum values, missing references, and duplicate identities block Apply; unavailable but well-formed element IDs remain valid.
+
+`CanApply` requires changes, no validation errors, no in-flight operation, and no outstanding service refresh requirement. Invalid Apply throws `ConfigurationValidationException` containing the aggregate errors before calling persistence or bootstrap. The UI must also flush pending control edits and check binding/type-conversion errors before invoking Apply; those errors are not representable in the typed configuration graph.
+
+`Changed` is an invalidation event, not a persisted-change event or a captured UI snapshot. Subscribers reread current session properties and marshal to the UI thread. Handler/diagnostic failures are contained so they cannot make a committed save appear to fail. The session does not subscribe to service changes or automatically replace/rebase a dirty draft when an external update arrives.
+
+## Defaults, future resets, and preservation
+
+Reset behavior is deliberately not exposed by `OptionsEditingSession` yet. The paged UI must define the scope of each reset before adding it; a page-specific reset should update only fields owned by that page through `UpdateDraft`, not silently replace every profile, rule, layout, or machine integration.
+
+`ConfigurationDefaults` reserves current product defaults for future fresh-install initialization independently of the frozen legacy migration catalog. Its initial values match the current product defaults, including color identity and the classic top-only layout. Migration still uses its frozen historical defaults; this slice does not change fresh-install initialization or migrate a live store.
+
+Apply always omits `ConfigurationEdit.State`, so onboarding, acknowledged release, rating count, and last-used member-list state cannot be edited by options pages. Even lifecycle changes made after opening options survive. Original legacy sources, backups, and commit history remain untouched by the editing session.
+
+## Conflicts and failures
+
+The session delegates conflict detection and atomic persistence to the existing service. A conflicting portable or machine document prevents the entire Apply; both drafts and the baseline remain intact. Untouched documents adopt the latest stored values, and a proposal already committed elsewhere is a no-op. There is no per-property merge or implicit overwrite/rebase.
+
+Known failed saves, cancellation before commit, and failed reloads retain the user's draft. Cancellation after a confirmed commit returns success and adopts that committed baseline. A post-commit bootstrap-repair failure likewise does not make Apply fail; the host must still surface `BootstrapRepairRequired`.
+
+An uncertain commit leaves the draft intact and requires a validated refresh. `RefreshAsync` checks storage without discarding edits or changing the original conflict baseline. Retrying Apply can then recognize an already committed proposal without saving twice. Use `ReloadAndDiscardChangesAsync` only for an explicit discard/reload decision, never on navigation or as an automatic conflict fallback. Cancel cannot undo a save that may already have committed.
+
+## Next integration slice
+
+Build the paged UI and its dialog-level coordinator around this session: General, Profiles, Matching & Overrides, Integrations, and Advanced. The coordinator must collect all pending page edits/validation and invoke Apply once. Individual page callbacks must not save independently, reset on activation, or call the old `GeneralOptionsModel` path.
+
+Keep page/service activation separate until startup, commands, editor refresh, integrations, rating, OOBE, and Import/Export can switch together. Profile rule resolution, real-host lifecycle/roaming validation, and the layout designer remain later work. The isolated session tests and VSIX build do not prove Visual Studio dialog-close or per-page Apply callback behavior.

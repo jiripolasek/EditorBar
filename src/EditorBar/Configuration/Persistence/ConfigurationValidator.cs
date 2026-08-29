@@ -6,53 +6,72 @@
 
 using System;
 using System.Collections.Generic;
+using System.Collections.Immutable;
+using System.Globalization;
 using System.IO;
 
 namespace JPSoftworks.EditorBar.Configuration.Persistence;
 
 internal static class ConfigurationValidator
 {
-    internal static void Validate(PortableConfiguration configuration)
+    internal static void Validate(PortableConfiguration configuration) => ThrowIfInvalid(GetErrors(configuration));
+
+    internal static void Validate(MachineConfiguration configuration) => ThrowIfInvalid(GetErrors(configuration));
+
+    internal static ImmutableArray<ConfigurationValidationError> GetErrors(PortableConfiguration? configuration)
     {
-        Require(configuration != null && configuration.SchemaVersion == ConfigurationSchema.Portable, "portable schema");
-        Require(configuration!.General != null, "general settings");
-        Require(!configuration.Profiles.IsDefaultOrEmpty, "profiles");
-        Require(!configuration.Rules.IsDefault, "rules");
-        var profileIds = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var profile in configuration.Profiles)
+        var errors = new ValidationContext(ConfigurationScope.Portable);
+        if (!errors.Check(configuration != null, string.Empty, "Portable settings are required."))
         {
-            Require(profile != null && !string.IsNullOrWhiteSpace(profile.Id) && profileIds.Add(profile.Id), "profile identity");
-            Require(!string.IsNullOrWhiteSpace(profile!.Name), "profile name");
-            Require(profile.Appearance != null && profile.Appearance.DarkColors != null && profile.Appearance.LightColors != null, "appearance");
-            Require(profile.Breadcrumbs != null && profile.FileLabel != null && profile.MemberList != null, "profile settings");
-            Require(profile.Layouts != null, "layouts");
-            ValidateEnum(profile.Appearance!.DisplayStyle);
-            ValidateEnum(profile.Appearance.VisualStyle);
-            ValidateEnum(profile.FileLabel!.Style);
-            ValidateEnum(profile.FileLabel.Action);
-            ValidateEnum(profile.FileLabel.AlternateAction);
-            ValidateEnum(profile.MemberList!.SearchResultViewDefault);
-            var instanceIds = new HashSet<string>(StringComparer.Ordinal);
-            ValidateSurface(profile.Layouts!.Top, instanceIds);
-            ValidateSurface(profile.Layouts.Bottom, instanceIds);
-            ValidateSurface(profile.Layouts.BottomControl, instanceIds);
+            return errors.ToImmutable();
         }
 
-        Require(configuration.DefaultProfileId != null && profileIds.Contains(configuration.DefaultProfileId), "default profile");
-        var ruleIds = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var rule in configuration.Rules)
+        errors.Check(configuration!.SchemaVersion == ConfigurationSchema.Portable, "SchemaVersion", "Unsupported portable settings schema.");
+        errors.Check(configuration.General != null, "General", "General settings are required.");
+        errors.Check(!configuration.Profiles.IsDefaultOrEmpty, "Profiles", "At least one profile is required.");
+        errors.Check(!configuration.Rules.IsDefault, "Rules", "The profile rules collection is required.");
+        var profileIds = new HashSet<string>(StringComparer.Ordinal);
+        if (!configuration.Profiles.IsDefault)
         {
-            Require(rule != null && !string.IsNullOrWhiteSpace(rule.Id) && ruleIds.Add(rule.Id), "rule identity");
-            Require(!string.IsNullOrWhiteSpace(rule!.Pattern), "rule pattern");
-            Require(rule.ProfileId != null && profileIds.Contains(rule.ProfileId), "rule profile");
-            ValidateEnum(rule.Kind);
+            for (var index = 0; index < configuration.Profiles.Length; index++)
+            {
+                ValidateProfile(configuration.Profiles[index], IndexedPath("Profiles", index), profileIds, errors);
+            }
         }
+
+        errors.Check(configuration.DefaultProfileId != null && profileIds.Contains(configuration.DefaultProfileId), "DefaultProfileId", "Select an existing default profile.");
+        var ruleIds = new HashSet<string>(StringComparer.Ordinal);
+        if (!configuration.Rules.IsDefault)
+        {
+            for (var index = 0; index < configuration.Rules.Length; index++)
+            {
+                var rule = configuration.Rules[index];
+                var path = IndexedPath("Rules", index);
+                if (!errors.Check(rule != null, path, "A profile rule is required."))
+                {
+                    continue;
+                }
+
+                errors.Check(!string.IsNullOrWhiteSpace(rule!.Id) && ruleIds.Add(rule.Id), path + ".Id", "Rule IDs must be nonempty and unique.");
+                errors.Check(!string.IsNullOrWhiteSpace(rule.Pattern), path + ".Pattern", "A matching pattern is required.");
+                errors.Check(rule.ProfileId != null && profileIds.Contains(rule.ProfileId), path + ".ProfileId", "Select an existing profile for this rule.");
+                errors.CheckEnum(rule.Kind, path + ".Kind");
+            }
+        }
+
+        return errors.ToImmutable();
     }
 
-    internal static void Validate(MachineConfiguration configuration)
+    internal static ImmutableArray<ConfigurationValidationError> GetErrors(MachineConfiguration? configuration)
     {
-        Require(configuration != null && configuration.SchemaVersion == ConfigurationSchema.Machine, "machine schema");
-        ValidateEnum(configuration!.TerminalProfile);
+        var errors = new ValidationContext(ConfigurationScope.Machine);
+        if (errors.Check(configuration != null, string.Empty, "Machine settings are required."))
+        {
+            errors.Check(configuration!.SchemaVersion == ConfigurationSchema.Machine, "SchemaVersion", "Unsupported machine settings schema.");
+            errors.CheckEnum(configuration.TerminalProfile, "TerminalProfile");
+        }
+
+        return errors.ToImmutable();
     }
 
     internal static void Validate(ApplicationState state)
@@ -69,31 +88,106 @@ internal static class ConfigurationValidator
         }
     }
 
-    internal static void ValidateEnum<T>(T value)
-        where T : struct, Enum
+    private static void ThrowIfInvalid(ImmutableArray<ConfigurationValidationError> errors)
     {
-        Require(Enum.IsDefined(typeof(T), value), "enum value");
-    }
-
-    private static void ValidateSurface(SurfaceLayout surface, HashSet<string> instanceIds)
-    {
-        Require(surface != null && !surface.Leading.IsDefault && !surface.Trailing.IsDefault, "surface");
-        foreach (var element in surface!.Leading)
+        if (!errors.IsEmpty)
         {
-            ValidateElement(element, instanceIds);
-        }
-
-        foreach (var element in surface.Trailing)
-        {
-            ValidateElement(element, instanceIds);
+            Require(false, errors[0].Path);
         }
     }
 
-    private static void ValidateElement(LayoutElement element, HashSet<string> instanceIds)
+    private static void ValidateProfile(EditorBarProfile? profile, string path, HashSet<string> profileIds, ValidationContext errors)
     {
-        Require(element != null && !string.IsNullOrWhiteSpace(element.InstanceId) && instanceIds.Add(element.InstanceId), "element identity");
+        if (!errors.Check(profile != null, path, "A profile is required."))
+        {
+            return;
+        }
 
-        // An unavailable element is not a malformed document. Keep its stable ID for a future renderer/version.
-        Require(!string.IsNullOrWhiteSpace(element!.ElementId), "element type");
+        errors.Check(!string.IsNullOrWhiteSpace(profile!.Id) && profileIds.Add(profile.Id), path + ".Id", "Profile IDs must be nonempty and unique.");
+        errors.Check(!string.IsNullOrWhiteSpace(profile.Name), path + ".Name", "A profile name is required.");
+        if (errors.Check(profile.Appearance != null, path + ".Appearance", "Appearance settings are required."))
+        {
+            errors.Check(profile.Appearance!.DarkColors != null, path + ".Appearance.DarkColors", "The dark color palette is required.");
+            errors.Check(profile.Appearance.LightColors != null, path + ".Appearance.LightColors", "The light color palette is required.");
+            errors.CheckEnum(profile.Appearance.DisplayStyle, path + ".Appearance.DisplayStyle");
+            errors.CheckEnum(profile.Appearance.VisualStyle, path + ".Appearance.VisualStyle");
+        }
+
+        errors.Check(profile.Breadcrumbs != null, path + ".Breadcrumbs", "Breadcrumb settings are required.");
+        if (errors.Check(profile.FileLabel != null, path + ".FileLabel", "File label settings are required."))
+        {
+            errors.CheckEnum(profile.FileLabel!.Style, path + ".FileLabel.Style");
+            errors.CheckEnum(profile.FileLabel.Action, path + ".FileLabel.Action");
+            errors.CheckEnum(profile.FileLabel.AlternateAction, path + ".FileLabel.AlternateAction");
+        }
+
+        if (errors.Check(profile.MemberList != null, path + ".MemberList", "Member list settings are required."))
+        {
+            errors.CheckEnum(profile.MemberList!.SearchResultViewDefault, path + ".MemberList.SearchResultViewDefault");
+        }
+
+        if (errors.Check(profile.Layouts != null, path + ".Layouts", "Surface layouts are required."))
+        {
+            var instanceIds = new HashSet<string>(StringComparer.Ordinal);
+            ValidateSurface(profile.Layouts!.Top, path + ".Layouts.Top", instanceIds, errors);
+            ValidateSurface(profile.Layouts.Bottom, path + ".Layouts.Bottom", instanceIds, errors);
+            ValidateSurface(profile.Layouts.BottomControl, path + ".Layouts.BottomControl", instanceIds, errors);
+        }
+    }
+
+    private static void ValidateSurface(SurfaceLayout? surface, string path, HashSet<string> instanceIds, ValidationContext errors)
+    {
+        if (!errors.Check(surface != null, path, "A surface layout is required."))
+        {
+            return;
+        }
+
+        ValidateElements(surface!.Leading, path + ".Leading", instanceIds, errors);
+        ValidateElements(surface.Trailing, path + ".Trailing", instanceIds, errors);
+    }
+
+    private static void ValidateElements(ImmutableArray<LayoutElement> elements, string path, HashSet<string> instanceIds, ValidationContext errors)
+    {
+        if (!errors.Check(!elements.IsDefault, path, "The layout elements collection is required."))
+        {
+            return;
+        }
+
+        for (var index = 0; index < elements.Length; index++)
+        {
+            var element = elements[index];
+            var elementPath = IndexedPath(path, index);
+            if (!errors.Check(element != null, elementPath, "A layout element is required."))
+            {
+                continue;
+            }
+
+            errors.Check(!string.IsNullOrWhiteSpace(element!.InstanceId) && instanceIds.Add(element.InstanceId), elementPath + ".InstanceId", "Element instance IDs must be nonempty and unique within a profile.");
+
+            // An unavailable element is not a malformed document. Keep its stable ID for a future renderer/version.
+            errors.Check(!string.IsNullOrWhiteSpace(element.ElementId), elementPath + ".ElementId", "An element type is required.");
+        }
+    }
+
+    private static string IndexedPath(string path, int index) => path + "[" + index.ToString(CultureInfo.InvariantCulture) + "]";
+
+    private sealed class ValidationContext(ConfigurationScope scope)
+    {
+        private readonly ImmutableArray<ConfigurationValidationError>.Builder _errors = ImmutableArray.CreateBuilder<ConfigurationValidationError>();
+
+        internal bool Check(bool condition, string path, string message)
+        {
+            if (!condition)
+            {
+                this._errors.Add(new ConfigurationValidationError(scope, path, message));
+            }
+
+            return condition;
+        }
+
+        internal void CheckEnum<T>(T value, string path)
+            where T : struct, Enum => this.Check(Enum.IsDefined(typeof(T), value), path, "Choose a supported value.");
+
+        internal ImmutableArray<ConfigurationValidationError> ToImmutable() => this._errors.ToImmutable();
     }
 }

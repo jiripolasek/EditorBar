@@ -81,11 +81,15 @@
     <Compile Include="Configuration\BuiltInElementIds.cs" />
     <Compile Include="Configuration\ConfigurationChangedEventArgs.cs" />
     <Compile Include="Configuration\ConfigurationConflictException.cs" />
+    <Compile Include="Configuration\ConfigurationDefaults.cs" />
+    <Compile Include="Configuration\ConfigurationDraft.cs" />
     <Compile Include="Configuration\ConfigurationEdit.cs" />
     <Compile Include="Configuration\ConfigurationSchema.cs" />
     <Compile Include="Configuration\ConfigurationScope.cs" />
     <Compile Include="Configuration\ConfigurationService.cs" />
     <Compile Include="Configuration\ConfigurationSnapshot.cs" />
+    <Compile Include="Configuration\ConfigurationValidationError.cs" />
+    <Compile Include="Configuration\ConfigurationValidationException.cs" />
     <Compile Include="Configuration\EditorBarConfiguration.cs" />
     <Compile Include="Configuration\EditorBarLayouts.cs" />
     <Compile Include="Configuration\EditorBarProfile.cs" />
@@ -125,6 +129,7 @@
     <Compile Include="Configuration\Persistence\StrictJson.cs" />
     <Compile Include="Configuration\Persistence\StoredConfiguration.cs" />
     <Compile Include="Configuration\PortableConfiguration.cs" />
+    <Compile Include="Configuration\OptionsEditingSession.cs" />
     <Compile Include="Configuration\PortableConfigurationTransfer.cs" />
     <Compile Include="Configuration\ProfileMatchKind.cs" />
     <Compile Include="Configuration\ProfileRule.cs" />

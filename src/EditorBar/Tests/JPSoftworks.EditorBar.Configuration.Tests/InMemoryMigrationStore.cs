@@ -57,6 +57,11 @@ internal sealed class InMemoryMigrationStore : IConfigurationStore
 
     public void WriteLegacyBackup(string contents)
     {
+        if (this.Commit != null)
+        {
+            throw new InvalidOperationException("A committed migration backup is immutable.");
+        }
+
         this.Write("backup", () =>
         {
             if (this.Backup != null)
@@ -68,6 +73,17 @@ internal sealed class InMemoryMigrationStore : IConfigurationStore
         });
     }
 
+    public void ReplaceLegacyBackup(string expectedContents, string contents)
+    {
+        if (this.Commit != null)
+        {
+            throw new InvalidOperationException("A committed migration backup is immutable.");
+        }
+
+        ConfigurationStoreReader.RequireEqual(this.Backup, expectedContents);
+        this.Write("replace-backup", () => this.Backup = contents);
+    }
+
     public string ReadDocument(string generation, ConfigurationScope scope) =>
         this.CorruptDocumentReadback ? "corrupt document" : this.Documents[(generation, scope)];
 
@@ -76,6 +92,7 @@ internal sealed class InMemoryMigrationStore : IConfigurationStore
 
     public void CreateCommit(string contents)
     {
+        var commit = ConfigurationJsonSerializer.DeserializeCommit(contents);
         this.Write("commit", () =>
         {
             if (this.Commit != null)
@@ -84,6 +101,7 @@ internal sealed class InMemoryMigrationStore : IConfigurationStore
             }
 
             this.Commit = contents;
+            this.PruneDocuments(null, commit.Generation);
         });
     }
 
@@ -91,13 +109,25 @@ internal sealed class InMemoryMigrationStore : IConfigurationStore
     {
         ConfigurationStoreReader.RequireEqual(this.Commit, expectedContents);
         var generation = ConfigurationJsonSerializer.DeserializeCommit(expectedContents).Generation;
-        if (!this.History.ContainsKey(generation))
+        if (!this.History.TryGetValue(generation, out var archived))
         {
-            this.Write("history", () => this.History.Add(generation, expectedContents));
+            this.Write("history", () =>
+            {
+                this.History.Clear();
+                this.History.Add(generation, expectedContents);
+            });
+        }
+        else
+        {
+            ConfigurationStoreReader.RequireEqual(archived, expectedContents);
         }
 
-        ConfigurationStoreReader.RequireEqual(this.History[generation], expectedContents);
-        this.Write("replace", () => this.Commit = contents);
+        var nextGeneration = ConfigurationJsonSerializer.DeserializeCommit(contents).Generation;
+        this.Write("replace", () =>
+        {
+            this.Commit = contents;
+            this.PruneDocuments(generation, nextGeneration);
+        });
     }
 
     private void Write(string name, Action action)
@@ -118,6 +148,15 @@ internal sealed class InMemoryMigrationStore : IConfigurationStore
         if (this.Writes.Count == this.FailAtWrite && this.FailAfterWrite)
         {
             throw new IOException("Simulated interruption after write.");
+        }
+    }
+
+    private void PruneDocuments(string? previousGeneration, string currentGeneration)
+    {
+        foreach (var key in this.Documents.Keys.Where(key =>
+                     key.Generation != previousGeneration && key.Generation != currentGeneration).ToArray())
+        {
+            this.Documents.Remove(key);
         }
     }
 

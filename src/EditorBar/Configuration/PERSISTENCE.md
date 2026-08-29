@@ -12,7 +12,7 @@ The current SDK's `DialogPage` uses **`ISettingsManager`**, not the historical `
 
 This was verified against the resolved `Microsoft.VisualStudio.Shell.15.0` 17.14.40264 assembly: `SaveSetting`, `LoadSettingFromStorage`, `GetSharedSettingsStorePath`, and `ConvertPropertyValueToPersistableType`. `TrySaveToRegistry` requires a property-level `RegistrySettingPathAttribute`, which the legacy automation class does not have. `SettingsRegistryPath` already includes `DialogPage\`; it must not be prefixed again or substituted for the shared-store path. Historical registry data is left untouched, not activated as another fallback authority.
 
-The backup retains original key spelling and host-exposed value kinds/values for known and unknown properties in both sources. Registry kinds are Int32, Int64, string, binary, and multi-string. Backup schema 2 also supports native Boolean, Color, and Null from the shared API. Known option enums retain their integer value, with their declared type fixed by the catalog; arbitrary CLR type names or object deserialization are not part of the backup format. Unsupported objects stop capture rather than being dropped.
+The backup retains original key spelling and host-exposed value kinds/values for known and unknown properties in both sources. Its only current schema supports registry Int32, Int64, string, binary, and multi-string values plus native Boolean, Color, and Null values from the shared API. Known option enums retain their integer value, with their declared type fixed by the catalog; arbitrary CLR type names or object deserialization are not part of the backup format. Unsupported objects stop capture rather than being dropped.
 
 Signed integer representations retain all bits, including values exposed through unsigned APIs; Int64 is encoded as an invariant string in JSON to avoid recovery tools rounding it through floating point. Binary and multi-string inputs are copied into immutable arrays. Native colors use the same lossless color codec as new preferences. The shared adapter captures API-materialized values, not the SDK's private serialized backing bytes. [SettingsType documentation](https://learn.microsoft.com/en-us/dotnet/api/microsoft.visualstudio.settings.settingstype?view=visualstudiosdk-2022).
 
@@ -27,7 +27,7 @@ The toolkit's historical ARGB storage already discarded named/empty color identi
 
 ## New document format
 
-Portable, machine, and application-state documents each have their own `schemaVersion`. The current schemas are all 1; they are unrelated to a VSIX release. The commit marker schema is still 1. Backup schema 2 adds native shared value kinds, while schema-1 backups remain readable and are never rewritten. A compatible backup-encoding version change alone is not source drift.
+Portable, machine, application-state, recovery-backup, and commit documents each have their own `schemaVersion`. Their current schemas are all 1 and are unrelated to a VSIX release. No compatibility branch for an unreleased intermediate backup format is retained.
 
 The codec uses the already-resolved Newtonsoft.Json 13.0.3 version as an explicit dependency. It uses its own serializer settings, never another extension's process-global defaults. It does not deserialize CLR type names.
 
@@ -53,21 +53,21 @@ The host factory derives an installation-local directory from the actual package
     state.json
 ```
 
-`ConfigurationMigrationCoordinator.MigrateIfNeededAsync` holds an exclusive file lease through the entire operation. The synchronous overload is for pure synchronous callers:
+`ConfigurationMigrationCoordinator.MigrateIfNeededAsync` holds an exclusive file lease through the entire operation:
 
-1. If a commit marker exists, validate and load exactly that generation. Do not capture legacy settings or write anything.
-2. Otherwise, refuse remigration if commit history exists but the head is missing. Retain the first source backup before decoding; a retry reuses it, including when the earlier attempt failed validation.
+1. If a commit marker exists, validate and load exactly that generation. Do not capture legacy settings, require the recovery backup, or write anything.
+2. Otherwise, refuse remigration if commit history exists but the head is missing. Capture the live legacy stores and create or atomically refresh the pending backup before decoding. A retry therefore uses newer stable legacy edits instead of freezing the first failed attempt forever.
 3. Decode, normalize, and project the backup through the pure migrator.
 4. Write the three documents into a new immutable generation and verify their contents by reading them back.
 5. Validate the exact on-disk documents and backup. Construct provenance containing the legacy schema, conflicting/unknown key names, and SHA-256 hashes.
-6. Read the live legacy sources again and compare raw values with the backup. If they changed during this attempt or after a previous failed attempt, stop without committing or replacing the backup. Property ordering is not a change.
+6. Read the live legacy sources again and compare raw values with the attempt's verified backup. If they changed during this attempt, stop without committing. Property ordering is not a change; the next retry starts from a fresh capture.
 7. Publish `current.json` last. This is the commit point. Read back and verify the completed result.
 
-Migration writes each file to a same-directory, uniquely named temporary file, flushes with `Flush(true)`, and publishes using a create-only rename. It does not replace an existing backup, generation file, or marker. Only a temporary file owned by that write may be cleaned up. The exclusive handle prevents competing migration/save operations; process termination releases it without stale-lock deletion. The original `migration.lock` filename remains the shared lock for both workflows.
+Migration writes each file to a same-directory, uniquely named temporary file and flushes with `Flush(true)`. Generation files and the first marker use a create-only rename. A pending backup may be atomically replaced only while no current marker exists; after commit it is immutable recovery data. Only a temporary file owned by that write may be cleaned up. The exclusive handle prevents competing migration/save operations; process termination releases it without stale-lock deletion. The original `migration.lock` filename remains the shared lock for both workflows.
 
 ## Ordinary saves
 
-`ConfigurationRepository` uses the same codec, hashes, backup, lease, and generation structure:
+`ConfigurationRepository` uses the same codec, hashes, lease, and generation structure. Ordinary reads and saves do not depend on the legacy recovery backup:
 
 1. Load and validate the current committed generation under the lease. Never remigrate during an ordinary read or save.
 2. The service validates/merges the edit against its baseline and the latest documents. Unedited scopes retain the latest values; conflicting edits to the same document are rejected.
@@ -77,19 +77,19 @@ Migration writes each file to a same-directory, uniquely named temporary file, f
 6. Flush a temporary marker, then atomically replace only `current.json` with `File.Replace`.
 7. Read the actual marker. If the new marker is present, the save succeeded even if the write reported an error afterward. If the old marker is present, failure is known and the old snapshot remains authoritative. An unreadable or unexpected marker yields `ConfigurationCommitUncertainException`; the service blocks reads/saves until a validated refresh.
 
-Cancellation is not reported after a successful commit. Old backups, documents, and head history remain available; no automatic rollback, reset, history cleanup, or generation garbage collection is implemented. The UI must not reinterpret a save error as permission to discard user settings.
+Cancellation is not reported after a successful commit. The store retains the current generation and one immediately previous confirmed head/generation. After a successful commit it removes older files whose names are valid generation GUIDs; unknown directories are preserved for forward compatibility. Retention cleanup is outside the commit boundary, so inability to delete obsolete files cannot turn a confirmed preference save into failure. There is no automatic rollback or reset. The UI must not reinterpret a save error as permission to discard user settings.
 
 The source recheck is a drift guard, not a transaction over the old stores. The host must keep legacy writers quiescent through cutover and coordinate instances using the same settings scope; old writers do not participate in the new file lease.
 
-Incomplete generations and orphaned temporary files are not active. A retry may leave an old incomplete generation in place and create a new one. This slice deliberately does not garbage-collect recovery artifacts. An exception after the commit marker is published is safe to retry: the next attempt loads the committed generation without re-projecting legacy data.
+Incomplete generations and orphaned temporary files are not active. A retry may temporarily leave an incomplete generation, but the next successful commit prunes obsolete GUID-named generations. An exception after the commit marker is published is safe to retry: the next attempt loads the committed generation without re-projecting legacy data.
 
-An unreadable/corrupt backup or committed document, a missing committed file, a hash mismatch, or a future schema is an error requiring recovery, never a fresh-install signal or permission to reset settings. Source data is retained. A missing first-ever marker with no archived history is indistinguishable from an interrupted initial migration; a missing marker after an ordinary save is detected by history. This is process-interruption recovery; physical power-loss behavior and real host lifecycle tests remain part of cutover validation.
+Before migration commits, an unreadable/missing backup, source drift, or an invalid staged document is an error and no marker is published. After commit, a missing/corrupt backup degrades legacy recovery but does not invalidate the active configuration; committed document damage, missing committed files, hash mismatches, and future schemas still require recovery and never signal a fresh install. A missing first-ever marker with no archived history is indistinguishable from an interrupted initial migration; a missing marker after an ordinary save is detected by the retained previous head. This is process-interruption recovery; physical power-loss behavior and real host lifecycle tests remain part of cutover validation.
 
 ## Next integration gate
 
 - Invoke the host factory before the legacy startup code can save or upgrade either source, with all legacy writers quiescent. Use its actual per-instance directory and shared-profile backend.
 - Switch all readers/writers to the service together, including the second `UpgradeAsync` call in `EditorBarViewModel`, commands, options, rating, and What's New.
-- Define the failed-migration UI/recovery path, including an explicit way to reconcile a retained backup with newer legacy edits. The coordinator currently refuses this source drift instead of choosing a value or activating stale preferences.
+- Define the failed-migration and degraded-backup UI/recovery path. A source that changes during one attempt is retried from a fresh stable capture; committed preferences remain authoritative afterward.
 - Handle bootstrap repair failures explicitly before completing cutover; `RefreshAsync` retries the projection.
 - Register the portable XML adapter, retain old-format import compatibility, and verify actual roaming support instead of assuming `ProvideProfile` enables it.
 - Test real Visual Studio first install, upgrade, restart, import/export, failure recovery, and multiple instances before removing the #159 bridge.

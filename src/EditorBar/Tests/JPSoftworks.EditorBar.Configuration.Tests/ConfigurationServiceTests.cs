@@ -174,7 +174,8 @@ public sealed class ConfigurationServiceTests
             context.Service.UpdateApplicationStateAsync(state => state with { RatingRequests = state.RatingRequests + 1 })));
         Assert.Equal(27, context.Service.Current.Configuration.State.RatingRequests);
         Assert.Equal(Enumerable.Range(8, 20), context.Changes.Select(change => change.Current.Configuration.State.RatingRequests));
-        Assert.Equal(20, context.Store.History.Count);
+        Assert.Single(context.Store.History);
+        Assert.Equal(6, context.Store.Documents.Count);
     }
 
     [Fact]

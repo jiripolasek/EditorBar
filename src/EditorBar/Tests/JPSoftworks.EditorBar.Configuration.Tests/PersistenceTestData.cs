@@ -52,3 +52,13 @@ internal static class PersistenceTestData
 
     internal static string PortableJson(EditorBarConfiguration configuration) => ConfigurationJsonSerializer.SerializePortable(configuration.Portable);
 }
+
+internal static class ConfigurationMigrationCoordinatorTestExtensions
+{
+    internal static Task<ConfigurationMigrationOutcome> MigrateForTestAsync(
+        this ConfigurationMigrationCoordinator coordinator,
+        Func<LegacySettingsBackup> readLegacySettings) =>
+        coordinator.MigrateIfNeededAsync(
+            _ => Task.FromResult(readLegacySettings()),
+            CancellationToken.None);
+}

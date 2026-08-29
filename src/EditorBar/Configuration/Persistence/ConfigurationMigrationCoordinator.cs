@@ -23,20 +23,6 @@ internal sealed class ConfigurationMigrationCoordinator
         this._store = store ?? throw new ArgumentNullException(nameof(store));
     }
 
-    internal ConfigurationMigrationOutcome MigrateIfNeeded(Func<LegacySettingsBackup> readLegacySettings)
-    {
-        if (readLegacySettings == null)
-        {
-            throw new ArgumentNullException(nameof(readLegacySettings));
-        }
-
-        // This pure synchronous entry point supplies only already-completed tasks. It never dispatches to a host thread.
-        // Visual Studio uses MigrateIfNeededAsync directly.
-#pragma warning disable VSTHRD002
-        return this.MigrateIfNeededAsync(_ => Task.FromResult(readLegacySettings()), CancellationToken.None).GetAwaiter().GetResult();
-#pragma warning restore VSTHRD002
-    }
-
     internal async Task<ConfigurationMigrationOutcome> MigrateIfNeededAsync(
         Func<CancellationToken, Task<LegacySettingsBackup>> readLegacySettings,
         CancellationToken cancellationToken)
@@ -60,16 +46,23 @@ internal sealed class ConfigurationMigrationCoordinator
             throw new InvalidDataException("The current marker is missing but committed history exists. Recover it instead of remigrating.");
         }
 
-        var backupJson = this._store.ReadLegacyBackup();
-        if (backupJson == null)
+        // Until a current marker exists, the live legacy stores remain authoritative. Refresh a prior
+        // interrupted attempt's backup so a stable, newer user edit can be migrated on the next retry.
+        var backupJson = ConfigurationJsonSerializer.SerializeBackup(await readLegacySettings(cancellationToken).ConfigureAwait(false));
+        cancellationToken.ThrowIfCancellationRequested();
+        var pendingBackup = this._store.ReadLegacyBackup();
+        if (pendingBackup == null)
         {
-            backupJson = ConfigurationJsonSerializer.SerializeBackup(await readLegacySettings(cancellationToken).ConfigureAwait(false));
-            cancellationToken.ThrowIfCancellationRequested();
             this._store.WriteLegacyBackup(backupJson);
-            ConfigurationStoreReader.RequireEqual(this._store.ReadLegacyBackup(), backupJson);
+        }
+        else if (!string.Equals(pendingBackup, backupJson, StringComparison.Ordinal))
+        {
+            this._store.ReplaceLegacyBackup(pendingBackup, backupJson);
         }
 
-        // The first durable backup is the retry input, even if a previous run failed during decoding/validation.
+        ConfigurationStoreReader.RequireEqual(this._store.ReadLegacyBackup(), backupJson);
+
+        // Decode the verified durable bytes, not the host object, so the backup is the exact migration input.
         var backup = ConfigurationJsonSerializer.DeserializeBackup(backupJson);
         var proposal = LegacyConfigurationMigrator.Migrate(LegacySettingsDecoder.Decode(backup));
         var portable = ConfigurationJsonSerializer.SerializePortable(proposal.Configuration.Portable);
@@ -97,12 +90,13 @@ internal sealed class ConfigurationMigrationCoordinator
             proposal.UnknownProfileKeys);
         var commitJson = ConfigurationJsonSerializer.SerializeCommit(commit);
 
-        // Validate the exact on-disk generation before publishing its marker.
+        // Validate the exact recovery input and on-disk generation before publishing its marker.
+        ConfigurationStoreReader.ValidateLegacyBackup(this._store, commit);
         ReadCommitted(this._store, commitJson, true);
         if (!ConfigurationJsonSerializer.BackupsMatch(backup, await readLegacySettings(cancellationToken).ConfigureAwait(false)))
         {
             throw new InvalidDataException(
-                "Legacy settings changed after migration capture. Resolve the pending migration before committing; no settings were replaced.");
+                "Legacy settings changed during migration capture. Retry after the source is stable; no settings were replaced.");
         }
 
         cancellationToken.ThrowIfCancellationRequested();

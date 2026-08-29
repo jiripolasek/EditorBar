@@ -22,12 +22,12 @@ public sealed class FileConfigurationStoreTests : IDisposable
     }
 
     [Fact]
-    public void RealFilesRoundTripAcrossStoreInstances()
+    public async Task RealFilesRoundTripAcrossStoreInstances()
     {
-        var first = new ConfigurationMigrationCoordinator(new FileConfigurationStore(this._directory))
-            .MigrateIfNeeded(PersistenceTestData.CustomizedBackup);
-        var second = new ConfigurationMigrationCoordinator(new FileConfigurationStore(this._directory))
-            .MigrateIfNeeded(() => throw new InvalidOperationException("Must not capture twice."));
+        var first = await new ConfigurationMigrationCoordinator(new FileConfigurationStore(this._directory))
+            .MigrateForTestAsync(PersistenceTestData.CustomizedBackup);
+        var second = await new ConfigurationMigrationCoordinator(new FileConfigurationStore(this._directory))
+            .MigrateForTestAsync(() => throw new InvalidOperationException("Must not capture twice."));
         Assert.Equal(first.Commit.Generation, second.Commit.Generation);
         Assert.Equal(PersistenceTestData.PortableJson(first.Configuration), PersistenceTestData.PortableJson(second.Configuration));
         Assert.False(second.WasMigrated);
@@ -57,20 +57,31 @@ public sealed class FileConfigurationStoreTests : IDisposable
     }
 
     [Fact]
-    public void BackupDocumentsAndCommitAreCreateOnly()
+    public async Task PendingBackupCanBeRefreshedButDocumentsAndCommittedBackupAreImmutable()
     {
         var store = new FileConfigurationStore(this._directory);
-        using var lease = store.AcquireWriteLock();
-        store.WriteLegacyBackup("original");
-        Assert.Throws<IOException>(() => store.WriteLegacyBackup("replacement"));
-        Assert.Equal("original", store.ReadLegacyBackup());
-        var generation = Guid.NewGuid().ToString("N");
-        store.WriteDocument(generation, ConfigurationScope.Portable, "first document");
-        Assert.Throws<IOException>(() => store.WriteDocument(generation, ConfigurationScope.Portable, "second document"));
-        Assert.Equal("first document", store.ReadDocument(generation, ConfigurationScope.Portable));
-        store.CreateCommit("first commit");
-        Assert.Throws<IOException>(() => store.CreateCommit("second commit"));
-        Assert.Equal("first commit", store.ReadCommit());
+        var original = ConfigurationJsonSerializer.SerializeBackup(PersistenceTestData.Backup());
+        var replacement = ConfigurationJsonSerializer.SerializeBackup(PersistenceTestData.CustomizedBackup());
+        using (store.AcquireWriteLock())
+        {
+            store.WriteLegacyBackup(original);
+            Assert.Throws<IOException>(() => store.WriteLegacyBackup(replacement));
+            store.ReplaceLegacyBackup(original, replacement);
+            Assert.Equal(replacement, store.ReadLegacyBackup());
+            var generation = Guid.NewGuid().ToString("N");
+            store.WriteDocument(generation, ConfigurationScope.Portable, "first document");
+            Assert.Throws<IOException>(() => store.WriteDocument(generation, ConfigurationScope.Portable, "second document"));
+            Assert.Equal("first document", store.ReadDocument(generation, ConfigurationScope.Portable));
+        }
+
+        await new ConfigurationMigrationCoordinator(store).MigrateForTestAsync(PersistenceTestData.CustomizedBackup);
+        using (store.AcquireWriteLock())
+        {
+            Assert.Throws<InvalidOperationException>(() => store.WriteLegacyBackup(original));
+            Assert.Throws<InvalidOperationException>(() => store.ReplaceLegacyBackup(replacement, original));
+            Assert.Throws<IOException>(() => store.CreateCommit(store.ReadCommit()!));
+        }
+
         Assert.Empty(Directory.GetFiles(this._directory, "*.tmp", SearchOption.AllDirectories));
     }
 
@@ -99,7 +110,7 @@ public sealed class FileConfigurationStoreTests : IDisposable
     }
 
     [Fact]
-    public void AnOrphanGenerationAndPartialTemporaryFileAreNotACommit()
+    public async Task AnOrphanGenerationAndPartialTemporaryFileAreNotACommit()
     {
         var store = new FileConfigurationStore(this._directory);
         var orphan = Guid.NewGuid().ToString("N");
@@ -110,26 +121,26 @@ public sealed class FileConfigurationStoreTests : IDisposable
             File.WriteAllText(temporary, "{unfinished", Encoding.UTF8);
         }
 
-        var result = new ConfigurationMigrationCoordinator(store).MigrateIfNeeded(PersistenceTestData.CustomizedBackup);
+        var result = await new ConfigurationMigrationCoordinator(store).MigrateForTestAsync(PersistenceTestData.CustomizedBackup);
         Assert.True(result.WasMigrated);
         Assert.NotEqual(orphan, result.Commit.Generation);
-        Assert.Equal("incomplete generation", store.ReadDocument(orphan, ConfigurationScope.Portable));
+        Assert.False(Directory.Exists(Path.Combine(this._directory, "generations", orphan)));
         Assert.Equal("{unfinished", File.ReadAllText(temporary));
     }
 
     [Fact]
-    public void MissingCommittedDocumentIsAnErrorNotAFreshInstallation()
+    public async Task MissingCommittedDocumentIsAnErrorNotAFreshInstallation()
     {
         var store = new FileConfigurationStore(this._directory);
-        var result = new ConfigurationMigrationCoordinator(store).MigrateIfNeeded(PersistenceTestData.CustomizedBackup);
+        var result = await new ConfigurationMigrationCoordinator(store).MigrateForTestAsync(PersistenceTestData.CustomizedBackup);
         var marker = File.ReadAllBytes(Path.Combine(this._directory, "current.json"));
         File.Delete(Path.Combine(this._directory, "generations", result.Commit.Generation, "machine.json"));
-        Assert.Throws<FileNotFoundException>(() => new ConfigurationMigrationCoordinator(store).MigrateIfNeeded(() => throw new InvalidOperationException()));
+        await Assert.ThrowsAsync<FileNotFoundException>(() => new ConfigurationMigrationCoordinator(store).MigrateForTestAsync(() => throw new InvalidOperationException()));
         Assert.Equal(marker, File.ReadAllBytes(Path.Combine(this._directory, "current.json")));
     }
 
     [Fact]
-    public void AnUnreadableMarkerIsNotTreatedAsAbsent()
+    public async Task AnUnreadableMarkerIsNotTreatedAsAbsent()
     {
         var store = new FileConfigurationStore(this._directory);
         using (store.AcquireWriteLock())
@@ -137,7 +148,7 @@ public sealed class FileConfigurationStoreTests : IDisposable
             Directory.CreateDirectory(Path.Combine(this._directory, "current.json"));
         }
 
-        Assert.Throws<UnauthorizedAccessException>(() => new ConfigurationMigrationCoordinator(store).MigrateIfNeeded(() => throw new InvalidOperationException()));
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => new ConfigurationMigrationCoordinator(store).MigrateForTestAsync(() => throw new InvalidOperationException()));
     }
 
     [Fact]
@@ -158,12 +169,13 @@ public sealed class FileConfigurationStoreTests : IDisposable
     }
 
     [Fact]
-    public void OrdinarySavesRetainPreviousHeadsAndReloadAcrossInstances()
+    public async Task OrdinarySavesRetainOnlyTheCurrentAndPreviousHeadsAcrossInstances()
     {
         var store = new FileConfigurationStore(this._directory);
-        var migrated = new ConfigurationMigrationCoordinator(store).MigrateIfNeeded(PersistenceTestData.CustomizedBackup);
+        var migrated = await new ConfigurationMigrationCoordinator(store).MigrateForTestAsync(PersistenceTestData.CustomizedBackup);
         var backup = store.ReadLegacyBackup();
-        var originalDocument = store.ReadDocument(migrated.Commit.Generation, ConfigurationScope.Portable);
+        string secondGeneration;
+        string thirdGeneration;
         using (store.AcquireWriteLock())
         {
             var repository = new ConfigurationRepository(store);
@@ -176,25 +188,51 @@ public sealed class FileConfigurationStoreTests : IDisposable
             {
                 Machine = second.Snapshot.Configuration.Machine with { TerminalCommand = "changed" },
             }, CancellationToken.None);
-            Assert.Equal(first.CommitJson, File.ReadAllText(Path.Combine(this._directory, "history", first.Commit.Generation + ".json")));
             Assert.Equal(second.CommitJson, File.ReadAllText(Path.Combine(this._directory, "history", second.Commit.Generation + ".json")));
             Assert.Equal(third.CommitJson, store.ReadCommit());
+            secondGeneration = second.Commit.Generation;
+            thirdGeneration = third.Commit.Generation;
         }
 
-        var reloaded = new ConfigurationMigrationCoordinator(new FileConfigurationStore(this._directory))
-            .MigrateIfNeeded(() => throw new InvalidOperationException("Must not remigrate."));
+        var reloaded = await new ConfigurationMigrationCoordinator(new FileConfigurationStore(this._directory))
+            .MigrateForTestAsync(() => throw new InvalidOperationException("Must not remigrate."));
         Assert.Equal(88, reloaded.Configuration.State.RatingRequests);
         Assert.Equal("changed", reloaded.Configuration.Machine.TerminalCommand);
         Assert.Equal(backup, store.ReadLegacyBackup());
-        Assert.Equal(originalDocument, store.ReadDocument(migrated.Commit.Generation, ConfigurationScope.Portable));
+        Assert.Equal(new[] { secondGeneration + ".json" },
+            Directory.GetFiles(Path.Combine(this._directory, "history")).Select(Path.GetFileName));
+        Assert.Equal(new[] { secondGeneration, thirdGeneration }.OrderBy(value => value),
+            Directory.GetDirectories(Path.Combine(this._directory, "generations")).Select(Path.GetFileName).OrderBy(value => value));
+        Assert.False(Directory.Exists(Path.Combine(this._directory, "generations", migrated.Commit.Generation)));
         Assert.Empty(Directory.GetFiles(this._directory, "*.tmp", SearchOption.AllDirectories));
     }
 
     [Fact]
-    public void ReplacingAStaleHeadDoesNotArchiveOrOverwriteAnything()
+    public async Task RetentionCleanupPreservesUnknownGenerationDirectories()
     {
         var store = new FileConfigurationStore(this._directory);
-        var original = new ConfigurationMigrationCoordinator(store).MigrateIfNeeded(PersistenceTestData.CustomizedBackup);
+        await new ConfigurationMigrationCoordinator(store).MigrateForTestAsync(PersistenceTestData.CustomizedBackup);
+        var unknown = Path.Combine(this._directory, "generations", "owned-by-a-future-version");
+        Directory.CreateDirectory(unknown);
+        File.WriteAllText(Path.Combine(unknown, "data"), "keep");
+        using (store.AcquireWriteLock())
+        {
+            var repository = new ConfigurationRepository(store);
+            var current = repository.ReadCurrent();
+            repository.Save(current, current.Snapshot.Configuration with
+            {
+                State = current.Snapshot.Configuration.State with { RatingRequests = 42 },
+            }, CancellationToken.None);
+        }
+
+        Assert.Equal("keep", File.ReadAllText(Path.Combine(unknown, "data")));
+    }
+
+    [Fact]
+    public async Task ReplacingAStaleHeadDoesNotArchiveOrOverwriteAnything()
+    {
+        var store = new FileConfigurationStore(this._directory);
+        var original = await new ConfigurationMigrationCoordinator(store).MigrateForTestAsync(PersistenceTestData.CustomizedBackup);
         using var lease = store.AcquireWriteLock();
         var marker = store.ReadCommit();
         var stale = ConfigurationJsonSerializer.SerializeCommit(original.Commit with { Generation = Guid.NewGuid().ToString("N") });
@@ -205,10 +243,10 @@ public sealed class FileConfigurationStoreTests : IDisposable
     }
 
     [Fact]
-    public void AConflictingArchiveIsAnErrorNotPermissionToOverwriteRecoveryData()
+    public async Task AConflictingArchiveIsAnErrorNotPermissionToOverwriteRecoveryData()
     {
         var store = new FileConfigurationStore(this._directory);
-        var original = new ConfigurationMigrationCoordinator(store).MigrateIfNeeded(PersistenceTestData.CustomizedBackup);
+        var original = await new ConfigurationMigrationCoordinator(store).MigrateForTestAsync(PersistenceTestData.CustomizedBackup);
         using var lease = store.AcquireWriteLock();
         var marker = store.ReadCommit()!;
         var path = Path.Combine(this._directory, "history", original.Commit.Generation + ".json");
@@ -221,7 +259,7 @@ public sealed class FileConfigurationStoreTests : IDisposable
     }
 
     [Fact]
-    public void WindowsSharingFailureRetainsTheHeadAndAnArchivedHeadIsReusableOnRetry()
+    public async Task WindowsSharingFailureRetainsTheHeadAndAnArchivedHeadIsReusableOnRetry()
     {
         if (!OperatingSystem.IsWindows())
         {
@@ -229,7 +267,7 @@ public sealed class FileConfigurationStoreTests : IDisposable
         }
 
         var store = new FileConfigurationStore(this._directory);
-        new ConfigurationMigrationCoordinator(store).MigrateIfNeeded(PersistenceTestData.CustomizedBackup);
+        await new ConfigurationMigrationCoordinator(store).MigrateForTestAsync(PersistenceTestData.CustomizedBackup);
         using var lease = store.AcquireWriteLock();
         var repository = new ConfigurationRepository(store);
         var original = repository.ReadCurrent();
@@ -249,10 +287,10 @@ public sealed class FileConfigurationStoreTests : IDisposable
     }
 
     [Fact]
-    public void MissingHeadWithHistoryRequiresRecoveryInsteadOfRemigration()
+    public async Task MissingHeadWithHistoryRequiresRecoveryInsteadOfRemigration()
     {
         var store = new FileConfigurationStore(this._directory);
-        new ConfigurationMigrationCoordinator(store).MigrateIfNeeded(PersistenceTestData.CustomizedBackup);
+        await new ConfigurationMigrationCoordinator(store).MigrateForTestAsync(PersistenceTestData.CustomizedBackup);
         using (store.AcquireWriteLock())
         {
             var repository = new ConfigurationRepository(store);
@@ -264,8 +302,8 @@ public sealed class FileConfigurationStoreTests : IDisposable
             File.Delete(Path.Combine(this._directory, "current.json"));
         }
 
-        Assert.Throws<InvalidDataException>(() => new ConfigurationMigrationCoordinator(store)
-            .MigrateIfNeeded(() => throw new InvalidOperationException("Must not read legacy data.")));
+        await Assert.ThrowsAsync<InvalidDataException>(() => new ConfigurationMigrationCoordinator(store)
+            .MigrateForTestAsync(() => throw new InvalidOperationException("Must not read legacy data.")));
         Assert.Null(store.ReadCommit());
         Assert.Single(Directory.GetFiles(Path.Combine(this._directory, "history")));
     }
