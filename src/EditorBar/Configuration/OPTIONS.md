@@ -1,6 +1,6 @@
 # Shared options editing
 
-Status: the shared transaction, internal-section coordinator, inactive WPF shell, General editor, Profiles collection/appearance/behavior editors, and ordered Matching editor are implemented and tested without registering new Visual Studio pages or changing the live options UI. The new configuration service remains inactive until the coordinated consumer cutover.
+Status: the shared transaction, internal-section coordinator, inactive WPF shell, and all five section editors are implemented and tested without registering new Visual Studio pages or changing the live options UI. The new configuration service remains inactive until the coordinated consumer cutover.
 
 ## Ownership and lifecycle
 
@@ -53,6 +53,10 @@ Keep the existing registered `GeneralOptionPage` identity and host all five sect
 
 `MatchingOptionsSectionEditor` owns dialog-local rule selection by stable rule ID and edits `Portable.Rules` as an ordered first-match-wins list. Add starts with an intentionally empty pattern so Apply remains blocked until the user enters a real extension/content type; it targets the current default profile without copying profile settings. Duplicate, delete, and move operations transform the latest shared rule array atomically. Rule targets are complete existing profile IDs, and the UI states explicitly that individual settings are not merged or inherited.
 
+`IntegrationsOptionsSectionEditor` owns only device-specific external-editor and terminal fields in `MachineConfiguration`. Terminal presets share one catalog with the runtime launcher, so their displayed executable, arguments, and guidance cannot drift. Built-in commands are read-only; switching presets retains the stored custom command and arguments for a later switch back to Custom. Executable browsing remains a WPF concern and does not touch the draft until the user selects a file.
+
+`AdvancedOptionsSectionEditor` owns only machine-local debug mode plus strict import/export of the current portable draft. Export includes unsaved portable edits but no executable paths, diagnostics, or application state. Import replaces only `Portable`, participates in the same Cancel/Apply transaction, and leaves `Machine` intact. The Advanced UI explicitly excludes welcome progress, release acknowledgements, rating counters, and last-used editor state.
+
 At cutover, `OnActivate` creates the coordinator only when a new dialog lifetime begins. Internal navigation never recreates it. The synchronous Visual Studio Apply callback must flush any active binding edit and bridge once to `ApplyAsync` through the package's `JoinableTaskFactory`; individual controls must not block on tasks. A successful Apply leaves the coordinator open with a new clean baseline. `OnClosed` disposes and releases it after any in-flight Apply has completed; dropping an unapplied in-memory draft is the Cancel behavior and does not require a storage reload or save.
 
 The old uncompiled `ColorsOptionPage` is not another section host and must not be revived. The current `GeneralOptionPage`/`GeneralOptionsControl` remain active until startup, commands, consumers, portable Import/Export, and this new host switch to `ConfigurationService` together.
@@ -85,6 +89,6 @@ An uncertain commit leaves the draft intact and requires a validated refresh. `R
 
 ## Next integration slice
 
-Add Integrations and Advanced so every shell section has real content, then replace the Profiles layout placeholder with the independent-surface designer built on an explicit responsive element contract. Matching rules already select complete profiles; sparse per-setting inheritance is not part of the first schema. Every editor must update the shared draft, and the page host must call `TryCommitPendingEdit` before invoking Apply once. Individual section callbacks must not save independently, reset on activation, or call the old `GeneralOptionsModel` path.
+Replace the Profiles layout placeholder with the independent-surface designer built on an explicit responsive element contract. Matching rules already select complete profiles; sparse per-setting inheritance is not part of the first schema. Every editor must update the shared draft, and the page host must call `TryCommitPendingEdit` before invoking Apply once. Individual section callbacks must not save independently, reset on activation, or call the old `GeneralOptionsModel` path.
 
 Keep page/service activation separate until startup, commands, editor refresh, integrations, rating, OOBE, and Import/Export can switch together. Profile rule resolution, real-host lifecycle/roaming validation, and the layout designer remain later work. The isolated session tests and VSIX build do not prove Visual Studio dialog-close or per-page Apply callback behavior.

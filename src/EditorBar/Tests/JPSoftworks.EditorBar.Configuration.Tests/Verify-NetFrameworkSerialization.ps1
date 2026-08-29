@@ -208,6 +208,14 @@ $matchingSectionType = $configurationAssembly.GetType('JPSoftworks.EditorBar.Con
 $matchingSection = [Activator]::CreateInstance($matchingSectionType)
 if ($null -eq $matchingSection) { throw 'The WPF Matching options section constructor returned null.' }
 $matchingSection.Dispose()
+$integrationsSectionType = $configurationAssembly.GetType('JPSoftworks.EditorBar.Controls.IntegrationsOptionsSectionControl', $true)
+$integrationsSection = [Activator]::CreateInstance($integrationsSectionType)
+if ($null -eq $integrationsSection) { throw 'The WPF Integrations options section constructor returned null.' }
+$integrationsSection.Dispose()
+$advancedSectionType = $configurationAssembly.GetType('JPSoftworks.EditorBar.Controls.AdvancedOptionsSectionControl', $true)
+$advancedSection = [Activator]::CreateInstance($advancedSectionType)
+if ($null -eq $advancedSection) { throw 'The WPF Advanced options section constructor returned null.' }
+$advancedSection.Dispose()
 
 [AppDomain]::CurrentDomain.remove_AssemblyResolve($dependencyResolver)
-Write-Output 'PASS: built VSIX assembly on .NET Framework; codec/color identity, legacy decoding, fresh-install defaults, aggregate validation, preference-only draft, atomic save/reload, bounded head history, and WPF options-shell/General/Profiles/Matching construction.'
+Write-Output 'PASS: built VSIX assembly on .NET Framework; codec/color identity, legacy decoding, fresh-install defaults, aggregate validation, preference-only draft, atomic save/reload, bounded head history, and WPF options-shell/General/Profiles/Matching/Integrations/Advanced construction.'

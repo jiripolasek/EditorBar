@@ -1,6 +1,6 @@
 # Configuration foundation
 
-Status: side-by-side configuration service, migration, ordinary-save persistence, host adapters, shared options editing, an inactive WPF options shell, General, Profiles collection/appearance/behavior, and ordered Matching editors. The live extension still uses `GeneralOptionsModel` and the #159 synchronization bridge. The new service, adapters, session, coordinator, shell, and section editors are tested/compiled but are not registered or invoked by the live UI or package startup. No live user settings have been migrated or changed.
+Status: side-by-side configuration service, migration, ordinary-save persistence, host adapters, shared options editing, and an inactive WPF options shell with all five section editors. The live extension still uses `GeneralOptionsModel` and the #159 synchronization bridge. The new service, adapters, session, coordinator, shell, and section editors are tested/compiled but are not registered or invoked by the live UI or package startup. No live user settings have been migrated or changed.
 
 ## Ownership contract
 
@@ -63,6 +63,8 @@ The [full property inventory](MIGRATION-INVENTORY.md) records all 69 model prope
 - Inactive Profiles foundation with ID-stable selection, rename, create-from-current-defaults, complete-profile duplication, fallback-profile selection, and guarded deletion that cannot orphan the default or a matching rule.
 - Profile Appearance and Behavior tabs covering both complete color palettes, display treatment, breadcrumb visibility, file-label presentation/actions, and member-list behavior, with palette-scoped copy/reset.
 - Ordered first-match-wins Matching editor with stable rule identities, explicit complete-profile targets, live pattern validation, duplication, deletion, and deterministic move-up/move-down operations.
+- Machine-local Integrations editor with external-editor browsing, shared runtime terminal presets, read-only built-in commands, and retained Custom command values.
+- Advanced editor with machine-local diagnostics and strict portable-draft import/export that participates in the dialog's single Apply/Cancel transaction and excludes application state.
 - Current fresh-install defaults kept separate from frozen legacy migration defaults; reset scope remains a paged-UI decision.
 - Options lifecycle, cross-instance conflicts, interrupted/uncertain Apply, cancellation, busy-operation guards, and validation-path tests.
 - Interruption/retry, corruption, stale drafts, concurrent updates, shared SDK interface capture, real-file tests, and .NET Framework checks against the built VSIX assembly.
@@ -73,7 +75,7 @@ See [service and host cutover](SERVICE.md) for the edit contract, notifications,
 
 See [shared options editing](OPTIONS.md) for draft ownership, validation, Apply/Cancel semantics, and the page-coordinator contract.
 
-Not yet implemented: the responsive profile layout designer; Integrations and Advanced editors; host startup/import/export/roaming wiring; cross-instance refresh notifications; options page/dialog integration; OOBE cutover; rule resolver; or multi-surface rendering. The legacy runtime path must remain until its consumers can switch together and host smoke tests are complete.
+Not yet implemented: the responsive profile layout designer; host startup/Visual Studio Import-Export/roaming wiring; cross-instance refresh notifications; options page/dialog integration; OOBE cutover; rule resolver; or multi-surface rendering. The legacy runtime path must remain until its consumers can switch together and host smoke tests are complete.
 
 ## Remaining sequence
 

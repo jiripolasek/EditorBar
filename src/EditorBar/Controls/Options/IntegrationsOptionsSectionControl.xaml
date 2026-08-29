@@ -1,0 +1,166 @@
+<controls:OptionsSectionControlBase
+    x:Class="JPSoftworks.EditorBar.Controls.IntegrationsOptionsSectionControl"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="clr-namespace:JPSoftworks.EditorBar.Controls"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:platformUI="clr-namespace:Microsoft.VisualStudio.PlatformUI;assembly=Microsoft.VisualStudio.Shell.15.0"
+    xmlns:shell="clr-namespace:Microsoft.VisualStudio.Shell;assembly=Microsoft.VisualStudio.Shell.15.0"
+    AutomationProperties.Name="Editor Bar integration options"
+    Background="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBackgroundBrushKey}}"
+    FontFamily="{DynamicResource {x:Static shell:VsFonts.EnvironmentFontFamilyKey}}"
+    FontSize="{DynamicResource {x:Static shell:VsFonts.EnvironmentFontSizeKey}}"
+    Foreground="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowTextBrushKey}}"
+    d:DesignHeight="440"
+    d:DesignWidth="650"
+    mc:Ignorable="d">
+    <controls:OptionsSectionControlBase.Resources>
+        <Style x:Key="HintTextStyle" TargetType="{x:Type TextBlock}">
+            <Setter Property="Foreground" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.SystemGrayTextBrushKey}}" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+        <Style TargetType="{x:Type GroupBox}">
+            <Setter Property="Margin" Value="0,0,0,16" />
+            <Setter Property="Padding" Value="10,8,10,10" />
+        </Style>
+        <Style TargetType="{x:Type Button}">
+            <Setter Property="MinWidth" Value="76" />
+            <Setter Property="Padding" Value="8,3" />
+        </Style>
+    </controls:OptionsSectionControlBase.Resources>
+
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+        <StackPanel>
+            <Border
+                Margin="0,0,0,16"
+                Padding="10,8"
+                Background="{DynamicResource {x:Static platformUI:EnvironmentColors.AccentPaleBrushKey}}"
+                BorderBrush="{DynamicResource {x:Static platformUI:EnvironmentColors.AccentLightBrushKey}}"
+                BorderThickness="1"
+                CornerRadius="3">
+                <TextBlock
+                    Style="{StaticResource HintTextStyle}"
+                    Text="Executable paths stay on this machine. Profiles, matching rules, appearance, and layouts remain portable." />
+            </Border>
+
+            <GroupBox Header="External editor">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="125" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="8" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="8" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="5" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <Label Content="_Executable" Target="{Binding ElementName=ExternalEditorCommandTextBox}" />
+                    <TextBox
+                        x:Name="ExternalEditorCommandTextBox"
+                        Grid.Column="1"
+                        Text="{Binding ExternalEditorCommand, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                    <Button
+                        Grid.Column="3"
+                        Click="BrowseExternalEditorButton_OnClick"
+                        Content="_Browse…" />
+                    <Label
+                        Grid.Row="2"
+                        Content="_Arguments"
+                        Target="{Binding ElementName=ExternalEditorArgumentsTextBox}" />
+                    <TextBox
+                        x:Name="ExternalEditorArgumentsTextBox"
+                        Grid.Row="2"
+                        Grid.Column="1"
+                        Grid.ColumnSpan="3"
+                        Text="{Binding ExternalEditorCommandArguments, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                    <TextBlock
+                        Grid.Row="4"
+                        Grid.Column="1"
+                        Grid.ColumnSpan="3"
+                        Style="{StaticResource HintTextStyle}"
+                        Text="Use $(FilePath) where the current document path should be inserted." />
+                </Grid>
+            </GroupBox>
+
+            <GroupBox Header="Terminal">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="125" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="8" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="8" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="8" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="5" />
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="8" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <Label Content="_Preset" Target="{Binding ElementName=TerminalPresetComboBox}" />
+                    <ComboBox
+                        x:Name="TerminalPresetComboBox"
+                        Grid.Column="1"
+                        Grid.ColumnSpan="3"
+                        DisplayMemberPath="DisplayName"
+                        ItemsSource="{Binding TerminalPresets}"
+                        SelectedValue="{Binding SelectedTerminalProfile, Mode=TwoWay}"
+                        SelectedValuePath="Profile" />
+                    <TextBlock
+                        Grid.Row="2"
+                        Grid.Column="1"
+                        Grid.ColumnSpan="3"
+                        Style="{StaticResource HintTextStyle}"
+                        Text="{Binding TerminalPresetDescription}" />
+                    <Label
+                        Grid.Row="4"
+                        Content="E_xecutable"
+                        Target="{Binding ElementName=TerminalCommandTextBox}" />
+                    <TextBox
+                        x:Name="TerminalCommandTextBox"
+                        Grid.Row="4"
+                        Grid.Column="1"
+                        IsReadOnly="{Binding IsTerminalPresetLocked}"
+                        Text="{Binding TerminalCommandDisplay, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                    <Button
+                        Grid.Row="4"
+                        Grid.Column="3"
+                        Click="BrowseTerminalButton_OnClick"
+                        Content="B_rowse…"
+                        IsEnabled="{Binding IsCustomTerminalSelected}" />
+                    <TextBlock
+                        Grid.Row="6"
+                        Grid.Column="1"
+                        Grid.ColumnSpan="3"
+                        Style="{StaticResource HintTextStyle}"
+                        Text="Built-in preset commands are managed by Editor Bar. Custom values are retained when switching presets." />
+                    <Label
+                        Grid.Row="8"
+                        Content="A_rguments"
+                        Target="{Binding ElementName=TerminalArgumentsTextBox}" />
+                    <TextBox
+                        x:Name="TerminalArgumentsTextBox"
+                        Grid.Row="8"
+                        Grid.Column="1"
+                        Grid.ColumnSpan="3"
+                        IsReadOnly="{Binding IsTerminalPresetLocked}"
+                        Text="{Binding TerminalArgumentsDisplay, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                </Grid>
+            </GroupBox>
+
+            <TextBlock
+                Margin="10,0,10,4"
+                Style="{StaticResource HintTextStyle}"
+                Text="Custom terminal arguments may use $(WorkingDirectory) for the resolved start directory and $(ItemPath) for the invoked file or folder." />
+        </StackPanel>
+    </ScrollViewer>
+</controls:OptionsSectionControlBase>

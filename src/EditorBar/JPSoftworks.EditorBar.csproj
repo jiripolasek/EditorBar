@@ -75,6 +75,7 @@
     <DebugSymbols>true</DebugSymbols>
   </PropertyGroup>
   <ItemGroup>
+    <Compile Include="Configuration\AdvancedOptionsSectionEditor.cs" />
     <Compile Include="Configuration\AppearanceConfiguration.cs" />
     <Compile Include="Configuration\ApplicationState.cs" />
     <Compile Include="Configuration\BreadcrumbConfiguration.cs" />
@@ -97,6 +98,7 @@
     <Compile Include="Configuration\GeneralConfiguration.cs" />
     <Compile Include="Configuration\GeneralOptionsSectionEditor.cs" />
     <Compile Include="Configuration\IConfigurationBootstrap.cs" />
+    <Compile Include="Configuration\IntegrationsOptionsSectionEditor.cs" />
     <Compile Include="Configuration\LayoutElement.cs" />
     <Compile Include="Configuration\MachineConfiguration.cs" />
     <Compile Include="Configuration\MatchingOptionsSectionEditor.cs" />
@@ -145,6 +147,8 @@
     <Compile Include="Configuration\ProfileRule.cs" />
     <Compile Include="Configuration\ProfilesOptionsSectionEditor.cs" />
     <Compile Include="Configuration\SurfaceLayout.cs" />
+    <Compile Include="Configuration\TerminalPresetCatalog.cs" />
+    <Compile Include="Configuration\TerminalPresetDefinition.cs" />
     <Compile Include="Configuration\VisualStudio\VisualStudioLegacySettingsStore.cs" />
     <Compile Include="Configuration\VisualStudio\VisualStudioSharedSettingsStore.cs" />
     <Compile Include="Configuration\VisualStudio\VisualStudioConfigurationBootstrap.cs" />
@@ -403,11 +407,17 @@
       <SubType>Component</SubType>
     </Compile>
     <Compile Include="Options\GeneralOptionPageSettings.cs" />
+    <Compile Include="Controls\Options\AdvancedOptionsSectionControl.xaml.cs">
+      <DependentUpon>AdvancedOptionsSectionControl.xaml</DependentUpon>
+    </Compile>
     <Compile Include="Controls\Options\GeneralOptionsControl.xaml.cs">
       <DependentUpon>GeneralOptionsControl.xaml</DependentUpon>
     </Compile>
     <Compile Include="Controls\Options\GeneralOptionsSectionControl.xaml.cs">
       <DependentUpon>GeneralOptionsSectionControl.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Controls\Options\IntegrationsOptionsSectionControl.xaml.cs">
+      <DependentUpon>IntegrationsOptionsSectionControl.xaml</DependentUpon>
     </Compile>
     <Compile Include="Controls\Options\MatchingOptionsSectionControl.xaml.cs">
       <DependentUpon>MatchingOptionsSectionControl.xaml</DependentUpon>
@@ -554,11 +564,19 @@
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>
+    <Page Include="Controls\Options\AdvancedOptionsSectionControl.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
     <Page Include="Controls\Options\GeneralOptionsControl.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>
     <Page Include="Controls\Options\GeneralOptionsSectionControl.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Controls\Options\IntegrationsOptionsSectionControl.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>

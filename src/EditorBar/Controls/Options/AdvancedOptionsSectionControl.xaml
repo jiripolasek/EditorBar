@@ -1,0 +1,85 @@
+<controls:OptionsSectionControlBase
+    x:Class="JPSoftworks.EditorBar.Controls.AdvancedOptionsSectionControl"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="clr-namespace:JPSoftworks.EditorBar.Controls"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:platformUI="clr-namespace:Microsoft.VisualStudio.PlatformUI;assembly=Microsoft.VisualStudio.Shell.15.0"
+    xmlns:shell="clr-namespace:Microsoft.VisualStudio.Shell;assembly=Microsoft.VisualStudio.Shell.15.0"
+    AutomationProperties.Name="Advanced Editor Bar options"
+    Background="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBackgroundBrushKey}}"
+    FontFamily="{DynamicResource {x:Static shell:VsFonts.EnvironmentFontFamilyKey}}"
+    FontSize="{DynamicResource {x:Static shell:VsFonts.EnvironmentFontSizeKey}}"
+    Foreground="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowTextBrushKey}}"
+    d:DesignHeight="430"
+    d:DesignWidth="650"
+    mc:Ignorable="d">
+    <controls:OptionsSectionControlBase.Resources>
+        <Style x:Key="HintTextStyle" TargetType="{x:Type TextBlock}">
+            <Setter Property="Foreground" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.SystemGrayTextBrushKey}}" />
+            <Setter Property="TextWrapping" Value="Wrap" />
+        </Style>
+        <Style TargetType="{x:Type GroupBox}">
+            <Setter Property="Margin" Value="0,0,0,16" />
+            <Setter Property="Padding" Value="10,8,10,10" />
+        </Style>
+        <Style TargetType="{x:Type Button}">
+            <Setter Property="MinWidth" Value="92" />
+            <Setter Property="Padding" Value="10,4" />
+        </Style>
+    </controls:OptionsSectionControlBase.Resources>
+
+    <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+        <StackPanel>
+            <GroupBox Header="Portable settings">
+                <StackPanel>
+                    <TextBlock
+                        Style="{StaticResource HintTextStyle}"
+                        Text="Export or import global behavior, profiles, matching rules, appearance, and all profile layouts. Import changes this dialog's draft and is saved only when you choose Apply." />
+                    <TextBlock
+                        Margin="0,10,0,0"
+                        FontWeight="SemiBold"
+                        Text="{Binding PortableSummary}" />
+                    <StackPanel Margin="0,12,0,0" Orientation="Horizontal">
+                        <Button Click="ExportButton_OnClick" Content="_Export…" />
+                        <Button Margin="8,0,0,0" Click="ImportButton_OnClick" Content="_Import…" />
+                    </StackPanel>
+                    <TextBlock
+                        MinHeight="18"
+                        Margin="0,8,0,0"
+                        AutomationProperties.LiveSetting="Polite"
+                        Style="{StaticResource HintTextStyle}"
+                        Text="{Binding TransferStatus}" />
+                </StackPanel>
+            </GroupBox>
+
+            <GroupBox Header="Diagnostics">
+                <StackPanel>
+                    <CheckBox
+                        Content="Enable _debug mode"
+                        IsChecked="{Binding DebugMode, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                    <TextBlock
+                        Margin="22,6,0,0"
+                        Style="{StaticResource HintTextStyle}"
+                        Text="Debug mode is device-specific and is never included in portable settings." />
+                </StackPanel>
+            </GroupBox>
+
+            <Border
+                Padding="10,8"
+                Background="{DynamicResource {x:Static platformUI:EnvironmentColors.AccentPaleBrushKey}}"
+                BorderBrush="{DynamicResource {x:Static platformUI:EnvironmentColors.AccentLightBrushKey}}"
+                BorderThickness="1"
+                CornerRadius="3">
+                <StackPanel>
+                    <TextBlock FontWeight="SemiBold" Text="Installation state stays local" />
+                    <TextBlock
+                        Margin="0,4,0,0"
+                        Style="{StaticResource HintTextStyle}"
+                        Text="Welcome progress, release acknowledgements, rating counters, and last-used editor state are maintained by Editor Bar and cannot be edited, imported, or reset here." />
+                </StackPanel>
+            </Border>
+        </StackPanel>
+    </ScrollViewer>
+</controls:OptionsSectionControlBase>
