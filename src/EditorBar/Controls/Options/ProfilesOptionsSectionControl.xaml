@@ -112,14 +112,215 @@
                         Content="Set as _default"
                         IsEnabled="{Binding CanSetSelectedProfileAsDefault}" />
 
-                    <Separator Margin="0,0,0,16" />
-                    <TextBlock
-                        Margin="0,0,0,6"
-                        FontWeight="SemiBold"
-                        Text="Profile-owned settings" />
-                    <TextBlock
-                        Style="{StaticResource HintTextStyle}"
-                        Text="Appearance, breadcrumbs, file actions, member behavior, and the three independent surface layouts will be edited here in the next profile slices. Creating, renaming, duplicating, deleting, and choosing the fallback profile already operate on the shared draft." />
+                    <Separator Margin="0,0,0,12" />
+                    <TabControl>
+                        <TabItem Header="_Appearance">
+                            <StackPanel Margin="8,10,8,8">
+                                <GroupBox Margin="0,0,0,12" Header="Presentation">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="150" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="8" />
+                                            <RowDefinition Height="Auto" />
+                                        </Grid.RowDefinitions>
+                                        <Label
+                                            VerticalAlignment="Center"
+                                            Content="_Density"
+                                            Target="{Binding ElementName=DisplayStyleComboBox}" />
+                                        <ComboBox
+                                            x:Name="DisplayStyleComboBox"
+                                            Grid.Column="1"
+                                            DisplayMemberPath="DisplayName"
+                                            ItemsSource="{Binding DisplayStyles}"
+                                            SelectedValue="{Binding DisplayStyle, Mode=TwoWay}"
+                                            SelectedValuePath="Value" />
+                                        <Label
+                                            Grid.Row="2"
+                                            VerticalAlignment="Center"
+                                            Content="_Background"
+                                            Target="{Binding ElementName=VisualStyleComboBox}" />
+                                        <ComboBox
+                                            x:Name="VisualStyleComboBox"
+                                            Grid.Row="2"
+                                            Grid.Column="1"
+                                            DisplayMemberPath="DisplayName"
+                                            ItemsSource="{Binding VisualStyles}"
+                                            SelectedValue="{Binding VisualStyle, Mode=TwoWay}"
+                                            SelectedValuePath="Value" />
+                                    </Grid>
+                                </GroupBox>
+
+                                <GroupBox Header="Breadcrumb colors">
+                                    <StackPanel Grid.IsSharedSizeScope="True">
+                                        <StackPanel Margin="0,0,0,8" Orientation="Horizontal">
+                                            <RadioButton
+                                                Margin="0,0,16,0"
+                                                Content="_Dark editor"
+                                                GroupName="ProfileColorMode"
+                                                IsChecked="{Binding IsEditingDarkColors, Mode=TwoWay}" />
+                                            <RadioButton
+                                                Content="_Light editor"
+                                                GroupName="ProfileColorMode"
+                                                IsChecked="{Binding IsEditingLightColors, Mode=TwoWay}" />
+                                        </StackPanel>
+                                        <TextBlock
+                                            Margin="0,0,0,8"
+                                            Style="{StaticResource HintTextStyle}"
+                                            Text="{Binding CurrentColorPaletteText}" />
+                                        <controls:ColorSelector
+                                            BackgroundColor="{Binding SolutionBackground, Mode=TwoWay}"
+                                            ForegroundColor="{Binding SolutionForeground, Mode=TwoWay}"
+                                            IsCheckable="False"
+                                            LabelContent="Solution root" />
+                                        <controls:ColorSelector
+                                            BackgroundColor="{Binding NonSolutionRootBackground, Mode=TwoWay}"
+                                            ForegroundColor="{Binding NonSolutionRootForeground, Mode=TwoWay}"
+                                            IsCheckable="False"
+                                            LabelContent="Non-solution root" />
+                                        <controls:ColorSelector
+                                            BackgroundColor="{Binding SolutionFolderBackground, Mode=TwoWay}"
+                                            ForegroundColor="{Binding SolutionFolderForeground, Mode=TwoWay}"
+                                            IsCheckable="False"
+                                            LabelContent="Solution folder" />
+                                        <controls:ColorSelector
+                                            BackgroundColor="{Binding ProjectBackground, Mode=TwoWay}"
+                                            ForegroundColor="{Binding ProjectForeground, Mode=TwoWay}"
+                                            IsCheckable="False"
+                                            LabelContent="Project" />
+                                        <controls:ColorSelector
+                                            BackgroundColor="{Binding ProjectFoldersBackground, Mode=TwoWay}"
+                                            ForegroundColor="{Binding ProjectFoldersForeground, Mode=TwoWay}"
+                                            IsCheckable="False"
+                                            LabelContent="Project folders" />
+                                        <controls:ColorSelector
+                                            BackgroundColor="{Binding ParentFolderBackground, Mode=TwoWay}"
+                                            ForegroundColor="{Binding ParentFolderForeground, Mode=TwoWay}"
+                                            IsCheckable="False"
+                                            LabelContent="Parent folder" />
+                                        <controls:ColorSelector
+                                            BackgroundColor="{Binding FileBreadcrumbBackground, Mode=TwoWay}"
+                                            ForegroundColor="{Binding FileBreadcrumbForeground, Mode=TwoWay}"
+                                            IsCheckable="False"
+                                            LabelContent="File name" />
+                                        <controls:ColorSelector
+                                            BackgroundColor="{Binding StructureBreadcrumbBackground, Mode=TwoWay}"
+                                            ForegroundColor="{Binding StructureBreadcrumbForeground, Mode=TwoWay}"
+                                            IsCheckable="False"
+                                            LabelContent="File structure" />
+                                        <StackPanel Margin="0,10,0,0" Orientation="Horizontal">
+                                            <Button
+                                                Margin="0,0,8,0"
+                                                Click="CopyColorsButton_OnClick"
+                                                Content="{Binding CopyColorsButtonText}" />
+                                            <Button
+                                                Click="ResetColorsButton_OnClick"
+                                                Content="Reset palette" />
+                                        </StackPanel>
+                                    </StackPanel>
+                                </GroupBox>
+                            </StackPanel>
+                        </TabItem>
+
+                        <TabItem Header="_Behavior">
+                            <StackPanel Margin="8,10,8,8">
+                                <GroupBox Margin="0,0,0,12" Header="Location breadcrumbs">
+                                    <StackPanel>
+                                        <CheckBox Margin="0,0,0,8" Content="Show _solution root" IsChecked="{Binding ShowSolutionRoot, Mode=TwoWay}" />
+                                        <CheckBox Margin="0,0,0,8" Content="Show solution _folders" IsChecked="{Binding ShowSolutionFolders, Mode=TwoWay}" />
+                                        <CheckBox Margin="0,0,0,8" Content="Show _project" IsChecked="{Binding ShowProject, Mode=TwoWay}" />
+                                        <CheckBox Margin="0,0,0,8" Content="Show project fol_ders" IsChecked="{Binding ShowProjectFolders, Mode=TwoWay}" />
+                                        <CheckBox Margin="0,0,0,8" Content="Show parent folder for non-solution documents" IsChecked="{Binding ShowParentFolder, Mode=TwoWay}" />
+                                        <CheckBox Content="Show file _name" IsChecked="{Binding ShowFileNameBreadcrumb, Mode=TwoWay}" />
+                                    </StackPanel>
+                                </GroupBox>
+
+                                <GroupBox Margin="0,0,0,12" Header="File label">
+                                    <Grid>
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="150" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <Grid.RowDefinitions>
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="8" />
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="8" />
+                                            <RowDefinition Height="Auto" />
+                                            <RowDefinition Height="8" />
+                                            <RowDefinition Height="Auto" />
+                                        </Grid.RowDefinitions>
+                                        <Label Content="_Display" Target="{Binding ElementName=FileLabelStyleComboBox}" />
+                                        <ComboBox
+                                            x:Name="FileLabelStyleComboBox"
+                                            Grid.Column="1"
+                                            DisplayMemberPath="DisplayName"
+                                            ItemsSource="{Binding FileLabelStyles}"
+                                            SelectedValue="{Binding FileLabelStyle, Mode=TwoWay}"
+                                            SelectedValuePath="Value" />
+                                        <CheckBox
+                                            Grid.Row="2"
+                                            Grid.ColumnSpan="2"
+                                            Content="Prefer a path relative to the solution root when available"
+                                            IsChecked="{Binding ShowPathRelativeToSolutionRoot, Mode=TwoWay}" />
+                                        <Label Grid.Row="4" Content="_Double-click" Target="{Binding ElementName=FileLabelActionComboBox}" />
+                                        <ComboBox
+                                            x:Name="FileLabelActionComboBox"
+                                            Grid.Row="4"
+                                            Grid.Column="1"
+                                            DisplayMemberPath="DisplayName"
+                                            ItemsSource="{Binding FileLabelActions}"
+                                            SelectedValue="{Binding FileLabelAction, Mode=TwoWay}"
+                                            SelectedValuePath="Value" />
+                                        <Label Grid.Row="6" Content="_Ctrl + double-click" Target="{Binding ElementName=AlternateFileLabelActionComboBox}" />
+                                        <ComboBox
+                                            x:Name="AlternateFileLabelActionComboBox"
+                                            Grid.Row="6"
+                                            Grid.Column="1"
+                                            DisplayMemberPath="DisplayName"
+                                            ItemsSource="{Binding FileLabelActions}"
+                                            SelectedValue="{Binding AlternateFileLabelAction, Mode=TwoWay}"
+                                            SelectedValuePath="Value" />
+                                    </Grid>
+                                </GroupBox>
+
+                                <GroupBox Header="Member list">
+                                    <StackPanel>
+                                        <Grid Margin="0,0,0,8">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="150" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <Label Content="Filtered results" Target="{Binding ElementName=MemberResultViewComboBox}" />
+                                            <ComboBox
+                                                x:Name="MemberResultViewComboBox"
+                                                Grid.Column="1"
+                                                DisplayMemberPath="DisplayName"
+                                                ItemsSource="{Binding MemberResultViews}"
+                                                SelectedValue="{Binding MemberTreeSearchResultViewDefault, Mode=TwoWay}"
+                                                SelectedValuePath="Value" />
+                                        </Grid>
+                                        <CheckBox
+                                            Content="Show the _filter box before the user starts typing"
+                                            IsChecked="{Binding ShowMemberListFilterBoxWhenEmpty, Mode=TwoWay}" />
+                                    </StackPanel>
+                                </GroupBox>
+                            </StackPanel>
+                        </TabItem>
+
+                        <TabItem Header="_Layouts">
+                            <StackPanel Margin="12">
+                                <TextBlock FontWeight="SemiBold" Text="Three independent Editor Bar surfaces" />
+                                <TextBlock
+                                    Margin="0,6,0,0"
+                                    Style="{StaticResource HintTextStyle}"
+                                    Text="Top, Bottom, and Bottom Control keep separate ordered element layouts. Their designer will be added after the responsive element contract is explicit." />
+                            </StackPanel>
+                        </TabItem>
+                    </TabControl>
                 </StackPanel>
             </ScrollViewer>
         </GroupBox>

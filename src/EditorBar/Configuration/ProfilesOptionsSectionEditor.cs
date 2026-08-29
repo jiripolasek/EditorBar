@@ -7,7 +7,6 @@
 using System;
 using System.Collections.Immutable;
 using System.Globalization;
-using JPSoftworks.EditorBar.Options;
 
 namespace JPSoftworks.EditorBar.Configuration;
 
@@ -141,8 +140,8 @@ internal sealed class ProfilesOptionsSectionEditor
                     Name = CreateUniqueProfileName(latestProfiles, sourceName + " copy"),
                     Appearance = latestSource.Appearance with
                     {
-                        DarkColors = CloneColors(latestSource.Appearance.DarkColors),
-                        LightColors = CloneColors(latestSource.Appearance.LightColors),
+                        DarkColors = ProfileColorPalette.Clone(latestSource.Appearance.DarkColors),
+                        LightColors = ProfileColorPalette.Clone(latestSource.Appearance.LightColors),
                     },
                 };
                 return portable with { Profiles = latestProfiles.Insert(sourceIndex + 1, duplicate) };
@@ -159,6 +158,16 @@ internal sealed class ProfilesOptionsSectionEditor
         }
 
         this.UpdateProfile(selected.Id, profile => profile with { Name = name });
+    }
+
+    internal void UpdateSelectedProfile(Func<EditorBarProfile, EditorBarProfile> update)
+    {
+        if (update == null)
+        {
+            throw new ArgumentNullException(nameof(update));
+        }
+
+        this.UpdateProfile(this.RequireSelectedProfile().Id, update);
     }
 
     internal void SetSelectedProfileAsDefault()
@@ -252,26 +261,6 @@ internal sealed class ProfilesOptionsSectionEditor
 
         throw new InvalidOperationException("A unique profile name could not be created.");
     }
-
-    private static EditorBarColorSet CloneColors(EditorBarColorSet colors) => new()
-    {
-        SolutionBackground = colors.SolutionBackground,
-        SolutionForeground = colors.SolutionForeground,
-        NonSolutionRootBackground = colors.NonSolutionRootBackground,
-        NonSolutionRootForeground = colors.NonSolutionRootForeground,
-        ProjectBackground = colors.ProjectBackground,
-        ProjectForeground = colors.ProjectForeground,
-        SolutionFolderBackground = colors.SolutionFolderBackground,
-        SolutionFolderForeground = colors.SolutionFolderForeground,
-        ParentFolderBackground = colors.ParentFolderBackground,
-        ParentFolderForeground = colors.ParentFolderForeground,
-        ProjectFoldersBackground = colors.ProjectFoldersBackground,
-        ProjectFoldersForeground = colors.ProjectFoldersForeground,
-        FileBreadcrumbBackground = colors.FileBreadcrumbBackground,
-        FileBreadcrumbForeground = colors.FileBreadcrumbForeground,
-        StructureBreadcrumbBackground = colors.StructureBreadcrumbBackground,
-        StructureBreadcrumbForeground = colors.StructureBreadcrumbForeground,
-    };
 
     private static bool ContainsProfileName(ImmutableArray<EditorBarProfile> profiles, string name)
     {

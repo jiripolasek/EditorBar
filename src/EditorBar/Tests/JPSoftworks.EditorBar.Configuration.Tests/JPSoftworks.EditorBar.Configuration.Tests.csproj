@@ -29,6 +29,7 @@
     <Compile Include="../../Options/TerminalProfile.cs" Link="Options/TerminalProfile.cs" />
     <Compile Include="../../Options/MemberTreeSearchResultView.cs" Link="Options/MemberTreeSearchResultView.cs" />
     <Compile Include="../../Options/EditorBarColorSet.cs" Link="Options/EditorBarColorSet.cs" />
+    <Compile Include="../../Options/EditorColorMode.cs" Link="Options/EditorColorMode.cs" />
     <None Include="../../Options/GeneralOptionsModel.cs" Link="LegacySource/GeneralOptionsModel.cs" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../Options/GeneralOptionPageSettings.cs" Link="LegacySource/GeneralOptionPageSettings.cs" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../Helpers/Launcher.cs" Link="LegacySource/Launcher.cs" CopyToOutputDirectory="PreserveNewest" />

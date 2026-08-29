@@ -135,7 +135,10 @@
     <Compile Include="Configuration\OptionsSection.cs" />
     <Compile Include="Configuration\OptionsSectionDefinition.cs" />
     <Compile Include="Configuration\PortableConfigurationTransfer.cs" />
+    <Compile Include="Configuration\ProfileColorField.cs" />
+    <Compile Include="Configuration\ProfileColorPalette.cs" />
     <Compile Include="Configuration\ProfileDeletionBlockReason.cs" />
+    <Compile Include="Configuration\ProfileDetailsOptionsEditor.cs" />
     <Compile Include="Configuration\ProfileMatchKind.cs" />
     <Compile Include="Configuration\ProfileRule.cs" />
     <Compile Include="Configuration\ProfilesOptionsSectionEditor.cs" />
@@ -409,6 +412,9 @@
       <DependentUpon>OptionsShellControl.xaml</DependentUpon>
     </Compile>
     <Compile Include="Controls\Options\ProfilesOptionsSectionControl.xaml.cs">
+      <DependentUpon>ProfilesOptionsSectionControl.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Controls\Options\ProfilesOptionsSectionControl.ProfileDetails.cs">
       <DependentUpon>ProfilesOptionsSectionControl.xaml</DependentUpon>
     </Compile>
     <Compile Include="Dialogs\WhatsNewDialog.xaml.cs">

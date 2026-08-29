@@ -18,7 +18,13 @@ $assemblyDirectory = Split-Path -Parent $resolvedAssembly
 $dependencyResolver = [ResolveEventHandler] {
     param($sender, $eventArgs)
     $dependencyName = (New-Object Reflection.AssemblyName($eventArgs.Name)).Name
-    if ($dependencyName -in @('System.Memory', 'System.Buffers', 'System.Runtime.CompilerServices.Unsafe', 'Microsoft.Bcl.HashCode')) {
+    if ($dependencyName -in @(
+        'System.Memory',
+        'System.Buffers',
+        'System.Runtime.CompilerServices.Unsafe',
+        'Microsoft.Bcl.HashCode',
+        'Microsoft.VisualStudio.Imaging',
+        'Microsoft.VisualStudio.ImageCatalog')) {
         $dependencyPath = Join-Path $assemblyDirectory ($dependencyName + '.dll')
         if (Test-Path -LiteralPath $dependencyPath) { return [Reflection.Assembly]::LoadFrom($dependencyPath) }
     }
