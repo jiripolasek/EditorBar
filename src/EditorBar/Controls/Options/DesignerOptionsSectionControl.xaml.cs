@@ -8,11 +8,13 @@ using System;
 using System.Collections;
 using System.Collections.Immutable;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Input;
 using System.Windows.Media;
 using JPSoftworks.EditorBar.Configuration;
 using JPSoftworks.EditorBar.ViewModels;
+using Microsoft.VisualStudio.PlatformUI;
 using Microsoft.VisualStudio.Shell;
 
 namespace JPSoftworks.EditorBar.Controls;
@@ -35,6 +37,7 @@ public partial class DesignerOptionsSectionControl
     private ProfileLayoutsOptionsEditor? _layoutsEditor;
     private Point _dragStart;
     private LayoutDragPayload? _pendingDrag;
+    private bool _contextDockVisible = true;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="DesignerOptionsSectionControl" /> class.
@@ -174,10 +177,14 @@ public partial class DesignerOptionsSectionControl
 
     internal override void OnAttached()
     {
+        ThreadHelper.ThrowIfNotOnUIThread();
         this._profilesEditor = new ProfilesOptionsSectionEditor(this.Coordinator);
         this._layoutsEditor = new ProfileLayoutsOptionsEditor(this._profilesEditor);
         _ = this._layoutsEditor.SelectedElementInstanceId;
         this.DataContext = this;
+        this.ContextTabControl.SelectedIndex = 0;
+        this._contextDockVisible = true;
+        this.UpdateContextDockState();
     }
 
     internal override void OnCoordinatorChangedOnUIThread()
@@ -282,6 +289,7 @@ public partial class DesignerOptionsSectionControl
                 this._pendingDrag = new LayoutDragPayload(summary.InstanceId, summary.ElementId);
                 if (this.LayoutsEditor.TrySelectElement(surface, summary.InstanceId))
                 {
+                    this.ShowPropertiesPanel();
                     this.RaiseDesignerProperties();
                 }
 
@@ -327,21 +335,42 @@ public partial class DesignerOptionsSectionControl
     {
         ThreadHelper.ThrowIfNotOnUIThread();
         e.Effects = DragDropEffects.None;
+        var canPlace = false;
         if (sender is ItemsControl itemsControl &&
             TryGetDropTarget(itemsControl, out var surface, out _) &&
             GetDragPayload(e.Data) is { } payload &&
             this.LayoutsEditor.CanPlaceElement(payload.ElementId, surface, payload.InstanceId))
         {
             e.Effects = payload.InstanceId == null ? DragDropEffects.Copy : DragDropEffects.Move;
+            canPlace = true;
+        }
+
+        if (sender is ItemsControl target)
+        {
+            SetDropZoneActive(target, canPlace);
         }
 
         e.Handled = true;
+    }
+
+    private void LayoutDropZone_OnDragLeave(object sender, DragEventArgs e)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        if (sender is ItemsControl itemsControl)
+        {
+            SetDropZoneActive(itemsControl, false);
+        }
     }
 
     private void LayoutDropZone_OnDrop(object sender, DragEventArgs e)
     {
         ThreadHelper.ThrowIfNotOnUIThread();
         e.Handled = true;
+        if (sender is ItemsControl dropTarget)
+        {
+            SetDropZoneActive(dropTarget, false);
+        }
+
         if (sender is not ItemsControl itemsControl ||
             !TryGetDropTarget(itemsControl, out var surface, out var alignment) ||
             GetDragPayload(e.Data) is not { } payload ||
@@ -363,6 +392,7 @@ public partial class DesignerOptionsSectionControl
             }
 
             this.RaiseDesignerProperties();
+            this.ShowPropertiesPanel();
         }
         catch (Exception exception)
         {
@@ -373,14 +403,34 @@ public partial class DesignerOptionsSectionControl
     private void RemoveDropZone_OnDragOver(object sender, DragEventArgs e)
     {
         ThreadHelper.ThrowIfNotOnUIThread();
-        e.Effects = GetDragPayload(e.Data)?.InstanceId == null ? DragDropEffects.None : DragDropEffects.Move;
+        var canRemove = GetDragPayload(e.Data)?.InstanceId != null;
+        e.Effects = canRemove ? DragDropEffects.Move : DragDropEffects.None;
+        if (sender is Border border)
+        {
+            SetRemoveDropZoneActive(border, canRemove);
+        }
+
         e.Handled = true;
+    }
+
+    private void RemoveDropZone_OnDragLeave(object sender, DragEventArgs e)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        if (sender is Border border)
+        {
+            SetRemoveDropZoneActive(border, false);
+        }
     }
 
     private void RemoveDropZone_OnDrop(object sender, DragEventArgs e)
     {
         ThreadHelper.ThrowIfNotOnUIThread();
         e.Handled = true;
+        if (sender is Border border)
+        {
+            SetRemoveDropZoneActive(border, false);
+        }
+
         var instanceId = GetDragPayload(e.Data)?.InstanceId;
         if (instanceId == null)
         {
@@ -435,12 +485,69 @@ public partial class DesignerOptionsSectionControl
         if (this.HasSelectedLayoutElement)
         {
             this.LayoutsEditor.RemoveSelectedElement();
+            this.RaiseDesignerProperties();
+        }
+    }
+
+    private void ToggleContextDockButton_OnClick(object sender, RoutedEventArgs e)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        this._contextDockVisible = !this._contextDockVisible;
+        this.UpdateContextDockState();
+    }
+
+    private void ShowPropertiesPanel()
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        this._contextDockVisible = true;
+        this.UpdateContextDockState();
+        this.ContextTabControl.SelectedIndex = 1;
+    }
+
+    private void UpdateContextDockState()
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        this.ContextDock.Visibility = this._contextDockVisible ? Visibility.Visible : Visibility.Collapsed;
+        this.ContextDockSpacerColumn.Width = this._contextDockVisible ? new GridLength(14) : new GridLength(0);
+        this.ContextDockColumn.Width = this._contextDockVisible ? new GridLength(250) : new GridLength(0);
+        this.ToggleContextDockButton.Content = this._contextDockVisible ? "Hide panel" : "Show panel";
+        AutomationProperties.SetName(
+            this.ToggleContextDockButton,
+            this._contextDockVisible ? "Hide element panel" : "Show element panel");
+    }
+
+    private static void SetDropZoneActive(ItemsControl target, bool active)
+    {
+        if (active)
+        {
+            target.SetResourceReference(Control.BackgroundProperty, EnvironmentColors.AccentPaleBrushKey);
+        }
+        else
+        {
+            target.Background = Brushes.Transparent;
+        }
+    }
+
+    private static void SetRemoveDropZoneActive(Border target, bool active)
+    {
+        if (active)
+        {
+            target.SetResourceReference(Border.BackgroundProperty, EnvironmentColors.AccentPaleBrushKey);
+        }
+        else
+        {
+            target.Background = Brushes.Transparent;
         }
     }
 
     private void RaiseDesignerProperties()
     {
         ThreadHelper.ThrowIfNotOnUIThread();
+        if (!this.HasSelectedLayoutElement)
+        {
+            this.ContextTabControl.SelectedIndex = 0;
+        }
+
         this.RaisePropertyChanged(
             nameof(this.Profiles),
             nameof(this.SelectedProfileId),

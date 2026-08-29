@@ -23,21 +23,20 @@
             <Setter Property="TextWrapping" Value="Wrap" />
         </Style>
 
-        <Style x:Key="PanelBorderStyle" TargetType="{x:Type Border}">
-            <Setter Property="Background" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBackgroundBrushKey}}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBorderBrushKey}}" />
-            <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CornerRadius" Value="4" />
-        </Style>
-
         <Style x:Key="PaletteTileStyle" TargetType="{x:Type Border}">
-            <Setter Property="Margin" Value="0,0,0,7" />
-            <Setter Property="Padding" Value="9,7" />
-            <Setter Property="Background" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.AccentPaleBrushKey}}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.AccentLightBrushKey}}" />
+            <Setter Property="Margin" Value="0,0,0,2" />
+            <Setter Property="Padding" Value="8,7" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="CornerRadius" Value="3" />
             <Setter Property="Cursor" Value="Hand" />
+            <Style.Triggers>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.AccentPaleBrushKey}}" />
+                    <Setter Property="BorderBrush" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.AccentLightBrushKey}}" />
+                </Trigger>
+            </Style.Triggers>
         </Style>
 
         <Style x:Key="PlacedTileStyle" TargetType="{x:Type Border}">
@@ -57,6 +56,22 @@
             </Style.Triggers>
         </Style>
 
+        <Style x:Key="SurfaceLabelStyle" TargetType="{x:Type TextBlock}">
+            <Setter Property="Margin" Value="12,0,10,0" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="FontSize" Value="10" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+            <Setter Property="Foreground" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.SystemGrayTextBrushKey}}" />
+        </Style>
+
+        <Style x:Key="DropHintStyle" TargetType="{x:Type TextBlock}">
+            <Setter Property="HorizontalAlignment" Value="Center" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+            <Setter Property="IsHitTestVisible" Value="False" />
+            <Setter Property="FontSize" Value="11" />
+            <Setter Property="Foreground" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.SystemGrayTextBrushKey}}" />
+        </Style>
+
         <DataTemplate x:Key="PaletteElementTemplate">
             <Border
                 AutomationProperties.Name="{Binding DisplayName}"
@@ -66,17 +81,19 @@
                 ToolTip="{Binding Description}">
                 <Grid>
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="18" />
+                        <ColumnDefinition Width="20" />
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
                     <TextBlock
                         VerticalAlignment="Center"
                         Foreground="{DynamicResource {x:Static platformUI:EnvironmentColors.SystemGrayTextBrushKey}}"
                         Text="⋮⋮" />
-                    <StackPanel Grid.Column="1">
-                        <TextBlock FontWeight="SemiBold" Text="{Binding DisplayName}" TextTrimming="CharacterEllipsis" />
-                        <TextBlock Margin="0,2,0,0" Style="{StaticResource HintTextStyle}" Text="{Binding Description}" />
-                    </StackPanel>
+                    <TextBlock
+                        Grid.Column="1"
+                        VerticalAlignment="Center"
+                        FontWeight="SemiBold"
+                        Text="{Binding DisplayName}"
+                        TextTrimming="CharacterEllipsis" />
                 </Grid>
             </Border>
         </DataTemplate>
@@ -90,7 +107,7 @@
                 Style="{StaticResource PlacedTileStyle}"
                 ToolTip="{Binding DisplayName}">
                 <TextBlock
-                    MaxWidth="82"
+                    MaxWidth="116"
                     Text="{Binding PreviewName}"
                     TextTrimming="CharacterEllipsis" />
             </Border>
@@ -108,16 +125,19 @@
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="14" />
+            <RowDefinition Height="12" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <Border Padding="12,10" Style="{StaticResource PanelBorderStyle}">
+        <Border
+            Padding="0,0,0,10"
+            BorderBrush="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBorderBrushKey}}"
+            BorderThickness="0,0,0,1">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="210" />
-                    <ColumnDefinition Width="12" />
+                    <ColumnDefinition Width="220" />
+                    <ColumnDefinition Width="16" />
                     <ColumnDefinition Width="*" />
                     <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
@@ -133,7 +153,7 @@
                     Grid.Column="3"
                     VerticalAlignment="Center"
                     Style="{StaticResource HintTextStyle}"
-                    Text="All three positions are independent. An empty surface is not created in the editor." />
+                    Text="Empty surfaces stay hidden. Drop an element onto any position to activate it." />
                 <Button
                     Grid.Column="4"
                     MinWidth="108"
@@ -146,325 +166,417 @@
 
         <Grid Grid.Row="2">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="190" />
-                <ColumnDefinition Width="12" />
-                <ColumnDefinition Width="*" MinWidth="360" />
-                <ColumnDefinition Width="12" />
-                <ColumnDefinition Width="220" />
+                <ColumnDefinition Width="*" MinWidth="600" />
+                <ColumnDefinition x:Name="ContextDockSpacerColumn" Width="14" />
+                <ColumnDefinition x:Name="ContextDockColumn" Width="250" />
             </Grid.ColumnDefinitions>
 
-            <Border Grid.Column="0" Padding="12" Style="{StaticResource PanelBorderStyle}">
+            <Grid Grid.Column="0">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="8" />
+                    <RowDefinition Height="*" />
+                </Grid.RowDefinitions>
+
                 <DockPanel LastChildFill="True">
-                    <StackPanel DockPanel.Dock="Top" Margin="0,0,0,10">
-                        <TextBlock FontSize="15" FontWeight="SemiBold" Text="Elements" />
-                        <TextBlock
-                            Margin="0,3,0,0"
-                            Style="{StaticResource HintTextStyle}"
-                            Text="Drag functionality onto the leading or trailing side of any bar." />
-                    </StackPanel>
+                    <Button
+                        x:Name="ToggleContextDockButton"
+                        DockPanel.Dock="Right"
+                        MinWidth="82"
+                        Margin="12,0,0,0"
+                        Padding="7,2"
+                        AutomationProperties.Name="Hide element panel"
+                        Click="ToggleContextDockButton_OnClick"
+                        Content="Hide panel" />
                     <TextBlock
-                        DockPanel.Dock="Bottom"
-                        Margin="0,10,0,0"
+                        DockPanel.Dock="Right"
+                        Margin="12,1,0,0"
                         Style="{StaticResource HintTextStyle}"
-                        Text="An element type can appear once on each surface." />
-                    <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-                        <ItemsControl
-                            AutomationProperties.Name="Available Editor Bar elements"
-                            ItemTemplate="{StaticResource PaletteElementTemplate}"
-                            ItemsSource="{Binding PaletteElements}" />
-                    </ScrollViewer>
+                        Text="Drag to add, move, or reorder" />
+                    <TextBlock FontSize="15" FontWeight="SemiBold" Text="Editor preview" />
                 </DockPanel>
-            </Border>
 
-            <Border Grid.Column="2" Padding="12" Style="{StaticResource PanelBorderStyle}">
-                <Grid>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="10" />
-                        <RowDefinition Height="*" />
-                    </Grid.RowDefinitions>
-                    <StackPanel>
-                        <TextBlock FontSize="15" FontWeight="SemiBold" Text="Editor canvas" />
-                        <TextBlock
-                            Margin="0,3,0,0"
-                            Style="{StaticResource HintTextStyle}"
-                            Text="Drag to reorder or move elements between bars. Each side is anchored to its nearest editor edge." />
-                    </StackPanel>
+                <ScrollViewer
+                    Grid.Row="2"
+                    HorizontalScrollBarVisibility="Auto"
+                    VerticalScrollBarVisibility="Auto">
+                    <Border
+                        MinWidth="680"
+                        MinHeight="430"
+                        Background="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBackgroundBrushKey}}"
+                        BorderBrush="{DynamicResource {x:Static platformUI:EnvironmentColors.ControlOutlineBrushKey}}"
+                        BorderThickness="1"
+                        CornerRadius="3">
+                        <Grid>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="*" />
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
 
-                    <ScrollViewer
-                        Grid.Row="2"
-                        HorizontalScrollBarVisibility="Disabled"
-                        VerticalScrollBarVisibility="Auto">
-                        <StackPanel>
-                            <Border Margin="0,0,0,12" Padding="10" Style="{StaticResource PanelBorderStyle}">
+                            <!-- Top Editor Bar -->
+                            <Border
+                                Grid.Row="0"
+                                MinHeight="54"
+                                Background="{DynamicResource {x:Static platformUI:EnvironmentColors.CommandBarGradientBeginBrushKey}}"
+                                BorderBrush="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBorderBrushKey}}"
+                                BorderThickness="0,0,0,1">
                                 <Grid>
-                                    <Grid.RowDefinitions>
-                                        <RowDefinition Height="Auto" />
-                                        <RowDefinition Height="8" />
-                                        <RowDefinition Height="Auto" />
-                                    </Grid.RowDefinitions>
-                                    <DockPanel>
-                                        <TextBlock DockPanel.Dock="Right" VerticalAlignment="Center" Style="{StaticResource HintTextStyle}" Text="{Binding TopSurfaceStatus}" />
-                                        <CheckBox Content="_Top bar" FontWeight="SemiBold" IsChecked="{Binding TopSurfaceEnabled, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                                    </DockPanel>
-                                    <ScrollViewer Grid.Row="2" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
-                                        <Border
-                                            MinWidth="560"
-                                            MinHeight="48"
-                                            Padding="5"
-                                            Background="{DynamicResource {x:Static platformUI:EnvironmentColors.CommandBarGradientBeginBrushKey}}"
-                                            BorderBrush="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBorderBrushKey}}"
-                                            BorderThickness="1"
-                                            CornerRadius="3">
-                                            <Grid>
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="*" />
-                                                    <ColumnDefinition Width="10" />
-                                                    <ColumnDefinition Width="*" />
-                                                    <ColumnDefinition Width="6" />
-                                                    <ColumnDefinition Width="Auto" />
-                                                </Grid.ColumnDefinitions>
-                                                <Grid>
-                                                    <ItemsControl
-                                                        x:Name="TopLeadingItems"
-                                                        MinHeight="34"
-                                                        AllowDrop="True"
-                                                        Background="Transparent"
-                                                        DragOver="LayoutDropZone_OnDragOver"
-                                                        Drop="LayoutDropZone_OnDrop"
-                                                        ItemTemplate="{StaticResource PlacedElementTemplate}"
-                                                        ItemsPanel="{StaticResource HorizontalItemsPanel}"
-                                                        ItemsSource="{Binding TopLeadingLayoutElements}"
-                                                        Tag="Top:Leading" />
-                                                    <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" Text="Drop leading">
-                                                        <TextBlock.Style>
-                                                            <Style BasedOn="{StaticResource HintTextStyle}" TargetType="{x:Type TextBlock}">
-                                                                <Style.Triggers>
-                                                                    <DataTrigger Binding="{Binding ElementName=TopLeadingItems, Path=HasItems}" Value="True">
-                                                                        <Setter Property="Visibility" Value="Collapsed" />
-                                                                    </DataTrigger>
-                                                                </Style.Triggers>
-                                                            </Style>
-                                                        </TextBlock.Style>
-                                                    </TextBlock>
-                                                </Grid>
-                                                <Grid Grid.Column="2">
-                                                    <ItemsControl
-                                                        x:Name="TopTrailingItems"
-                                                        MinHeight="34"
-                                                        AllowDrop="True"
-                                                        Background="Transparent"
-                                                        DragOver="LayoutDropZone_OnDragOver"
-                                                        Drop="LayoutDropZone_OnDrop"
-                                                        ItemTemplate="{StaticResource PlacedElementTemplate}"
-                                                        ItemsPanel="{StaticResource TrailingItemsPanel}"
-                                                        ItemsSource="{Binding TopTrailingLayoutElements}"
-                                                        Tag="Top:Trailing" />
-                                                    <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" Text="Drop trailing">
-                                                        <TextBlock.Style>
-                                                            <Style BasedOn="{StaticResource HintTextStyle}" TargetType="{x:Type TextBlock}">
-                                                                <Style.Triggers>
-                                                                    <DataTrigger Binding="{Binding ElementName=TopTrailingItems, Path=HasItems}" Value="True">
-                                                                        <Setter Property="Visibility" Value="Collapsed" />
-                                                                    </DataTrigger>
-                                                                </Style.Triggers>
-                                                            </Style>
-                                                        </TextBlock.Style>
-                                                    </TextBlock>
-                                                </Grid>
-                                                <Border Grid.Column="4" Width="30" Height="30" BorderBrush="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBorderBrushKey}}" BorderThickness="1" CornerRadius="3" ToolTip="Responsive overflow is supplied by the bar.">
-                                                    <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" FontWeight="Bold" Text="⋯" />
-                                                </Border>
-                                            </Grid>
-                                        </Border>
-                                    </ScrollViewer>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="92" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Style="{StaticResource SurfaceLabelStyle}" Text="TOP" />
+                                    <Grid Grid.Column="1" Margin="4,6,7,6">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="12" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <Grid>
+                                            <ItemsControl
+                                                x:Name="TopLeadingItems"
+                                                MinHeight="40"
+                                                AllowDrop="True"
+                                                Background="Transparent"
+                                                DragLeave="LayoutDropZone_OnDragLeave"
+                                                DragOver="LayoutDropZone_OnDragOver"
+                                                Drop="LayoutDropZone_OnDrop"
+                                                ItemTemplate="{StaticResource PlacedElementTemplate}"
+                                                ItemsPanel="{StaticResource HorizontalItemsPanel}"
+                                                ItemsSource="{Binding TopLeadingLayoutElements}"
+                                                Tag="Top:Leading" />
+                                            <TextBlock Text="Drop left">
+                                                <TextBlock.Style>
+                                                    <Style BasedOn="{StaticResource DropHintStyle}" TargetType="{x:Type TextBlock}">
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding ElementName=TopLeadingItems, Path=HasItems}" Value="True">
+                                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                        </Grid>
+                                        <Grid Grid.Column="2">
+                                            <ItemsControl
+                                                x:Name="TopTrailingItems"
+                                                MinHeight="40"
+                                                AllowDrop="True"
+                                                Background="Transparent"
+                                                DragLeave="LayoutDropZone_OnDragLeave"
+                                                DragOver="LayoutDropZone_OnDragOver"
+                                                Drop="LayoutDropZone_OnDrop"
+                                                ItemTemplate="{StaticResource PlacedElementTemplate}"
+                                                ItemsPanel="{StaticResource TrailingItemsPanel}"
+                                                ItemsSource="{Binding TopTrailingLayoutElements}"
+                                                Tag="Top:Trailing" />
+                                            <TextBlock Text="Drop right">
+                                                <TextBlock.Style>
+                                                    <Style BasedOn="{StaticResource DropHintStyle}" TargetType="{x:Type TextBlock}">
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding ElementName=TopTrailingItems, Path=HasItems}" Value="True">
+                                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                        </Grid>
+                                    </Grid>
                                 </Grid>
                             </Border>
 
-                            <Border Margin="0,0,0,12" Padding="10" Style="{StaticResource PanelBorderStyle}">
+                            <!-- Document area -->
+                            <Grid Grid.Row="1" MinHeight="260">
+                                <Grid.RowDefinitions>
+                                    <RowDefinition Height="34" />
+                                    <RowDefinition Height="*" />
+                                </Grid.RowDefinitions>
+                                <Border
+                                    Padding="12,0"
+                                    Background="{DynamicResource {x:Static platformUI:EnvironmentColors.CommandBarGradientBeginBrushKey}}"
+                                    BorderBrush="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBorderBrushKey}}"
+                                    BorderThickness="0,0,0,1">
+                                    <TextBlock VerticalAlignment="Center" FontWeight="SemiBold" Text="SampleDocument.cs" />
+                                </Border>
+                                <Grid Grid.Row="1" Margin="26,20">
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="32" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock
+                                        Foreground="{DynamicResource {x:Static platformUI:EnvironmentColors.SystemGrayTextBrushKey}}"
+                                        LineHeight="25"
+                                        Opacity="0.55"
+                                        Text="1&#x0a;2&#x0a;3&#x0a;4&#x0a;5" />
+                                    <StackPanel Grid.Column="1" Opacity="0.42">
+                                        <Border Width="210" Height="7" Margin="0,5,0,17" HorizontalAlignment="Left" Background="{DynamicResource {x:Static platformUI:EnvironmentColors.SystemHighlightBrushKey}}" CornerRadius="2" />
+                                        <Border Width="310" Height="7" Margin="24,0,0,17" HorizontalAlignment="Left" Background="{DynamicResource {x:Static platformUI:EnvironmentColors.SystemGrayTextBrushKey}}" CornerRadius="2" />
+                                        <Border Width="260" Height="7" Margin="24,0,0,17" HorizontalAlignment="Left" Background="{DynamicResource {x:Static platformUI:EnvironmentColors.SystemGrayTextBrushKey}}" CornerRadius="2" />
+                                        <Border Width="150" Height="7" HorizontalAlignment="Left" Background="{DynamicResource {x:Static platformUI:EnvironmentColors.SystemGrayTextBrushKey}}" CornerRadius="2" />
+                                    </StackPanel>
+                                </Grid>
+                            </Grid>
+
+                            <!-- Bottom Editor Bar -->
+                            <Border
+                                Grid.Row="2"
+                                MinHeight="54"
+                                Background="{DynamicResource {x:Static platformUI:EnvironmentColors.CommandBarGradientBeginBrushKey}}"
+                                BorderBrush="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBorderBrushKey}}"
+                                BorderThickness="0,1,0,0">
                                 <Grid>
-                                    <Grid.RowDefinitions>
-                                        <RowDefinition Height="Auto" />
-                                        <RowDefinition Height="8" />
-                                        <RowDefinition Height="Auto" />
-                                    </Grid.RowDefinitions>
-                                    <DockPanel>
-                                        <TextBlock DockPanel.Dock="Right" VerticalAlignment="Center" Style="{StaticResource HintTextStyle}" Text="{Binding BottomSurfaceStatus}" />
-                                        <CheckBox Content="_Bottom bar" FontWeight="SemiBold" IsChecked="{Binding BottomSurfaceEnabled, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                                    </DockPanel>
-                                    <ScrollViewer Grid.Row="2" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
-                                        <Border MinWidth="560" MinHeight="48" Padding="5" Background="{DynamicResource {x:Static platformUI:EnvironmentColors.CommandBarGradientBeginBrushKey}}" BorderBrush="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBorderBrushKey}}" BorderThickness="1" CornerRadius="3">
-                                            <Grid>
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="*" />
-                                                    <ColumnDefinition Width="10" />
-                                                    <ColumnDefinition Width="*" />
-                                                    <ColumnDefinition Width="6" />
-                                                    <ColumnDefinition Width="Auto" />
-                                                </Grid.ColumnDefinitions>
-                                                <Grid>
-                                                    <ItemsControl x:Name="BottomLeadingItems" MinHeight="34" AllowDrop="True" Background="Transparent" DragOver="LayoutDropZone_OnDragOver" Drop="LayoutDropZone_OnDrop" ItemTemplate="{StaticResource PlacedElementTemplate}" ItemsPanel="{StaticResource HorizontalItemsPanel}" ItemsSource="{Binding BottomLeadingLayoutElements}" Tag="Bottom:Leading" />
-                                                    <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" Text="Drop leading">
-                                                        <TextBlock.Style>
-                                                            <Style BasedOn="{StaticResource HintTextStyle}" TargetType="{x:Type TextBlock}">
-                                                                <Style.Triggers>
-                                                                    <DataTrigger Binding="{Binding ElementName=BottomLeadingItems, Path=HasItems}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
-                                                                </Style.Triggers>
-                                                            </Style>
-                                                        </TextBlock.Style>
-                                                    </TextBlock>
-                                                </Grid>
-                                                <Grid Grid.Column="2">
-                                                    <ItemsControl x:Name="BottomTrailingItems" MinHeight="34" AllowDrop="True" Background="Transparent" DragOver="LayoutDropZone_OnDragOver" Drop="LayoutDropZone_OnDrop" ItemTemplate="{StaticResource PlacedElementTemplate}" ItemsPanel="{StaticResource TrailingItemsPanel}" ItemsSource="{Binding BottomTrailingLayoutElements}" Tag="Bottom:Trailing" />
-                                                    <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" Text="Drop trailing">
-                                                        <TextBlock.Style>
-                                                            <Style BasedOn="{StaticResource HintTextStyle}" TargetType="{x:Type TextBlock}">
-                                                                <Style.Triggers>
-                                                                    <DataTrigger Binding="{Binding ElementName=BottomTrailingItems, Path=HasItems}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
-                                                                </Style.Triggers>
-                                                            </Style>
-                                                        </TextBlock.Style>
-                                                    </TextBlock>
-                                                </Grid>
-                                                <Border Grid.Column="4" Width="30" Height="30" BorderBrush="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBorderBrushKey}}" BorderThickness="1" CornerRadius="3" ToolTip="Responsive overflow is supplied by the bar.">
-                                                    <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" FontWeight="Bold" Text="⋯" />
-                                                </Border>
-                                            </Grid>
-                                        </Border>
-                                    </ScrollViewer>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="92" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Style="{StaticResource SurfaceLabelStyle}" Text="BOTTOM" />
+                                    <Grid Grid.Column="1" Margin="4,6,7,6">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="12" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <Grid>
+                                            <ItemsControl
+                                                x:Name="BottomLeadingItems"
+                                                MinHeight="40"
+                                                AllowDrop="True"
+                                                Background="Transparent"
+                                                DragLeave="LayoutDropZone_OnDragLeave"
+                                                DragOver="LayoutDropZone_OnDragOver"
+                                                Drop="LayoutDropZone_OnDrop"
+                                                ItemTemplate="{StaticResource PlacedElementTemplate}"
+                                                ItemsPanel="{StaticResource HorizontalItemsPanel}"
+                                                ItemsSource="{Binding BottomLeadingLayoutElements}"
+                                                Tag="Bottom:Leading" />
+                                            <TextBlock Text="Drop left">
+                                                <TextBlock.Style>
+                                                    <Style BasedOn="{StaticResource DropHintStyle}" TargetType="{x:Type TextBlock}">
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding ElementName=BottomLeadingItems, Path=HasItems}" Value="True">
+                                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                        </Grid>
+                                        <Grid Grid.Column="2">
+                                            <ItemsControl
+                                                x:Name="BottomTrailingItems"
+                                                MinHeight="40"
+                                                AllowDrop="True"
+                                                Background="Transparent"
+                                                DragLeave="LayoutDropZone_OnDragLeave"
+                                                DragOver="LayoutDropZone_OnDragOver"
+                                                Drop="LayoutDropZone_OnDrop"
+                                                ItemTemplate="{StaticResource PlacedElementTemplate}"
+                                                ItemsPanel="{StaticResource TrailingItemsPanel}"
+                                                ItemsSource="{Binding BottomTrailingLayoutElements}"
+                                                Tag="Bottom:Trailing" />
+                                            <TextBlock Text="Drop right">
+                                                <TextBlock.Style>
+                                                    <Style BasedOn="{StaticResource DropHintStyle}" TargetType="{x:Type TextBlock}">
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding ElementName=BottomTrailingItems, Path=HasItems}" Value="True">
+                                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                        </Grid>
+                                    </Grid>
                                 </Grid>
                             </Border>
 
-                            <Border Padding="10" Style="{StaticResource PanelBorderStyle}">
+                            <!-- Bottom Control Editor Bar -->
+                            <Border
+                                Grid.Row="3"
+                                MinHeight="54"
+                                Background="{DynamicResource {x:Static platformUI:EnvironmentColors.CommandBarGradientBeginBrushKey}}"
+                                BorderBrush="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBorderBrushKey}}"
+                                BorderThickness="0,1,0,0">
                                 <Grid>
-                                    <Grid.RowDefinitions>
-                                        <RowDefinition Height="Auto" />
-                                        <RowDefinition Height="8" />
-                                        <RowDefinition Height="Auto" />
-                                    </Grid.RowDefinitions>
-                                    <DockPanel>
-                                        <TextBlock DockPanel.Dock="Right" VerticalAlignment="Center" Style="{StaticResource HintTextStyle}" Text="{Binding BottomControlSurfaceStatus}" />
-                                        <CheckBox Content="Bottom _Control" FontWeight="SemiBold" IsChecked="{Binding BottomControlSurfaceEnabled, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                                    </DockPanel>
-                                    <ScrollViewer Grid.Row="2" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled">
-                                        <Border MinWidth="560" MinHeight="48" Padding="5" Background="{DynamicResource {x:Static platformUI:EnvironmentColors.CommandBarGradientBeginBrushKey}}" BorderBrush="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBorderBrushKey}}" BorderThickness="1" CornerRadius="3">
-                                            <Grid>
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="*" />
-                                                    <ColumnDefinition Width="10" />
-                                                    <ColumnDefinition Width="*" />
-                                                    <ColumnDefinition Width="6" />
-                                                    <ColumnDefinition Width="Auto" />
-                                                </Grid.ColumnDefinitions>
-                                                <Grid>
-                                                    <ItemsControl x:Name="BottomControlLeadingItems" MinHeight="34" AllowDrop="True" Background="Transparent" DragOver="LayoutDropZone_OnDragOver" Drop="LayoutDropZone_OnDrop" ItemTemplate="{StaticResource PlacedElementTemplate}" ItemsPanel="{StaticResource HorizontalItemsPanel}" ItemsSource="{Binding BottomControlLeadingLayoutElements}" Tag="BottomControl:Leading" />
-                                                    <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" Text="Drop leading">
-                                                        <TextBlock.Style>
-                                                            <Style BasedOn="{StaticResource HintTextStyle}" TargetType="{x:Type TextBlock}">
-                                                                <Style.Triggers>
-                                                                    <DataTrigger Binding="{Binding ElementName=BottomControlLeadingItems, Path=HasItems}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
-                                                                </Style.Triggers>
-                                                            </Style>
-                                                        </TextBlock.Style>
-                                                    </TextBlock>
-                                                </Grid>
-                                                <Grid Grid.Column="2">
-                                                    <ItemsControl x:Name="BottomControlTrailingItems" MinHeight="34" AllowDrop="True" Background="Transparent" DragOver="LayoutDropZone_OnDragOver" Drop="LayoutDropZone_OnDrop" ItemTemplate="{StaticResource PlacedElementTemplate}" ItemsPanel="{StaticResource TrailingItemsPanel}" ItemsSource="{Binding BottomControlTrailingLayoutElements}" Tag="BottomControl:Trailing" />
-                                                    <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" Text="Drop trailing">
-                                                        <TextBlock.Style>
-                                                            <Style BasedOn="{StaticResource HintTextStyle}" TargetType="{x:Type TextBlock}">
-                                                                <Style.Triggers>
-                                                                    <DataTrigger Binding="{Binding ElementName=BottomControlTrailingItems, Path=HasItems}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger>
-                                                                </Style.Triggers>
-                                                            </Style>
-                                                        </TextBlock.Style>
-                                                    </TextBlock>
-                                                </Grid>
-                                                <Border Grid.Column="4" Width="30" Height="30" BorderBrush="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBorderBrushKey}}" BorderThickness="1" CornerRadius="3" ToolTip="Responsive overflow is supplied by the bar.">
-                                                    <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" FontWeight="Bold" Text="⋯" />
-                                                </Border>
-                                            </Grid>
-                                        </Border>
-                                    </ScrollViewer>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="92" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <TextBlock Style="{StaticResource SurfaceLabelStyle}" Text="BOTTOM CTRL" />
+                                    <Grid Grid.Column="1" Margin="4,6,7,6">
+                                        <Grid.ColumnDefinitions>
+                                            <ColumnDefinition Width="*" />
+                                            <ColumnDefinition Width="12" />
+                                            <ColumnDefinition Width="*" />
+                                        </Grid.ColumnDefinitions>
+                                        <Grid>
+                                            <ItemsControl
+                                                x:Name="BottomControlLeadingItems"
+                                                MinHeight="40"
+                                                AllowDrop="True"
+                                                Background="Transparent"
+                                                DragLeave="LayoutDropZone_OnDragLeave"
+                                                DragOver="LayoutDropZone_OnDragOver"
+                                                Drop="LayoutDropZone_OnDrop"
+                                                ItemTemplate="{StaticResource PlacedElementTemplate}"
+                                                ItemsPanel="{StaticResource HorizontalItemsPanel}"
+                                                ItemsSource="{Binding BottomControlLeadingLayoutElements}"
+                                                Tag="BottomControl:Leading" />
+                                            <TextBlock Text="Drop left">
+                                                <TextBlock.Style>
+                                                    <Style BasedOn="{StaticResource DropHintStyle}" TargetType="{x:Type TextBlock}">
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding ElementName=BottomControlLeadingItems, Path=HasItems}" Value="True">
+                                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                        </Grid>
+                                        <Grid Grid.Column="2">
+                                            <ItemsControl
+                                                x:Name="BottomControlTrailingItems"
+                                                MinHeight="40"
+                                                AllowDrop="True"
+                                                Background="Transparent"
+                                                DragLeave="LayoutDropZone_OnDragLeave"
+                                                DragOver="LayoutDropZone_OnDragOver"
+                                                Drop="LayoutDropZone_OnDrop"
+                                                ItemTemplate="{StaticResource PlacedElementTemplate}"
+                                                ItemsPanel="{StaticResource TrailingItemsPanel}"
+                                                ItemsSource="{Binding BottomControlTrailingLayoutElements}"
+                                                Tag="BottomControl:Trailing" />
+                                            <TextBlock Text="Drop right">
+                                                <TextBlock.Style>
+                                                    <Style BasedOn="{StaticResource DropHintStyle}" TargetType="{x:Type TextBlock}">
+                                                        <Style.Triggers>
+                                                            <DataTrigger Binding="{Binding ElementName=BottomControlTrailingItems, Path=HasItems}" Value="True">
+                                                                <Setter Property="Visibility" Value="Collapsed" />
+                                                            </DataTrigger>
+                                                        </Style.Triggers>
+                                                    </Style>
+                                                </TextBlock.Style>
+                                            </TextBlock>
+                                        </Grid>
+                                    </Grid>
                                 </Grid>
                             </Border>
-                        </StackPanel>
-                    </ScrollViewer>
-                </Grid>
-            </Border>
+                        </Grid>
+                    </Border>
+                </ScrollViewer>
+            </Grid>
 
-            <Border Grid.Column="4" Padding="12" Style="{StaticResource PanelBorderStyle}">
+            <!-- Contextual dock: library and properties share one horizontal region. -->
+            <Border
+                x:Name="ContextDock"
+                Grid.Column="2"
+                Padding="14,0,0,0"
+                BorderBrush="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBorderBrushKey}}"
+                BorderThickness="1,0,0,0">
                 <DockPanel LastChildFill="True">
-                    <StackPanel DockPanel.Dock="Top" Margin="0,0,0,12">
-                        <TextBlock FontSize="15" FontWeight="SemiBold" Text="Properties" />
-                        <TextBlock Margin="0,3,0,0" Style="{StaticResource HintTextStyle}" Text="Select an element on any bar." />
-                    </StackPanel>
-
                     <Border
                         DockPanel.Dock="Bottom"
-                        MinHeight="54"
-                        Margin="0,12,0,0"
-                        Padding="10"
+                        MinHeight="46"
+                        Margin="0,10,0,0"
+                        Padding="8"
                         AllowDrop="True"
-                        Background="{DynamicResource {x:Static platformUI:EnvironmentColors.AccentPaleBrushKey}}"
-                        BorderBrush="{DynamicResource {x:Static platformUI:EnvironmentColors.AccentLightBrushKey}}"
-                        BorderThickness="1"
-                        CornerRadius="4"
+                        Background="Transparent"
+                        BorderBrush="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBorderBrushKey}}"
+                        BorderThickness="0,1,0,0"
+                        DragLeave="RemoveDropZone_OnDragLeave"
                         DragOver="RemoveDropZone_OnDragOver"
                         Drop="RemoveDropZone_OnDrop">
-                        <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" Text="Drag here to remove" TextAlignment="Center" />
-                    </Border>
-
-                    <Grid>
                         <TextBlock
                             HorizontalAlignment="Center"
                             VerticalAlignment="Center"
-                            Text="Nothing selected"
-                            TextAlignment="Center">
-                            <TextBlock.Style>
-                                <Style BasedOn="{StaticResource HintTextStyle}" TargetType="{x:Type TextBlock}">
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding HasSelectedLayoutElement}" Value="True">
-                                            <Setter Property="Visibility" Value="Collapsed" />
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </TextBlock.Style>
-                        </TextBlock>
+                            Style="{StaticResource HintTextStyle}"
+                            Text="Drop here to remove"
+                            TextAlignment="Center" />
+                    </Border>
 
-                        <ScrollViewer
-                            HorizontalScrollBarVisibility="Disabled"
-                            VerticalScrollBarVisibility="Auto"
-                            Visibility="{Binding HasSelectedLayoutElement, Converter={StaticResource BooleanToVisibilityConverter}}">
-                            <StackPanel>
-                                <TextBlock FontSize="14" FontWeight="SemiBold" Text="{Binding SelectedLayoutElementDisplayName}" TextWrapping="Wrap" />
-                                <TextBlock Margin="0,3,0,0" Style="{StaticResource HintTextStyle}" Text="{Binding SelectedLayoutElementAlignment}" />
-                                <TextBlock Margin="0,8,0,14" Style="{StaticResource HintTextStyle}" Text="{Binding SelectedLayoutElementDescription}" />
+                    <TabControl
+                        x:Name="ContextTabControl"
+                        Padding="0"
+                        Background="Transparent"
+                        BorderThickness="0"
+                        SelectedIndex="0">
+                        <TabItem Header="_Elements">
+                            <DockPanel Margin="0,12,0,0" LastChildFill="True">
+                                <StackPanel DockPanel.Dock="Top" Margin="0,0,0,8">
+                                    <TextBlock FontSize="14" FontWeight="SemiBold" Text="Add functionality" />
+                                    <TextBlock Margin="0,3,0,0" Style="{StaticResource HintTextStyle}" Text="Drag an element onto either side of a bar." />
+                                </StackPanel>
+                                <TextBlock
+                                    DockPanel.Dock="Bottom"
+                                    Margin="0,8,0,0"
+                                    Style="{StaticResource HintTextStyle}"
+                                    Text="Each element type can appear once per surface." />
+                                <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                                    <ItemsControl
+                                        AutomationProperties.Name="Available Editor Bar elements"
+                                        ItemTemplate="{StaticResource PaletteElementTemplate}"
+                                        ItemsSource="{Binding PaletteElements}" />
+                                </ScrollViewer>
+                            </DockPanel>
+                        </TabItem>
 
-                                <CheckBox
-                                    Margin="0,0,0,14"
-                                    Content="Show this _element"
-                                    IsChecked="{Binding SelectedLayoutElementEnabled, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                        <TabItem Header="_Properties">
+                            <Grid Margin="0,12,0,0">
+                                <TextBlock
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Center"
+                                    Text="Select an element in the editor"
+                                    TextAlignment="Center">
+                                    <TextBlock.Style>
+                                        <Style BasedOn="{StaticResource HintTextStyle}" TargetType="{x:Type TextBlock}">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding HasSelectedLayoutElement}" Value="True">
+                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </TextBlock.Style>
+                                </TextBlock>
 
-                                <TextBlock x:Name="OverflowLabel" Margin="0,0,0,4" Text="Responsive overflow" />
-                                <ComboBox
-                                    AutomationProperties.LabeledBy="{Binding ElementName=OverflowLabel}"
-                                    DisplayMemberPath="DisplayName"
-                                    ItemsSource="{Binding OverflowBehaviors}"
-                                    SelectedValue="{Binding SelectedLayoutElementOverflowBehavior, Mode=TwoWay}"
-                                    SelectedValuePath="Value" />
-                                <TextBlock Margin="0,6,0,14" Style="{StaticResource HintTextStyle}" Text="{Binding SelectedLayoutElementOverflowHelpText}" />
+                                <ScrollViewer
+                                    HorizontalScrollBarVisibility="Disabled"
+                                    VerticalScrollBarVisibility="Auto"
+                                    Visibility="{Binding HasSelectedLayoutElement, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                    <StackPanel>
+                                        <TextBlock FontSize="15" FontWeight="SemiBold" Text="{Binding SelectedLayoutElementDisplayName}" TextWrapping="Wrap" />
+                                        <TextBlock Margin="0,3,0,0" Style="{StaticResource HintTextStyle}" Text="{Binding SelectedLayoutElementAlignment}" />
+                                        <TextBlock Margin="0,8,0,14" Style="{StaticResource HintTextStyle}" Text="{Binding SelectedLayoutElementDescription}" />
 
-                                <Separator Margin="0,0,0,12" />
-                                <UniformGrid Columns="2" Rows="2">
-                                    <Button Margin="0,0,4,6" Padding="7,3" Click="MoveLayoutElementEarlierButton_OnClick" Content="Move _earlier" IsEnabled="{Binding CanMoveLayoutElementEarlier}" />
-                                    <Button Margin="4,0,0,6" Padding="7,3" Click="MoveLayoutElementLaterButton_OnClick" Content="Move _later" IsEnabled="{Binding CanMoveLayoutElementLater}" />
-                                    <Button Margin="0,0,4,0" Padding="7,3" Click="MoveLayoutElementToOtherSideButton_OnClick" Content="{Binding MoveLayoutElementToOtherSideText}" IsEnabled="{Binding CanMoveLayoutElementToOtherSide}" />
-                                    <Button Margin="4,0,0,0" Padding="7,3" Click="RemoveLayoutElementButton_OnClick" Content="_Remove" />
-                                </UniformGrid>
-                            </StackPanel>
-                        </ScrollViewer>
-                    </Grid>
+                                        <CheckBox
+                                            Margin="0,0,0,14"
+                                            Content="Show this _element"
+                                            IsChecked="{Binding SelectedLayoutElementEnabled, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+
+                                        <TextBlock x:Name="OverflowLabel" Margin="0,0,0,4" Text="Responsive overflow" />
+                                        <ComboBox
+                                            AutomationProperties.LabeledBy="{Binding ElementName=OverflowLabel}"
+                                            DisplayMemberPath="DisplayName"
+                                            ItemsSource="{Binding OverflowBehaviors}"
+                                            SelectedValue="{Binding SelectedLayoutElementOverflowBehavior, Mode=TwoWay}"
+                                            SelectedValuePath="Value" />
+                                        <TextBlock Margin="0,6,0,14" Style="{StaticResource HintTextStyle}" Text="{Binding SelectedLayoutElementOverflowHelpText}" />
+
+                                        <Separator Margin="0,0,0,12" />
+                                        <UniformGrid Columns="2" Rows="2">
+                                            <Button Margin="0,0,4,6" Padding="7,3" Click="MoveLayoutElementEarlierButton_OnClick" Content="Move _earlier" IsEnabled="{Binding CanMoveLayoutElementEarlier}" />
+                                            <Button Margin="4,0,0,6" Padding="7,3" Click="MoveLayoutElementLaterButton_OnClick" Content="Move _later" IsEnabled="{Binding CanMoveLayoutElementLater}" />
+                                            <Button Margin="0,0,4,0" Padding="7,3" Click="MoveLayoutElementToOtherSideButton_OnClick" Content="{Binding MoveLayoutElementToOtherSideText}" IsEnabled="{Binding CanMoveLayoutElementToOtherSide}" />
+                                            <Button Margin="4,0,0,0" Padding="7,3" Click="RemoveLayoutElementButton_OnClick" Content="_Remove" />
+                                        </UniformGrid>
+                                    </StackPanel>
+                                </ScrollViewer>
+                            </Grid>
+                        </TabItem>
+                    </TabControl>
                 </DockPanel>
             </Border>
         </Grid>
