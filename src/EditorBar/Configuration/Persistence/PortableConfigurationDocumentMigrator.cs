@@ -22,15 +22,24 @@ internal static class PortableConfigurationDocumentMigrator
     internal static JObject Upgrade(JObject document)
     {
         var version = StrictJson.Int32(document["schemaVersion"]);
-        return version switch
+        while (version < ConfigurationSchema.Portable)
         {
-            ConfigurationSchema.Portable => document,
-            4 => UpgradeVersionFour(document),
-            3 => UpgradeVersionFour(UpgradeVersionThree(document)),
-            2 => UpgradeVersionFour(UpgradeVersionThree(UpgradeVersionTwo(document))),
-            FirstSchemaVersion => UpgradeVersionFour(UpgradeVersionThree(UpgradeVersionTwo(UpgradeVersionOne(document)))),
-            _ => throw new InvalidDataException("Unsupported configuration document schema. Original data must be retained."),
-        };
+            document = version switch
+            {
+                FirstSchemaVersion => UpgradeVersionOne(document),
+                2 => UpgradeVersionTwo(document),
+                3 => UpgradeVersionThree(document),
+                4 => UpgradeVersionFour(document),
+                5 => UpgradeVersionFive(document),
+                _ => throw new InvalidDataException("Unsupported configuration document schema. Original data must be retained."),
+            };
+
+            version++;
+        }
+
+        return version == ConfigurationSchema.Portable
+            ? document
+            : throw new InvalidDataException("Unsupported configuration document schema. Original data must be retained.");
     }
 
     private static JObject UpgradeVersionOne(JObject document)
@@ -129,7 +138,26 @@ internal static class PortableConfigurationDocumentMigrator
             EnsureOptionsAccess(layouts, usedInstanceIds);
         }
 
-        document["schemaVersion"] = ConfigurationSchema.Portable;
+        document["schemaVersion"] = 5;
+        return document;
+    }
+
+    private static JObject UpgradeVersionFive(JObject document)
+    {
+        foreach (var token in RequireArray(document["profiles"]))
+        {
+            var layouts = RequireObject(RequireObject(token)["layouts"]);
+            StrictJson.RequireProperties(layouts, "top", "bottom", "bottomControl");
+            foreach (var name in new[] { "top", "bottom", "bottomControl" })
+            {
+                var row = RequireObject(layouts[name]);
+                StrictJson.RequireProperties(row, "density", "elements");
+                row.AddFirst(new JProperty("id", name == "bottomControl" ? "bottom-control" : name));
+                layouts[name] = new JArray(row);
+            }
+        }
+
+        document["schemaVersion"] = 6;
         return document;
     }
 

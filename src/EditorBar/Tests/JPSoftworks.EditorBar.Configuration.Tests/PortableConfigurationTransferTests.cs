@@ -64,9 +64,9 @@ public sealed class PortableConfigurationTransferTests
         Assert.False(saved.Configuration.Portable.General.Enabled);
         var profile = Assert.Single(saved.Configuration.Portable.Profiles);
         Assert.Equal(System.Drawing.SystemColors.Control, profile.Appearance.DarkColors.SolutionBackground);
-        Assert.False(profile.Layouts.Top.IsDisplayed);
-        Assert.True(profile.Layouts.Bottom.IsDisplayed);
-        Assert.Equal(DisplayStyle.Compact, profile.Layouts.Bottom.Density);
+        Assert.False(profile.Layouts.Top[0].IsDisplayed);
+        Assert.True(profile.Layouts.Bottom[0].IsDisplayed);
+        Assert.Equal(DisplayStyle.Compact, profile.Layouts.Bottom[0].Density);
     }
 
     [Theory]

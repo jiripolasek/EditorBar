@@ -36,7 +36,7 @@ public partial class ProfilesOptionsSectionControl
     /// <summary>
     /// Gets the ordered profiles presented by this section.
     /// </summary>
-    public IEnumerable Profiles => this.Editor.Profiles;
+    public IEnumerable Profiles => this.Editor.ProfileChoices;
 
     /// <summary>
     /// Gets or sets the dialog-local selected profile identity.

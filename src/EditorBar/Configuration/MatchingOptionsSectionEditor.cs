@@ -137,16 +137,12 @@ internal sealed class MatchingOptionsSectionEditor
         get => this.SelectedRule?.ProfileId;
         set
         {
-            var selected = this.SelectedRule;
-            if (selected == null)
+            // Refreshing the profile list can temporarily clear the combo box selection.
+            if (this.SelectedRule is { } selected &&
+                !string.Equals(selected.ProfileId, value, StringComparison.Ordinal) &&
+                FindProfile(this.Profiles, value) is { } profile)
             {
-                return;
-            }
-
-            var profileId = value ?? string.Empty;
-            if (!string.Equals(selected.ProfileId, profileId, StringComparison.Ordinal))
-            {
-                this.UpdateRule(selected.Id, rule => rule with { ProfileId = profileId });
+                this.UpdateRule(selected.Id, rule => rule with { ProfileId = profile.Id });
             }
         }
     }

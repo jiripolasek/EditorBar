@@ -7,6 +7,7 @@
 using System;
 using System.Collections;
 using System.Collections.Immutable;
+using System.Linq;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -28,6 +29,8 @@ public partial class DesignerOptionsSectionControl
 {
     private const string LayoutDragFormat = "JPSoftworks.EditorBar.LayoutElement";
 
+    private const string RowDragFormat = "JPSoftworks.EditorBar.Row";
+
     private static readonly EnumViewModel<int>[] OverflowBehaviorOptions =
     [
         new((int)LayoutOverflowBehavior.KeepVisible, "Keep visible"),
@@ -41,12 +44,8 @@ public partial class DesignerOptionsSectionControl
         new(DisplayStyle.Compact, "Compact"),
     ];
 
-    private static readonly EditorBarSurface[] Surfaces =
-    [
-        EditorBarSurface.Top,
-        EditorBarSurface.Bottom,
-        EditorBarSurface.BottomControl,
-    ];
+    private LayoutRowKey? _dragRow;
+    private LayoutRowKey? _revealRow;
 
     private ProfilesOptionsSectionEditor? _profilesEditor;
     private ProfileLayoutsOptionsEditor? _layoutsEditor;
@@ -63,7 +62,7 @@ public partial class DesignerOptionsSectionControl
     }
 
     /// <summary>Gets the complete profiles available for editing.</summary>
-    public IEnumerable Profiles => this.ProfilesEditor.Profiles;
+    public IEnumerable Profiles => this.ProfilesEditor.ProfileChoices;
 
     /// <summary>Gets or sets the profile whose surfaces are shown on the canvas.</summary>
     public string? SelectedProfileId
@@ -86,47 +85,8 @@ public partial class DesignerOptionsSectionControl
     /// <summary>Gets functionality elements available to drag onto a row.</summary>
     public IEnumerable FunctionPaletteElements => LayoutElementCatalog.All.RemoveAt(0);
 
-    /// <summary>Gets the available per-row density choices.</summary>
-    public IEnumerable SurfaceDensities => SurfaceDensityOptions;
-
-    /// <summary>Gets or sets the Top row's display density.</summary>
-    public DisplayStyle TopSurfaceDensity
-    {
-        get => this.LayoutsEditor.GetSurfaceDensity(EditorBarSurface.Top);
-        set => this.LayoutsEditor.SetSurfaceDensity(EditorBarSurface.Top, value);
-    }
-
-    /// <summary>Gets or sets the Bottom row's display density.</summary>
-    public DisplayStyle BottomSurfaceDensity
-    {
-        get => this.LayoutsEditor.GetSurfaceDensity(EditorBarSurface.Bottom);
-        set => this.LayoutsEditor.SetSurfaceDensity(EditorBarSurface.Bottom, value);
-    }
-
-    /// <summary>Gets or sets the Bottom Controls row's display density.</summary>
-    public DisplayStyle BottomControlSurfaceDensity
-    {
-        get => this.LayoutsEditor.GetSurfaceDensity(EditorBarSurface.BottomControl);
-        set => this.LayoutsEditor.SetSurfaceDensity(EditorBarSurface.BottomControl, value);
-    }
-
-    /// <summary>Gets the Top surface's effective display status.</summary>
-    public string TopSurfaceStatus => this.LayoutsEditor.GetSurfaceStatus(EditorBarSurface.Top);
-
-    /// <summary>Gets the Bottom surface's effective display status.</summary>
-    public string BottomSurfaceStatus => this.LayoutsEditor.GetSurfaceStatus(EditorBarSurface.Bottom);
-
-    /// <summary>Gets the Bottom Control surface's effective display status.</summary>
-    public string BottomControlSurfaceStatus => this.LayoutsEditor.GetSurfaceStatus(EditorBarSurface.BottomControl);
-
-    /// <summary>Gets the Top row's ordered elements.</summary>
-    public IEnumerable TopLayoutElements => this.LayoutsEditor.GetElements(EditorBarSurface.Top);
-
-    /// <summary>Gets the Bottom row's ordered elements.</summary>
-    public IEnumerable BottomLayoutElements => this.LayoutsEditor.GetElements(EditorBarSurface.Bottom);
-
-    /// <summary>Gets the Bottom Controls row's ordered elements.</summary>
-    public IEnumerable BottomControlLayoutElements => this.LayoutsEditor.GetElements(EditorBarSurface.BottomControl);
+    /// <summary>Gets the rows in visual order across the three locations.</summary>
+    public IEnumerable Rows => this.LayoutsEditor.Rows.Select(key => new DesignerRow(this.LayoutsEditor, key)).ToArray();
 
     /// <summary>Gets the responsive overflow choices for the selected element.</summary>
     public IEnumerable OverflowBehaviors => OverflowBehaviorOptions;
@@ -176,6 +136,12 @@ public partial class DesignerOptionsSectionControl
         ThreadHelper.ThrowIfNotOnUIThread();
         this._profilesEditor = this.Coordinator.ProfilesEditor;
         this._layoutsEditor = new ProfileLayoutsOptionsEditor(this._profilesEditor);
+        if (this.Coordinator.InitialRow is { } key)
+        {
+            this._layoutsEditor.TrySelectRow(key);
+            this._revealRow = key;
+        }
+
         _ = this._layoutsEditor.SelectedElementInstanceId;
         this.DataContext = this;
         this.ContextTabControl.SelectedIndex = 0;
@@ -187,6 +153,7 @@ public partial class DesignerOptionsSectionControl
     {
         ThreadHelper.ThrowIfNotOnUIThread();
         _ = this.LayoutsEditor.SelectedElementInstanceId;
+        this.RaisePropertyChanged(nameof(this.Profiles), nameof(this.SelectedProfileId));
         this.RaiseDesignerProperties();
     }
 
@@ -194,26 +161,29 @@ public partial class DesignerOptionsSectionControl
     {
         this.DataContext = null;
         this._pendingDrag = null;
+        this._dragRow = null;
+        this._revealRow = null;
         this._layoutsEditor = null;
         this._profilesEditor = null;
     }
 
     private static bool TryGetDropTarget(
         ItemsControl itemsControl,
-        out EditorBarSurface surface)
+        out LayoutRowKey surface)
     {
-        if (itemsControl.Tag is not string value || !Enum.TryParse(value, out surface))
+        if (itemsControl.Tag is not LayoutRowKey key)
         {
             surface = default;
             return false;
         }
 
+        surface = key;
         return true;
     }
 
     private static bool TryGetAncestorDropTarget(
         DependencyObject source,
-        out EditorBarSurface surface)
+        out LayoutRowKey surface)
     {
         DependencyObject? current = source;
         while (current != null)
@@ -264,76 +234,174 @@ public partial class DesignerOptionsSectionControl
         this.ExecuteRowAction(this.LayoutsEditor.ResetToDefaults);
     }
 
-    private void SurfaceActionsButton_OnClick(object sender, RoutedEventArgs e)
+    private void Row_OnLoaded(object sender, RoutedEventArgs e)
+    {
+        var border = (Border)sender;
+        if (this._revealRow is { } key && border.DataContext is DesignerRow row && row.Key == key)
+        {
+            this._revealRow = null;
+            border.BringIntoView();
+        }
+    }
+
+    private void AddRowButton_OnClick(object sender, RoutedEventArgs e)
     {
         ThreadHelper.ThrowIfNotOnUIThread();
-        if (sender is not Button { Tag: string surfaceName } button ||
-            !Enum.TryParse(surfaceName, out EditorBarSurface sourceSurface))
+        var row = (DesignerRow)((Button)sender).DataContext;
+        this.ExecuteRowAction(() => this._revealRow = this.LayoutsEditor.AddRow(row.Key.Surface));
+    }
+
+    private void RowActionsButton_OnClick(object sender, RoutedEventArgs e)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        var button = (Button)sender;
+        var source = ((DesignerRow)button.DataContext).Key;
+        var editor = this.LayoutsEditor;
+        var menu = new ContextMenu { PlacementTarget = button, Placement = PlacementMode.Bottom };
+
+        void AddAction(string label, Action action, bool enabled = true)
         {
-            return;
+            var item = new MenuItem { Header = label, IsEnabled = enabled };
+            item.Click += (_, _) => this.ExecuteRowAction(action);
+            menu.Items.Add(item);
         }
 
-        var menu = new ContextMenu
+        var count = editor.RowCount(source.Surface);
+        var index = editor.IndexOf(source);
+        var populated = editor.RowHasElements(source);
+        AddAction("Duplicate row", () => this._revealRow = editor.DuplicateRow(source));
+        if (count > 1)
         {
-            PlacementTarget = button,
-            Placement = PlacementMode.Bottom,
-        };
-        var sourceHasElements = this.LayoutsEditor.SurfaceHasElements(sourceSurface);
-        var addedTransferAction = false;
-        foreach (var targetSurface in Surfaces)
+            AddAction("Move row up", () => editor.ReorderRow(source, index - 1), index > 0);
+            AddAction("Move row down", () => editor.ReorderRow(source, index + 1), index + 1 < count);
+        }
+
+        var transfer = new MenuItem { Header = "Move or swap contents" };
+        foreach (var target in editor.Rows)
         {
-            if (targetSurface == sourceSurface)
+            if (source == target)
             {
                 continue;
             }
 
-            var targetHasElements = this.LayoutsEditor.SurfaceHasElements(targetSurface);
-            if (sourceHasElements && targetHasElements)
+            var targetPopulated = editor.RowHasElements(target);
+            if (!populated && !targetPopulated)
             {
-                var capturedTarget = targetSurface;
-                var item = new MenuItem { Header = "Swap contents with " + GetSurfaceDisplayName(targetSurface) };
-                item.Click += (_, _) => this.ExecuteRowAction(
-                    () => this.LayoutsEditor.SwapSurfaceContents(sourceSurface, capturedTarget));
-                menu.Items.Add(item);
-                addedTransferAction = true;
-            }
-            else if (sourceHasElements)
-            {
-                var capturedTarget = targetSurface;
-                var item = new MenuItem { Header = "Move contents to " + GetSurfaceDisplayName(targetSurface) };
-                item.Click += (_, _) => this.ExecuteRowAction(
-                    () => this.LayoutsEditor.MoveSurfaceContents(sourceSurface, capturedTarget));
-                menu.Items.Add(item);
-                addedTransferAction = true;
-            }
-            else if (targetHasElements)
-            {
-                var capturedTarget = targetSurface;
-                var item = new MenuItem { Header = "Move contents here from " + GetSurfaceDisplayName(targetSurface) };
-                item.Click += (_, _) => this.ExecuteRowAction(
-                    () => this.LayoutsEditor.MoveSurfaceContents(capturedTarget, sourceSurface));
-                menu.Items.Add(item);
-                addedTransferAction = true;
-            }
-        }
-
-        if (sourceHasElements)
-        {
-            if (addedTransferAction)
-            {
-                menu.Items.Add(new Separator());
+                continue;
             }
 
-            var clear = new MenuItem { Header = "Clear row" };
-            clear.Click += (_, _) => this.ExecuteRowAction(() => this.LayoutsEditor.ClearSurface(sourceSurface));
-            menu.Items.Add(clear);
+            var swap = populated && targetPopulated;
+            var verb = swap ? "Swap with " : populated ? "Move to " : "Move here from ";
+            var item = new MenuItem { Header = verb + editor.GetRowDisplayName(target) };
+            item.Click += (_, _) => this.ExecuteRowAction(() =>
+            {
+                if (swap)
+                {
+                    editor.SwapRowContents(source, target);
+                }
+                else
+                {
+                    editor.MoveRowContents(populated ? source : target, populated ? target : source);
+                }
+            });
+            transfer.Items.Add(item);
         }
-        else if (!addedTransferAction)
+
+        if (transfer.HasItems)
         {
-            menu.Items.Add(new MenuItem { Header = "Row is empty", IsEnabled = false });
+            menu.Items.Add(transfer);
+        }
+
+        if (populated || count > 1)
+        {
+            menu.Items.Add(new Separator());
+            AddAction("Clear row", () => editor.ClearRow(source), populated);
+            if (count > 1)
+            {
+                AddAction("Remove row", () => editor.RemoveRow(source));
+            }
         }
 
         menu.IsOpen = true;
+    }
+
+    private void RowGrip_OnPreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        this._dragStart = e.GetPosition(this);
+        this._pendingDrag = null;
+        this._dragRow = ((DesignerRow)((FrameworkElement)sender).DataContext).Key;
+    }
+
+    private void RowGrip_OnMouseMove(object sender, MouseEventArgs e)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        if (this._dragRow is not { } key || !this.ShouldStartDrag(e))
+        {
+            return;
+        }
+
+        this._dragRow = null;
+        try
+        {
+            var data = new DataObject(RowDragFormat, key);
+            DragDrop.DoDragDrop((DependencyObject)sender, data, DragDropEffects.Move);
+        }
+        catch (Exception exception)
+        {
+            this.Coordinator.ReportFailure(exception);
+        }
+    }
+
+    private void Row_OnDragOver(object sender, DragEventArgs e)
+    {
+        if (!e.Data.GetDataPresent(RowDragFormat) || e.Data.GetData(RowDragFormat) is not LayoutRowKey source)
+        {
+            return;
+        }
+
+        var border = (Border)sender;
+        var target = ((DesignerRow)border.DataContext).Key;
+        var canMove = source.Surface == target.Surface && source != target;
+        if (canMove)
+        {
+            border.SetResourceReference(Border.BorderBrushProperty, EnvironmentColors.SystemHighlightBrushKey);
+        }
+
+        e.Effects = canMove ? DragDropEffects.Move : DragDropEffects.None;
+        e.Handled = true;
+    }
+
+    private void Row_OnDragLeave(object sender, DragEventArgs e)
+    {
+        ((Border)sender).ClearValue(Border.BorderBrushProperty);
+    }
+
+    private void Row_OnDrop(object sender, DragEventArgs e)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        var border = (Border)sender;
+        border.ClearValue(Border.BorderBrushProperty);
+        if (!e.Data.GetDataPresent(RowDragFormat) || e.Data.GetData(RowDragFormat) is not LayoutRowKey source)
+        {
+            return;
+        }
+
+        e.Handled = true;
+        e.Effects = DragDropEffects.None;
+        var target = ((DesignerRow)border.DataContext).Key;
+        if (source.Surface == target.Surface && source != target)
+        {
+            this.ExecuteRowAction(() => this.LayoutsEditor.ReorderRow(source, this.LayoutsEditor.IndexOf(target)));
+            e.Effects = DragDropEffects.Move;
+        }
+    }
+
+    private bool ShouldStartDrag(MouseEventArgs e)
+    {
+        var current = e.GetPosition(this);
+        return e.LeftButton == MouseButtonState.Pressed &&
+            (Math.Abs(current.X - this._dragStart.X) >= SystemParameters.MinimumHorizontalDragDistance ||
+             Math.Abs(current.Y - this._dragStart.Y) >= SystemParameters.MinimumVerticalDragDistance);
     }
 
     private void ExecuteRowAction(Action action)
@@ -350,14 +418,6 @@ public partial class DesignerOptionsSectionControl
         }
     }
 
-    private static string GetSurfaceDisplayName(EditorBarSurface surface) => surface switch
-    {
-        EditorBarSurface.Top => "Top editor bar",
-        EditorBarSurface.Bottom => "Bottom editor bar",
-        EditorBarSurface.BottomControl => "Bottom controls bar",
-        _ => throw new ArgumentOutOfRangeException(nameof(surface)),
-    };
-
     private void LayoutElementTile_OnPreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
         ThreadHelper.ThrowIfNotOnUIThread();
@@ -366,6 +426,7 @@ public partial class DesignerOptionsSectionControl
             return;
         }
 
+        this._dragRow = null;
         this._dragStart = e.GetPosition(this);
         switch (element.DataContext)
         {
@@ -412,11 +473,11 @@ public partial class DesignerOptionsSectionControl
         if (tile.DataContext is LayoutElementDefinition definition)
         {
             menu = new ContextMenu();
-            foreach (var target in Surfaces)
+            foreach (var target in this.LayoutsEditor.Rows)
             {
                 var add = new MenuItem
                 {
-                    Header = "Add to " + GetSurfaceDisplayName(target),
+                    Header = "Add to " + this.LayoutsEditor.GetRowDisplayName(target),
                     IsEnabled = this.LayoutsEditor.CanPlaceElement(definition.ElementId, target),
                 };
                 add.Click += (_, _) => this.ExecuteRowAction(
@@ -441,7 +502,7 @@ public partial class DesignerOptionsSectionControl
         menu.IsOpen = true;
     }
 
-    private ContextMenu CreateElementContextMenu(LayoutElementSummary summary, EditorBarSurface sourceSurface)
+    private ContextMenu CreateElementContextMenu(LayoutElementSummary summary, LayoutRowKey sourceSurface)
     {
         ThreadHelper.ThrowIfNotOnUIThread();
         var menu = new ContextMenu();
@@ -463,7 +524,7 @@ public partial class DesignerOptionsSectionControl
 
         var moveTo = new MenuItem { Header = "Move to row" };
         var copyTo = new MenuItem { Header = "Copy to row" };
-        foreach (var targetSurface in Surfaces)
+        foreach (var targetSurface in this.LayoutsEditor.Rows)
         {
             if (targetSurface == sourceSurface)
             {
@@ -473,7 +534,7 @@ public partial class DesignerOptionsSectionControl
             var capturedTarget = targetSurface;
             var move = new MenuItem
             {
-                Header = GetSurfaceDisplayName(targetSurface),
+                Header = this.LayoutsEditor.GetRowDisplayName(targetSurface),
                 IsEnabled = this.LayoutsEditor.CanPlaceElement(summary.ElementId, targetSurface, summary.InstanceId),
             };
             move.Click += (_, _) => this.ExecuteRowAction(
@@ -485,7 +546,7 @@ public partial class DesignerOptionsSectionControl
 
             var copy = new MenuItem
             {
-                Header = GetSurfaceDisplayName(targetSurface),
+                Header = this.LayoutsEditor.GetRowDisplayName(targetSurface),
                 IsEnabled = this.LayoutsEditor.CanCopyElement(summary.InstanceId, targetSurface),
             };
             copy.Click += (_, _) => this.ExecuteRowAction(
@@ -514,14 +575,7 @@ public partial class DesignerOptionsSectionControl
     {
         ThreadHelper.ThrowIfNotOnUIThread();
         var payload = this._pendingDrag;
-        if (payload == null || e.LeftButton != MouseButtonState.Pressed)
-        {
-            return;
-        }
-
-        var current = e.GetPosition(this);
-        if (Math.Abs(current.X - this._dragStart.X) < SystemParameters.MinimumHorizontalDragDistance &&
-            Math.Abs(current.Y - this._dragStart.Y) < SystemParameters.MinimumVerticalDragDistance)
+        if (payload == null || !this.ShouldStartDrag(e))
         {
             return;
         }
@@ -779,20 +833,9 @@ public partial class DesignerOptionsSectionControl
         }
 
         this.RaisePropertyChanged(
-            nameof(this.Profiles),
-            nameof(this.SelectedProfileId),
             nameof(this.LayoutPaletteElements),
             nameof(this.FunctionPaletteElements),
-            nameof(this.SurfaceDensities),
-            nameof(this.TopSurfaceDensity),
-            nameof(this.BottomSurfaceDensity),
-            nameof(this.BottomControlSurfaceDensity),
-            nameof(this.TopSurfaceStatus),
-            nameof(this.BottomSurfaceStatus),
-            nameof(this.BottomControlSurfaceStatus),
-            nameof(this.TopLayoutElements),
-            nameof(this.BottomLayoutElements),
-            nameof(this.BottomControlLayoutElements),
+            nameof(this.Rows),
             nameof(this.HasSelectedLayoutElement),
             nameof(this.SelectedLayoutElementIsStructural),
             nameof(this.SelectedLayoutElementOverflowBehavior),
@@ -817,6 +860,46 @@ public partial class DesignerOptionsSectionControl
             nameof(this.SelectedFileLabelControlDoubleClickAction),
             nameof(this.SelectedStructureSearchResultView),
             nameof(this.SelectedStructureShowFilterBoxWhenEmpty));
+    }
+
+    private sealed class DesignerRow
+    {
+        private readonly ProfileLayoutsOptionsEditor _editor;
+
+        internal DesignerRow(ProfileLayoutsOptionsEditor editor, LayoutRowKey key)
+        {
+            this._editor = editor;
+            this.Key = key;
+            this.Title = editor.GetRowDisplayName(key);
+            this.Status = editor.GetRowStatus(key);
+            this.Elements = editor.GetElements(key);
+            this.CanReorder = editor.RowCount(key.Surface) > 1;
+            this.IsLast = editor.IndexOf(key) == editor.RowCount(key.Surface) - 1;
+        }
+
+        public LayoutRowKey Key { get; }
+
+        public string Title { get; }
+
+        public string Status { get; }
+
+        public string ActionsLabel => this.Title + " actions";
+
+        public string AddLabel => "Add row below " + this.Title;
+
+        public bool CanReorder { get; }
+
+        public bool IsLast { get; }
+
+        public IEnumerable Elements { get; }
+
+        public IEnumerable Densities => SurfaceDensityOptions;
+
+        public DisplayStyle Density
+        {
+            get => this._editor.GetRowDensity(this.Key);
+            set => this._editor.SetRowDensity(this.Key, value);
+        }
     }
 
     private sealed class LayoutDragPayload

@@ -7,12 +7,13 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
+using System.Linq;
 using JPSoftworks.EditorBar.Options;
 
 namespace JPSoftworks.EditorBar.Configuration;
 
 /// <summary>
-/// Edits the three independent, ordered Editor Bar rows of the selected profile.
+/// Edits the ordered Editor Bar rows of the selected profile.
 /// </summary>
 internal sealed class ProfileLayoutsOptionsEditor
 {
@@ -20,7 +21,7 @@ internal sealed class ProfileLayoutsOptionsEditor
 
     private readonly ProfilesOptionsSectionEditor _profiles;
     private readonly Func<string> _createInstanceId;
-    private EditorBarSurface _selectedSurface = EditorBarSurface.Top;
+    private LayoutRowKey _selectedRow;
     private string? _selectedElementInstanceId;
     private string? _selectedAvailableElementId;
 
@@ -30,11 +31,108 @@ internal sealed class ProfileLayoutsOptionsEditor
         this._createInstanceId = createInstanceId ?? (() => Guid.NewGuid().ToString("N"));
     }
 
-    internal EditorBarSurface SelectedSurface => this._selectedSurface;
+    internal LayoutRowKey SelectedRow
+    {
+        get
+        {
+            var layouts = this.Profile.Layouts;
+            if (layouts.IndexOf(this._selectedRow) < 0)
+            {
+                this._selectedRow = new LayoutRowKey(EditorBarSurface.Top, layouts.Top[0].Id);
+                this._selectedElementInstanceId = null;
+                this._selectedAvailableElementId = null;
+            }
 
-    internal ImmutableArray<LayoutElementSummary> Elements => this.GetElements(this._selectedSurface);
+            return this._selectedRow;
+        }
 
-    internal ImmutableArray<LayoutElementDefinition> AvailableElements => this.GetAvailableElements(this._selectedSurface);
+        private set => this._selectedRow = value;
+    }
+
+    internal IEnumerable<LayoutRowKey> Rows => this.Profile.Layouts.RowKeys;
+
+    internal int IndexOf(LayoutRowKey key) => this.Profile.Layouts.IndexOf(key);
+
+    internal int RowCount(EditorBarSurface location) => this.Profile.Layouts.GetRows(location).Length;
+
+    internal LayoutRowKey AddRow(EditorBarSurface location) =>
+        this.InsertRow(location, null);
+
+    internal LayoutRowKey DuplicateRow(LayoutRowKey source) =>
+        this.InsertRow(source.Surface, source);
+
+    internal void ReorderRow(LayoutRowKey key, int destinationIndex)
+    {
+        this._profiles.UpdateSelectedProfile(profile =>
+        {
+            var layouts = profile.Layouts;
+            var rows = layouts.GetRows(key.Surface);
+            var row = layouts.GetRow(key);
+            var index = layouts.IndexOf(key);
+            if (index == destinationIndex)
+            {
+                return profile;
+            }
+
+            var reordered = rows.RemoveAt(index).Insert(destinationIndex, row);
+            return profile with { Layouts = layouts.WithRows(key.Surface, reordered) };
+        });
+    }
+
+    internal void RemoveRow(LayoutRowKey key)
+    {
+        if (this.RowCount(key.Surface) == 1)
+        {
+            this.ClearRow(key);
+            return;
+        }
+
+        this._profiles.UpdateSelectedProfile(profile =>
+        {
+            var layouts = profile.Layouts;
+            var removed = layouts.GetRow(key);
+            var index = layouts.IndexOf(key);
+            var rows = layouts.GetRows(key.Surface).RemoveAt(index);
+            var updated = profile with { Layouts = layouts.WithRows(key.Surface, rows) };
+            var neighbor = new LayoutRowKey(key.Surface, rows[Math.Min(index, rows.Length - 1)].Id);
+            return EnsureOptionsAccess(updated, neighbor, FindElementByType(removed, BuiltInElementIds.Options));
+        });
+    }
+
+    private LayoutRowKey InsertRow(EditorBarSurface location, LayoutRowKey? source)
+    {
+        var key = new LayoutRowKey(location, Guid.NewGuid().ToString("N"));
+        this._profiles.UpdateSelectedProfile(profile =>
+        {
+            var layouts = profile.Layouts;
+            var rows = layouts.GetRows(location);
+            var index = rows.Length;
+            var row = new SurfaceLayout(key.Id, DisplayStyle.Normal, ImmutableArray<LayoutElement>.Empty);
+            if (source is { } original)
+            {
+                var current = layouts.GetRow(original);
+                var copies = ImmutableArray.CreateBuilder<LayoutElement>(current.Elements.Length);
+                var ids = new HashSet<string>(StringComparer.Ordinal);
+                foreach (var element in current.Elements)
+                {
+                    var id = this.CreateUniqueInstanceId(ids);
+                    ids.Add(id);
+                    copies.Add(element with { InstanceId = id });
+                }
+
+                row = new SurfaceLayout(key.Id, current.Density, copies.MoveToImmutable());
+                index = layouts.IndexOf(original) + 1;
+            }
+
+            return profile with { Layouts = layouts.WithRows(location, rows.Insert(index, row)) };
+        });
+        this.TrySelectRow(key);
+        return key;
+    }
+
+    internal ImmutableArray<LayoutElementSummary> Elements => this.GetElements(this.SelectedRow);
+
+    internal ImmutableArray<LayoutElementDefinition> AvailableElements => this.GetAvailableElements(this.SelectedRow);
 
     internal string? SelectedElementInstanceId => this.ResolveSelectedElementInstanceId();
 
@@ -114,7 +212,7 @@ internal sealed class ProfileLayoutsOptionsEditor
                 return string.Empty;
             }
 
-            return GetSurfaceDisplayName(this._selectedSurface) + " · Position " + (index + 1);
+            return this.GetRowDisplayName(this.SelectedRow) + " · Position " + (index + 1);
         }
     }
 
@@ -128,38 +226,38 @@ internal sealed class ProfileLayoutsOptionsEditor
             _ => "Select a supported responsive behavior.",
         };
 
-    internal DisplayStyle GetSurfaceDensity(EditorBarSurface surface)
+    internal DisplayStyle GetRowDensity(LayoutRowKey row)
     {
-        RequireSurface(surface);
-        return this.GetSurface(surface).Density;
+        RequireRow(row);
+        return this.GetRow(row).Density;
     }
 
-    internal void SetSurfaceDensity(EditorBarSurface surface, DisplayStyle density)
+    internal void SetRowDensity(LayoutRowKey row, DisplayStyle density)
     {
-        RequireSurface(surface);
+        RequireRow(row);
         if (!Enum.IsDefined(typeof(DisplayStyle), density))
         {
             throw new ArgumentOutOfRangeException(nameof(density));
         }
 
-        if (this.GetSurface(surface).Density != density)
+        if (this.GetRow(row).Density != density)
         {
             this._profiles.UpdateSelectedProfile(
-                profile => SetSurface(profile, surface, GetSurface(profile, surface) with { Density = density }));
+                profile => SetRow(profile, row, GetRow(profile, row) with { Density = density }));
         }
     }
 
-    internal bool IsSurfaceDisplayed(EditorBarSurface surface) => this.GetSurface(surface).IsDisplayed;
+    internal bool IsRowDisplayed(LayoutRowKey row) => this.GetRow(row).IsDisplayed;
 
-    internal bool SurfaceHasElements(EditorBarSurface surface)
+    internal bool RowHasElements(LayoutRowKey row)
     {
-        RequireSurface(surface);
-        return this.GetSurface(surface).HasElements;
+        RequireRow(row);
+        return this.GetRow(row).HasElements;
     }
 
-    internal string GetSurfaceStatus(EditorBarSurface surface)
+    internal string GetRowStatus(LayoutRowKey row)
     {
-        var elements = GetElements(this.GetSurface(surface));
+        var elements = GetElements(this.GetRow(row));
         var functionalCount = 0;
         foreach (var element in elements)
         {
@@ -179,20 +277,20 @@ internal sealed class ProfileLayoutsOptionsEditor
         return functionalCount + (functionalCount == 1 ? " element" : " elements");
     }
 
-    internal void ClearSurface(EditorBarSurface surface)
+    internal void ClearRow(LayoutRowKey row)
     {
-        RequireSurface(surface);
-        if (!this.GetSurface(surface).HasElements)
+        RequireRow(row);
+        if (!this.GetRow(row).HasElements)
         {
             return;
         }
 
-        var previousSurface = this._selectedSurface;
+        var previousRow = this.SelectedRow;
         var previousSelection = this._selectedElementInstanceId;
-        if (TryFindElement(this.Profile, this.ResolveSelectedElementInstanceId(), out var selectedSurface, out _, out _) &&
-            selectedSurface == surface)
+        if (TryFindElement(this.Profile, this.ResolveSelectedElementInstanceId(), out var selectedRow, out _, out _) &&
+            selectedRow == row)
         {
-            this._selectedSurface = surface;
+            this.SelectedRow = row;
             this._selectedElementInstanceId = null;
         }
 
@@ -200,100 +298,100 @@ internal sealed class ProfileLayoutsOptionsEditor
         {
             this._profiles.UpdateSelectedProfile(profile =>
             {
-                var current = GetSurface(profile, surface);
+                var current = GetRow(profile, row);
                 if (!current.HasElements)
                 {
                     return profile;
                 }
 
                 var safetyOptions = FindElementByType(current, BuiltInElementIds.Options);
-                var cleared = SetSurface(
+                var cleared = SetRow(
                     profile,
-                    surface,
+                    row,
                     current with { Elements = ImmutableArray<LayoutElement>.Empty });
                 return current.HasElements
-                    ? EnsureOptionsAccess(cleared, surface, safetyOptions)
+                    ? EnsureOptionsAccess(cleared, row, safetyOptions)
                     : profile;
             });
         }
         catch (Exception)
         {
-            this._selectedSurface = previousSurface;
+            this.SelectedRow = previousRow;
             this._selectedElementInstanceId = previousSelection;
             throw;
         }
     }
 
-    internal void MoveSurfaceContents(EditorBarSurface sourceSurface, EditorBarSurface targetSurface)
+    internal void MoveRowContents(LayoutRowKey sourceRow, LayoutRowKey targetRow)
     {
-        RequireDistinctSurfaces(sourceSurface, targetSurface);
-        if (!this.GetSurface(sourceSurface).HasElements)
+        RequireDistinctRows(sourceRow, targetRow);
+        if (!this.GetRow(sourceRow).HasElements)
         {
             throw new InvalidOperationException("The source row is empty.");
         }
 
-        if (this.GetSurface(targetSurface).HasElements)
+        if (this.GetRow(targetRow).HasElements)
         {
             throw new InvalidOperationException("The target row is not empty. Swap the rows instead.");
         }
 
-        var previousSurface = this._selectedSurface;
-        if (TryFindElement(this.Profile, this.ResolveSelectedElementInstanceId(), out var selectedSurface, out _, out _) &&
-            selectedSurface == sourceSurface)
+        var previousRow = this.SelectedRow;
+        if (TryFindElement(this.Profile, this.ResolveSelectedElementInstanceId(), out var selectedRow, out _, out _) &&
+            selectedRow == sourceRow)
         {
-            this._selectedSurface = targetSurface;
+            this.SelectedRow = targetRow;
         }
 
         try
         {
             this._profiles.UpdateSelectedProfile(profile =>
-                profile with { Layouts = profile.Layouts.MoveContents(sourceSurface, targetSurface) });
+                profile with { Layouts = profile.Layouts.MoveContents(sourceRow, targetRow) });
         }
         catch (Exception)
         {
-            this._selectedSurface = previousSurface;
+            this.SelectedRow = previousRow;
             throw;
         }
     }
 
-    internal void SwapSurfaceContents(EditorBarSurface firstSurface, EditorBarSurface secondSurface)
+    internal void SwapRowContents(LayoutRowKey firstRow, LayoutRowKey secondRow)
     {
-        RequireDistinctSurfaces(firstSurface, secondSurface);
-        var previousSurface = this._selectedSurface;
-        if (TryFindElement(this.Profile, this.ResolveSelectedElementInstanceId(), out var selectedSurface, out _, out _))
+        RequireDistinctRows(firstRow, secondRow);
+        var previousRow = this.SelectedRow;
+        if (TryFindElement(this.Profile, this.ResolveSelectedElementInstanceId(), out var selectedRow, out _, out _))
         {
-            if (selectedSurface == firstSurface)
+            if (selectedRow == firstRow)
             {
-                this._selectedSurface = secondSurface;
+                this.SelectedRow = secondRow;
             }
-            else if (selectedSurface == secondSurface)
+            else if (selectedRow == secondRow)
             {
-                this._selectedSurface = firstSurface;
+                this.SelectedRow = firstRow;
             }
         }
 
         try
         {
-            this._profiles.UpdateSelectedProfile(profile => SwapSurfaceContents(profile, firstSurface, secondSurface));
+            this._profiles.UpdateSelectedProfile(profile => SwapRowContents(profile, firstRow, secondRow));
         }
         catch (Exception)
         {
-            this._selectedSurface = previousSurface;
+            this.SelectedRow = previousRow;
             throw;
         }
     }
 
-    internal ImmutableArray<LayoutElementSummary> GetElements(EditorBarSurface surface)
+    internal ImmutableArray<LayoutElementSummary> GetElements(LayoutRowKey row)
     {
-        RequireSurface(surface);
-        return this.CreateSummaries(surface, GetElements(this.GetSurface(surface)));
+        RequireRow(row);
+        return this.CreateSummaries(row, GetElements(this.GetRow(row)));
     }
 
-    internal ImmutableArray<LayoutElementDefinition> GetAvailableElements(EditorBarSurface surface)
+    internal ImmutableArray<LayoutElementDefinition> GetAvailableElements(LayoutRowKey row)
     {
-        RequireSurface(surface);
+        RequireRow(row);
         var existingTypes = new HashSet<string>(StringComparer.Ordinal);
-        foreach (var element in GetElements(this.GetSurface(surface)))
+        foreach (var element in GetElements(this.GetRow(row)))
         {
             if (element?.ElementId != null)
             {
@@ -313,15 +411,15 @@ internal sealed class ProfileLayoutsOptionsEditor
         return builder.ToImmutable();
     }
 
-    internal bool CanPlaceElement(string elementId, EditorBarSurface targetSurface, string? movingInstanceId = null)
+    internal bool CanPlaceElement(string elementId, LayoutRowKey targetRow, string? movingInstanceId = null)
     {
-        RequireSurface(targetSurface);
+        RequireRow(targetRow);
         if (string.IsNullOrWhiteSpace(elementId))
         {
             return false;
         }
 
-        foreach (var element in GetElements(this.GetSurface(targetSurface)))
+        foreach (var element in GetElements(this.GetRow(targetRow)))
         {
             if (element != null &&
                 string.Equals(element.ElementId, elementId, StringComparison.Ordinal) &&
@@ -334,33 +432,33 @@ internal sealed class ProfileLayoutsOptionsEditor
         return movingInstanceId != null || LayoutElementCatalog.Find(elementId) != null;
     }
 
-    internal bool TrySelectSurface(EditorBarSurface surface)
+    internal bool TrySelectRow(LayoutRowKey row)
     {
-        RequireSurface(surface);
-        if (this._selectedSurface == surface)
+        RequireRow(row);
+        if (this.SelectedRow == row)
         {
             return false;
         }
 
-        this._selectedSurface = surface;
+        this.SelectedRow = row;
         this._selectedElementInstanceId = null;
         this._selectedAvailableElementId = null;
         return true;
     }
 
-    internal bool TrySelectElement(string? instanceId) => this.TrySelectElement(this._selectedSurface, instanceId);
+    internal bool TrySelectElement(string? instanceId) => this.TrySelectElement(this.SelectedRow, instanceId);
 
-    internal bool TrySelectElement(EditorBarSurface surface, string? instanceId)
+    internal bool TrySelectElement(LayoutRowKey row, string? instanceId)
     {
-        RequireSurface(surface);
-        if (!ContainsInstance(this.GetSurface(surface), instanceId))
+        RequireRow(row);
+        if (!ContainsInstance(this.GetRow(row), instanceId))
         {
             return false;
         }
 
-        var changed = this._selectedSurface != surface ||
+        var changed = this.SelectedRow != row ||
             !string.Equals(this._selectedElementInstanceId, instanceId, StringComparison.Ordinal);
-        this._selectedSurface = surface;
+        this.SelectedRow = row;
         this._selectedElementInstanceId = instanceId;
         this._selectedAvailableElementId = null;
         return changed;
@@ -382,32 +480,32 @@ internal sealed class ProfileLayoutsOptionsEditor
     {
         var definition = FindDefinition(this.AvailableElements, this.ResolveSelectedAvailableElementId()) ??
             throw new InvalidOperationException("Select an available element first.");
-        return this.AddElement(definition.ElementId, this._selectedSurface, GetElements(this.Surface).Length);
+        return this.AddElement(definition.ElementId, this.SelectedRow, GetElements(this.Row).Length);
     }
 
-    internal string AddElement(string elementId, EditorBarSurface targetSurface, int insertionIndex)
+    internal string AddElement(string elementId, LayoutRowKey targetRow, int insertionIndex)
     {
-        RequireSurface(targetSurface);
+        RequireRow(targetRow);
         var definition = LayoutElementCatalog.Find(elementId) ??
             throw new ArgumentException("The layout element is not in the current catalog.", nameof(elementId));
-        var targetElements = GetElements(this.GetSurface(targetSurface));
+        var targetElements = GetElements(this.GetRow(targetRow));
         RequireInsertionIndex(insertionIndex, targetElements.Length);
         var instanceId = this.CreateUniqueInstanceId();
         var safetyOptionsInstanceId = string.Equals(elementId, BuiltInElementIds.Options, StringComparison.Ordinal) ||
             ContainsElementType(this.Profile.Layouts, BuiltInElementIds.Options)
                 ? null
-                : this.CreateUniqueInstanceId(instanceId);
-        var previousSurface = this._selectedSurface;
+            : this.CreateUniqueInstanceId([instanceId]);
+        var previousRow = this.SelectedRow;
         var previousElementSelection = this._selectedElementInstanceId;
         var previousAvailableSelection = this._selectedAvailableElementId;
-        this._selectedSurface = targetSurface;
+        this.SelectedRow = targetRow;
         this._selectedElementInstanceId = instanceId;
         this._selectedAvailableElementId = null;
         try
         {
             this._profiles.UpdateSelectedProfile(profile =>
             {
-                var current = GetSurface(profile, targetSurface);
+                var current = GetRow(profile, targetRow);
                 if (ContainsElementType(current, definition.ElementId))
                 {
                     throw new InvalidOperationException("That element already exists on the target row.");
@@ -421,9 +519,9 @@ internal sealed class ProfileLayoutsOptionsEditor
                 var elements = GetElements(current);
                 RequireInsertionIndex(insertionIndex, elements.Length);
                 var element = new LayoutElement(instanceId, definition.ElementId, definition.DefaultOverflowBehavior);
-                var updated = SetSurface(
+                var updated = SetRow(
                     profile,
-                    targetSurface,
+                    targetRow,
                     current with { Elements = elements.Insert(insertionIndex, element) });
                 var safetyOptions = safetyOptionsInstanceId == null
                     ? null
@@ -431,12 +529,12 @@ internal sealed class ProfileLayoutsOptionsEditor
                         safetyOptionsInstanceId,
                         BuiltInElementIds.Options,
                         LayoutElementCatalog.GetDefaultOverflowBehavior(BuiltInElementIds.Options));
-                return EnsureOptionsAccess(updated, targetSurface, safetyOptions);
+                return EnsureOptionsAccess(updated, targetRow, safetyOptions);
             });
         }
         catch (Exception)
         {
-            this._selectedSurface = previousSurface;
+            this.SelectedRow = previousRow;
             this._selectedElementInstanceId = previousElementSelection;
             this._selectedAvailableElementId = previousAvailableSelection;
             throw;
@@ -445,52 +543,52 @@ internal sealed class ProfileLayoutsOptionsEditor
         return instanceId;
     }
 
-    internal bool CanCopyElement(string instanceId, EditorBarSurface targetSurface)
+    internal bool CanCopyElement(string instanceId, LayoutRowKey targetRow)
     {
-        RequireSurface(targetSurface);
-        return TryFindElement(this.Profile, instanceId, out var sourceSurface, out var element, out _) &&
-            sourceSurface != targetSurface &&
-            !ContainsElementType(this.GetSurface(targetSurface), element.ElementId);
+        RequireRow(targetRow);
+        return TryFindElement(this.Profile, instanceId, out var sourceRow, out var element, out _) &&
+            sourceRow != targetRow &&
+            !ContainsElementType(this.GetRow(targetRow), element.ElementId);
     }
 
-    internal string CopyElement(string instanceId, EditorBarSurface targetSurface, int insertionIndex)
+    internal string CopyElement(string instanceId, LayoutRowKey targetRow, int insertionIndex)
     {
-        RequireSurface(targetSurface);
-        if (!TryFindElement(this.Profile, instanceId, out var sourceSurface, out var source, out _))
+        RequireRow(targetRow);
+        if (!TryFindElement(this.Profile, instanceId, out var sourceRow, out var source, out _))
         {
             throw new InvalidOperationException("The layout element no longer exists.");
         }
 
-        if (sourceSurface == targetSurface)
+        if (sourceRow == targetRow)
         {
             throw new InvalidOperationException("Each element can appear only once on a row.");
         }
 
-        var targetElements = GetElements(this.GetSurface(targetSurface));
+        var targetElements = GetElements(this.GetRow(targetRow));
         RequireInsertionIndex(insertionIndex, targetElements.Length);
-        if (ContainsElementType(this.GetSurface(targetSurface), source.ElementId))
+        if (ContainsElementType(this.GetRow(targetRow), source.ElementId))
         {
             throw new InvalidOperationException("That element already exists on the target row.");
         }
 
         var copiedInstanceId = this.CreateUniqueInstanceId();
-        var previousSurface = this._selectedSurface;
+        var previousRow = this.SelectedRow;
         var previousElementSelection = this._selectedElementInstanceId;
         var previousAvailableSelection = this._selectedAvailableElementId;
-        this._selectedSurface = targetSurface;
+        this.SelectedRow = targetRow;
         this._selectedElementInstanceId = copiedInstanceId;
         this._selectedAvailableElementId = null;
         try
         {
             this._profiles.UpdateSelectedProfile(profile =>
             {
-                if (!TryFindElement(profile, instanceId, out var latestSourceSurface, out var latestSource, out _) ||
-                    latestSourceSurface != sourceSurface)
+                if (!TryFindElement(profile, instanceId, out var latestSourceRow, out var latestSource, out _) ||
+                    latestSourceRow != sourceRow)
                 {
                     throw new InvalidOperationException("The layout element moved before it could be copied.");
                 }
 
-                var target = GetSurface(profile, targetSurface);
+                var target = GetRow(profile, targetRow);
                 if (ContainsElementType(target, latestSource.ElementId))
                 {
                     throw new InvalidOperationException("That element already exists on the target row.");
@@ -499,16 +597,16 @@ internal sealed class ProfileLayoutsOptionsEditor
                 var elements = GetElements(target);
                 RequireInsertionIndex(insertionIndex, elements.Length);
                 var copied = latestSource with { InstanceId = copiedInstanceId };
-                var updated = SetSurface(
+                var updated = SetRow(
                     profile,
-                    targetSurface,
+                    targetRow,
                     target with { Elements = elements.Insert(insertionIndex, copied) });
-                return EnsureOptionsAccess(updated, targetSurface);
+                return EnsureOptionsAccess(updated, targetRow);
             });
         }
         catch (Exception)
         {
-            this._selectedSurface = previousSurface;
+            this.SelectedRow = previousRow;
             this._selectedElementInstanceId = previousElementSelection;
             this._selectedAvailableElementId = previousAvailableSelection;
             throw;
@@ -517,17 +615,17 @@ internal sealed class ProfileLayoutsOptionsEditor
         return copiedInstanceId;
     }
 
-    internal bool CanMoveElement(string instanceId, EditorBarSurface targetSurface, int insertionIndex)
+    internal bool CanMoveElement(string instanceId, LayoutRowKey targetRow, int insertionIndex)
     {
         var profile = this.Profile;
-        if (!TryFindElement(profile, instanceId, out var sourceSurface, out var element, out var sourceIndex) ||
-            insertionIndex < 0 || insertionIndex > GetElements(GetSurface(profile, targetSurface)).Length ||
-            !this.CanPlaceElement(element.ElementId, targetSurface, instanceId))
+        if (!TryFindElement(profile, instanceId, out var sourceRow, out var element, out var sourceIndex) ||
+            insertionIndex < 0 || insertionIndex > GetElements(GetRow(profile, targetRow)).Length ||
+            !this.CanPlaceElement(element.ElementId, targetRow, instanceId))
         {
             return false;
         }
 
-        if (sourceSurface != targetSurface)
+        if (sourceRow != targetRow)
         {
             return true;
         }
@@ -538,51 +636,51 @@ internal sealed class ProfileLayoutsOptionsEditor
         }
 
         // Avoid allocating draft layouts on every drag-over.
-        var target = GetSurface(profile, targetSurface);
+        var target = GetRow(profile, targetRow);
         var last = target.Elements.Length - 1;
         return (sourceIndex != last && (sourceIndex != last - 1 || insertionIndex <= last)) ||
             target.Elements[last].ElementId != BuiltInElementIds.Options ||
-            profile.Layouts.HasTrailingOptionsOutside(targetSurface);
+            profile.Layouts.HasTrailingOptionsOutside(targetRow);
     }
 
-    internal void MoveElement(string instanceId, EditorBarSurface targetSurface, int insertionIndex)
+    internal void MoveElement(string instanceId, LayoutRowKey targetRow, int insertionIndex)
     {
-        RequireSurface(targetSurface);
-        if (!TryFindElement(this.Profile, instanceId, out var sourceSurface, out var selected, out _))
+        RequireRow(targetRow);
+        if (!TryFindElement(this.Profile, instanceId, out var sourceRow, out var selected, out _))
         {
             throw new InvalidOperationException("The layout element no longer exists.");
         }
 
-        var targetElements = GetElements(this.GetSurface(targetSurface));
+        var targetElements = GetElements(this.GetRow(targetRow));
         RequireInsertionIndex(insertionIndex, targetElements.Length);
-        if (!this.CanPlaceElement(selected.ElementId, targetSurface, instanceId))
+        if (!this.CanPlaceElement(selected.ElementId, targetRow, instanceId))
         {
             throw new InvalidOperationException("That element already exists on the target row.");
         }
 
-        if (!this.CanMoveElement(instanceId, targetSurface, insertionIndex))
+        if (!this.CanMoveElement(instanceId, targetRow, insertionIndex))
         {
-            this._selectedSurface = targetSurface;
+            this.SelectedRow = targetRow;
             this._selectedElementInstanceId = instanceId;
             this._selectedAvailableElementId = null;
             return;
         }
 
-        var previousSurface = this._selectedSurface;
+        var previousRow = this.SelectedRow;
         var previousSelection = this._selectedElementInstanceId;
-        this._selectedSurface = targetSurface;
+        this.SelectedRow = targetRow;
         this._selectedElementInstanceId = instanceId;
         this._selectedAvailableElementId = null;
         try
         {
             this._profiles.UpdateSelectedProfile(
                 profile => EnsureOptionsAccess(
-                    MoveElement(profile, instanceId, sourceSurface, targetSurface, insertionIndex),
-                    targetSurface));
+                    MoveElement(profile, instanceId, sourceRow, targetRow, insertionIndex),
+                    targetRow));
         }
         catch (Exception)
         {
-            this._selectedSurface = previousSurface;
+            this.SelectedRow = previousRow;
             this._selectedElementInstanceId = previousSelection;
             throw;
         }
@@ -592,7 +690,7 @@ internal sealed class ProfileLayoutsOptionsEditor
 
     internal void RemoveElement(string instanceId)
     {
-        if (!TryFindElement(this.Profile, instanceId, out var surface, out _, out _))
+        if (!TryFindElement(this.Profile, instanceId, out var row, out _, out _))
         {
             throw new InvalidOperationException("The layout element no longer exists.");
         }
@@ -603,30 +701,30 @@ internal sealed class ProfileLayoutsOptionsEditor
                 "At least one populated Editor Bar row must end with Editor Bar options. Clear all rows or keep this entry point.");
         }
 
-        var previousSurface = this._selectedSurface;
+        var previousRow = this.SelectedRow;
         var previousSelection = this._selectedElementInstanceId;
         if (string.Equals(this._selectedElementInstanceId, instanceId, StringComparison.Ordinal))
         {
             this._selectedElementInstanceId = null;
         }
 
-        this._selectedSurface = surface;
+        this.SelectedRow = row;
         try
         {
             this._profiles.UpdateSelectedProfile(profile =>
             {
-                var current = GetSurface(profile, surface);
+                var current = GetRow(profile, row);
                 if (!TryFindElement(current, instanceId, out _, out var index))
                 {
                     throw new InvalidOperationException("The layout element no longer exists.");
                 }
 
-                return SetSurface(profile, surface, current with { Elements = GetElements(current).RemoveAt(index) });
+                return SetRow(profile, row, current with { Elements = GetElements(current).RemoveAt(index) });
             });
         }
         catch (Exception)
         {
-            this._selectedSurface = previousSurface;
+            this.SelectedRow = previousRow;
             this._selectedElementInstanceId = previousSelection;
             throw;
         }
@@ -638,25 +736,25 @@ internal sealed class ProfileLayoutsOptionsEditor
 
     internal bool CanRemoveElement(string instanceId)
     {
-        if (!TryFindElement(this.Profile, instanceId, out var surface, out _, out var index))
+        if (!TryFindElement(this.Profile, instanceId, out var row, out _, out var index))
         {
             return false;
         }
 
-        var current = GetSurface(this.Profile, surface);
-        var updated = SetSurface(
+        var current = GetRow(this.Profile, row);
+        var updated = SetRow(
             this.Profile,
-            surface,
+            row,
             current with { Elements = GetElements(current).RemoveAt(index) });
         return updated.Layouts.HasRequiredOptionsAccess;
     }
 
     internal void ResetToDefaults()
     {
-        var previousSurface = this._selectedSurface;
+        var previousRow = this.SelectedRow;
         var previousElementSelection = this._selectedElementInstanceId;
         var previousAvailableSelection = this._selectedAvailableElementId;
-        this._selectedSurface = EditorBarSurface.Top;
+        this._selectedRow = default;
         this._selectedElementInstanceId = null;
         this._selectedAvailableElementId = null;
         try
@@ -666,7 +764,7 @@ internal sealed class ProfileLayoutsOptionsEditor
         }
         catch (Exception)
         {
-            this._selectedSurface = previousSurface;
+            this.SelectedRow = previousRow;
             this._selectedElementInstanceId = previousElementSelection;
             this._selectedAvailableElementId = previousAvailableSelection;
             throw;
@@ -696,25 +794,25 @@ internal sealed class ProfileLayoutsOptionsEditor
     private EditorBarProfile Profile =>
         this._profiles.SelectedProfile ?? throw new InvalidOperationException("Select an existing profile first.");
 
-    private SurfaceLayout Surface => this.GetSurface(this._selectedSurface);
+    private SurfaceLayout Row => this.GetRow(this.SelectedRow);
 
-    private SurfaceLayout GetSurface(EditorBarSurface surface) => GetSurface(this.Profile, surface);
+    private SurfaceLayout GetRow(LayoutRowKey row) => GetRow(this.Profile, row);
 
-    private static ImmutableArray<LayoutElement> GetElements(SurfaceLayout surface) =>
-        surface.Elements.IsDefault ? ImmutableArray<LayoutElement>.Empty : surface.Elements;
+    private static ImmutableArray<LayoutElement> GetElements(SurfaceLayout row) =>
+        row.Elements.IsDefault ? ImmutableArray<LayoutElement>.Empty : row.Elements;
 
-    private static void RequireSurface(EditorBarSurface surface)
+    private static void RequireRow(LayoutRowKey row)
     {
-        if (!Enum.IsDefined(typeof(EditorBarSurface), surface))
+        if (!Enum.IsDefined(typeof(EditorBarSurface), row.Surface) || string.IsNullOrWhiteSpace(row.Id))
         {
-            throw new ArgumentOutOfRangeException(nameof(surface));
+            throw new ArgumentOutOfRangeException(nameof(row));
         }
     }
 
-    private static void RequireDistinctSurfaces(EditorBarSurface first, EditorBarSurface second)
+    private static void RequireDistinctRows(LayoutRowKey first, LayoutRowKey second)
     {
-        RequireSurface(first);
-        RequireSurface(second);
+        RequireRow(first);
+        RequireRow(second);
         if (first == second)
         {
             throw new ArgumentException("Choose two different rows.");
@@ -730,7 +828,7 @@ internal sealed class ProfileLayoutsOptionsEditor
     }
 
     private ImmutableArray<LayoutElementSummary> CreateSummaries(
-        EditorBarSurface surface,
+        LayoutRowKey row,
         ImmutableArray<LayoutElement> elements)
     {
         if (elements.IsDefaultOrEmpty)
@@ -739,7 +837,7 @@ internal sealed class ProfileLayoutsOptionsEditor
         }
 
         var builder = ImmutableArray.CreateBuilder<LayoutElementSummary>(elements.Length);
-        var selectedInstanceId = surface == this._selectedSurface ? this.ResolveSelectedElementInstanceId() : null;
+        var selectedInstanceId = row == this.SelectedRow ? this.ResolveSelectedElementInstanceId() : null;
         foreach (var element in elements)
         {
             if (element == null)
@@ -755,7 +853,7 @@ internal sealed class ProfileLayoutsOptionsEditor
                 GetPreviewName(element, definition),
                 element.OverflowBehavior,
                 definition != null,
-                surface == this._selectedSurface && string.Equals(element.InstanceId, selectedInstanceId, StringComparison.Ordinal),
+                row == this.SelectedRow && string.Equals(element.InstanceId, selectedInstanceId, StringComparison.Ordinal),
                 definition?.IsStructural == true));
         }
 
@@ -799,23 +897,28 @@ internal sealed class ProfileLayoutsOptionsEditor
         return null;
     }
 
-    private static string GetSurfaceDisplayName(EditorBarSurface surface) => surface switch
+    internal string GetRowDisplayName(LayoutRowKey key)
     {
-        EditorBarSurface.Top => "Top editor bar",
-        EditorBarSurface.Bottom => "Bottom editor bar",
-        EditorBarSurface.BottomControl => "Bottom controls bar",
-        _ => throw new ArgumentOutOfRangeException(nameof(surface)),
-    };
+        var title = key.Surface switch
+        {
+            EditorBarSurface.Top => "Top editor bar",
+            EditorBarSurface.Bottom => "Bottom editor bar",
+            EditorBarSurface.BottomControl => "Bottom controls bar",
+            _ => throw new ArgumentOutOfRangeException(nameof(key)),
+        };
 
-    private static SurfaceLayout GetSurface(EditorBarProfile profile, EditorBarSurface surface) =>
-        profile.Layouts.GetSurface(surface);
+        return this.RowCount(key.Surface) == 1 ? title : title + " " + (this.IndexOf(key) + 1);
+    }
 
-    private static EditorBarProfile SetSurface(EditorBarProfile profile, EditorBarSurface surface, SurfaceLayout layout) =>
-        profile with { Layouts = profile.Layouts.WithSurface(surface, layout) };
+    private static SurfaceLayout GetRow(EditorBarProfile profile, LayoutRowKey row) =>
+        profile.Layouts.GetRow(row);
 
-    private static bool ContainsElementType(SurfaceLayout surface, string elementId)
+    private static EditorBarProfile SetRow(EditorBarProfile profile, LayoutRowKey row, SurfaceLayout layout) =>
+        profile with { Layouts = profile.Layouts.WithRow(row, layout) };
+
+    private static bool ContainsElementType(SurfaceLayout row, string elementId)
     {
-        foreach (var element in GetElements(surface))
+        foreach (var element in GetElements(row))
         {
             if (element != null && string.Equals(element.ElementId, elementId, StringComparison.Ordinal))
             {
@@ -827,13 +930,11 @@ internal sealed class ProfileLayoutsOptionsEditor
     }
 
     private static bool ContainsElementType(EditorBarLayouts layouts, string elementId) =>
-        ContainsElementType(layouts.Top, elementId) ||
-        ContainsElementType(layouts.Bottom, elementId) ||
-        ContainsElementType(layouts.BottomControl, elementId);
+        layouts.AllRows.Any(row => ContainsElementType(row, elementId));
 
-    private static LayoutElement? FindElementByType(SurfaceLayout surface, string elementId)
+    private static LayoutElement? FindElementByType(SurfaceLayout row, string elementId)
     {
-        foreach (var element in GetElements(surface))
+        foreach (var element in GetElements(row))
         {
             if (element != null && string.Equals(element.ElementId, elementId, StringComparison.Ordinal))
             {
@@ -845,20 +946,18 @@ internal sealed class ProfileLayoutsOptionsEditor
     }
 
     private static bool ContainsInstance(EditorBarLayouts layouts, string? instanceId) =>
-        ContainsInstance(layouts.Top, instanceId) ||
-        ContainsInstance(layouts.Bottom, instanceId) ||
-        ContainsInstance(layouts.BottomControl, instanceId);
+        layouts.AllRows.Any(row => ContainsInstance(row, instanceId));
 
-    private static bool ContainsInstance(SurfaceLayout surface, string? instanceId) =>
-        TryFindElement(surface, instanceId, out _, out _);
+    private static bool ContainsInstance(SurfaceLayout row, string? instanceId) =>
+        TryFindElement(row, instanceId, out _, out _);
 
     private static bool TryFindElement(
-        SurfaceLayout surface,
+        SurfaceLayout row,
         string? instanceId,
         out LayoutElement element,
         out int index)
     {
-        var elements = GetElements(surface);
+        var elements = GetElements(row);
         for (var candidateIndex = 0; candidateIndex < elements.Length; candidateIndex++)
         {
             var candidate = elements[candidateIndex];
@@ -878,25 +977,20 @@ internal sealed class ProfileLayoutsOptionsEditor
     private static bool TryFindElement(
         EditorBarProfile profile,
         string? instanceId,
-        out EditorBarSurface surface,
+        out LayoutRowKey row,
         out LayoutElement element,
         out int index)
     {
-        foreach (var candidateSurface in new[]
+        foreach (var candidateRow in profile.Layouts.RowKeys)
         {
-            EditorBarSurface.Top,
-            EditorBarSurface.Bottom,
-            EditorBarSurface.BottomControl,
-        })
-        {
-            if (TryFindElement(GetSurface(profile, candidateSurface), instanceId, out element, out index))
+            if (TryFindElement(GetRow(profile, candidateRow), instanceId, out element, out index))
             {
-                surface = candidateSurface;
+                row = candidateRow;
                 return true;
             }
         }
 
-        surface = default;
+        row = default;
         element = null!;
         index = -1;
         return false;
@@ -905,17 +999,17 @@ internal sealed class ProfileLayoutsOptionsEditor
     private static EditorBarProfile MoveElement(
         EditorBarProfile profile,
         string instanceId,
-        EditorBarSurface expectedSourceSurface,
-        EditorBarSurface targetSurface,
+        LayoutRowKey expectedSourceRow,
+        LayoutRowKey targetRow,
         int insertionIndex)
     {
-        if (!TryFindElement(profile, instanceId, out var sourceSurface, out var element, out var sourceIndex) ||
-            sourceSurface != expectedSourceSurface)
+        if (!TryFindElement(profile, instanceId, out var sourceRow, out var element, out var sourceIndex) ||
+            sourceRow != expectedSourceRow)
         {
             throw new InvalidOperationException("The layout element moved before this edit could be applied.");
         }
 
-        var targetBeforeMove = GetSurface(profile, targetSurface);
+        var targetBeforeMove = GetRow(profile, targetRow);
         var targetBeforeMoveElements = GetElements(targetBeforeMove);
         RequireInsertionIndex(insertionIndex, targetBeforeMoveElements.Length);
         if (ContainsElementTypeOtherThan(targetBeforeMove, element.ElementId, instanceId))
@@ -923,36 +1017,36 @@ internal sealed class ProfileLayoutsOptionsEditor
             throw new InvalidOperationException("That element already exists on the target row.");
         }
 
-        var source = GetSurface(profile, sourceSurface);
-        profile = SetSurface(profile, sourceSurface, source with { Elements = GetElements(source).RemoveAt(sourceIndex) });
-        if (sourceSurface == targetSurface && sourceIndex < insertionIndex)
+        var source = GetRow(profile, sourceRow);
+        profile = SetRow(profile, sourceRow, source with { Elements = GetElements(source).RemoveAt(sourceIndex) });
+        if (sourceRow == targetRow && sourceIndex < insertionIndex)
         {
             insertionIndex--;
         }
 
-        var target = GetSurface(profile, targetSurface);
+        var target = GetRow(profile, targetRow);
         var targetElements = GetElements(target);
         RequireInsertionIndex(insertionIndex, targetElements.Length);
-        return SetSurface(profile, targetSurface, target with { Elements = targetElements.Insert(insertionIndex, element) });
+        return SetRow(profile, targetRow, target with { Elements = targetElements.Insert(insertionIndex, element) });
     }
 
-    private static EditorBarProfile SwapSurfaceContents(
+    private static EditorBarProfile SwapRowContents(
         EditorBarProfile profile,
-        EditorBarSurface firstSurface,
-        EditorBarSurface secondSurface)
+        LayoutRowKey firstRow,
+        LayoutRowKey secondRow)
     {
-        var first = GetSurface(profile, firstSurface);
-        var second = GetSurface(profile, secondSurface);
-        profile = SetSurface(profile, firstSurface, first with { Elements = second.Elements });
-        return SetSurface(profile, secondSurface, second with { Elements = first.Elements });
+        var first = GetRow(profile, firstRow);
+        var second = GetRow(profile, secondRow);
+        profile = SetRow(profile, firstRow, first with { Elements = second.Elements });
+        return SetRow(profile, secondRow, second with { Elements = first.Elements });
     }
 
     private static bool ContainsElementTypeOtherThan(
-        SurfaceLayout surface,
+        SurfaceLayout row,
         string elementId,
         string exceptInstanceId)
     {
-        foreach (var element in GetElements(surface))
+        foreach (var element in GetElements(row))
         {
             if (element != null &&
                 string.Equals(element.ElementId, elementId, StringComparison.Ordinal) &&
@@ -965,14 +1059,14 @@ internal sealed class ProfileLayoutsOptionsEditor
         return false;
     }
 
-    private string CreateUniqueInstanceId(params string[] reservedInstanceIds)
+    private string CreateUniqueInstanceId(ICollection<string>? reservedInstanceIds = null)
     {
         for (var attempt = 0; attempt < MaximumIdentityAttempts; attempt++)
         {
             var candidate = this._createInstanceId();
             if (!string.IsNullOrWhiteSpace(candidate) &&
                 !ContainsInstance(this.Profile.Layouts, candidate) &&
-                Array.IndexOf(reservedInstanceIds, candidate) < 0)
+                reservedInstanceIds?.Contains(candidate) != true)
             {
                 return candidate;
             }
@@ -983,7 +1077,7 @@ internal sealed class ProfileLayoutsOptionsEditor
 
     private static EditorBarProfile EnsureOptionsAccess(
         EditorBarProfile profile,
-        EditorBarSurface preferredSurface,
+        LayoutRowKey preferredRow,
         LayoutElement? fallbackOptions = null)
     {
         if (profile.Layouts.HasRequiredOptionsAccess)
@@ -991,9 +1085,9 @@ internal sealed class ProfileLayoutsOptionsEditor
             return profile;
         }
 
-        foreach (var surface in GetSurfacesInPreferredOrder(preferredSurface))
+        foreach (var row in GetRowsInPreferredOrder(profile.Layouts, preferredRow))
         {
-            var current = GetSurface(profile, surface);
+            var current = GetRow(profile, row);
             var elements = GetElements(current);
             for (var index = 0; index < elements.Length; index++)
             {
@@ -1004,7 +1098,7 @@ internal sealed class ProfileLayoutsOptionsEditor
                 }
 
                 var repaired = elements.RemoveAt(index).Add(element);
-                return SetSurface(profile, surface, current with { Elements = repaired });
+                return SetRow(profile, row, current with { Elements = repaired });
             }
         }
 
@@ -1015,40 +1109,44 @@ internal sealed class ProfileLayoutsOptionsEditor
                 "At least one populated Editor Bar row must end with Editor Bar options.");
         }
 
-        foreach (var surface in GetSurfacesInPreferredOrder(preferredSurface))
+        foreach (var row in GetRowsInPreferredOrder(profile.Layouts, preferredRow))
         {
-            var current = GetSurface(profile, surface);
+            var current = GetRow(profile, row);
             if (!current.HasFunctionalElements)
             {
                 continue;
             }
 
-            return SetSurface(
+            return SetRow(
                 profile,
-                surface,
+                row,
                 current with { Elements = GetElements(current).Add(fallbackOptions) });
         }
 
         return profile;
     }
 
-    private static EditorBarSurface[] GetSurfacesInPreferredOrder(EditorBarSurface preferredSurface) => preferredSurface switch
+    private static IEnumerable<LayoutRowKey> GetRowsInPreferredOrder(EditorBarLayouts layouts, LayoutRowKey preferredRow)
     {
-        EditorBarSurface.Top => [EditorBarSurface.Top, EditorBarSurface.Bottom, EditorBarSurface.BottomControl],
-        EditorBarSurface.Bottom => [EditorBarSurface.Bottom, EditorBarSurface.Top, EditorBarSurface.BottomControl],
-        EditorBarSurface.BottomControl => [EditorBarSurface.BottomControl, EditorBarSurface.Top, EditorBarSurface.Bottom],
-        _ => throw new ArgumentOutOfRangeException(nameof(preferredSurface)),
-    };
+        yield return preferredRow;
+        foreach (var key in layouts.RowKeys)
+        {
+            if (key != preferredRow)
+            {
+                yield return key;
+            }
+        }
+    }
 
     private string? ResolveSelectedElementInstanceId()
     {
-        var surface = this.Surface;
-        if (ContainsInstance(surface, this._selectedElementInstanceId))
+        var row = this.Row;
+        if (ContainsInstance(row, this._selectedElementInstanceId))
         {
             return this._selectedElementInstanceId;
         }
 
-        var elements = GetElements(surface);
+        var elements = GetElements(row);
         this._selectedElementInstanceId = elements.IsEmpty ? null : elements[0]?.InstanceId;
         return this._selectedElementInstanceId;
     }
@@ -1066,7 +1164,7 @@ internal sealed class ProfileLayoutsOptionsEditor
     }
 
     private bool TryFindSelectedElement(out LayoutElement element, out int index) =>
-        TryFindElement(this.Surface, this.ResolveSelectedElementInstanceId(), out element, out index);
+        TryFindElement(this.Row, this.ResolveSelectedElementInstanceId(), out element, out index);
 
     private LayoutElement RequireSelectedElement()
     {
@@ -1080,7 +1178,7 @@ internal sealed class ProfileLayoutsOptionsEditor
 
     private bool CanMoveSelectedElement(int offset) =>
         this.TryFindSelectedElement(out var selected, out var index) &&
-        this.CanMoveElement(selected.InstanceId, this._selectedSurface, index + (offset < 0 ? -1 : 2));
+        this.CanMoveElement(selected.InstanceId, this.SelectedRow, index + (offset < 0 ? -1 : 2));
 
     private void MoveSelectedElement(int offset)
     {
@@ -1090,27 +1188,27 @@ internal sealed class ProfileLayoutsOptionsEditor
         }
 
         var targetIndex = index + offset;
-        if (targetIndex < 0 || targetIndex >= GetElements(this.Surface).Length)
+        if (targetIndex < 0 || targetIndex >= GetElements(this.Row).Length)
         {
             return;
         }
 
-        this.MoveElement(selected.InstanceId, this._selectedSurface, offset < 0 ? targetIndex : targetIndex + 1);
+        this.MoveElement(selected.InstanceId, this.SelectedRow, offset < 0 ? targetIndex : targetIndex + 1);
     }
 
     private void UpdateSelectedElement(Func<LayoutElement, LayoutElement> update)
     {
         var selected = this.RequireSelectedElement();
-        var surface = this._selectedSurface;
+        var row = this.SelectedRow;
         this._profiles.UpdateSelectedProfile(profile =>
         {
-            var current = GetSurface(profile, surface);
+            var current = GetRow(profile, row);
             if (!TryFindElement(current, selected.InstanceId, out var latest, out var index))
             {
                 throw new InvalidOperationException("The selected layout element no longer exists.");
             }
 
-            return SetSurface(profile, surface, current with { Elements = GetElements(current).SetItem(index, update(latest)) });
+            return SetRow(profile, row, current with { Elements = GetElements(current).SetItem(index, update(latest)) });
         });
     }
 }

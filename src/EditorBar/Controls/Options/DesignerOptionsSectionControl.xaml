@@ -263,6 +263,124 @@
         <ItemsPanelTemplate x:Key="DesignerItemsPanel">
             <controls:DesignerRowPanel />
         </ItemsPanelTemplate>
+
+            <DataTemplate x:Key="DesignerRowTemplate">
+                <Border
+                    x:Name="RowBorder"
+                    AllowDrop="True"
+                    Loaded="Row_OnLoaded"
+                    PreviewDragLeave="Row_OnDragLeave"
+                    PreviewDragOver="Row_OnDragOver"
+                    PreviewDrop="Row_OnDrop"
+                    Style="{StaticResource RowCardStyle}">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+
+                        <StackPanel Margin="12,8,0,8" Orientation="Horizontal">
+                            <TextBlock
+                                Margin="0,0,8,0"
+                                Padding="4,6"
+                                VerticalAlignment="Center"
+                                Background="Transparent"
+                                Cursor="SizeNS"
+                                FontSize="16"
+                                MouseMove="RowGrip_OnMouseMove"
+                                PreviewMouseLeftButtonDown="RowGrip_OnPreviewMouseLeftButtonDown"
+                                Text="&#x283F;"
+                                ToolTip="Drag to reorder rows at this location"
+                                Visibility="{Binding CanReorder, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                            <TextBlock
+                                VerticalAlignment="Center"
+                                FontSize="14"
+                                FontWeight="SemiBold"
+                                Text="{Binding Title}"
+                                ToolTip="{Binding Status}" />
+                        </StackPanel>
+
+                        <StackPanel Grid.Column="2" Margin="8,7,9,7" Orientation="Horizontal">
+                            <TextBlock Margin="0,0,8,0" VerticalAlignment="Center" Text="Size" />
+                            <ComboBox
+                                Width="106"
+                                MinHeight="28"
+                                AutomationProperties.Name="{Binding Title, StringFormat={}{0} size}"
+                                DisplayMemberPath="DisplayName"
+                                ItemsSource="{Binding Densities}"
+                                    SelectedValue="{Binding Density, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                SelectedValuePath="Value" />
+                            <Button
+                                Margin="8,0,0,0"
+                                AutomationProperties.Name="{Binding AddLabel}"
+                                Click="AddRowButton_OnClick"
+                                Content="+ Add row"
+                                Style="{StaticResource QuietButtonStyle}"
+                                ToolTip="{Binding AddLabel}"
+                                Visibility="{Binding IsLast, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                            <Button
+                                Margin="8,0,0,0"
+                                AutomationProperties.Name="{Binding ActionsLabel}"
+                                Click="RowActionsButton_OnClick"
+                                Content="&#xE712;"
+                                Style="{StaticResource IconButtonStyle}"
+                                ToolTip="{Binding ActionsLabel}" />
+                        </StackPanel>
+
+                        <Border
+                            x:Name="DropArea"
+                            Grid.Row="1"
+                            Grid.ColumnSpan="3"
+                            MinHeight="54"
+                            Padding="7"
+                            Background="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBackgroundBrushKey}}"
+                            BorderBrush="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBorderBrushKey}}"
+                            BorderThickness="0,1,0,0"
+                            CornerRadius="0,0,7,7">
+                            <Grid>
+                                <ItemsControl
+                                    x:Name="RowItems"
+                                    AllowDrop="True"
+                                    AutomationProperties.Name="{Binding Title}"
+                                    Background="Transparent"
+                                    DragLeave="LayoutDropZone_OnDragLeave"
+                                    DragOver="LayoutDropZone_OnDragOver"
+                                    Drop="LayoutDropZone_OnDrop"
+                                    ItemTemplate="{StaticResource PlacedElementTemplate}"
+                                    ItemsPanel="{StaticResource DesignerItemsPanel}"
+                                    ItemsSource="{Binding Elements}"
+                                    Tag="{Binding Key}" />
+                                <TextBlock
+                                    x:Name="DropHint"
+                                    HorizontalAlignment="Center"
+                                    VerticalAlignment="Center"
+                                    IsHitTestVisible="False"
+                                    Style="{StaticResource HintTextStyle}"
+                                    Text="Drop elements here"
+                                    Visibility="Collapsed" />
+                            </Grid>
+                        </Border>
+                    </Grid>
+                </Border>
+                <DataTemplate.Triggers>
+                    <Trigger SourceName="RowItems" Property="HasItems" Value="False">
+                        <Setter TargetName="DropArea" Property="Grid.Row" Value="0" />
+                        <Setter TargetName="DropArea" Property="Grid.Column" Value="1" />
+                        <Setter TargetName="DropArea" Property="Grid.ColumnSpan" Value="1" />
+                        <Setter TargetName="DropArea" Property="MinHeight" Value="32" />
+                        <Setter TargetName="DropArea" Property="Margin" Value="12,5,0,5" />
+                        <Setter TargetName="DropArea" Property="BorderThickness" Value="1" />
+                        <Setter TargetName="DropArea" Property="CornerRadius" Value="5" />
+                        <Setter TargetName="DropArea" Property="Padding" Value="0" />
+                        <Setter TargetName="DropHint" Property="Visibility" Value="Visible" />
+                    </Trigger>
+                </DataTemplate.Triggers>
+            </DataTemplate>
         </ResourceDictionary>
     </controls:OptionsSectionControlBase.Resources>
 
@@ -336,72 +454,17 @@
                         ToolTip="Close element panel" />
                     <StackPanel>
                         <TextBlock FontSize="18" FontWeight="SemiBold" Text="Editor Bar rows" />
-                        <TextBlock Margin="0,3,0,0" Style="{StaticResource HintTextStyle}" Text="Drag to move, Ctrl+drag to copy, or press Enter on a tile for actions." TextWrapping="Wrap" />
+                        <TextBlock Margin="0,3,0,0" Style="{StaticResource HintTextStyle}" Text="Drag a grip to reorder rows. Drag a tile to move it, Ctrl+drag to copy it, or press Enter for actions." TextWrapping="Wrap" />
                     </StackPanel>
                 </DockPanel>
 
                 <ScrollViewer Grid.Row="2" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
-                    <StackPanel MinWidth="620">
-                        <Border Style="{StaticResource RowCardStyle}">
-                            <Grid>
-                                <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
-                                <Grid Margin="14,11,10,10">
-                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="106" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                                    <StackPanel>
-                                        <TextBlock FontSize="14" FontWeight="SemiBold" Text="Top editor bar" />
-                                        <TextBlock Margin="0,2,0,0" FontSize="11" Style="{StaticResource HintTextStyle}" Text="{Binding TopSurfaceStatus}" />
-                                    </StackPanel>
-                                    <TextBlock Grid.Column="1" Margin="12,0,8,0" VerticalAlignment="Center" Text="Size" />
-                                    <ComboBox Grid.Column="2" MinHeight="28" DisplayMemberPath="DisplayName" ItemsSource="{Binding SurfaceDensities}" SelectedValue="{Binding TopSurfaceDensity, Mode=TwoWay}" SelectedValuePath="Value" />
-                                    <Button Grid.Column="3" Margin="8,0,0,0" AutomationProperties.Name="Top row actions" Click="SurfaceActionsButton_OnClick" Content="&#xE712;" Style="{StaticResource IconButtonStyle}" Tag="Top" ToolTip="Top row actions" />
-                                </Grid>
-                                <Border Grid.Row="1" MinHeight="66" Padding="7" Background="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBackgroundBrushKey}}" BorderBrush="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBorderBrushKey}}" BorderThickness="0,1,0,0" CornerRadius="0,0,7,7">
-                                    <Grid>
-                                        <ItemsControl x:Name="TopItems" AllowDrop="True" Background="Transparent" DragLeave="LayoutDropZone_OnDragLeave" DragOver="LayoutDropZone_OnDragOver" Drop="LayoutDropZone_OnDrop" ItemTemplate="{StaticResource PlacedElementTemplate}" ItemsPanel="{StaticResource DesignerItemsPanel}" ItemsSource="{Binding TopLayoutElements}" Tag="Top" />
-                                        <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" Text="Drop elements here"><TextBlock.Style><Style BasedOn="{StaticResource HintTextStyle}" TargetType="{x:Type TextBlock}"><Style.Triggers><DataTrigger Binding="{Binding ElementName=TopItems, Path=HasItems}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock>
-                                    </Grid>
-                                </Border>
-                            </Grid>
-                        </Border>
-
-                        <Border Style="{StaticResource RowCardStyle}">
-                            <Grid>
-                                <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
-                                <Grid Margin="14,11,10,10">
-                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="106" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                                    <StackPanel><TextBlock FontSize="14" FontWeight="SemiBold" Text="Bottom editor bar" /><TextBlock Margin="0,2,0,0" FontSize="11" Style="{StaticResource HintTextStyle}" Text="{Binding BottomSurfaceStatus}" /></StackPanel>
-                                    <TextBlock Grid.Column="1" Margin="12,0,8,0" VerticalAlignment="Center" Text="Size" />
-                                    <ComboBox Grid.Column="2" MinHeight="28" DisplayMemberPath="DisplayName" ItemsSource="{Binding SurfaceDensities}" SelectedValue="{Binding BottomSurfaceDensity, Mode=TwoWay}" SelectedValuePath="Value" />
-                                    <Button Grid.Column="3" Margin="8,0,0,0" AutomationProperties.Name="Bottom row actions" Click="SurfaceActionsButton_OnClick" Content="&#xE712;" Style="{StaticResource IconButtonStyle}" Tag="Bottom" ToolTip="Bottom row actions" />
-                                </Grid>
-                                <Border Grid.Row="1" MinHeight="66" Padding="7" Background="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBackgroundBrushKey}}" BorderBrush="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBorderBrushKey}}" BorderThickness="0,1,0,0" CornerRadius="0,0,7,7">
-                                    <Grid>
-                                        <ItemsControl x:Name="BottomItems" AllowDrop="True" Background="Transparent" DragLeave="LayoutDropZone_OnDragLeave" DragOver="LayoutDropZone_OnDragOver" Drop="LayoutDropZone_OnDrop" ItemTemplate="{StaticResource PlacedElementTemplate}" ItemsPanel="{StaticResource DesignerItemsPanel}" ItemsSource="{Binding BottomLayoutElements}" Tag="Bottom" />
-                                        <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" Text="Drop elements here"><TextBlock.Style><Style BasedOn="{StaticResource HintTextStyle}" TargetType="{x:Type TextBlock}"><Style.Triggers><DataTrigger Binding="{Binding ElementName=BottomItems, Path=HasItems}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock>
-                                    </Grid>
-                                </Border>
-                            </Grid>
-                        </Border>
-
-                        <Border Style="{StaticResource RowCardStyle}">
-                            <Grid>
-                                <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
-                                <Grid Margin="14,11,10,10">
-                                    <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="Auto" /><ColumnDefinition Width="106" /><ColumnDefinition Width="Auto" /></Grid.ColumnDefinitions>
-                                    <StackPanel><TextBlock FontSize="14" FontWeight="SemiBold" Text="Bottom controls bar" /><TextBlock Margin="0,2,0,0" FontSize="11" Style="{StaticResource HintTextStyle}" Text="{Binding BottomControlSurfaceStatus}" /></StackPanel>
-                                    <TextBlock Grid.Column="1" Margin="12,0,8,0" VerticalAlignment="Center" Text="Size" />
-                                    <ComboBox Grid.Column="2" MinHeight="28" DisplayMemberPath="DisplayName" ItemsSource="{Binding SurfaceDensities}" SelectedValue="{Binding BottomControlSurfaceDensity, Mode=TwoWay}" SelectedValuePath="Value" />
-                                    <Button Grid.Column="3" Margin="8,0,0,0" AutomationProperties.Name="Bottom controls row actions" Click="SurfaceActionsButton_OnClick" Content="&#xE712;" Style="{StaticResource IconButtonStyle}" Tag="BottomControl" ToolTip="Bottom controls row actions" />
-                                </Grid>
-                                <Border Grid.Row="1" MinHeight="66" Padding="7" Background="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBackgroundBrushKey}}" BorderBrush="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBorderBrushKey}}" BorderThickness="0,1,0,0" CornerRadius="0,0,7,7">
-                                    <Grid>
-                                        <ItemsControl x:Name="BottomControlItems" AllowDrop="True" Background="Transparent" DragLeave="LayoutDropZone_OnDragLeave" DragOver="LayoutDropZone_OnDragOver" Drop="LayoutDropZone_OnDrop" ItemTemplate="{StaticResource PlacedElementTemplate}" ItemsPanel="{StaticResource DesignerItemsPanel}" ItemsSource="{Binding BottomControlLayoutElements}" Tag="BottomControl" />
-                                        <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" IsHitTestVisible="False" Text="Drop elements here"><TextBlock.Style><Style BasedOn="{StaticResource HintTextStyle}" TargetType="{x:Type TextBlock}"><Style.Triggers><DataTrigger Binding="{Binding ElementName=BottomControlItems, Path=HasItems}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger></Style.Triggers></Style></TextBlock.Style></TextBlock>
-                                    </Grid>
-                                </Border>
-                            </Grid>
-                        </Border>
-                    </StackPanel>
+                    <ItemsControl
+                        x:Name="RowsControl"
+                        MinWidth="610"
+                        HorizontalContentAlignment="Stretch"
+                        ItemTemplate="{StaticResource DesignerRowTemplate}"
+                        ItemsSource="{Binding Rows}" />
                 </ScrollViewer>
             </Grid>
 

@@ -172,7 +172,7 @@
                         Grid.Column="1"
                         DisplayMemberPath="Name"
                         ItemsSource="{Binding Profiles}"
-                        SelectedValue="{Binding SelectedProfileId, Mode=TwoWay}"
+                        SelectedValue="{Binding SelectedProfileId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                         SelectedValuePath="Id" />
                 </Grid>
             </GroupBox>

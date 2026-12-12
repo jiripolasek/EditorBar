@@ -23,7 +23,7 @@ internal sealed class EditorBarViewSession : IDisposable
     private readonly IWpfTextView _view;
     private readonly JoinableTaskFactory _factory;
     private readonly IStructureProviderService _providers;
-    private readonly Dictionary<EditorBarSurface, EditorBarControl> _controls = new();
+    private readonly Dictionary<EditorBarSurface, List<EditorBarControl>> _controls = new();
     private ITextDocument? _document;
     private EditorBarViewModel? _model;
     private bool _disposed;
@@ -43,32 +43,59 @@ internal sealed class EditorBarViewSession : IDisposable
 
     internal EditorBarProfile? Profile { get; private set; }
 
-    internal IEnumerable<EditorBarControl> Controls => this._controls.Values;
+    internal IEnumerable<EditorBarControl> Controls => this._controls.Values.SelectMany(rows => rows);
 
-    internal EditorBarControl? CreateRow(EditorBarSurface surface)
+    internal IReadOnlyList<EditorBarControl> CreateRows(EditorBarSurface surface)
     {
         if (this._disposed || this._document == null || this.Profile == null)
         {
-            return null;
+            return Array.Empty<EditorBarControl>();
         }
 
-        var row = new RowLayout(this.Profile.Layouts.GetSurface(surface), ConfigurationHost.Current.Machine);
-        if (!row.IsDisplayed)
+        var controls = new List<EditorBarControl>();
+        var machine = ConfigurationHost.Current.Machine;
+        try
         {
-            return null;
-        }
+            foreach (var row in this.Profile.Layouts.GetRows(surface))
+            {
+                var layout = new RowLayout(row, machine);
+                if (!layout.IsDisplayed)
+                {
+                    continue;
+                }
 
-        this._model ??= new EditorBarViewModel(this._view, this._document, this._factory, this._providers, this.Profile);
-        var control = new EditorBarControl(this._view, this._factory, this._model, surface, row);
-        this._controls.Add(surface, control);
-        return control;
+                this._model ??= new EditorBarViewModel(this._view, this._document, this._factory, this._providers, this.Profile);
+                var key = new LayoutRowKey(surface, row.Id);
+                controls.Add(new EditorBarControl(this._view, this._factory, this._model, key, layout));
+            }
+
+            if (controls.Count > 0)
+            {
+                this._controls.Add(surface, controls);
+            }
+
+            return controls;
+        }
+        catch
+        {
+            this.DisposeControls(controls);
+            throw;
+        }
     }
 
-    internal void ReleaseRow(EditorBarSurface surface)
+    internal void ReleaseRows(EditorBarSurface surface)
     {
-        if (this._controls.TryGetValue(surface, out var control))
+        if (this._controls.TryGetValue(surface, out var controls))
         {
             this._controls.Remove(surface);
+            this.DisposeControls(controls);
+        }
+    }
+
+    private void DisposeControls(List<EditorBarControl> controls)
+    {
+        foreach (var control in controls)
+        {
             control.Dispose();
         }
 
@@ -130,7 +157,7 @@ internal sealed class EditorBarViewSession : IDisposable
     {
         foreach (var surface in this._controls.Keys.ToArray())
         {
-            this.ReleaseRow(surface);
+            this.ReleaseRows(surface);
         }
     }
 

@@ -54,12 +54,12 @@ internal partial class EditorBarControl : IDisposable
         IWpfTextView textView,
         JoinableTaskFactory joinableTaskFactory,
         EditorBarViewModel viewModel,
-        EditorBarSurface surface,
+        LayoutRowKey key,
         RowLayout layout)
     {
         this._textView = textView;
         this._joinableTaskFactory = joinableTaskFactory;
-        this._row = new EditorBarRow(viewModel.Profile.Id, surface);
+        this._row = new EditorBarRow(viewModel.Profile.Id, key);
         this.DataContext = this._viewModel = viewModel;
         this.InitializeComponent();
         this._moreButton = CreateButton("More Editor Bar items", KnownMonikers.Ellipsis, null);
@@ -121,7 +121,7 @@ internal partial class EditorBarControl : IDisposable
                 crumbs.BreadcrumbsItemsControl.ItemsSource = items;
 
                 // Both the location tree and the symbol list use this row's member preferences.
-                var owner = this._viewModel.Profile.Layouts.GetSurface(this._row.Surface).Elements
+                var owner = this._viewModel.Profile.Layouts.GetRow(this._row.Key).Elements
                     .FirstOrDefault(candidate => candidate.Settings is StructureBreadcrumbElementSettings);
                 if (owner?.Settings is StructureBreadcrumbElementSettings settings)
                 {
@@ -265,7 +265,7 @@ internal partial class EditorBarControl : IDisposable
         StyleHelper.ReplaceResourceDictionary(
             this.Resources.MergedDictionaries,
             "/Themes/EditorBar.",
-            $"{this._viewModel.Profile.Layouts.GetSurface(this._row.Surface).Density}.xaml");
+            $"{this._viewModel.Profile.Layouts.GetRow(this._row.Key).Density}.xaml");
         this.ForceReloadResources();
     }
 

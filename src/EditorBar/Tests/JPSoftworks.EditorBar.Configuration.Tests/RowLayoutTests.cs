@@ -14,7 +14,7 @@ public sealed class RowLayoutTests
     [Fact]
     public void RuntimeCapabilitiesDoNotMutateThePortableLayout()
     {
-        var surface = new SurfaceLayout(DisplayStyle.Normal,
+        var surface = new SurfaceLayout("sample", DisplayStyle.Normal,
         [
             Element(BuiltInElementIds.DebugInformation),
             Element(BuiltInElementIds.FlexibleSpace),
@@ -85,5 +85,5 @@ public sealed class RowLayoutTests
         new(id, id, id == BuiltInElementIds.FlexibleSpace ? LayoutOverflowBehavior.KeepVisible : behavior);
 
     private static RowLayout CreateRow(params LayoutElement[] elements) =>
-        new(new SurfaceLayout(DisplayStyle.Normal, [.. elements]), ConfigurationDefaults.CreateMachine());
+        new(new SurfaceLayout("sample", DisplayStyle.Normal, [.. elements]), ConfigurationDefaults.CreateMachine());
 }

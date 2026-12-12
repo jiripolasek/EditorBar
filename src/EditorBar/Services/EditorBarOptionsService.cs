@@ -16,7 +16,7 @@ internal static class EditorBarOptionsService
 {
     private static bool _isShowing;
 
-    internal static async Task ShowAsync(bool preview = false)
+    internal static async Task ShowAsync(bool preview = false, EditorBarRow? row = null)
     {
         await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
         if (_isShowing)
@@ -31,14 +31,14 @@ internal static class EditorBarOptionsService
                 ? await OptionsPreviewConfigurationFactory.CreateAsync(static exception => exception.Log())
                 : await ConfigurationHost.GetRefreshedServiceAsync();
             await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
-            new EditorBarOptionsDialog(service, ConfigurationHost.ReportFailure, preview).ShowModal();
+            new EditorBarOptionsDialog(service, ConfigurationHost.ReportFailure, preview, row).ShowModal();
         }
         catch (Exception exception)
         {
             await exception.LogAsync();
             await VS.MessageBox.ShowErrorAsync(
                 "Editor Bar Settings",
-                "Settings could not be opened. Existing settings have been retained. Check the Activity Log and retry.");
+                "Editor Bar Settings encountered an error. Check Extensions in the Output window for details.");
         }
         finally
         {

@@ -24,11 +24,18 @@ internal sealed class OptionsDialogCoordinator : IDisposable
     private OptionsSection _selectedSection = OptionsSection.General;
     private bool _disposed;
 
-    internal OptionsDialogCoordinator(ConfigurationService service, Action<Exception> reportFailure)
+    internal OptionsDialogCoordinator(ConfigurationService service, Action<Exception> reportFailure, EditorBarRow? row = null)
     {
         this._reportFailure = reportFailure ?? throw new ArgumentNullException(nameof(reportFailure));
         this._session = new OptionsEditingSession(service ?? throw new ArgumentNullException(nameof(service)), reportFailure);
         this.ProfilesEditor = new ProfilesOptionsSectionEditor(this);
+        if (row?.Find(this.Draft.Portable) != null)
+        {
+            this.ProfilesEditor.TrySelectProfile(row.ProfileId);
+            this.InitialRow = row.Key;
+            this._selectedSection = OptionsSection.Designer;
+        }
+
         this._session.Changed += this.OnSessionChanged;
     }
 
@@ -39,6 +46,8 @@ internal sealed class OptionsDialogCoordinator : IDisposable
     internal static ImmutableArray<OptionsSectionDefinition> SectionDefinitions => OptionsSectionDefinition.Ordered;
 
     internal ProfilesOptionsSectionEditor ProfilesEditor { get; }
+
+    internal LayoutRowKey? InitialRow { get; }
 
     internal OptionsSection SelectedSection
     {

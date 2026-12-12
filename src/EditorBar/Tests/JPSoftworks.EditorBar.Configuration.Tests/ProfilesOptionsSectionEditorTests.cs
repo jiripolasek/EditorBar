@@ -14,6 +14,27 @@ namespace JPSoftworks.EditorBar.Configuration.Tests;
 public sealed class ProfilesOptionsSectionEditorTests
 {
     [Fact]
+    public async Task ProfilePickersKeepTheirItemsAcrossLayoutChangesAndRefreshWhenRenamed()
+    {
+        var context = await ServiceTestContext.CreateAsync();
+        using var coordinator = new OptionsDialogCoordinator(context.Service, context.Reports.Enqueue);
+        var profiles = coordinator.ProfilesEditor;
+        var original = Assert.Single(profiles.ProfileChoices);
+        var second = profiles.CreateProfile();
+        var choices = profiles.ProfileChoices;
+        var designer = new ProfileLayoutsOptionsEditor(profiles);
+        designer.DuplicateRow(designer.SelectedRow);
+        designer.SetRowDensity(designer.SelectedRow, DisplayStyle.Compact);
+        await coordinator.ApplyAsync();
+
+        Assert.Same(choices, profiles.ProfileChoices);
+        Assert.Equal([original.Id, second], choices.Select(choice => choice.Id));
+        profiles.SelectedProfileName = "Source files";
+        Assert.Equal("Source files", profiles.ProfileChoices[1].Name);
+        Assert.Equal(second, profiles.ProfileChoices[1].Id);
+    }
+
+    [Fact]
     public async Task AppearanceAndDesignerEditTheSameProfileAcrossNavigation()
     {
         var context = await ServiceTestContext.CreateAsync();
@@ -26,10 +47,10 @@ public sealed class ProfilesOptionsSectionEditorTests
         var appearance = coordinator.ProfilesEditor;
         var createdId = appearance.CreateProfile();
         coordinator.NavigateTo(OptionsSection.Designer);
-        designer.SetSurfaceDensity(EditorBarSurface.Top, DisplayStyle.Compact);
+        designer.SetRowDensity(designer.SelectedRow, DisplayStyle.Compact);
 
         Assert.Equal(createdId, appearance.SelectedProfileId);
-        Assert.Equal(DisplayStyle.Compact, appearance.SelectedProfile!.Layouts.Top.Density);
+        Assert.Equal(DisplayStyle.Compact, appearance.SelectedProfile!.Layouts.Top[0].Density);
         Assert.Same(original, coordinator.Draft.Portable.Profiles.Single(profile => profile.Id == original.Id));
 
         var draft = coordinator.Draft;

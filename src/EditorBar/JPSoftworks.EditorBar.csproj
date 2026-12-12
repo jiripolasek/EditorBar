@@ -107,6 +107,7 @@
     <Compile Include="Configuration\LayoutElementSettings.cs" />
     <Compile Include="Configuration\LayoutElementSummary.cs" />
     <Compile Include="Configuration\LayoutOverflowBehavior.cs" />
+    <Compile Include="Configuration\LayoutRowKey.cs" />
     <Compile Include="Configuration\MachineConfiguration.cs" />
     <Compile Include="Configuration\MatchingOptionsSectionEditor.cs" />
     <Compile Include="Configuration\MatchingRuleSummary.cs" />

@@ -11,81 +11,95 @@ using System.Linq;
 
 namespace JPSoftworks.EditorBar.Configuration;
 
-/// <summary>
-/// Permanent surface identities, not mutually exclusive positions.
-/// </summary>
+/// <summary>Each location keeps an ordered stack with at least one drop target.</summary>
 internal sealed record EditorBarLayouts(
-    SurfaceLayout Top,
-    SurfaceLayout Bottom,
-    SurfaceLayout BottomControl)
+    ImmutableArray<SurfaceLayout> Top,
+    ImmutableArray<SurfaceLayout> Bottom,
+    ImmutableArray<SurfaceLayout> BottomControl)
 {
-    /// <summary>
-    /// Gets a value indicating whether any row contains functionality that can create an Editor Bar.
-    /// Structural elements such as Flexible space do not count.
-    /// </summary>
-    internal bool HasFunctionalElements =>
-        this.Top.HasFunctionalElements ||
-        this.Bottom.HasFunctionalElements ||
-        this.BottomControl.HasFunctionalElements;
+    internal static readonly ImmutableArray<EditorBarSurface> Locations =
+        [EditorBarSurface.Top, EditorBarSurface.Bottom, EditorBarSurface.BottomControl];
 
-    /// <summary>
-    /// Gets a value indicating whether at least one row ends with the Editor Bar options entry point.
-    /// </summary>
-    internal bool HasTrailingOptions =>
-        EndsWithOptions(this.Top) ||
-        EndsWithOptions(this.Bottom) ||
-        EndsWithOptions(this.BottomControl);
+    internal IEnumerable<SurfaceLayout> AllRows => this.Top.Concat(this.Bottom).Concat(this.BottomControl);
 
-    /// <summary>
-    /// Gets a value indicating whether the layout keeps an options entry point whenever an Editor Bar is present.
-    /// </summary>
+    internal IEnumerable<LayoutRowKey> RowKeys =>
+        Locations.SelectMany(location => this.GetRows(location).Select(row => new LayoutRowKey(location, row.Id)));
+
+    internal bool HasFunctionalElements => this.AllRows.Any(row => row.HasFunctionalElements);
+
+    internal bool HasTrailingOptions => this.AllRows.Any(EndsWithOptions);
+
     internal bool HasRequiredOptionsAccess => !this.HasFunctionalElements || this.HasTrailingOptions;
 
-    internal IEnumerable<LayoutElement> AllElements =>
-        this.Top.Elements.Concat(this.Bottom.Elements).Concat(this.BottomControl.Elements);
+    internal IEnumerable<LayoutElement> AllElements => this.AllRows.SelectMany(row => row.Elements);
 
-    internal EditorBarLayouts MoveContents(EditorBarSurface sourceSurface, EditorBarSurface targetSurface)
+    internal bool HasTrailingOptionsOutside(LayoutRowKey key) =>
+        this.AllRows.Any(row => row.Id != key.Id && EndsWithOptions(row));
+
+    internal ImmutableArray<SurfaceLayout> GetRows(EditorBarSurface location) => location switch
     {
-        var source = this.GetSurface(sourceSurface);
-        var target = this.GetSurface(targetSurface);
+        EditorBarSurface.Top => this.Top,
+        EditorBarSurface.Bottom => this.Bottom,
+        EditorBarSurface.BottomControl => this.BottomControl,
+        _ => throw new ArgumentOutOfRangeException(nameof(location)),
+    };
+
+    internal EditorBarLayouts WithRows(EditorBarSurface location, ImmutableArray<SurfaceLayout> rows) => location switch
+    {
+        EditorBarSurface.Top => this with { Top = rows },
+        EditorBarSurface.Bottom => this with { Bottom = rows },
+        EditorBarSurface.BottomControl => this with { BottomControl = rows },
+        _ => throw new ArgumentOutOfRangeException(nameof(location)),
+    };
+
+    internal int IndexOf(LayoutRowKey key)
+    {
+        var rows = this.GetRows(key.Surface);
+        for (var index = 0; index < rows.Length; index++)
+        {
+            if (rows[index].Id == key.Id)
+            {
+                return index;
+            }
+        }
+
+        return -1;
+    }
+
+    internal SurfaceLayout? FindRow(LayoutRowKey key)
+    {
+        var index = this.IndexOf(key);
+        return index < 0 ? null : this.GetRows(key.Surface)[index];
+    }
+
+    internal SurfaceLayout GetRow(LayoutRowKey key) =>
+        this.FindRow(key) ?? throw new InvalidOperationException("The selected row no longer exists.");
+
+    internal EditorBarLayouts WithRow(LayoutRowKey key, SurfaceLayout row)
+    {
+        var rows = this.GetRows(key.Surface);
+        var index = this.IndexOf(key);
+        if (index < 0 || row.Id != key.Id)
+        {
+            throw new InvalidOperationException("The selected row changed before this edit could be applied.");
+        }
+
+        return this.WithRows(key.Surface, rows.SetItem(index, row));
+    }
+
+    internal EditorBarLayouts MoveContents(LayoutRowKey from, LayoutRowKey to)
+    {
+        var source = this.GetRow(from);
+        var target = this.GetRow(to);
         if (!source.HasElements || target.HasElements)
         {
             throw new InvalidOperationException("Move a populated row into an empty row.");
         }
 
-        return this.WithSurface(sourceSurface, source with { Elements = ImmutableArray<LayoutElement>.Empty })
-            .WithSurface(targetSurface, target with { Elements = source.Elements });
+        return this.WithRow(from, source with { Elements = ImmutableArray<LayoutElement>.Empty })
+            .WithRow(to, target with { Elements = source.Elements });
     }
 
-    internal SurfaceLayout GetSurface(EditorBarSurface surface) => surface switch
-    {
-        EditorBarSurface.Top => this.Top,
-        EditorBarSurface.Bottom => this.Bottom,
-        EditorBarSurface.BottomControl => this.BottomControl,
-        _ => throw new System.ArgumentOutOfRangeException(nameof(surface)),
-    };
-
-    internal EditorBarLayouts WithSurface(EditorBarSurface surface, SurfaceLayout layout) => surface switch
-    {
-        EditorBarSurface.Top => this with { Top = layout },
-        EditorBarSurface.Bottom => this with { Bottom = layout },
-        EditorBarSurface.BottomControl => this with { BottomControl = layout },
-        _ => throw new System.ArgumentOutOfRangeException(nameof(surface)),
-    };
-
-    internal bool HasTrailingOptionsOutside(EditorBarSurface surface) =>
-        (surface != EditorBarSurface.Top && EndsWithOptions(this.Top)) ||
-        (surface != EditorBarSurface.Bottom && EndsWithOptions(this.Bottom)) ||
-        (surface != EditorBarSurface.BottomControl && EndsWithOptions(this.BottomControl));
-
-    private static bool EndsWithOptions(SurfaceLayout surface)
-    {
-        if (surface.Elements.IsDefaultOrEmpty)
-        {
-            return false;
-        }
-
-        var last = surface.Elements[surface.Elements.Length - 1];
-        return last != null && string.Equals(last.ElementId, BuiltInElementIds.Options, System.StringComparison.Ordinal);
-    }
+    private static bool EndsWithOptions(SurfaceLayout row) =>
+        !row.Elements.IsDefaultOrEmpty && row.Elements[row.Elements.Length - 1]?.ElementId == BuiltInElementIds.Options;
 }

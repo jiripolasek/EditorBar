@@ -196,9 +196,9 @@ internal static class LegacyConfigurationMigrator
                 ReadColors(values, string.Empty),
                 ReadColors(values, "Light")),
             new EditorBarLayouts(
-                CreateLayout("top", selectedPosition == BarPosition.Top, density, values),
-                CreateLayout("bottom", selectedPosition == BarPosition.Bottom, density, values),
-                CreateLayout("bottom-control", selectedPosition == BarPosition.BottomControl, density, values)));
+                [CreateLayout("top", selectedPosition == BarPosition.Top, density, values)],
+                [CreateLayout("bottom", selectedPosition == BarPosition.Bottom, density, values)],
+                [CreateLayout("bottom-control", selectedPosition == BarPosition.BottomControl, density, values)]));
 
         return new EditorBarConfiguration(
             new PortableConfiguration(
@@ -261,6 +261,7 @@ internal static class LegacyConfigurationMigrator
         if (!populated)
         {
             return new SurfaceLayout(
+                surfaceId,
                 density,
                 ImmutableArray<LayoutElement>.Empty);
         }
@@ -293,6 +294,7 @@ internal static class LegacyConfigurationMigrator
         AddElement(BuiltInElementIds.Options);
 
         return new SurfaceLayout(
+            surfaceId,
             density,
             elements.ToImmutable());
     }

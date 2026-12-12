@@ -122,28 +122,42 @@ internal static class ConfigurationValidator
         if (errors.Check(profile.Layouts != null, path + ".Layouts", "Surface layouts are required."))
         {
             var instanceIds = new HashSet<string>(StringComparer.Ordinal);
-            ValidateSurface(profile.Layouts!.Top, path + ".Layouts.Top", instanceIds, errors);
-            ValidateSurface(profile.Layouts.Bottom, path + ".Layouts.Bottom", instanceIds, errors);
-            ValidateSurface(profile.Layouts.BottomControl, path + ".Layouts.BottomControl", instanceIds, errors);
-            if (profile.Layouts.Top != null && profile.Layouts.Bottom != null && profile.Layouts.BottomControl != null)
+            var rowIds = new HashSet<string>(StringComparer.Ordinal);
+            var validRows = true;
+            foreach (var location in EditorBarLayouts.Locations)
+            {
+                var rows = profile.Layouts!.GetRows(location);
+                var locationPath = path + ".Layouts." + location;
+                if (!errors.Check(!rows.IsDefaultOrEmpty, locationPath, "At least one row is required at each location."))
+                {
+                    validRows = false;
+                    continue;
+                }
+
+                for (var index = 0; index < rows.Length; index++)
+                {
+                    var row = rows[index];
+                    var rowPath = IndexedPath(locationPath, index);
+                    if (!errors.Check(row != null, rowPath, "A row is required."))
+                    {
+                        validRows = false;
+                        continue;
+                    }
+
+                    errors.Check(!string.IsNullOrWhiteSpace(row!.Id) && rowIds.Add(row.Id), rowPath + ".Id", "Row IDs must be nonempty and unique in a profile.");
+                    errors.CheckEnum(row.Density, rowPath + ".Density");
+                    ValidateElements(row.Elements, rowPath + ".Elements", instanceIds, errors);
+                }
+            }
+
+            if (validRows)
             {
                 errors.Check(
-                    profile.Layouts.HasRequiredOptionsAccess,
+                    profile.Layouts!.HasRequiredOptionsAccess,
                     path + ".Layouts",
                     "At least one populated Editor Bar row must end with Editor Bar options.");
             }
         }
-    }
-
-    private static void ValidateSurface(SurfaceLayout? surface, string path, HashSet<string> instanceIds, ValidationContext errors)
-    {
-        if (!errors.Check(surface != null, path, "A surface layout is required."))
-        {
-            return;
-        }
-
-        errors.CheckEnum(surface!.Density, path + ".Density");
-        ValidateElements(surface.Elements, path + ".Elements", instanceIds, errors);
     }
 
     private static void ValidateElements(

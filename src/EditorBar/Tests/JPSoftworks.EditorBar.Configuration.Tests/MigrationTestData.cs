@@ -61,13 +61,13 @@ internal static class MigrationTestData
         var general = configuration.Portable.General;
         var machine = configuration.Machine;
         var state = configuration.State;
-        var position = profile.Layouts.Top.HasElements ? BarPosition.Top :
-            profile.Layouts.Bottom.HasElements ? BarPosition.Bottom : BarPosition.BottomControl;
+        var position = profile.Layouts.Top[0].HasElements ? BarPosition.Top :
+            profile.Layouts.Bottom[0].HasElements ? BarPosition.Bottom : BarPosition.BottomControl;
         var layout = position switch
         {
-            BarPosition.Top => profile.Layouts.Top,
-            BarPosition.Bottom => profile.Layouts.Bottom,
-            _ => profile.Layouts.BottomControl
+            BarPosition.Top => profile.Layouts.Top[0],
+            BarPosition.Bottom => profile.Layouts.Bottom[0],
+            _ => profile.Layouts.BottomControl[0]
         };
         var elements = layout.Elements.ToDictionary(element => element.ElementId);
         var location = AssertSettings<LocationBreadcrumbElementSettings>(elements[BuiltInElementIds.LocationBreadcrumbs]);

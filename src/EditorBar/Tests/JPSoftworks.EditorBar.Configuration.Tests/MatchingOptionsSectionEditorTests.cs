@@ -64,6 +64,31 @@ public sealed class MatchingOptionsSectionEditorTests
     }
 
     [Fact]
+    public async Task RefreshingProfileChoicesAfterRowEditsKeepsTheRuleTarget()
+    {
+        var context = await ServiceTestContext.CreateAsync();
+        using var coordinator = new OptionsDialogCoordinator(context.Service, context.Reports.Enqueue);
+        var target = coordinator.ProfilesEditor.CreateProfile();
+        var matching = new MatchingOptionsSectionEditor(coordinator);
+        matching.CreateRule();
+        matching.SelectedPattern = ".cs";
+        matching.SelectedProfileId = target;
+
+        var layouts = new ProfileLayoutsOptionsEditor(coordinator.ProfilesEditor);
+        var extra = layouts.AddRow(EditorBarSurface.Top);
+        layouts.RemoveRow(extra);
+        var draft = coordinator.Draft;
+        matching.SelectedProfileId = null;
+        matching.SelectedProfileId = "missing";
+
+        Assert.Same(draft, coordinator.Draft);
+        Assert.Equal(target, matching.SelectedProfileId);
+        Assert.Empty(coordinator.ValidationErrors);
+        await coordinator.ApplyAsync();
+        Assert.Equal(target, Assert.Single(context.Service.Current.Configuration.Portable.Rules).ProfileId);
+    }
+
+    [Fact]
     public async Task DuplicateAndMovePreserveStableRuleIdentityAndOrder()
     {
         var context = await ServiceTestContext.CreateAsync();

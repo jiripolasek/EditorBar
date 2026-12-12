@@ -156,23 +156,7 @@ public class OptionsSectionControlBase : UserControl, INotifyPropertyChanged, ID
 
     private void CoordinatorOnChanged(object? sender, EventArgs e)
     {
-        if (sender is not OptionsDialogCoordinator coordinator)
-        {
-            return;
-        }
-
-        if (!this.Dispatcher.CheckAccess())
-        {
-            this.QueueSynchronization();
-            return;
-        }
-
-        ThreadHelper.ThrowIfNotOnUIThread();
-        this.SynchronizeFromCoordinator(coordinator);
-    }
-
-    private void QueueSynchronization()
-    {
+        // Let WPF finish the current selection change before replacing bound item lists.
         if (Interlocked.Exchange(ref this._syncQueued, 1) != 0 || this.Dispatcher.HasShutdownStarted)
         {
             return;

@@ -7,6 +7,7 @@
 using System;
 using System.Collections.Immutable;
 using System.Globalization;
+using System.Linq;
 
 namespace JPSoftworks.EditorBar.Configuration;
 
@@ -19,6 +20,7 @@ internal sealed class ProfilesOptionsSectionEditor
 
     private readonly OptionsDialogCoordinator _coordinator;
     private readonly Func<string> _createProfileId;
+    private ImmutableList<ProfileChoice> _profileChoices = ImmutableList<ProfileChoice>.Empty;
     private string? _selectedProfileId;
 
     internal ProfilesOptionsSectionEditor(
@@ -32,6 +34,22 @@ internal sealed class ProfilesOptionsSectionEditor
     internal ImmutableArray<EditorBarProfile> Profiles
     {
         get => GetProfiles(this._coordinator.Draft.Portable);
+    }
+
+    // Keep the combo box items stable when only layout or appearance changes.
+    internal ImmutableList<ProfileChoice> ProfileChoices
+    {
+        get
+        {
+            var profiles = this.Profiles;
+            if (profiles.Length != this._profileChoices.Count ||
+                profiles.Where((profile, index) => !this._profileChoices[index].Matches(profile)).Any())
+            {
+                this._profileChoices = profiles.Select(profile => new ProfileChoice(profile.Id, profile.Name)).ToImmutableList();
+            }
+
+            return this._profileChoices;
+        }
     }
 
     internal string? SelectedProfileId => this.ResolveSelectedProfileId(this._coordinator.Draft.Portable);
@@ -403,5 +421,10 @@ internal sealed class ProfilesOptionsSectionEditor
             this._selectedProfileId = previousSelection;
             throw;
         }
+    }
+
+    internal sealed record ProfileChoice(string Id, string Name)
+    {
+        internal bool Matches(EditorBarProfile profile) => this.Id == profile.Id && this.Name == profile.Name;
     }
 }

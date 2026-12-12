@@ -103,10 +103,12 @@ foreach ($scope in @('Portable', 'Machine')) {
         $versionOne = $defaultsJson | ConvertFrom-Json
         $versionOne.schemaVersion = 1
         foreach ($profile in $versionOne.profiles) {
-            $profile.appearance | Add-Member -MemberType NoteProperty -Name displayStyle -Value $profile.layouts.top.density
+            $profile.appearance | Add-Member -MemberType NoteProperty -Name displayStyle -Value $profile.layouts.top[0].density
             $layoutElements = @()
             foreach ($surfaceName in @('top', 'bottom', 'bottomControl')) {
-                $surface = $profile.layouts.$surfaceName
+                $surface = $profile.layouts.$surfaceName[0]
+                $surface.PSObject.Properties.Remove('id')
+                $profile.layouts.$surfaceName = $surface
                 $leading = @()
                 $trailing = @()
                 $afterFlexibleSpace = $false
@@ -184,7 +186,7 @@ foreach ($scope in @('Portable', 'Machine')) {
         if ($upgraded.SchemaVersion -ne $defaults.SchemaVersion) {
             throw 'The net48 portable v1 document did not upgrade to the current schema.'
         }
-        foreach ($surface in @($upgraded.Profiles[0].Layouts.Top, $upgraded.Profiles[0].Layouts.Bottom, $upgraded.Profiles[0].Layouts.BottomControl)) {
+        foreach ($surface in @($upgraded.Profiles[0].Layouts.Top[0], $upgraded.Profiles[0].Layouts.Bottom[0], $upgraded.Profiles[0].Layouts.BottomControl[0])) {
             foreach ($element in @($surface.Elements)) {
                 if ($null -eq $element.OverflowBehavior) { throw 'The net48 portable v1 upgrade did not add responsive behavior.' }
             }
@@ -282,7 +284,7 @@ $portable = $defaultsType.GetMethod('CreatePortable', $staticFlags).Invoke($null
 $machine = $defaultsType.GetMethod('CreateMachine', $staticFlags).Invoke($null, @())
 $layoutType = $configurationAssembly.GetType('JPSoftworks.EditorBar.Configuration.RowLayout', $true)
 $panelType = $configurationAssembly.GetType('JPSoftworks.EditorBar.Controls.EditorBarRowPanel', $true)
-$layout = $layoutType.GetConstructors($instanceFlags)[0].Invoke([object[]]@($portable.Profiles[0].Layouts.Top, $machine.PSObject.BaseObject))
+$layout = $layoutType.GetConstructors($instanceFlags)[0].Invoke([object[]]@($portable.Profiles[0].Layouts.Top[0], $machine.PSObject.BaseObject))
 $panelConstructor = $panelType.GetConstructors($instanceFlags)[0]
 $factoryType = $panelConstructor.GetParameters()[1].ParameterType
 $factory = [Management.Automation.LanguagePrimitives]::ConvertTo({

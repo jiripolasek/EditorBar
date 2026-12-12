@@ -12,6 +12,35 @@ namespace JPSoftworks.EditorBar.Configuration.Tests;
 public sealed class OptionsDialogCoordinatorTests
 {
     [Fact]
+    public async Task OpeningFromARowSelectsItsProfileAndDesignerWithoutEditingSettings()
+    {
+        var context = await ServiceTestContext.CreateAsync();
+        using var setup = new OptionsDialogCoordinator(context.Service, context.Reports.Enqueue);
+        var profile = setup.ProfilesEditor.CreateProfile();
+        var editor = new ProfileLayoutsOptionsEditor(setup.ProfilesEditor);
+        var key = editor.DuplicateRow(editor.SelectedRow);
+        await setup.ApplyAsync();
+
+        using var dialog = new OptionsDialogCoordinator(context.Service, context.Reports.Enqueue, new EditorBarRow(profile, key));
+        Assert.Equal(OptionsSection.Designer, dialog.SelectedSection);
+        Assert.Equal(profile, dialog.ProfilesEditor.SelectedProfileId);
+        Assert.Equal(key, dialog.InitialRow);
+        Assert.False(dialog.IsDirty);
+    }
+
+    [Fact]
+    public async Task OpeningFromARemovedRowFallsBackToGeneral()
+    {
+        var context = await ServiceTestContext.CreateAsync();
+        var profile = context.Service.Current.Configuration.Portable.DefaultProfileId;
+        var stale = new EditorBarRow(profile, new LayoutRowKey(EditorBarSurface.Bottom, "removed"));
+        using var dialog = new OptionsDialogCoordinator(context.Service, context.Reports.Enqueue, stale);
+        Assert.Equal(OptionsSection.General, dialog.SelectedSection);
+        Assert.Null(dialog.InitialRow);
+        Assert.False(dialog.IsDirty);
+    }
+
+    [Fact]
     public async Task NavigationUsesOneOrderedSetOfInternalSectionsAndRetainsTheSharedDraft()
     {
         var context = await ServiceTestContext.CreateAsync();

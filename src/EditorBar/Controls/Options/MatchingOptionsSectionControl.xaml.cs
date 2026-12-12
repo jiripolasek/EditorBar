@@ -40,7 +40,7 @@ public partial class MatchingOptionsSectionControl
     public IEnumerable Rules => this.Editor.RuleSummaries;
 
     /// <summary>Gets the complete profiles available as rule targets.</summary>
-    public IEnumerable Profiles => this.Editor.Profiles;
+    public IEnumerable Profiles => this.Coordinator.ProfilesEditor.ProfileChoices;
 
     /// <summary>Gets the available matching dimensions.</summary>
     public IEnumerable MatchKinds => MatchKindOptions;

@@ -28,13 +28,13 @@ public partial class EditorBarOptionsDialog : DialogWindow
     private bool _saving;
     private bool _disposed;
 
-    internal EditorBarOptionsDialog(ConfigurationService service, Action<Exception> reportFailure, bool preview)
+    internal EditorBarOptionsDialog(ConfigurationService service, Action<Exception> reportFailure, bool preview, EditorBarRow? row)
     {
         ThreadHelper.ThrowIfNotOnUIThread();
         this.InitializeComponent();
         this._service = service;
         this._preview = preview;
-        this._coordinator = new OptionsDialogCoordinator(service, reportFailure);
+        this._coordinator = new OptionsDialogCoordinator(service, reportFailure, row);
         if (preview)
         {
             this.Title = "Editor Bar Settings Preview";
@@ -170,7 +170,7 @@ public partial class EditorBarOptionsDialog : DialogWindow
         {
             this._coordinator.ReportFailure(exception);
             await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
-            this.StatusTextBlock.Text = "Could not confirm the changes. Your edits are still open. Try again or check the Activity Log.";
+            this.StatusTextBlock.Text = "Could not confirm the changes. Your edits are still open. Try again or check Extensions in the Output window.";
             return;
         }
         finally

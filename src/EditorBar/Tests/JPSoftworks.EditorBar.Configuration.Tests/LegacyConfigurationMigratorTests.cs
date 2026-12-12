@@ -165,18 +165,18 @@ public sealed class LegacyConfigurationMigratorTests
         var layouts = result.Configuration.Portable.Profiles.Single().Layouts;
 
         Assert.False(result.Configuration.Portable.General.Enabled);
-        Assert.Equal(position == BarPosition.Top, layouts.Top.HasElements);
-        Assert.Equal(position == BarPosition.Bottom, layouts.Bottom.HasElements);
-        Assert.Equal(position == BarPosition.BottomControl, layouts.BottomControl.HasElements);
+        Assert.Equal(position == BarPosition.Top, layouts.Top[0].HasElements);
+        Assert.Equal(position == BarPosition.Bottom, layouts.Bottom[0].HasElements);
+        Assert.Equal(position == BarPosition.BottomControl, layouts.BottomControl[0].HasElements);
         var selected = position switch
         {
-            BarPosition.Top => layouts.Top,
-            BarPosition.Bottom => layouts.Bottom,
-            _ => layouts.BottomControl,
+            BarPosition.Top => layouts.Top[0],
+            BarPosition.Bottom => layouts.Bottom[0],
+            _ => layouts.BottomControl[0],
         };
         Assert.False(selected.Elements.IsEmpty);
         Assert.All(
-            new[] { layouts.Top, layouts.Bottom, layouts.BottomControl }.Where(layout => !ReferenceEquals(layout, selected)),
+            new[] { layouts.Top[0], layouts.Bottom[0], layouts.BottomControl[0] }.Where(layout => !ReferenceEquals(layout, selected)),
             layout =>
             {
                 Assert.Empty(layout.Elements);
@@ -192,7 +192,7 @@ public sealed class LegacyConfigurationMigratorTests
         local["ShowOpenDefaultEditorButton"] = false;
         local["ShowOpenTerminalButton"] = false;
         var layouts = MigrationTestData.Migrate(local).Configuration.Portable.Profiles.Single().Layouts;
-        var surface = layouts.Top;
+        var surface = layouts.Top[0];
         var instanceIds = new HashSet<string>(StringComparer.Ordinal);
 
         Assert.Equal(
@@ -214,8 +214,8 @@ public sealed class LegacyConfigurationMigratorTests
         Assert.Contains(surface.Elements, item => item.ElementId == BuiltInElementIds.DebugInformation); // Machine.DebugMode controls runtime availability.
         Assert.All(surface.Elements, item => Assert.True(instanceIds.Add(item.InstanceId)));
         Assert.Equal(7, instanceIds.Count);
-        Assert.Empty(layouts.Bottom.Elements);
-        Assert.Empty(layouts.BottomControl.Elements);
+        Assert.Empty(layouts.Bottom[0].Elements);
+        Assert.Empty(layouts.BottomControl[0].Elements);
     }
 
     [Fact]
@@ -297,8 +297,8 @@ public sealed class LegacyConfigurationMigratorTests
         Assert.Equal(MigrationTestData.ProjectBack(first).OrderBy(pair => pair.Key), MigrationTestData.ProjectBack(second).OrderBy(pair => pair.Key));
         Assert.Equal(first.Configuration.Portable.DefaultProfileId, second.Configuration.Portable.DefaultProfileId);
         Assert.Equal(
-            first.Configuration.Portable.Profiles.Single().Layouts.BottomControl.Elements.ToArray(),
-            second.Configuration.Portable.Profiles.Single().Layouts.BottomControl.Elements.ToArray());
+            first.Configuration.Portable.Profiles.Single().Layouts.BottomControl[0].Elements.ToArray(),
+            second.Configuration.Portable.Profiles.Single().Layouts.BottomControl[0].Elements.ToArray());
         Assert.Same(source, first.Source);
         Assert.Same(source, second.Source);
     }

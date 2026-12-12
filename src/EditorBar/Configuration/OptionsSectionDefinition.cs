@@ -26,7 +26,7 @@ internal sealed class OptionsSectionDefinition
         new OptionsSectionDefinition(
             OptionsSection.Designer,
             "Designer",
-            "Arrange all three Editor Bar surfaces by dragging elements."),
+            "Stack rows above or below the editor and drag elements into place."),
         new OptionsSectionDefinition(
             OptionsSection.Matching,
             "Matching",
