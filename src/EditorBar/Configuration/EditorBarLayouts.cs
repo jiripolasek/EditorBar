@@ -36,6 +36,11 @@ internal sealed record EditorBarLayouts(
     /// </summary>
     internal bool HasRequiredOptionsAccess => !this.HasFunctionalElements || this.HasTrailingOptions;
 
+    internal bool HasTrailingOptionsOutside(EditorBarSurface surface) =>
+        (surface != EditorBarSurface.Top && EndsWithOptions(this.Top)) ||
+        (surface != EditorBarSurface.Bottom && EndsWithOptions(this.Bottom)) ||
+        (surface != EditorBarSurface.BottomControl && EndsWithOptions(this.BottomControl));
+
     private static bool EndsWithOptions(SurfaceLayout surface)
     {
         if (surface.Elements.IsDefaultOrEmpty)

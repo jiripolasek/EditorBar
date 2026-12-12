@@ -45,6 +45,7 @@
         <Style x:Key="IconButtonStyle" BasedOn="{StaticResource FluentIconButtonStyle}" TargetType="{x:Type Button}" />
 
         <Style x:Key="PaletteTileStyle" TargetType="{x:Type Border}">
+            <Setter Property="Focusable" Value="True" />
             <Setter Property="Margin" Value="0,0,0,4" />
             <Setter Property="Padding" Value="10,8" />
             <Setter Property="Background" Value="Transparent" />
@@ -57,10 +58,14 @@
                     <Setter Property="Background" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.AccentPaleBrushKey}}" />
                     <Setter Property="BorderBrush" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.AccentLightBrushKey}}" />
                 </Trigger>
+                <Trigger Property="IsKeyboardFocused" Value="True">
+                    <Setter Property="BorderBrush" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.SystemHighlightBrushKey}}" />
+                </Trigger>
             </Style.Triggers>
         </Style>
 
         <Style x:Key="PlacedTileStyle" TargetType="{x:Type Border}">
+            <Setter Property="Focusable" Value="True" />
             <Setter Property="MinHeight" Value="34" />
             <Setter Property="MaxWidth" Value="180" />
             <Setter Property="Margin" Value="3" />
@@ -88,6 +93,10 @@
                     <Setter Property="BorderThickness" Value="2" />
                     <Setter Property="Padding" Value="9,4" />
                 </DataTrigger>
+                <Trigger Property="IsKeyboardFocused" Value="True">
+                    <Setter Property="BorderBrush" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.SystemHighlightBrushKey}}" />
+                    <Setter Property="Background" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.AccentLightBrushKey}}" />
+                </Trigger>
             </Style.Triggers>
         </Style>
 
@@ -165,9 +174,12 @@
 
         <DataTemplate x:Key="PaletteElementTemplate">
             <Border
+                AutomationProperties.HelpText="Press Enter to add this element to a row."
                 AutomationProperties.Name="{Binding DisplayName}"
                 MouseMove="LayoutElementTile_OnMouseMove"
+                PreviewKeyDown="LayoutElementTile_OnPreviewKeyDown"
                 PreviewMouseLeftButtonDown="LayoutElementTile_OnPreviewMouseLeftButtonDown"
+                PreviewMouseRightButtonDown="LayoutElementTile_OnPreviewMouseRightButtonDown"
                 Style="{StaticResource PaletteTileStyle}"
                 ToolTip="{Binding Description}">
                 <Grid>
@@ -204,8 +216,10 @@
         <DataTemplate x:Key="PlacedElementTemplate">
             <Border
                 x:Name="Tile"
+                AutomationProperties.HelpText="Press Enter for element actions."
                 AutomationProperties.Name="{Binding DisplayName}"
                 MouseMove="LayoutElementTile_OnMouseMove"
+                PreviewKeyDown="LayoutElementTile_OnPreviewKeyDown"
                 PreviewMouseLeftButtonDown="LayoutElementTile_OnPreviewMouseLeftButtonDown"
                 PreviewMouseRightButtonDown="LayoutElementTile_OnPreviewMouseRightButtonDown"
                 Style="{StaticResource PlacedTileStyle}"
@@ -277,7 +291,7 @@
                     Grid.Column="3"
                     VerticalAlignment="Center"
                     Style="{StaticResource HintTextStyle}"
-                    Text="The canvas is the source of truth. Empty rows do not appear in the editor." />
+                    Text="Empty rows do not appear in the editor." />
                 <StackPanel Grid.Column="4" Margin="14,0,0,0" Orientation="Horizontal">
                     <Button
                         Click="ResetToDefaultButton_OnClick"
@@ -295,7 +309,7 @@
 
         <Grid Grid.Row="2">
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" MinWidth="610" />
+                <ColumnDefinition Width="*" />
                 <ColumnDefinition x:Name="ContextDockSpacerColumn" Width="16" />
                 <ColumnDefinition x:Name="ContextDockColumn" Width="280" />
             </Grid.ColumnDefinitions>
@@ -318,7 +332,7 @@
                         ToolTip="Close element panel" />
                     <StackPanel>
                         <TextBlock FontSize="18" FontWeight="SemiBold" Text="Editor Bar rows" />
-                        <TextBlock Margin="0,3,0,0" Style="{StaticResource HintTextStyle}" Text="Drag to reorder or move elements. Hold Ctrl while dragging to copy between rows." />
+                        <TextBlock Margin="0,3,0,0" Style="{StaticResource HintTextStyle}" Text="Drag to move, Ctrl+drag to copy, or press Enter on a tile for actions." TextWrapping="Wrap" />
                     </StackPanel>
                 </DockPanel>
 

@@ -53,10 +53,9 @@ internal sealed class ProfileLayoutsOptionsEditor
     internal bool HasSelectedAvailableElement =>
         FindDefinition(this.AvailableElements, this.ResolveSelectedAvailableElementId()) != null;
 
-    internal bool CanMoveSelectedElementEarlier => this.TryFindSelectedElement(out _, out var index) && index > 0;
+    internal bool CanMoveSelectedElementEarlier => this.CanMoveSelectedElement(-1);
 
-    internal bool CanMoveSelectedElementLater =>
-        this.TryFindSelectedElement(out _, out var index) && index < GetElements(this.Surface).Length - 1;
+    internal bool CanMoveSelectedElementLater => this.CanMoveSelectedElement(1);
 
     internal bool CanRemoveSelectedElement =>
         this.TryFindSelectedElement(out var element, out _) && this.CanRemoveElement(element.InstanceId);
@@ -517,10 +516,38 @@ internal sealed class ProfileLayoutsOptionsEditor
         return copiedInstanceId;
     }
 
+    internal bool CanMoveElement(string instanceId, EditorBarSurface targetSurface, int insertionIndex)
+    {
+        var profile = this.Profile;
+        if (!TryFindElement(profile, instanceId, out var sourceSurface, out var element, out var sourceIndex) ||
+            insertionIndex < 0 || insertionIndex > GetElements(GetSurface(profile, targetSurface)).Length ||
+            !this.CanPlaceElement(element.ElementId, targetSurface, instanceId))
+        {
+            return false;
+        }
+
+        if (sourceSurface != targetSurface)
+        {
+            return true;
+        }
+
+        if (insertionIndex == sourceIndex || insertionIndex == sourceIndex + 1)
+        {
+            return false;
+        }
+
+        // Avoid allocating draft layouts on every drag-over.
+        var target = GetSurface(profile, targetSurface);
+        var last = target.Elements.Length - 1;
+        return (sourceIndex != last && (sourceIndex != last - 1 || insertionIndex <= last)) ||
+            target.Elements[last].ElementId != BuiltInElementIds.Options ||
+            profile.Layouts.HasTrailingOptionsOutside(targetSurface);
+    }
+
     internal void MoveElement(string instanceId, EditorBarSurface targetSurface, int insertionIndex)
     {
         RequireSurface(targetSurface);
-        if (!TryFindElement(this.Profile, instanceId, out var sourceSurface, out var selected, out var sourceIndex))
+        if (!TryFindElement(this.Profile, instanceId, out var sourceSurface, out var selected, out _))
         {
             throw new InvalidOperationException("The layout element no longer exists.");
         }
@@ -532,7 +559,7 @@ internal sealed class ProfileLayoutsOptionsEditor
             throw new InvalidOperationException("That element already exists on the target row.");
         }
 
-        if (sourceSurface == targetSurface && (insertionIndex == sourceIndex || insertionIndex == sourceIndex + 1))
+        if (!this.CanMoveElement(instanceId, targetSurface, insertionIndex))
         {
             this._selectedSurface = targetSurface;
             this._selectedElementInstanceId = instanceId;
@@ -1081,6 +1108,10 @@ internal sealed class ProfileLayoutsOptionsEditor
 
         throw new InvalidOperationException("Select an existing layout element first.");
     }
+
+    private bool CanMoveSelectedElement(int offset) =>
+        this.TryFindSelectedElement(out var selected, out var index) &&
+        this.CanMoveElement(selected.InstanceId, this._selectedSurface, index + (offset < 0 ? -1 : 2));
 
     private void MoveSelectedElement(int offset)
     {

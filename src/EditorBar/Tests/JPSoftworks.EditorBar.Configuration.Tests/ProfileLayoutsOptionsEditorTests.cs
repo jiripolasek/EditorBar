@@ -493,6 +493,37 @@ public sealed class ProfileLayoutsOptionsEditorTests
     }
 
     [Fact]
+    public async Task ReorderCommandsRespectTheLastTrailingOptionsTile()
+    {
+        var context = await ServiceTestContext.CreateAsync();
+        using var coordinator = new OptionsDialogCoordinator(context.Service, context.Reports.Enqueue);
+        var editor = new ProfileLayoutsOptionsEditor(coordinator.ProfilesEditor);
+        var row = editor.Elements;
+        var options = row[^1];
+        var neighbor = row[^2];
+        var draft = coordinator.Draft;
+        Assert.Equal(BuiltInElementIds.Options, options.ElementId);
+
+        editor.TrySelectElement(options.InstanceId);
+        Assert.False(editor.CanMoveSelectedElementEarlier);
+        Assert.False(editor.CanMoveElement(options.InstanceId, EditorBarSurface.Top, 0));
+        editor.MoveSelectedElementEarlier();
+        editor.TrySelectElement(neighbor.InstanceId);
+        Assert.False(editor.CanMoveSelectedElementLater);
+        Assert.False(editor.CanMoveElement(neighbor.InstanceId, EditorBarSurface.Top, row.Length));
+        editor.MoveSelectedElementLater();
+        Assert.Same(draft, coordinator.Draft);
+        Assert.False(coordinator.IsDirty);
+
+        editor.AddElement(BuiltInElementIds.Options, EditorBarSurface.Bottom, 0);
+        editor.TrySelectElement(EditorBarSurface.Top, options.InstanceId);
+        Assert.True(editor.CanMoveSelectedElementEarlier);
+        editor.MoveSelectedElementEarlier();
+        Assert.Equal(options.InstanceId, editor.Elements[^2].InstanceId);
+        Assert.Equal(neighbor.InstanceId, editor.Elements[^1].InstanceId);
+    }
+
+    [Fact]
     public async Task TheLastOptionsEntryPointCannotBeRemovedWhileOtherFunctionalityRemains()
     {
         var context = await ServiceTestContext.CreateAsync();

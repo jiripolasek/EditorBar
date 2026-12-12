@@ -387,25 +387,58 @@ public partial class DesignerOptionsSectionControl
         }
     }
 
+    private void LayoutElementTile_OnPreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        if (e.Key is Key.Enter or Key.Space or Key.Apps ||
+            (e.Key == Key.F10 && Keyboard.Modifiers == ModifierKeys.Shift))
+        {
+            e.Handled = true;
+            this.ShowTileMenu((FrameworkElement)sender, PlacementMode.Bottom);
+        }
+    }
+
     private void LayoutElementTile_OnPreviewMouseRightButtonDown(object sender, MouseButtonEventArgs e)
     {
         ThreadHelper.ThrowIfNotOnUIThread();
-        if (sender is not FrameworkElement tile ||
-            tile.DataContext is not LayoutElementSummary summary ||
-            !TryGetAncestorDropTarget(tile, out var surface))
+        e.Handled = true;
+        this.ShowTileMenu((FrameworkElement)sender, PlacementMode.MousePoint);
+    }
+
+    private void ShowTileMenu(FrameworkElement tile, PlacementMode placement)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        ContextMenu menu;
+        if (tile.DataContext is LayoutElementDefinition definition)
+        {
+            menu = new ContextMenu();
+            foreach (var target in Surfaces)
+            {
+                var add = new MenuItem
+                {
+                    Header = "Add to " + GetSurfaceDisplayName(target),
+                    IsEnabled = this.LayoutsEditor.CanPlaceElement(definition.ElementId, target),
+                };
+                add.Click += (_, _) => this.ExecuteRowAction(
+                    () => this.LayoutsEditor.AddElement(definition.ElementId, target, this.LayoutsEditor.GetElements(target).Length));
+                menu.Items.Add(add);
+            }
+        }
+        else if (tile.DataContext is LayoutElementSummary summary && TryGetAncestorDropTarget(tile, out var surface))
+        {
+            this.LayoutsEditor.TrySelectElement(surface, summary.InstanceId);
+            this.ShowPropertiesPanel();
+            menu = this.CreateElementContextMenu(summary, surface);
+            menu.Closed += (_, _) => this.RaiseDesignerProperties();
+        }
+        else
         {
             return;
         }
 
-        this.LayoutsEditor.TrySelectElement(surface, summary.InstanceId);
-        this.ShowPropertiesPanel();
-        this.RaiseDesignerProperties();
-
-        var menu = this.CreateElementContextMenu(summary, surface);
         menu.PlacementTarget = tile;
-        menu.Placement = PlacementMode.MousePoint;
+        menu.Placement = placement;
         menu.IsOpen = true;
-        e.Handled = true;
     }
 
     private ContextMenu CreateElementContextMenu(LayoutElementSummary summary, EditorBarSurface sourceSurface)
@@ -522,7 +555,8 @@ public partial class DesignerOptionsSectionControl
                 ? this.LayoutsEditor.CanPlaceElement(payload.ElementId, surface)
                 : copy
                     ? this.LayoutsEditor.CanCopyElement(payload.InstanceId, surface)
-                    : this.LayoutsEditor.CanPlaceElement(payload.ElementId, surface, payload.InstanceId);
+                    : this.LayoutsEditor.CanMoveElement(
+                        payload.InstanceId, surface, GetInsertionIndex(itemsControl, e.GetPosition(itemsControl)));
             if (canPlace)
             {
                 e.Effects = copy ? DragDropEffects.Copy : DragDropEffects.Move;
@@ -585,7 +619,7 @@ public partial class DesignerOptionsSectionControl
             }
             else
             {
-                if (!this.LayoutsEditor.CanPlaceElement(payload.ElementId, surface, payload.InstanceId))
+                if (!this.LayoutsEditor.CanMoveElement(payload.InstanceId, surface, insertionIndex))
                 {
                     return;
                 }
