@@ -274,17 +274,14 @@ internal class LocationBreadcrumbsViewModel : ObservableObject, IDisposable
         if (options.ShowSolutionFolders && project is GenericProjectInfo genericProjectInfo)
         {
             breadcrumbs.AddRange(
-                genericProjectInfo.SolutionFolderItems.Select(folder =>
+                genericProjectInfo.SolutionFolderItems.Zip(genericProjectInfo.SolutionFolders, (folder, name) =>
                     new BreadcrumbModel<SolutionItem>(
                         folder,
-                        folder.Name,
+                        name,
                         colors.SolutionFolderBackground,
                         colors.SolutionFolderForeground)
                     {
-                        TreeItemsProvider = () => LocationBreadcrumbTreeBuilder.CreateSolutionItemChildrenAsync(
-                            folder,
-                            this._textView,
-                            folder.FullPath),
+                        TreeItemsProvider = () => this.GetSolutionFolderChildrenAsync(folder),
                         ContextCommand = this._openMenuOnSolutionFolderCrumb
                     }));
         }
@@ -398,6 +395,20 @@ internal class LocationBreadcrumbsViewModel : ObservableObject, IDisposable
         }
 
         return breadcrumbs;
+    }
+
+    private async Task<IList<MemberTreeItemViewModel>> GetSolutionFolderChildrenAsync(SolutionItem folder)
+    {
+        await this._joinableTaskFactory.SwitchToMainThreadAsync();
+        try
+        {
+            return await LocationBreadcrumbTreeBuilder.CreateSolutionItemChildrenAsync(folder, this._textView, folder.FullPath);
+        }
+        catch (ObjectDisposedException)
+        {
+            // The folder can disappear between rendering the breadcrumb and opening its popup.
+            return [];
+        }
     }
 
     private void SwitchProject(object parameter)
