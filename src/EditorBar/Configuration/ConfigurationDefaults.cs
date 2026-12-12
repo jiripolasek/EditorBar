@@ -23,7 +23,7 @@ internal static class ConfigurationDefaults
         ImmutableArray.Create(new EditorBarProfile(
             "default",
             "Default",
-            new AppearanceConfiguration(DisplayStyle.Normal, VisualStyle.FullRowTransparent, CreateDarkColors(), CreateLightColors()),
+            new AppearanceConfiguration(VisualStyle.FullRowTransparent, CreateDarkColors(), CreateLightColors()),
             new EditorBarLayouts(CreateLayout("top", true), CreateLayout("bottom", false), CreateLayout("bottom-control", false)))),
         ImmutableArray<ProfileRule>.Empty);
 
@@ -36,12 +36,12 @@ internal static class ConfigurationDefaults
         "-d \"$(WorkingDirectory)\"",
         false);
 
-    private static SurfaceLayout CreateLayout(string surfaceId, bool enabled)
+    private static SurfaceLayout CreateLayout(string surfaceId, bool populated)
     {
-        if (!enabled)
+        if (!populated)
         {
             return new SurfaceLayout(
-                false,
+                DisplayStyle.Normal,
                 ImmutableArray<LayoutElement>.Empty,
                 ImmutableArray<LayoutElement>.Empty);
         }
@@ -53,7 +53,7 @@ internal static class ConfigurationDefaults
             LayoutElementCatalog.GetDefaultOverflowBehavior(id));
 
         return new SurfaceLayout(
-            enabled,
+            DisplayStyle.Normal,
             ImmutableArray.Create(
                 Element(BuiltInElementIds.LocationBreadcrumbs),
                 Element(BuiltInElementIds.StructureBreadcrumbs),

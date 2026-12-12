@@ -5,11 +5,12 @@
 #nullable enable
 
 using System.Collections.Immutable;
+using JPSoftworks.EditorBar.Options;
 
 namespace JPSoftworks.EditorBar.Configuration;
 
 internal sealed record SurfaceLayout(
-    bool Enabled,
+    DisplayStyle Density,
     ImmutableArray<LayoutElement> Leading,
     ImmutableArray<LayoutElement> Trailing)
 {
@@ -20,9 +21,14 @@ internal sealed record SurfaceLayout(
 
     /// <summary>
     /// Gets a value indicating whether a runtime bar should be created for this surface.
-    /// An enabled but empty surface has no visual presence.
+    /// Empty surfaces and surfaces whose elements are all hidden have no visual presence.
     /// </summary>
-    internal bool IsDisplayed => this.Enabled && this.HasEnabledElements;
+    internal bool IsDisplayed => this.HasEnabledElements;
+
+    /// <summary>
+    /// Gets a value indicating whether the row contains configured elements, including hidden elements.
+    /// </summary>
+    internal bool HasElements => !this.Leading.IsDefaultOrEmpty || !this.Trailing.IsDefaultOrEmpty;
 
     private static bool ContainsEnabledElement(ImmutableArray<LayoutElement> elements)
     {

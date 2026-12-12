@@ -7,6 +7,7 @@
 using System;
 using System.Collections.Generic;
 using System.Collections.Immutable;
+using JPSoftworks.EditorBar.Options;
 
 namespace JPSoftworks.EditorBar.Configuration;
 
@@ -32,12 +33,6 @@ internal sealed class ProfileLayoutsOptionsEditor
     }
 
     internal EditorBarSurface SelectedSurface => this._selectedSurface;
-
-    internal bool SurfaceEnabled
-    {
-        get => this.GetSurfaceEnabled(this._selectedSurface);
-        set => this.SetSurfaceEnabled(this._selectedSurface, value);
-    }
 
     internal ImmutableArray<LayoutElementSummary> LeadingElements =>
         this.GetElements(this._selectedSurface, LayoutAlignment.Leading);
@@ -166,36 +161,162 @@ internal sealed class ProfileLayoutsOptionsEditor
         _ => "Select a supported responsive behavior.",
     };
 
-    internal bool GetSurfaceEnabled(EditorBarSurface surface) => this.GetSurface(surface).Enabled;
-
-    internal void SetSurfaceEnabled(EditorBarSurface surface, bool enabled)
+    internal DisplayStyle GetSurfaceDensity(EditorBarSurface surface)
     {
         RequireSurface(surface);
-        if (this.GetSurface(surface).Enabled == enabled)
+        return this.GetSurface(surface).Density;
+    }
+
+    internal void SetSurfaceDensity(EditorBarSurface surface, DisplayStyle density)
+    {
+        RequireSurface(surface);
+        if (!Enum.IsDefined(typeof(DisplayStyle), density))
+        {
+            throw new ArgumentOutOfRangeException(nameof(density));
+        }
+
+        if (this.GetSurface(surface).Density == density)
         {
             return;
         }
 
         this._profiles.UpdateSelectedProfile(
-            profile => SetSurface(profile, surface, GetSurface(profile, surface) with { Enabled = enabled }));
+            profile => SetSurface(profile, surface, GetSurface(profile, surface) with { Density = density }));
     }
 
     internal bool IsSurfaceDisplayed(EditorBarSurface surface) => this.GetSurface(surface).IsDisplayed;
 
+    internal bool SurfaceHasElements(EditorBarSurface surface)
+    {
+        RequireSurface(surface);
+        return this.GetSurface(surface).HasElements;
+    }
+
     internal string GetSurfaceStatus(EditorBarSurface surface)
     {
         var layout = this.GetSurface(surface);
+        var elementCount = CountElements(layout);
         var enabledElementCount = CountEnabledElements(layout);
-        if (!layout.Enabled)
+        if (elementCount == 0)
         {
-            return layout.Leading.IsDefaultOrEmpty && layout.Trailing.IsDefaultOrEmpty
-                ? "Not displayed · empty"
-                : "Hidden · layout retained";
+            return "Empty · hidden in editor";
         }
 
-        return enabledElementCount == 0
-            ? "Not displayed · add or show an element"
-            : "Visible · " + enabledElementCount + (enabledElementCount == 1 ? " element" : " elements");
+        if (enabledElementCount == 0)
+        {
+            return "Hidden · all elements turned off";
+        }
+
+        var visibleText = enabledElementCount + (enabledElementCount == 1 ? " visible element" : " visible elements");
+        return enabledElementCount == elementCount
+            ? visibleText
+            : visibleText + " · " + (elementCount - enabledElementCount) + " hidden";
+    }
+
+    internal void ClearSurface(EditorBarSurface surface)
+    {
+        RequireSurface(surface);
+        if (!this.GetSurface(surface).HasElements)
+        {
+            return;
+        }
+
+        var previousSurface = this._selectedSurface;
+        var previousSelection = this._selectedElementInstanceId;
+        if (TryFindElement(this.Profile, this.ResolveSelectedElementInstanceId(), out var selectedSurface, out _, out _, out _) &&
+            selectedSurface == surface)
+        {
+            this._selectedSurface = surface;
+            this._selectedElementInstanceId = null;
+        }
+
+        try
+        {
+            this._profiles.UpdateSelectedProfile(
+                profile =>
+                {
+                    var current = GetSurface(profile, surface);
+                    if (!current.HasElements)
+                    {
+                        return profile;
+                    }
+
+                    return SetSurface(
+                        profile,
+                        surface,
+                        current with
+                        {
+                            Leading = ImmutableArray<LayoutElement>.Empty,
+                            Trailing = ImmutableArray<LayoutElement>.Empty,
+                        });
+                });
+        }
+        catch (Exception)
+        {
+            this._selectedSurface = previousSurface;
+            this._selectedElementInstanceId = previousSelection;
+            throw;
+        }
+    }
+
+    internal void MoveSurfaceContents(EditorBarSurface sourceSurface, EditorBarSurface targetSurface)
+    {
+        RequireDistinctSurfaces(sourceSurface, targetSurface);
+        if (!this.GetSurface(sourceSurface).HasElements)
+        {
+            throw new InvalidOperationException("The source row is empty.");
+        }
+
+        if (this.GetSurface(targetSurface).HasElements)
+        {
+            throw new InvalidOperationException("The target row is not empty. Swap the rows instead.");
+        }
+
+        var previousSurface = this._selectedSurface;
+        if (TryFindElement(this.Profile, this.ResolveSelectedElementInstanceId(), out var selectedSurface, out _, out _, out _) &&
+            selectedSurface == sourceSurface)
+        {
+            this._selectedSurface = targetSurface;
+        }
+
+        try
+        {
+            this._profiles.UpdateSelectedProfile(
+                profile => MoveSurfaceContents(profile, sourceSurface, targetSurface));
+        }
+        catch (Exception)
+        {
+            this._selectedSurface = previousSurface;
+            throw;
+        }
+    }
+
+    internal void SwapSurfaceContents(EditorBarSurface firstSurface, EditorBarSurface secondSurface)
+    {
+        RequireDistinctSurfaces(firstSurface, secondSurface);
+        var previousSurface = this._selectedSurface;
+        if (TryFindElement(this.Profile, this.ResolveSelectedElementInstanceId(), out var selectedSurface, out _, out _, out _))
+        {
+            if (selectedSurface == firstSurface)
+            {
+                this._selectedSurface = secondSurface;
+            }
+            else if (selectedSurface == secondSurface)
+            {
+                this._selectedSurface = firstSurface;
+            }
+        }
+
+        try
+        {
+            this._profiles.UpdateSelectedProfile(
+                profile => SwapSurfaceContents(profile, firstSurface, secondSurface));
+        }
+        catch (Exception)
+        {
+            this._selectedSurface = previousSurface;
+            throw;
+        }
     }
 
     internal ImmutableArray<LayoutElementSummary> GetElements(
@@ -350,10 +471,7 @@ internal sealed class ProfileLayoutsOptionsEditor
                         definition.ElementId,
                         true,
                         definition.DefaultOverflowBehavior);
-                    var updated = SetLayoutElements(current, targetAlignment, elements.Insert(insertionIndex, element)) with
-                    {
-                        Enabled = true,
-                    };
+                    var updated = SetLayoutElements(current, targetAlignment, elements.Insert(insertionIndex, element));
                     return SetSurface(profile, targetSurface, updated);
                 });
         }
@@ -518,6 +636,16 @@ internal sealed class ProfileLayoutsOptionsEditor
         }
     }
 
+    private static void RequireDistinctSurfaces(EditorBarSurface first, EditorBarSurface second)
+    {
+        RequireSurface(first);
+        RequireSurface(second);
+        if (first == second)
+        {
+            throw new ArgumentException("Choose two different rows.");
+        }
+    }
+
     private static void RequireInsertionIndex(int insertionIndex, int elementCount)
     {
         if (insertionIndex < 0 || insertionIndex > elementCount)
@@ -542,6 +670,10 @@ internal sealed class ProfileLayoutsOptionsEditor
 
         return count;
     }
+
+    private static int CountElements(SurfaceLayout surface) =>
+        GetLayoutElements(surface, LayoutAlignment.Leading).Length +
+        GetLayoutElements(surface, LayoutAlignment.Trailing).Length;
 
     private static string GetSurfaceDisplayName(EditorBarSurface surface) => surface switch
     {
@@ -806,12 +938,67 @@ internal sealed class ProfileLayoutsOptionsEditor
         var targetElements = GetLayoutElements(target, targetAlignment);
         RequireInsertionIndex(insertionIndex, targetElements.Length);
         target = SetLayoutElements(target, targetAlignment, targetElements.Insert(insertionIndex, element));
-        if (sourceSurface != targetSurface)
+        return SetSurface(profile, targetSurface, target);
+    }
+
+    private static EditorBarProfile MoveSurfaceContents(
+        EditorBarProfile profile,
+        EditorBarSurface sourceSurface,
+        EditorBarSurface targetSurface)
+    {
+        var source = GetSurface(profile, sourceSurface);
+        var target = GetSurface(profile, targetSurface);
+        if (!source.HasElements)
         {
-            target = target with { Enabled = true };
+            throw new InvalidOperationException("The source row is empty.");
         }
 
-        return SetSurface(profile, targetSurface, target);
+        if (target.HasElements)
+        {
+            throw new InvalidOperationException("The target row is not empty. Swap the rows instead.");
+        }
+
+        profile = SetSurface(
+            profile,
+            sourceSurface,
+            source with
+            {
+                Leading = ImmutableArray<LayoutElement>.Empty,
+                Trailing = ImmutableArray<LayoutElement>.Empty,
+            });
+        return SetSurface(
+            profile,
+            targetSurface,
+            target with
+            {
+                Leading = source.Leading,
+                Trailing = source.Trailing,
+            });
+    }
+
+    private static EditorBarProfile SwapSurfaceContents(
+        EditorBarProfile profile,
+        EditorBarSurface firstSurface,
+        EditorBarSurface secondSurface)
+    {
+        var first = GetSurface(profile, firstSurface);
+        var second = GetSurface(profile, secondSurface);
+        profile = SetSurface(
+            profile,
+            firstSurface,
+            first with
+            {
+                Leading = second.Leading,
+                Trailing = second.Trailing,
+            });
+        return SetSurface(
+            profile,
+            secondSurface,
+            second with
+            {
+                Leading = first.Leading,
+                Trailing = first.Trailing,
+            });
     }
 
     private static bool ContainsElementTypeOtherThan(

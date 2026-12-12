@@ -61,8 +61,8 @@ internal static class MigrationTestData
         var general = configuration.Portable.General;
         var machine = configuration.Machine;
         var state = configuration.State;
-        var position = profile.Layouts.Top.Enabled ? BarPosition.Top :
-            profile.Layouts.Bottom.Enabled ? BarPosition.Bottom : BarPosition.BottomControl;
+        var position = profile.Layouts.Top.HasElements ? BarPosition.Top :
+            profile.Layouts.Bottom.HasElements ? BarPosition.Bottom : BarPosition.BottomControl;
         var layout = position switch
         {
             BarPosition.Top => profile.Layouts.Top,
@@ -85,7 +85,7 @@ internal static class MigrationTestData
             ["ShowParentFolder"] = location.ShowParentFolder,
             ["ShowSolutionRoot"] = location.ShowSolutionRoot,
             ["ShowProject"] = location.ShowProject,
-            ["DisplayStyle"] = profile.Appearance.DisplayStyle,
+            ["DisplayStyle"] = layout.Density,
             ["VisualStyle"] = profile.Appearance.VisualStyle,
             ["ShowCodeStructureBreadcrumbs"] = elements[BuiltInElementIds.StructureBreadcrumbs].Enabled,
             ["ShowFileNameBreadcrumb"] = location.ShowFileName,

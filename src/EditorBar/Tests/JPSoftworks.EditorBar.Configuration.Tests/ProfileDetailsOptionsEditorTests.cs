@@ -38,13 +38,11 @@ public sealed class ProfileDetailsOptionsEditorTests
         var unchangedProfile = before.Portable.Profiles[0];
         var selected = profiles.SelectedProfile!;
 
-        editor.DisplayStyle = Other(editor.DisplayStyle);
         editor.VisualStyle = Other(editor.VisualStyle);
 
         var after = coordinator.Draft;
         var edited = after.Portable.Profiles.Single(profile => profile.Id == selected.Id);
         Assert.Same(unchangedProfile, after.Portable.Profiles[0]);
-        Assert.Equal(Other(selected.Appearance.DisplayStyle), edited.Appearance.DisplayStyle);
         Assert.Equal(Other(selected.Appearance.VisualStyle), edited.Appearance.VisualStyle);
         Assert.Equal(selected.Id, edited.Id);
         Assert.Equal(selected.Name, edited.Name);
@@ -128,7 +126,6 @@ public sealed class ProfileDetailsOptionsEditorTests
         var notifications = 0;
         coordinator.Changed += (_, _) => notifications++;
 
-        editor.DisplayStyle = editor.DisplayStyle;
         editor.VisualStyle = editor.VisualStyle;
         editor.SetColor(
             EditorColorMode.Dark,

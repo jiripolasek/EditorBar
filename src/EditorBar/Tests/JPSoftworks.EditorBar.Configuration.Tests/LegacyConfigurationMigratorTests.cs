@@ -165,9 +165,9 @@ public sealed class LegacyConfigurationMigratorTests
         var layouts = result.Configuration.Portable.Profiles.Single().Layouts;
 
         Assert.False(result.Configuration.Portable.General.Enabled);
-        Assert.Equal(position == BarPosition.Top, layouts.Top.Enabled);
-        Assert.Equal(position == BarPosition.Bottom, layouts.Bottom.Enabled);
-        Assert.Equal(position == BarPosition.BottomControl, layouts.BottomControl.Enabled);
+        Assert.Equal(position == BarPosition.Top, layouts.Top.HasElements);
+        Assert.Equal(position == BarPosition.Bottom, layouts.Bottom.HasElements);
+        Assert.Equal(position == BarPosition.BottomControl, layouts.BottomControl.HasElements);
         var selected = position switch
         {
             BarPosition.Top => layouts.Top,

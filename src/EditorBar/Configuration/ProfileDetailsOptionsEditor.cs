@@ -23,15 +23,6 @@ internal sealed class ProfileDetailsOptionsEditor
         this._profiles = profiles ?? throw new ArgumentNullException(nameof(profiles));
     }
 
-    internal DisplayStyle DisplayStyle
-    {
-        get => this.Profile.Appearance.DisplayStyle;
-        set => this.SetValue(
-            this.Profile.Appearance.DisplayStyle,
-            value,
-            profile => profile with { Appearance = profile.Appearance with { DisplayStyle = value } });
-    }
-
     internal VisualStyle VisualStyle
     {
         get => this.Profile.Appearance.VisualStyle;

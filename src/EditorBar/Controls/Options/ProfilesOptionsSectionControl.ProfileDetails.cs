@@ -17,12 +17,6 @@ namespace JPSoftworks.EditorBar.Controls;
 
 public partial class ProfilesOptionsSectionControl
 {
-    private static readonly EnumViewModel<DisplayStyle>[] DisplayStyleOptions =
-    [
-        new(DisplayStyle.Normal, "Normal"),
-        new(DisplayStyle.Compact, "Compact"),
-    ];
-
     private static readonly EnumViewModel<VisualStyle>[] VisualStyleOptions =
     [
         new(VisualStyle.FullRowTransparent, "Transparent"),
@@ -34,23 +28,9 @@ public partial class ProfilesOptionsSectionControl
     private EditorColorMode _selectedColorMode = EditorColorMode.Dark;
 
     /// <summary>
-    /// Gets the available profile density choices.
-    /// </summary>
-    public IEnumerable DisplayStyles => DisplayStyleOptions;
-
-    /// <summary>
     /// Gets the available profile background choices.
     /// </summary>
     public IEnumerable VisualStyles => VisualStyleOptions;
-
-    /// <summary>
-    /// Gets or sets the selected profile's display density.
-    /// </summary>
-    public DisplayStyle DisplayStyle
-    {
-        get => this.DetailsEditor.DisplayStyle;
-        set => this.DetailsEditor.DisplayStyle = value;
-    }
 
     /// <summary>
     /// Gets or sets the selected profile's background treatment.
@@ -269,7 +249,6 @@ public partial class ProfilesOptionsSectionControl
     {
         ThreadHelper.ThrowIfNotOnUIThread();
         this.RaisePropertyChanged(
-            nameof(this.DisplayStyle),
             nameof(this.VisualStyle));
         this.RaiseColorProperties();
     }

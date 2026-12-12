@@ -7,7 +7,7 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:platformUI="clr-namespace:Microsoft.VisualStudio.PlatformUI;assembly=Microsoft.VisualStudio.Shell.15.0"
     xmlns:shell="clr-namespace:Microsoft.VisualStudio.Shell;assembly=Microsoft.VisualStudio.Shell.15.0"
-    AutomationProperties.Name="Editor Bar profile options"
+    AutomationProperties.Name="Editor Bar appearance options"
     Background="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBackgroundBrushKey}}"
     FontFamily="{DynamicResource {x:Static shell:VsFonts.EnvironmentFontFamilyKey}}"
     FontSize="{DynamicResource {x:Static shell:VsFonts.EnvironmentFontSizeKey}}"
@@ -134,42 +134,23 @@
             HorizontalScrollBarVisibility="Disabled"
             VerticalScrollBarVisibility="Auto">
             <StackPanel IsEnabled="{Binding HasSelectedProfile}">
-                <TextBlock Style="{StaticResource SectionHeadingStyle}" Text="Shared appearance" />
+                <TextBlock Style="{StaticResource SectionHeadingStyle}" Text="Appearance" />
                 <TextBlock
                     Margin="0,3,0,12"
                     Style="{StaticResource HintTextStyle}"
-                    Text="Applies to every surface in this profile. Element content and behavior are configured per tile in Designer." />
+                    Text="Applies to every row in this profile. Row size and element behavior are configured in Designer." />
                 <Grid Width="520" HorizontalAlignment="Left">
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="125" />
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="8" />
-                        <RowDefinition Height="Auto" />
-                    </Grid.RowDefinitions>
                     <Label
-                        Padding="0,3,8,3"
-                        VerticalAlignment="Center"
-                        Content="_Density"
-                        Target="{Binding ElementName=DisplayStyleComboBox}" />
-                    <ComboBox
-                        x:Name="DisplayStyleComboBox"
-                        Grid.Column="1"
-                        DisplayMemberPath="DisplayName"
-                        ItemsSource="{Binding DisplayStyles}"
-                        SelectedValue="{Binding DisplayStyle, Mode=TwoWay}"
-                        SelectedValuePath="Value" />
-                    <Label
-                        Grid.Row="2"
                         Padding="0,3,8,3"
                         VerticalAlignment="Center"
                         Content="_Background"
                         Target="{Binding ElementName=VisualStyleComboBox}" />
                     <ComboBox
                         x:Name="VisualStyleComboBox"
-                        Grid.Row="2"
                         Grid.Column="1"
                         DisplayMemberPath="DisplayName"
                         ItemsSource="{Binding VisualStyles}"

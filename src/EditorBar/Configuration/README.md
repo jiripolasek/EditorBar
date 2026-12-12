@@ -8,13 +8,13 @@ Status: side-by-side configuration service, migration, ordinary-save persistence
 
 | Document | Contents | Options surface |
 | --- | --- | --- |
-| Portable | Global enable/eligibility, named profiles, shared appearance, element-owned behavior/layouts, ordered profile rules | General, Profiles, Matching, Designer |
+| Portable | Global enable/eligibility, named profiles, shared appearance, element-owned behavior/layouts, ordered profile rules | General, Appearance, Matching, Designer |
 | Machine | External editor and terminal configuration; debug mode | Integrations, Advanced |
 | Application state | Welcome completion, last acknowledged release, rating count, last-used member-tree view | Not normal preferences |
 
 The master `Enabled` value remains portable to preserve existing Import/Export behavior. Its early-queryable scalar at `JPSoftworks.EditorBar.Options.GeneralPage\Enabled` is a service-owned bootstrap projection, not another authority. That query must keep working before package initialization.
 
-A profile owns shared display style, both color palettes, and the three surface layouts. The layouts have permanent Top, Bottom, and BottomControl identities with independently enabled leading/trailing element lists. Each Location, File label, or Code structure entry owns its own typed content/behavior settings, so configuring an element on one surface does not silently change an instance on another. All three populated surfaces may be displayed simultaneously. An enabled surface with no enabled elements has no runtime presence. Legacy migration populates only the formerly selected surface and leaves the other two empty; globally disabling the bar does not forget that layout.
+A profile owns shared background treatment, both color palettes, and the three permanent Top, Bottom, and BottomControl layouts. Each layout owns Normal/Compact density plus leading/trailing element lists. Each Location, File label, or Code structure entry owns its own typed content/behavior settings, so configuring an element on one row does not silently change an instance on another. All three populated rows may be displayed simultaneously; an empty row or a row with no enabled elements has no runtime presence. Legacy migration copies the old density to every row, populates only the formerly selected row, and leaves the other two empty; globally disabling Editor Bar does not forget that layout.
 
 Element IDs describe existing functionality, not controls or CLR types. Entries have per-surface instance IDs and an explicit responsive overflow policy: Keep visible, Automatic, or Overflow first. Overflow first candidates leave before Automatic candidates; Keep visible candidates leave only after both. Within one policy, elements nearest the center leave before elements nearest their leading/trailing anchor. Hidden commands remain disabled entries in the classic order, preserving their position. Debug and external-editor availability are runtime capability gates; device-specific paths/debug mode do not leak into the portable layout. The overflow affordance belongs to the renderer and is not another persisted catalog element.
 
@@ -57,12 +57,12 @@ The [full property inventory](MIGRATION-INVENTORY.md) records all 69 model prope
 - Enable-before-save/disable-after-save bootstrap projection, with reported repair status.
 - Per-instance VS host factory and portable-only JSON/XML adapters, deliberately inactive until consumer cutover.
 - Shared options session with one immutable preference draft, aggregate validation, content-based dirty tracking, one atomic Apply, and discard on Cancel.
-- One dialog coordinator with internal General, Profiles, Designer, Matching, Integrations, and Advanced navigation plus validation-error routing; it is not connected to the live page yet.
+- One dialog coordinator with internal General, Appearance, Designer, Matching, Integrations, and Advanced navigation plus validation-error routing; it is not connected to the live page yet.
 - Inactive, Visual Studio-themed WPF shell with accessible internal navigation, exact section-content registration, binding commit on navigation, aggregate validation, busy state, and worker-to-UI invalidation marshalling.
 - One inactive `EditorBarOptionsControl` composition root that owns the shell and all six live section instances, with transactional attach/detach and one pending-edit commit boundary for the future registered page.
 - Inactive General editor for global enable and five document-eligibility switches, backed directly by `Portable.General`; profile, machine, and application-state fields are excluded.
-- Inactive Profiles foundation with ID-stable selection, rename, create-from-current-defaults, complete-profile duplication, fallback-profile selection, and guarded deletion that cannot orphan the default or a matching rule.
-- Flattened Profiles workspace for identity plus appearance shared across the profile's surfaces, including both complete color palettes with palette-scoped copy/reset.
+- Inactive profile foundation with ID-stable selection, rename, create-from-current-defaults, complete-profile duplication, fallback-profile selection, and guarded deletion that cannot orphan the default or a matching rule.
+- Flattened Appearance workspace for profile identity plus visual settings shared across its rows, including both complete color palettes with palette-scoped copy/reset.
 - Ordered first-match-wins Matching editor with stable rule identities, explicit complete-profile targets, live pattern validation, duplication, deletion, and deterministic move-up/move-down operations.
 - Machine-local Integrations editor with external-editor browsing, shared runtime terminal presets, read-only built-in commands, and retained Custom command values.
 - Advanced editor with machine-local diagnostics and strict portable-draft import/export that participates in the dialog's single Apply/Cancel transaction and excludes application state.

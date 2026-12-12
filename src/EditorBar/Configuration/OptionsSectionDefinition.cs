@@ -21,8 +21,8 @@ internal sealed class OptionsSectionDefinition
             "Global enable and document eligibility."),
         new OptionsSectionDefinition(
             OptionsSection.Profiles,
-            "Profiles",
-            "Manage reusable configurations and shared appearance."),
+            "Appearance",
+            "Manage profiles and their shared visual appearance."),
         new OptionsSectionDefinition(
             OptionsSection.Designer,
             "Designer",

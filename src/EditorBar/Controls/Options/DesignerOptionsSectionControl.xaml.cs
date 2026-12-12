@@ -10,9 +10,11 @@ using System.Collections.Immutable;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Media;
 using JPSoftworks.EditorBar.Configuration;
+using JPSoftworks.EditorBar.Options;
 using JPSoftworks.EditorBar.ViewModels;
 using Microsoft.VisualStudio.PlatformUI;
 using Microsoft.VisualStudio.Shell;
@@ -31,6 +33,19 @@ public partial class DesignerOptionsSectionControl
         new((int)LayoutOverflowBehavior.KeepVisible, "Keep visible"),
         new((int)LayoutOverflowBehavior.Automatic, "Automatic"),
         new((int)LayoutOverflowBehavior.OverflowFirst, "Overflow first"),
+    ];
+
+    private static readonly EnumViewModel<DisplayStyle>[] SurfaceDensityOptions =
+    [
+        new(DisplayStyle.Normal, "Normal"),
+        new(DisplayStyle.Compact, "Compact"),
+    ];
+
+    private static readonly EditorBarSurface[] Surfaces =
+    [
+        EditorBarSurface.Top,
+        EditorBarSurface.Bottom,
+        EditorBarSurface.BottomControl,
     ];
 
     private ProfilesOptionsSectionEditor? _profilesEditor;
@@ -68,25 +83,28 @@ public partial class DesignerOptionsSectionControl
     /// <summary>Gets every functionality tile available to drag onto a surface.</summary>
     public IEnumerable PaletteElements => LayoutElementCatalog.All;
 
-    /// <summary>Gets or sets a value indicating whether the Top surface may be displayed.</summary>
-    public bool TopSurfaceEnabled
+    /// <summary>Gets the available per-row density choices.</summary>
+    public IEnumerable SurfaceDensities => SurfaceDensityOptions;
+
+    /// <summary>Gets or sets the Top row's display density.</summary>
+    public DisplayStyle TopSurfaceDensity
     {
-        get => this.LayoutsEditor.GetSurfaceEnabled(EditorBarSurface.Top);
-        set => this.LayoutsEditor.SetSurfaceEnabled(EditorBarSurface.Top, value);
+        get => this.LayoutsEditor.GetSurfaceDensity(EditorBarSurface.Top);
+        set => this.LayoutsEditor.SetSurfaceDensity(EditorBarSurface.Top, value);
     }
 
-    /// <summary>Gets or sets a value indicating whether the Bottom surface may be displayed.</summary>
-    public bool BottomSurfaceEnabled
+    /// <summary>Gets or sets the Bottom row's display density.</summary>
+    public DisplayStyle BottomSurfaceDensity
     {
-        get => this.LayoutsEditor.GetSurfaceEnabled(EditorBarSurface.Bottom);
-        set => this.LayoutsEditor.SetSurfaceEnabled(EditorBarSurface.Bottom, value);
+        get => this.LayoutsEditor.GetSurfaceDensity(EditorBarSurface.Bottom);
+        set => this.LayoutsEditor.SetSurfaceDensity(EditorBarSurface.Bottom, value);
     }
 
-    /// <summary>Gets or sets a value indicating whether the Bottom Control surface may be displayed.</summary>
-    public bool BottomControlSurfaceEnabled
+    /// <summary>Gets or sets the Bottom Controls row's display density.</summary>
+    public DisplayStyle BottomControlSurfaceDensity
     {
-        get => this.LayoutsEditor.GetSurfaceEnabled(EditorBarSurface.BottomControl);
-        set => this.LayoutsEditor.SetSurfaceEnabled(EditorBarSurface.BottomControl, value);
+        get => this.LayoutsEditor.GetSurfaceDensity(EditorBarSurface.BottomControl);
+        set => this.LayoutsEditor.SetSurfaceDensity(EditorBarSurface.BottomControl, value);
     }
 
     /// <summary>Gets the Top surface's effective display status.</summary>
@@ -270,6 +288,100 @@ public partial class DesignerOptionsSectionControl
         ThreadHelper.ThrowIfNotOnUIThread();
         this.Coordinator.NavigateTo(OptionsSection.Profiles);
     }
+
+    private void SurfaceActionsButton_OnClick(object sender, RoutedEventArgs e)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        if (sender is not Button { Tag: string surfaceName } button ||
+            !Enum.TryParse(surfaceName, out EditorBarSurface sourceSurface))
+        {
+            return;
+        }
+
+        var menu = new ContextMenu
+        {
+            PlacementTarget = button,
+            Placement = PlacementMode.Bottom,
+        };
+        var sourceHasElements = this.LayoutsEditor.SurfaceHasElements(sourceSurface);
+        var addedTransferAction = false;
+        foreach (var targetSurface in Surfaces)
+        {
+            if (targetSurface == sourceSurface)
+            {
+                continue;
+            }
+
+            var targetHasElements = this.LayoutsEditor.SurfaceHasElements(targetSurface);
+            if (sourceHasElements && targetHasElements)
+            {
+                var capturedTarget = targetSurface;
+                var item = new MenuItem { Header = "Swap contents with " + GetSurfaceDisplayName(targetSurface) };
+                item.Click += (_, _) => this.ExecuteRowAction(
+                    () => this.LayoutsEditor.SwapSurfaceContents(sourceSurface, capturedTarget));
+                menu.Items.Add(item);
+                addedTransferAction = true;
+            }
+            else if (sourceHasElements)
+            {
+                var capturedTarget = targetSurface;
+                var item = new MenuItem { Header = "Move contents to " + GetSurfaceDisplayName(targetSurface) };
+                item.Click += (_, _) => this.ExecuteRowAction(
+                    () => this.LayoutsEditor.MoveSurfaceContents(sourceSurface, capturedTarget));
+                menu.Items.Add(item);
+                addedTransferAction = true;
+            }
+            else if (targetHasElements)
+            {
+                var capturedTarget = targetSurface;
+                var item = new MenuItem { Header = "Move contents here from " + GetSurfaceDisplayName(targetSurface) };
+                item.Click += (_, _) => this.ExecuteRowAction(
+                    () => this.LayoutsEditor.MoveSurfaceContents(capturedTarget, sourceSurface));
+                menu.Items.Add(item);
+                addedTransferAction = true;
+            }
+        }
+
+        if (sourceHasElements)
+        {
+            if (addedTransferAction)
+            {
+                menu.Items.Add(new Separator());
+            }
+
+            var clear = new MenuItem { Header = "Clear row" };
+            clear.Click += (_, _) => this.ExecuteRowAction(() => this.LayoutsEditor.ClearSurface(sourceSurface));
+            menu.Items.Add(clear);
+        }
+        else if (!addedTransferAction)
+        {
+            menu.Items.Add(new MenuItem { Header = "Row is empty", IsEnabled = false });
+        }
+
+        menu.IsOpen = true;
+    }
+
+    private void ExecuteRowAction(Action action)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        try
+        {
+            action();
+            this.RaiseDesignerProperties();
+        }
+        catch (Exception exception)
+        {
+            this.Coordinator.ReportFailure(exception);
+        }
+    }
+
+    private static string GetSurfaceDisplayName(EditorBarSurface surface) => surface switch
+    {
+        EditorBarSurface.Top => "Top editor bar",
+        EditorBarSurface.Bottom => "Bottom editor bar",
+        EditorBarSurface.BottomControl => "Bottom controls bar",
+        _ => throw new ArgumentOutOfRangeException(nameof(surface)),
+    };
 
     private void LayoutElementTile_OnPreviewMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
     {
@@ -552,9 +664,10 @@ public partial class DesignerOptionsSectionControl
             nameof(this.Profiles),
             nameof(this.SelectedProfileId),
             nameof(this.PaletteElements),
-            nameof(this.TopSurfaceEnabled),
-            nameof(this.BottomSurfaceEnabled),
-            nameof(this.BottomControlSurfaceEnabled),
+            nameof(this.SurfaceDensities),
+            nameof(this.TopSurfaceDensity),
+            nameof(this.BottomSurfaceDensity),
+            nameof(this.BottomControlSurfaceDensity),
             nameof(this.TopSurfaceStatus),
             nameof(this.BottomSurfaceStatus),
             nameof(this.BottomControlSurfaceStatus),

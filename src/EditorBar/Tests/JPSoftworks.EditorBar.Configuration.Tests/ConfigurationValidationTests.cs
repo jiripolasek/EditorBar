@@ -69,7 +69,7 @@ public sealed class ConfigurationValidationTests
             "appearance" => profile with { Appearance = null! },
             "dark-colors" => profile with { Appearance = profile.Appearance with { DarkColors = null! } },
             "light-colors" => profile with { Appearance = profile.Appearance with { LightColors = null! } },
-            "display-style" => profile with { Appearance = profile.Appearance with { DisplayStyle = (DisplayStyle)999 } },
+            "display-style" => profile with { Layouts = profile.Layouts with { Top = profile.Layouts.Top with { Density = (DisplayStyle)999 } } },
             "visual-style" => profile with { Appearance = profile.Appearance with { VisualStyle = (VisualStyle)999 } },
             "element-settings" => UpdateElement(profile, BuiltInElementIds.LocationBreadcrumbs, element => element with { Settings = null! }),
             "location-settings" => UpdateElement(profile, BuiltInElementIds.LocationBreadcrumbs, element => element with { Settings = NoLayoutElementSettings.Instance }),
@@ -223,7 +223,7 @@ public sealed class ConfigurationValidationTests
         {
             Layouts = profile.Layouts with
             {
-                BottomControl = new SurfaceLayout(true, [new LayoutElement("custom-instance", "unavailable-element", false)], []),
+                BottomControl = new SurfaceLayout(DisplayStyle.Normal, [new LayoutElement("custom-instance", "unavailable-element", false)], []),
             },
         };
         portable = portable with
@@ -246,9 +246,9 @@ public sealed class ConfigurationValidationTests
         Assert.Empty(ConfigurationValidator.GetErrors(machine));
         Assert.Equal(ConfigurationJsonSerializer.SerializePortable(legacyDefaults.Portable), ConfigurationJsonSerializer.SerializePortable(portable));
         Assert.Equal(legacyDefaults.Machine, machine);
-        Assert.True(portable.Profiles[0].Layouts.Top.Enabled);
-        Assert.False(portable.Profiles[0].Layouts.Bottom.Enabled);
-        Assert.False(portable.Profiles[0].Layouts.BottomControl.Enabled);
+        Assert.Equal(DisplayStyle.Normal, portable.Profiles[0].Layouts.Top.Density);
+        Assert.Equal(DisplayStyle.Normal, portable.Profiles[0].Layouts.Bottom.Density);
+        Assert.Equal(DisplayStyle.Normal, portable.Profiles[0].Layouts.BottomControl.Density);
         Assert.True(portable.Profiles[0].Layouts.Top.IsDisplayed);
         Assert.Empty(portable.Profiles[0].Layouts.Bottom.Leading);
         Assert.Empty(portable.Profiles[0].Layouts.Bottom.Trailing);
@@ -259,10 +259,9 @@ public sealed class ConfigurationValidationTests
     [Fact]
     public void EmptyOrFullyHiddenSurfacesHaveNoRuntimePresence()
     {
-        Assert.False(new SurfaceLayout(true, [], []).IsDisplayed);
-        Assert.False(new SurfaceLayout(true, [new LayoutElement("hidden", "known", false)], []).IsDisplayed);
-        Assert.False(new SurfaceLayout(false, [new LayoutElement("visible", "known", true)], []).IsDisplayed);
-        Assert.True(new SurfaceLayout(true, [new LayoutElement("visible", "known", true)], []).IsDisplayed);
+        Assert.False(new SurfaceLayout(DisplayStyle.Normal, [], []).IsDisplayed);
+        Assert.False(new SurfaceLayout(DisplayStyle.Normal, [new LayoutElement("hidden", "known", false)], []).IsDisplayed);
+        Assert.True(new SurfaceLayout(DisplayStyle.Compact, [new LayoutElement("visible", "known", true)], []).IsDisplayed);
     }
 
     [Fact]

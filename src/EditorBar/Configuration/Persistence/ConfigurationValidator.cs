@@ -109,7 +109,6 @@ internal static class ConfigurationValidator
         {
             errors.Check(profile.Appearance!.DarkColors != null, path + ".Appearance.DarkColors", "The dark color palette is required.");
             errors.Check(profile.Appearance.LightColors != null, path + ".Appearance.LightColors", "The light color palette is required.");
-            errors.CheckEnum(profile.Appearance.DisplayStyle, path + ".Appearance.DisplayStyle");
             errors.CheckEnum(profile.Appearance.VisualStyle, path + ".Appearance.VisualStyle");
         }
 
@@ -129,6 +128,7 @@ internal static class ConfigurationValidator
             return;
         }
 
+        errors.CheckEnum(surface!.Density, path + ".Density");
         ValidateElements(surface!.Leading, path + ".Leading", instanceIds, errors);
         ValidateElements(surface.Trailing, path + ".Trailing", instanceIds, errors);
     }

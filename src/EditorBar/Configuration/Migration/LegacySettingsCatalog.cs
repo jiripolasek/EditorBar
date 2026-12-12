@@ -38,8 +38,8 @@ internal static class LegacySettingsCatalog
             Define<bool>("ShowParentFolder", true, ConfigurationScope.Portable, "Profile.Layouts.location-breadcrumbs.Settings.ShowParentFolder", "Designer", "ShowParentFolder"),
             Define<bool>("ShowSolutionRoot", true, ConfigurationScope.Portable, "Profile.Layouts.location-breadcrumbs.Settings.ShowSolutionRoot", "Designer", "ShowSolutionRoot"),
             Define<bool>("ShowProject", true, ConfigurationScope.Portable, "Profile.Layouts.location-breadcrumbs.Settings.ShowProject", "Designer", "ShowProject"),
-            Define<DisplayStyle>("DisplayStyle", DisplayStyle.Normal, ConfigurationScope.Portable, "Profile.Appearance.DisplayStyle", "Profiles", "DisplayStyle"),
-            Define<VisualStyle>("VisualStyle", VisualStyle.FullRowTransparent, ConfigurationScope.Portable, "Profile.Appearance.VisualStyle", "Profiles", "VisualStyle"),
+            Define<DisplayStyle>("DisplayStyle", DisplayStyle.Normal, ConfigurationScope.Portable, "Profile.Layouts.*.Density", "Designer", "DisplayStyle"),
+            Define<VisualStyle>("VisualStyle", VisualStyle.FullRowTransparent, ConfigurationScope.Portable, "Profile.Appearance.VisualStyle", "Appearance", "VisualStyle"),
             Define<bool>("ShowCodeStructureBreadcrumbs", true, ConfigurationScope.Portable, "Profile.Layouts.structure-breadcrumbs.Enabled", "Designer", "ShowCodeStructureBreadcrumbs"),
             Define<bool>("ShowFileNameBreadcrumb", true, ConfigurationScope.Portable, "Profile.Layouts.location-breadcrumbs.Settings.ShowFileName", "Designer", "ShowFileNameBreadcrumb"),
             Define<bool>("Enabled", true, ConfigurationScope.Portable, "General.Enabled (bootstrap projection required)", "General", "Enabled"),
@@ -106,7 +106,7 @@ internal static class LegacySettingsCatalog
         Color darkDefault,
         Color lightDefault)
     {
-        settings.Add(Define(name, darkDefault, ConfigurationScope.Portable, "Profile.Appearance.DarkColors." + name, "Profiles", "Dark" + name));
-        settings.Add(Define("Light" + name, lightDefault, ConfigurationScope.Portable, "Profile.Appearance.LightColors." + name, "Profiles", "Light" + name));
+        settings.Add(Define(name, darkDefault, ConfigurationScope.Portable, "Profile.Appearance.DarkColors." + name, "Appearance", "Dark" + name));
+        settings.Add(Define("Light" + name, lightDefault, ConfigurationScope.Portable, "Profile.Appearance.LightColors." + name, "Appearance", "Light" + name));
     }
 }

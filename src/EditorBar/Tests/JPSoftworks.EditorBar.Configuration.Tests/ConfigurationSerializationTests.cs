@@ -175,8 +175,8 @@ public sealed class ConfigurationSerializationTests
             case "unknown-default": json["defaultProfileId"] = "missing"; break;
             case "null-profile": json["profiles"]![0] = null; break;
             case "missing-color": ((JObject)profile["appearance"]!["darkColors"]!).Remove("solutionBackground"); break;
-            case "invalid-enum": profile["appearance"]!["displayStyle"] = "Unsupported"; break;
-            case "integer-enum": profile["appearance"]!["displayStyle"] = 0; break;
+            case "invalid-enum": profile["layouts"]!["top"]!["density"] = "Unsupported"; break;
+            case "integer-enum": profile["layouts"]!["top"]!["density"] = 0; break;
             case "missing-overflow-behavior": ((JObject)populatedLeading[0]!).Remove("overflowBehavior"); break;
             case "missing-settings": ((JObject)populatedLeading[0]!).Remove("settings"); break;
             case "settings-not-object": populatedLeading[0]!["settings"] = false; break;
@@ -301,6 +301,27 @@ public sealed class ConfigurationSerializationTests
         Assert.Throws<InvalidDataException>(() => ConfigurationJsonSerializer.DeserializePortable(document.ToString()));
     }
 
+    [Fact]
+    public void VersionThreeDensityMovesFromAppearanceToEveryRowAndHiddenLayoutsStayHidden()
+    {
+        var document = CreateVersionThreePortableDocument();
+        var profile = (JObject)document["profiles"]![0]!;
+        profile["appearance"]!["displayStyle"] = "Compact";
+        profile["layouts"]!["top"]!["enabled"] = false;
+
+        var upgraded = ConfigurationJsonSerializer.DeserializePortable(document.ToString());
+        var actual = upgraded.Profiles[0];
+
+        Assert.Equal(DisplayStyle.Compact, actual.Layouts.Top.Density);
+        Assert.Equal(DisplayStyle.Compact, actual.Layouts.Bottom.Density);
+        Assert.Equal(DisplayStyle.Compact, actual.Layouts.BottomControl.Density);
+        Assert.False(actual.Layouts.Top.IsDisplayed);
+        Assert.All(actual.Layouts.Top.Leading.Concat(actual.Layouts.Top.Trailing), element => Assert.False(element.Enabled));
+        var serialized = JObject.Parse(ConfigurationJsonSerializer.SerializePortable(upgraded));
+        Assert.Null(serialized["profiles"]![0]!["appearance"]!["displayStyle"]);
+        Assert.Null(serialized["profiles"]![0]!["layouts"]!["top"]!["enabled"]);
+    }
+
     [Theory]
     [InlineData("\"schemaVersion\":1,\"schemaVersion\":1")]
     [InlineData("\"schemaVersion\":1,\"SchemaVersion\":1")]
@@ -331,7 +352,7 @@ public sealed class ConfigurationSerializationTests
 
     private static JObject CreatePreviousPortableDocument(int schemaVersion)
     {
-        var document = JObject.Parse(ConfigurationJsonSerializer.SerializePortable(ConfigurationDefaults.CreatePortable()));
+        var document = CreateVersionThreePortableDocument();
         foreach (var profileToken in (JArray)document["profiles"]!)
         {
             var profile = (JObject)profileToken;
@@ -377,6 +398,29 @@ public sealed class ConfigurationSerializationTests
         }
 
         document["schemaVersion"] = schemaVersion;
+        return document;
+    }
+
+    private static JObject CreateVersionThreePortableDocument()
+    {
+        var document = JObject.Parse(ConfigurationJsonSerializer.SerializePortable(ConfigurationDefaults.CreatePortable()));
+        foreach (var profileToken in (JArray)document["profiles"]!)
+        {
+            var profile = (JObject)profileToken;
+            var layouts = (JObject)profile["layouts"]!;
+            var density = layouts["top"]!["density"]!.DeepClone();
+            profile["appearance"]!["displayStyle"] = density;
+            foreach (var surfaceName in new[] { "top", "bottom", "bottomControl" })
+            {
+                var surface = (JObject)layouts[surfaceName]!;
+                var hasElements = ((JArray)surface["leading"]!).Count > 0 ||
+                    ((JArray)surface["trailing"]!).Count > 0;
+                surface.Remove("density");
+                surface["enabled"] = hasElements;
+            }
+        }
+
+        document["schemaVersion"] = 3;
         return document;
     }
 

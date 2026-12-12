@@ -23,8 +23,9 @@ internal static class PortableConfigurationDocumentMigrator
         return version switch
         {
             ConfigurationSchema.Portable => document,
-            2 => UpgradeVersionTwo(document),
-            FirstSchemaVersion => UpgradeVersionTwo(UpgradeVersionOne(document)),
+            3 => UpgradeVersionThree(document),
+            2 => UpgradeVersionThree(UpgradeVersionTwo(document)),
+            FirstSchemaVersion => UpgradeVersionThree(UpgradeVersionTwo(UpgradeVersionOne(document))),
             _ => throw new InvalidDataException("Unsupported configuration document schema. Original data must be retained."),
         };
     }
@@ -80,8 +81,59 @@ internal static class PortableConfigurationDocumentMigrator
             profile.Remove("memberList");
         }
 
+        document["schemaVersion"] = 3;
+        return document;
+    }
+
+    private static JObject UpgradeVersionThree(JObject document)
+    {
+        var profiles = RequireArray(document["profiles"]);
+        foreach (var profileToken in profiles)
+        {
+            var profile = RequireObject(profileToken);
+            StrictJson.RequireProperties(profile, "id", "name", "appearance", "layouts");
+            var appearance = RequireObject(profile["appearance"]);
+            StrictJson.RequireProperties(appearance, "displayStyle", "visualStyle", "darkColors", "lightColors");
+            var density = appearance["displayStyle"]?.DeepClone() ??
+                throw new JsonSerializationException("A required configuration value is missing.");
+            appearance.Remove("displayStyle");
+
+            var layouts = RequireObject(profile["layouts"]);
+            StrictJson.RequireProperties(layouts, "top", "bottom", "bottomControl");
+            UpgradeSurfaceDensity(RequireObject(layouts["top"]), density);
+            UpgradeSurfaceDensity(RequireObject(layouts["bottom"]), density);
+            UpgradeSurfaceDensity(RequireObject(layouts["bottomControl"]), density);
+        }
+
         document["schemaVersion"] = ConfigurationSchema.Portable;
         return document;
+    }
+
+    private static void UpgradeSurfaceDensity(JObject surface, JToken density)
+    {
+        StrictJson.RequireProperties(surface, "enabled", "leading", "trailing");
+        RequireBoolean(surface["enabled"]);
+        var wasEnabled = surface["enabled"]!.Value<bool>();
+        var leading = RequireArray(surface["leading"]);
+        var trailing = RequireArray(surface["trailing"]);
+        if (!wasEnabled)
+        {
+            HideElements(leading);
+            HideElements(trailing);
+        }
+
+        surface.Remove("enabled");
+        surface["density"] = density.DeepClone();
+    }
+
+    private static void HideElements(JArray elements)
+    {
+        foreach (var elementToken in elements)
+        {
+            var element = RequireObject(elementToken);
+            RequireBoolean(element["enabled"]);
+            element["enabled"] = false;
+        }
     }
 
     private static void AddOverflowBehavior(JObject surface)

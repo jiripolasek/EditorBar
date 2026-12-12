@@ -5,6 +5,7 @@
 #nullable enable
 
 using System.Collections.Immutable;
+using JPSoftworks.EditorBar.Options;
 using Xunit;
 
 namespace JPSoftworks.EditorBar.Configuration.Tests;
@@ -53,15 +54,80 @@ public sealed class ProfileLayoutsOptionsEditorTests
         editor.AddElement(BuiltInElementIds.Options, EditorBarSurface.BottomControl, LayoutAlignment.Trailing, 0);
 
         var after = profiles.SelectedProfile!;
-        Assert.True(after.Layouts.Top.Enabled);
-        Assert.True(after.Layouts.Bottom.Enabled);
-        Assert.True(after.Layouts.BottomControl.Enabled);
+        Assert.True(after.Layouts.Top.HasElements);
+        Assert.True(after.Layouts.Bottom.HasElements);
+        Assert.True(after.Layouts.BottomControl.HasElements);
         Assert.True(after.Layouts.Top.IsDisplayed);
         Assert.True(after.Layouts.Bottom.IsDisplayed);
         Assert.True(after.Layouts.BottomControl.IsDisplayed);
         Assert.Equal(before.Appearance, after.Appearance);
         Assert.Equal(before.Layouts.Top, after.Layouts.Top);
         Assert.IsType<LocationBreadcrumbElementSettings>(after.Layouts.Bottom.Leading.Single().Settings);
+        Assert.Empty(context.Store.Writes);
+    }
+
+    [Fact]
+    public async Task DensityBelongsToOnePhysicalRow()
+    {
+        var context = await ServiceTestContext.CreateAsync();
+        using var coordinator = new OptionsDialogCoordinator(context.Service, context.Reports.Enqueue);
+        var profiles = new ProfilesOptionsSectionEditor(coordinator);
+        var editor = new ProfileLayoutsOptionsEditor(profiles);
+        var appearance = profiles.SelectedProfile!.Appearance;
+
+        editor.SetSurfaceDensity(EditorBarSurface.Bottom, DisplayStyle.Compact);
+
+        var layouts = profiles.SelectedProfile!.Layouts;
+        Assert.Equal(DisplayStyle.Normal, layouts.Top.Density);
+        Assert.Equal(DisplayStyle.Compact, layouts.Bottom.Density);
+        Assert.Equal(DisplayStyle.Normal, layouts.BottomControl.Density);
+        Assert.Equal(appearance, profiles.SelectedProfile.Appearance);
+        Assert.Empty(context.Store.Writes);
+    }
+
+    [Fact]
+    public async Task MoveSwapAndClearKeepDensityWithThePhysicalRow()
+    {
+        var context = await ServiceTestContext.CreateAsync();
+        using var coordinator = new OptionsDialogCoordinator(context.Service, context.Reports.Enqueue);
+        var profiles = new ProfilesOptionsSectionEditor(coordinator);
+        var editor = new ProfileLayoutsOptionsEditor(profiles, () => "top-extra");
+        var originalTop = profiles.SelectedProfile!.Layouts.Top;
+        var selectedId = editor.SelectedElementInstanceId;
+        editor.SetSurfaceDensity(EditorBarSurface.Bottom, DisplayStyle.Compact);
+
+        editor.MoveSurfaceContents(EditorBarSurface.Top, EditorBarSurface.Bottom);
+
+        var moved = profiles.SelectedProfile!.Layouts;
+        Assert.False(moved.Top.HasElements);
+        Assert.Equal(originalTop.Leading, moved.Bottom.Leading);
+        Assert.Equal(originalTop.Trailing, moved.Bottom.Trailing);
+        Assert.Equal(DisplayStyle.Normal, moved.Top.Density);
+        Assert.Equal(DisplayStyle.Compact, moved.Bottom.Density);
+        Assert.Equal(EditorBarSurface.Bottom, editor.SelectedSurface);
+        Assert.Equal(selectedId, editor.SelectedElementInstanceId);
+
+        var extraId = editor.AddElement(
+            BuiltInElementIds.Options,
+            EditorBarSurface.Top,
+            LayoutAlignment.Trailing,
+            0);
+        editor.SwapSurfaceContents(EditorBarSurface.Top, EditorBarSurface.Bottom);
+
+        var swapped = profiles.SelectedProfile!.Layouts;
+        Assert.Equal(originalTop.Leading, swapped.Top.Leading);
+        Assert.Equal(originalTop.Trailing, swapped.Top.Trailing);
+        Assert.Equal(extraId, swapped.Bottom.Trailing.Single().InstanceId);
+        Assert.Equal(DisplayStyle.Normal, swapped.Top.Density);
+        Assert.Equal(DisplayStyle.Compact, swapped.Bottom.Density);
+        Assert.Equal(EditorBarSurface.Bottom, editor.SelectedSurface);
+        Assert.Equal(extraId, editor.SelectedElementInstanceId);
+
+        editor.ClearSurface(EditorBarSurface.Bottom);
+
+        Assert.False(profiles.SelectedProfile.Layouts.Bottom.HasElements);
+        Assert.Equal(DisplayStyle.Compact, profiles.SelectedProfile.Layouts.Bottom.Density);
+        Assert.Null(editor.SelectedElementInstanceId);
         Assert.Empty(context.Store.Writes);
     }
 
@@ -119,7 +185,7 @@ public sealed class ProfileLayoutsOptionsEditorTests
     }
 
     [Fact]
-    public async Task DragStyleMovePreservesIdentityAcrossSurfacesAndEnablesTheTarget()
+    public async Task DragStyleMovePreservesIdentityAcrossSurfacesAndDisplaysTheTarget()
     {
         var context = await ServiceTestContext.CreateAsync();
         using var coordinator = new OptionsDialogCoordinator(context.Service, context.Reports.Enqueue);
@@ -132,7 +198,6 @@ public sealed class ProfileLayoutsOptionsEditorTests
         var layouts = profiles.SelectedProfile!.Layouts;
         Assert.DoesNotContain(layouts.Top.Leading, element => element.InstanceId == moved.InstanceId);
         Assert.Equal(moved.InstanceId, layouts.Bottom.Trailing.Single().InstanceId);
-        Assert.True(layouts.Bottom.Enabled);
         Assert.True(layouts.Bottom.IsDisplayed);
         Assert.Equal(EditorBarSurface.Bottom, editor.SelectedSurface);
         Assert.Equal(moved.InstanceId, editor.SelectedElementInstanceId);
@@ -156,9 +221,9 @@ public sealed class ProfileLayoutsOptionsEditorTests
 
         editor.RemoveElement(instanceId);
 
-        Assert.True(profiles.SelectedProfile!.Layouts.Bottom.Enabled);
+        Assert.False(profiles.SelectedProfile!.Layouts.Bottom.HasElements);
         Assert.False(profiles.SelectedProfile.Layouts.Bottom.IsDisplayed);
-        Assert.Equal("Not displayed · add or show an element", editor.GetSurfaceStatus(EditorBarSurface.Bottom));
+        Assert.Equal("Empty · hidden in editor", editor.GetSurfaceStatus(EditorBarSurface.Bottom));
         Assert.Empty(context.Store.Writes);
     }
 
@@ -323,7 +388,7 @@ public sealed class ProfileLayoutsOptionsEditorTests
 
         var allProfiles = coordinator.Draft.Portable.Profiles;
         Assert.Equal(original.Layouts, allProfiles.Single(profile => profile.Id == original.Id).Layouts);
-        Assert.True(allProfiles.Single(profile => profile.Id == "second").Layouts.Bottom.Enabled);
+        Assert.True(allProfiles.Single(profile => profile.Id == "second").Layouts.Bottom.HasElements);
         Assert.False(allProfiles.Single(profile => profile.Id == "second").Layouts.Bottom.Leading.Single().Enabled);
         Assert.Empty(context.Store.Writes);
     }
@@ -338,7 +403,7 @@ public sealed class ProfileLayoutsOptionsEditorTests
         var notifications = 0;
         coordinator.Changed += (_, _) => notifications++;
 
-        editor.SurfaceEnabled = editor.SurfaceEnabled;
+        editor.SetSurfaceDensity(EditorBarSurface.Top, editor.GetSurfaceDensity(EditorBarSurface.Top));
         editor.SelectedElementEnabled = editor.SelectedElementEnabled;
         editor.SelectedElementOverflowBehavior = editor.SelectedElementOverflowBehavior;
         editor.UpdateSelectedElementSettings<LocationBreadcrumbElementSettings>(settings => settings);

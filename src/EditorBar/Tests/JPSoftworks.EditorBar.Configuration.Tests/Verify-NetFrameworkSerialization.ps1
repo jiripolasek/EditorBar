@@ -103,8 +103,12 @@ foreach ($scope in @('Portable', 'Machine')) {
         $versionOne = $defaultsJson | ConvertFrom-Json
         $versionOne.schemaVersion = 1
         foreach ($profile in $versionOne.profiles) {
+            $profile.appearance | Add-Member -MemberType NoteProperty -Name displayStyle -Value $profile.layouts.top.density
             $layoutElements = @()
             foreach ($surface in @($profile.layouts.top, $profile.layouts.bottom, $profile.layouts.bottomControl)) {
+                $hasElements = @($surface.leading).Count -gt 0 -or @($surface.trailing).Count -gt 0
+                $surface | Add-Member -MemberType NoteProperty -Name enabled -Value $hasElements
+                $surface.PSObject.Properties.Remove('density')
                 $layoutElements += @($surface.leading) + @($surface.trailing)
             }
 

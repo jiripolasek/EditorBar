@@ -187,18 +187,18 @@ internal static class LegacyConfigurationMigrator
     private static EditorBarConfiguration CreateConfiguration(IDictionary<string, object?> values, bool hasPriorLocalInstallation)
     {
         var selectedPosition = Get<BarPosition>(values, "BarPosition");
+        var density = Get<DisplayStyle>(values, "DisplayStyle");
         var profile = new EditorBarProfile(
             DefaultProfileId,
             "Default",
             new AppearanceConfiguration(
-                Get<DisplayStyle>(values, "DisplayStyle"),
                 Get<VisualStyle>(values, "VisualStyle"),
                 ReadColors(values, string.Empty),
                 ReadColors(values, "Light")),
             new EditorBarLayouts(
-                CreateLayout("top", selectedPosition == BarPosition.Top, values),
-                CreateLayout("bottom", selectedPosition == BarPosition.Bottom, values),
-                CreateLayout("bottom-control", selectedPosition == BarPosition.BottomControl, values)));
+                CreateLayout("top", selectedPosition == BarPosition.Top, density, values),
+                CreateLayout("bottom", selectedPosition == BarPosition.Bottom, density, values),
+                CreateLayout("bottom-control", selectedPosition == BarPosition.BottomControl, density, values)));
 
         return new EditorBarConfiguration(
             new PortableConfiguration(
@@ -252,12 +252,16 @@ internal static class LegacyConfigurationMigrator
         };
     }
 
-    private static SurfaceLayout CreateLayout(string surfaceId, bool enabled, IDictionary<string, object?> values)
+    private static SurfaceLayout CreateLayout(
+        string surfaceId,
+        bool populated,
+        DisplayStyle density,
+        IDictionary<string, object?> values)
     {
-        if (!enabled)
+        if (!populated)
         {
             return new SurfaceLayout(
-                false,
+                density,
                 ImmutableArray<LayoutElement>.Empty,
                 ImmutableArray<LayoutElement>.Empty);
         }
@@ -273,7 +277,7 @@ internal static class LegacyConfigurationMigrator
         }
 
         return new SurfaceLayout(
-            enabled,
+            density,
             ImmutableArray.Create(
                 Element(BuiltInElementIds.LocationBreadcrumbs),
                 Element(BuiltInElementIds.StructureBreadcrumbs, Get<bool>(values, "ShowCodeStructureBreadcrumbs")),
