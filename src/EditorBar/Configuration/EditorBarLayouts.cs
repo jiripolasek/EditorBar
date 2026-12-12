@@ -36,6 +36,22 @@ internal sealed record EditorBarLayouts(
     /// </summary>
     internal bool HasRequiredOptionsAccess => !this.HasFunctionalElements || this.HasTrailingOptions;
 
+    internal SurfaceLayout GetSurface(EditorBarSurface surface) => surface switch
+    {
+        EditorBarSurface.Top => this.Top,
+        EditorBarSurface.Bottom => this.Bottom,
+        EditorBarSurface.BottomControl => this.BottomControl,
+        _ => throw new System.ArgumentOutOfRangeException(nameof(surface)),
+    };
+
+    internal EditorBarLayouts WithSurface(EditorBarSurface surface, SurfaceLayout layout) => surface switch
+    {
+        EditorBarSurface.Top => this with { Top = layout },
+        EditorBarSurface.Bottom => this with { Bottom = layout },
+        EditorBarSurface.BottomControl => this with { BottomControl = layout },
+        _ => throw new System.ArgumentOutOfRangeException(nameof(surface)),
+    };
+
     internal bool HasTrailingOptionsOutside(EditorBarSurface surface) =>
         (surface != EditorBarSurface.Top && EndsWithOptions(this.Top)) ||
         (surface != EditorBarSurface.Bottom && EndsWithOptions(this.Bottom)) ||

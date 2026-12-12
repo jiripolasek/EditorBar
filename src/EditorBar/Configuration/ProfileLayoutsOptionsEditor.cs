@@ -806,22 +806,11 @@ internal sealed class ProfileLayoutsOptionsEditor
         _ => throw new ArgumentOutOfRangeException(nameof(surface)),
     };
 
-    private static SurfaceLayout GetSurface(EditorBarProfile profile, EditorBarSurface surface) => surface switch
-    {
-        EditorBarSurface.Top => profile.Layouts.Top,
-        EditorBarSurface.Bottom => profile.Layouts.Bottom,
-        EditorBarSurface.BottomControl => profile.Layouts.BottomControl,
-        _ => throw new ArgumentOutOfRangeException(nameof(surface)),
-    };
+    private static SurfaceLayout GetSurface(EditorBarProfile profile, EditorBarSurface surface) =>
+        profile.Layouts.GetSurface(surface);
 
     private static EditorBarProfile SetSurface(EditorBarProfile profile, EditorBarSurface surface, SurfaceLayout layout) =>
-        surface switch
-        {
-            EditorBarSurface.Top => profile with { Layouts = profile.Layouts with { Top = layout } },
-            EditorBarSurface.Bottom => profile with { Layouts = profile.Layouts with { Bottom = layout } },
-            EditorBarSurface.BottomControl => profile with { Layouts = profile.Layouts with { BottomControl = layout } },
-            _ => throw new ArgumentOutOfRangeException(nameof(surface)),
-        };
+        profile with { Layouts = profile.Layouts.WithSurface(surface, layout) };
 
     private static bool ContainsElementType(SurfaceLayout surface, string elementId)
     {

@@ -157,6 +157,7 @@
     <Compile Include="Configuration\ProfileMatchKind.cs" />
     <Compile Include="Configuration\ProfileResolver.cs" />
     <Compile Include="Configuration\ProfileRule.cs" />
+    <Compile Include="Configuration\RowLayout.cs" />
     <Compile Include="Configuration\ProfileLayoutsOptionsEditor.cs" />
     <Compile Include="Configuration\ProfilesOptionsSectionEditor.cs" />
     <Compile Include="Configuration\SurfaceLayout.cs" />
