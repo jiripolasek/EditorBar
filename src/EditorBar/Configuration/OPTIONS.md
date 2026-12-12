@@ -1,6 +1,6 @@
 # Shared options editing
 
-Status: the shared transaction, internal-section coordinator, inactive WPF shell, and all six section editors are implemented and tested without registering new Visual Studio pages or changing the live options UI. The new configuration service remains inactive until the coordinated consumer cutover.
+The resizable Editor Bar Settings window hosts all six sections in one shared draft. The preview command still uses a separate in-memory store.
 
 ## Ownership and lifecycle
 
@@ -41,9 +41,9 @@ The host releases the shared session on dialog close. Reopening creates a new se
 
 ## Visual Studio page boundary
 
-Keep the existing registered `GeneralOptionPage` identity and host all six sections inside its WPF child. `OptionsDialogCoordinator` owns exactly one `OptionsEditingSession` and one selected internal section for each open-dialog lifetime. It routes aggregate validation to General, Appearance, Designer, Matching, Integrations, or Advanced without giving those section controls their own persistence callbacks.
+The registered `GeneralOptionPage` launches the standalone `EditorBarOptionsDialog` and handles Visual Studio settings files. The editor commands and welcome screen open the dialog directly. `OptionsDialogCoordinator` owns exactly one `OptionsEditingSession` and one selected internal section for each open-dialog lifetime. It routes aggregate validation to General, Appearance, Designer, Matching, Integrations, or Advanced without giving those section controls their own persistence callbacks.
 
-`OptionsShellControl` is the compiled but inactive WPF host for that boundary. It requires exactly one distinct content element for each coordinator section, keeps those elements alive while navigating, and presents the coordinator's aggregate validation and busy state. `EditorBarOptionsControl` is the single future page child and composition owner: it constructs all six section controls, attaches them to the same coordinator before attaching the shell, exposes one pending-binding commit boundary, and detaches/disposes every control together. Navigation commits the active WPF `BindingGroup` before changing sections; a binding conversion error keeps the current section selected. Coordinator invalidations may arrive on a worker thread, so the shell coalesces and marshals them back to its dispatcher before touching controls. Attaching, detaching, and committing bindings remain UI-thread operations.
+`OptionsShellControl` is the WPF host for that boundary. It requires exactly one distinct content element for each coordinator section, keeps those elements alive while navigating, and presents the coordinator's aggregate validation and busy state. `EditorBarOptionsControl` is the dialog content. It constructs all six section controls, attaches them to the same coordinator before attaching the shell, exposes one pending-binding commit boundary, and detaches/disposes every control together. Navigation commits the active WPF `BindingGroup` before changing sections; a binding conversion error keeps the current section selected. Coordinator invalidations may arrive on a worker thread, so the shell coalesces and marshals them back to its dispatcher before touching controls. Attaching, detaching, and committing bindings remain UI-thread operations.
 
 The branch-only `EditorBar.PreviewV5Options` command hosts that same composition root in a Visual Studio-themed dialog. Its configuration service uses a freshly seeded in-memory store for each dialog lifetime. "Apply to preview" exercises validation and transaction behavior without writing the live legacy model, Visual Studio settings, roaming data, migration files, or active Editor Bars; closing the dialog discards the entire preview authority.
 
@@ -63,9 +63,9 @@ Each placed functional element explicitly chooses Keep visible, Automatic, or Ov
 
 `AdvancedOptionsSectionEditor` owns only machine-local debug mode plus strict import/export of the current portable draft. Export includes unsaved portable edits but no executable paths, diagnostics, or application state. Import replaces only `Portable`, participates in the same Cancel/Apply transaction, and leaves `Machine` intact. The Advanced UI explicitly excludes welcome progress, release acknowledgements, rating counters, and last-used editor state.
 
-At cutover, `OnActivate` creates the coordinator only when a new dialog lifetime begins. Internal navigation never recreates it. The synchronous Visual Studio Apply callback must flush any active binding edit and bridge once to `ApplyAsync` through the package's `JoinableTaskFactory`; individual controls must not block on tasks. A successful Apply leaves the coordinator open with a new clean baseline. `OnClosed` disposes and releases it after any in-flight Apply has completed; dropping an unapplied in-memory draft is the Cancel behavior and does not require a storage reload or save.
+Opening the standalone window refreshes the committed snapshot and creates one coordinator. Navigation retains the draft. Apply and OK flush pending bindings and save once. Apply keeps the dialog open. OK closes it after a successful save. Cancel and the window close button discard only unapplied changes. The host blocks closing while a save is in flight.
 
-The old uncompiled `ColorsOptionPage` is not another section host and must not be revived. The current `GeneralOptionPage`/`GeneralOptionsControl` remain active until startup, commands, consumers, portable Import/Export, and this new host switch to `ConfigurationService` together.
+The legacy General and Colors controls have no persistence role. Visual Studio settings import and export use the registered page's XML overrides.
 
 ## Validation and dirty state
 
@@ -81,7 +81,7 @@ Invalid drafts remain available for correction. The shared persistence validator
 
 Reset remains page-owned rather than a session-wide operation. Designer's Reset to default replaces only the selected profile's Top, Bottom, and Bottom Control layouts through the shared draft; it does not replace that profile's appearance, other profiles, matching rules, general preferences, or machine integrations.
 
-`ConfigurationDefaults` reserves current product defaults for future fresh-install initialization independently of the frozen legacy migration catalog. Its initial values match the current product defaults, including color identity and the classic top-only layout. Migration still uses its frozen historical defaults; this slice does not change fresh-install initialization or migrate a live store.
+`ConfigurationDefaults` reserves current product defaults for fresh installs independently of the frozen legacy migration catalog. Its initial values match the current product defaults, including color identity and the classic top-only layout. Migration of existing installations uses the frozen historical defaults.
 
 Apply always omits `ConfigurationEdit.State`, so onboarding, acknowledged release, rating count, and last-used member-list state cannot be edited by options pages. Even lifecycle changes made after opening options survive. Original legacy sources, backups, and commit history remain untouched by the editing session.
 
@@ -93,8 +93,6 @@ Known failed saves, cancellation before commit, and failed reloads retain the us
 
 An uncertain commit leaves the draft intact and requires a validated refresh. `RefreshAsync` checks storage without discarding edits or changing the original conflict baseline. Retrying Apply can then recognize an already committed proposal without saving twice. Use `ReloadAndDiscardChangesAsync` only for an explicit discard/reload decision, never on navigation or as an automatic conflict fallback. Cancel cannot undo a save that may already have committed.
 
-## Next integration slice
+## Host checks
 
-The six completed sections are assembled in the inactive shell. Connect them to the registered page only with the coordinated service cutover. Matching rules already select complete profiles; sparse per-setting inheritance is not part of the first schema. Every editor updates the shared draft, and the page host must call `TryCommitPendingEdit` before invoking Apply once. Individual section callbacks must not save independently, reset on activation, or call the old `GeneralOptionsModel` path.
-
-Keep page/service activation separate until startup, commands, editor refresh, integrations, rating, OOBE, and Import/Export can switch together. Profile rule resolution, responsive renderer measurement, element factories, multi-surface rendering, and real-host lifecycle/roaming validation remain later work. The isolated session tests and VSIX build do not prove Visual Studio dialog-close or per-page Apply callback behavior.
+Open Editor Bar Options, edit multiple sections and navigate away and back. Verify that Apply updates active rows and Cancel leaves the last applied settings intact. Change portable preferences from a second process while a draft is open and confirm that a conflict retains edits until the user explicitly chooses to reload. Repeat after a restart.

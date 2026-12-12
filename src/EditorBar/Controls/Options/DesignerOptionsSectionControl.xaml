@@ -7,8 +7,10 @@
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:imaging="clr-namespace:Microsoft.VisualStudio.Imaging;assembly=Microsoft.VisualStudio.Imaging"
+    xmlns:imagingUI="clr-namespace:Microsoft.VisualStudio.PlatformUI;assembly=Microsoft.VisualStudio.Imaging"
     xmlns:platformUI="clr-namespace:Microsoft.VisualStudio.PlatformUI;assembly=Microsoft.VisualStudio.Shell.15.0"
     xmlns:shell="clr-namespace:Microsoft.VisualStudio.Shell;assembly=Microsoft.VisualStudio.Shell.15.0"
+    imagingUI:ImageThemingUtilities.ImageBackgroundColor="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBackgroundColorKey}}"
     AutomationProperties.Name="Editor Bar layout designer"
     Background="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBackgroundBrushKey}}"
     FontFamily="{DynamicResource {x:Static shell:VsFonts.EnvironmentFontFamilyKey}}"
@@ -38,6 +40,7 @@
 
         <Style x:Key="QuietButtonStyle" BasedOn="{StaticResource FluentButtonStyle}" TargetType="{x:Type Button}">
             <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowTextBrushKey}}" />
             <Setter Property="BorderBrush" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.ControlOutlineBrushKey}}" />
             <Setter Property="BorderThickness" Value="1" />
         </Style>
@@ -283,6 +286,7 @@
                 <ComboBox
                     Grid.Column="1"
                     MinHeight="28"
+                    AutomationProperties.Name="Profile"
                     DisplayMemberPath="Name"
                     ItemsSource="{Binding Profiles}"
                     SelectedValue="{Binding SelectedProfileId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"

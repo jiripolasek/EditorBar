@@ -1,5 +1,5 @@
 <platformUI:DialogWindow
-    x:Class="JPSoftworks.EditorBar.Dialogs.OptionsPreviewDialog"
+    x:Class="JPSoftworks.EditorBar.Dialogs.EditorBarOptionsDialog"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
@@ -8,8 +8,8 @@
     xmlns:shell="clr-namespace:Microsoft.VisualStudio.Shell;assembly=Microsoft.VisualStudio.Shell.15.0"
     Width="1280"
     Height="820"
-    MinWidth="1080"
-    MinHeight="740"
+    MinWidth="780"
+    MinHeight="560"
     Background="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBackgroundBrushKey}}"
     FontFamily="{DynamicResource {x:Static shell:VsFonts.EnvironmentFontFamilyKey}}"
     FontSize="{DynamicResource {x:Static shell:VsFonts.EnvironmentFontSizeKey}}"
@@ -18,7 +18,7 @@
     ResizeMode="CanResizeWithGrip"
     ShowInTaskbar="False"
     SnapsToDevicePixels="True"
-    Title="Editor Bar v5 Options Preview"
+    Title="Editor Bar Settings"
     UseLayoutRounding="True"
     WindowStartupLocation="CenterOwner"
     d:DesignHeight="820"
@@ -32,7 +32,9 @@
         </Grid.RowDefinitions>
 
         <Border
+            x:Name="PreviewBanner"
             Grid.Row="0"
+            Visibility="Collapsed"
             Padding="14,10"
             Background="{DynamicResource {x:Static platformUI:EnvironmentColors.AccentPaleBrushKey}}"
             BorderBrush="{DynamicResource {x:Static platformUI:EnvironmentColors.AccentLightBrushKey}}"
@@ -68,34 +70,33 @@
                     Margin="0,0,18,0"
                     VerticalAlignment="Center"
                     Foreground="{DynamicResource {x:Static platformUI:EnvironmentColors.SystemGrayTextBrushKey}}"
-                    Text="No unapplied preview changes."
+                    AutomationProperties.LiveSetting="Polite"
                     TextWrapping="Wrap" />
 
                 <StackPanel Grid.Column="1" HorizontalAlignment="Right" Orientation="Horizontal">
                     <Button
-                        x:Name="DiscardButton"
-                        MinWidth="126"
+                        x:Name="OkButton"
+                        MinWidth="84"
                         Margin="0,0,8,0"
                         Padding="12,5"
-                        Click="DiscardButton_OnClick"
-                        Content="_Discard changes"
-                        Style="{DynamicResource {x:Static shell:VsResourceKeys.ThemedDialogButtonStyleKey}}" />
-                    <Button
-                        x:Name="ApplyButton"
-                        MinWidth="126"
-                        Margin="0,0,8,0"
-                        Padding="12,5"
-                        Click="ApplyButton_OnClick"
-                        Content="_Apply to preview"
+                        Click="OkButton_OnClick"
+                        Content="_OK"
                         IsDefault="True"
                         Style="{DynamicResource {x:Static shell:VsResourceKeys.ThemedDialogButtonStyleKey}}" />
                     <Button
-                        x:Name="CloseButton"
+                        x:Name="CancelButton"
+                        MinWidth="84"
+                        Margin="0,0,8,0"
+                        Padding="12,5"
+                        Content="_Cancel"
+                        IsCancel="True"
+                        Style="{DynamicResource {x:Static shell:VsResourceKeys.ThemedDialogButtonStyleKey}}" />
+                    <Button
+                        x:Name="ApplyButton"
                         MinWidth="84"
                         Padding="12,5"
-                        Click="CloseButton_OnClick"
-                        Content="_Close"
-                        IsCancel="True"
+                        Click="ApplyButton_OnClick"
+                        Content="_Apply"
                         Style="{DynamicResource {x:Static shell:VsResourceKeys.ThemedDialogButtonStyleKey}}" />
                 </StackPanel>
             </Grid>

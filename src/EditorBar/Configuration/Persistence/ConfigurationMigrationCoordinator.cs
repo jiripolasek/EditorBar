@@ -65,8 +65,9 @@ internal sealed class ConfigurationMigrationCoordinator
         // Decode the verified durable bytes, not the host object, so the backup is the exact migration input.
         var backup = ConfigurationJsonSerializer.DeserializeBackup(backupJson);
         var proposal = LegacyConfigurationMigrator.Migrate(LegacySettingsDecoder.Decode(backup));
-        var portable = ConfigurationJsonSerializer.SerializePortable(proposal.Configuration.Portable);
-        var machine = ConfigurationJsonSerializer.SerializeMachine(proposal.Configuration.Machine);
+        var freshInstall = backup.Local.Properties.IsEmpty && backup.Profile.Properties.IsEmpty;
+        var portable = ConfigurationJsonSerializer.SerializePortable(freshInstall ? ConfigurationDefaults.CreatePortable() : proposal.Configuration.Portable);
+        var machine = ConfigurationJsonSerializer.SerializeMachine(freshInstall ? ConfigurationDefaults.CreateMachine() : proposal.Configuration.Machine);
         var state = ConfigurationJsonSerializer.SerializeState(proposal.Configuration.State);
         var generation = Guid.NewGuid().ToString("N");
 

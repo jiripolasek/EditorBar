@@ -5,6 +5,7 @@
 #nullable enable
 
 using System.Windows;
+using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using Microsoft.VisualStudio.PlatformUI;
 
@@ -15,6 +16,10 @@ namespace JPSoftworks.EditorBar.Controls;
 /// </summary>
 public partial class EditorBarBreadcrumbs
 {
+    public PlacementMode MemberPopupPlacement { get; internal set; }
+
+    internal MemberListPreferences? Preferences { get; set; }
+
     public EditorBarBreadcrumbs()
     {
         this.InitializeComponent();

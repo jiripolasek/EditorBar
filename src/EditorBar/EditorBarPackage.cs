@@ -9,6 +9,7 @@ using System.Threading;
 using System.Windows.Threading;
 using Community.VisualStudio.Toolkit;
 using JPSoftworks.EditorBar.Commands.Abstractions;
+using JPSoftworks.EditorBar.Configuration.VisualStudio;
 using JPSoftworks.EditorBar.Options;
 using JPSoftworks.EditorBar.Services;
 using JPSoftworks.EditorBar.Services.LocationProviders;
@@ -69,28 +70,38 @@ public sealed class EditorBarPackage : AsyncPackage
         // Do any initialization that requires the UI thread after switching to the UI thread.
         await this.JoinableTaskFactory!.SwitchToMainThreadAsync(cancellationToken);
 
-        // upgrade settings from previous versions
-        var options = await GeneralOptionsModel.GetLiveInstanceAsync();
-        var optionPage = (GeneralOptionPage)this.GetDialogPage(typeof(GeneralOptionPage));
-        var shouldShowWhatsNew = options.HasUnseenWhatsNew;
-        var isFirstRun = options.Version == 0 && string.IsNullOrEmpty(options.VsixVersion);
-
-        // The dialog page now persists GeneralOptionsModel through Visual Studio's settings system,
-        // which enables roaming and Import/Export while preserving the legacy settings store.
-        optionPage.LoadSettingsFromStorage();
-
-        await options.UpgradeAsync();
-        optionPage.SaveSettingsToStorage();
-        await options.SaveAsync();
-
-        await this.RegisterCommandsAsync();
-
-        if (shouldShowWhatsNew)
+        var page = (GeneralOptionPage)this.GetDialogPage(typeof(GeneralOptionPage));
+        try
         {
-            this.ScheduleWhatsNew(isFirstRun);
+            await ConfigurationHost.InitializeAsync(this, page, cancellationToken);
+        }
+        catch (Exception exception) when (!(exception is OperationCanceledException))
+        {
+            await exception.LogAsync();
+            await VS.MessageBox.ShowErrorAsync("Editor Bar", "Settings could not be loaded. Open Editor Bar Options to retry. Existing settings have been retained.");
         }
 
-        RatingService.RegisterSuccessfulUsage();
+        await this.RegisterCommandsAsync();
+        if (ConfigurationHost.IsReady)
+        {
+            var state = ConfigurationHost.Current.State;
+            if (WhatsNewService.HasPendingRelease(state))
+            {
+                this.ScheduleWhatsNew(!state.WelcomeCompleted);
+            }
+
+            RatingService.RegisterSuccessfulUsage();
+        }
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            ConfigurationHost.Shutdown();
+        }
+
+        base.Dispose(disposing);
     }
 
     private void ScheduleWhatsNew(bool isFirstRun)

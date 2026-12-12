@@ -15,8 +15,7 @@ using Microsoft.VisualStudio.Threading;
 namespace JPSoftworks.EditorBar.Configuration.VisualStudio;
 
 /// <summary>
-/// A single versioned portable payload for the future profile page's XML callbacks.
-/// Registration and old-format imports remain on the legacy page until the coordinated cutover.
+/// Writes one portable payload and accepts previous per-property settings files.
 /// </summary>
 internal sealed class VisualStudioPortableSettings
 {
@@ -52,7 +51,24 @@ internal sealed class VisualStudioPortableSettings
             throw new ArgumentNullException(nameof(reader));
         }
 
-        ErrorHandler.ThrowOnFailure(reader.ReadSettingString(SettingName, out var contents));
-        return await this._transfer.ImportAsync(contents, baseline, cancellationToken).ConfigureAwait(false);
+        string? ReadSetting(string name)
+        {
+            ThreadHelper.ThrowIfNotOnUIThread();
+            var result = reader.ReadSettingString(name, out var value);
+            if (result == VSConstants.S_FALSE || result == VSConstants.E_FAIL)
+            {
+                return null;
+            }
+
+            ErrorHandler.ThrowOnFailure(result);
+            return value;
+        }
+
+        // A present but invalid versioned payload must never fall back to individual properties.
+        var contents = ReadSetting(SettingName);
+        var import = contents == null
+            ? this._transfer.ImportLegacyAsync(ReadSetting, baseline, cancellationToken)
+            : this._transfer.ImportAsync(contents, baseline, cancellationToken);
+        return await import.ConfigureAwait(false);
     }
 }

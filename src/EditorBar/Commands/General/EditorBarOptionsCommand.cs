@@ -5,7 +5,7 @@
 #nullable enable
 
 using Community.VisualStudio.Toolkit;
-using JPSoftworks.EditorBar.Options;
+using JPSoftworks.EditorBar.Services;
 using Microsoft.VisualStudio.Shell;
 
 namespace JPSoftworks.EditorBar.Commands;
@@ -16,6 +16,6 @@ internal sealed class EditorBarOptionsCommand : BaseCommand<EditorBarOptionsComm
 {
     protected override async Task ExecuteAsync(OleMenuCmdEventArgs e)
     {
-        await VS.Settings.OpenAsync<GeneralOptionPage>();
+        await EditorBarOptionsService.ShowAsync();
     }
 }

@@ -246,7 +246,8 @@ internal sealed class ProfileLayoutsOptionsEditor
 
         try
         {
-            this._profiles.UpdateSelectedProfile(profile => MoveSurfaceContents(profile, sourceSurface, targetSurface));
+            this._profiles.UpdateSelectedProfile(profile =>
+                profile with { Layouts = profile.Layouts.MoveContents(sourceSurface, targetSurface) });
         }
         catch (Exception)
         {
@@ -933,27 +934,6 @@ internal sealed class ProfileLayoutsOptionsEditor
         var targetElements = GetElements(target);
         RequireInsertionIndex(insertionIndex, targetElements.Length);
         return SetSurface(profile, targetSurface, target with { Elements = targetElements.Insert(insertionIndex, element) });
-    }
-
-    private static EditorBarProfile MoveSurfaceContents(
-        EditorBarProfile profile,
-        EditorBarSurface sourceSurface,
-        EditorBarSurface targetSurface)
-    {
-        var source = GetSurface(profile, sourceSurface);
-        var target = GetSurface(profile, targetSurface);
-        if (!source.HasElements)
-        {
-            throw new InvalidOperationException("The source row is empty.");
-        }
-
-        if (target.HasElements)
-        {
-            throw new InvalidOperationException("The target row is not empty. Swap the rows instead.");
-        }
-
-        profile = SetSurface(profile, sourceSurface, source with { Elements = ImmutableArray<LayoutElement>.Empty });
-        return SetSurface(profile, targetSurface, target with { Elements = source.Elements });
     }
 
     private static EditorBarProfile SwapSurfaceContents(

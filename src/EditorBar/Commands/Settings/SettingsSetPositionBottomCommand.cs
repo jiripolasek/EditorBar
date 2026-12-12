@@ -6,7 +6,8 @@
 
 using Community.VisualStudio.Toolkit;
 using JPSoftworks.EditorBar.Commands.Abstractions;
-using JPSoftworks.EditorBar.Options;
+using JPSoftworks.EditorBar.Configuration;
+using JPSoftworks.EditorBar.Configuration.VisualStudio;
 
 namespace JPSoftworks.EditorBar.Commands;
 
@@ -18,12 +19,13 @@ internal sealed class SettingsSetPositionBottomCommand
     protected override void BeforeQueryStatus(EventArgs e)
     {
         base.BeforeQueryStatus(e);
-        this.Command.Checked = GeneralOptionsModel.Instance.BarPosition == BarPosition.Bottom;
+        var row = this.ActiveContext?.Row;
+        var settings = ConfigurationHost.IsReady ? ConfigurationHost.Current.Portable : null;
+        this.Command.Checked = row != null && settings != null && row.Surface == EditorBarSurface.Bottom;
+        this.Command.Enabled = row != null && settings != null && row.CanMoveTo(settings, EditorBarSurface.Bottom);
     }
 
-    protected override async Task ExecuteCoreAsync(SettingsMenuContext context)
-    {
-        GeneralOptionsModel.Instance.BarPosition = BarPosition.Bottom;
-        await GeneralOptionsModel.Instance.SaveAsync();
-    }
+    protected override Task ExecuteCoreAsync(SettingsMenuContext context) =>
+        ConfigurationHost.UpdateAsync(service => service.UpdatePortableAsync(
+            settings => context.Row.MoveTo(settings, EditorBarSurface.Bottom)));
 }

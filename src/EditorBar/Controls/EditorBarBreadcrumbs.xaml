@@ -28,7 +28,7 @@
                 Command="{Binding Command}"
                 ContextCommand="{Binding ContextCommand}"
                 DataContext="{Binding}"
-                PopupPlacement="{Binding MemberPopupPlacement, RelativeSource={RelativeSource AncestorType={x:Type local:EditorBarControl}}}"
+                PopupPlacement="{Binding MemberPopupPlacement, RelativeSource={RelativeSource AncestorType={x:Type local:EditorBarBreadcrumbs}}}"
                 ModelsAccessor="{Binding ItemsProvider}"
                 TreeModelsAccessor="{Binding TreeItemsProvider}"
                 ShowRightBorder="True">
@@ -37,7 +37,7 @@
                     <MultiBinding Converter="{StaticResource SolidColorFallbackConverter}">
                         <Binding Path="Background" />
                         <Binding Path="Background"
-                                 RelativeSource="{RelativeSource Mode=FindAncestor, AncestorType=local:EditorBarControl}" />
+                                 RelativeSource="{RelativeSource Mode=FindAncestor, AncestorType=local:EditorBarBreadcrumbs}" />
                     </MultiBinding>
                 </local:SymbolChevronButton.CustomBackground>
 
@@ -55,7 +55,7 @@
                 <local:SymbolChevronButton.RightBorderBrush>
                     <MultiBinding Converter="{StaticResource BreadcrumbSeparatorColorConverter}">
                         <Binding Path="Background"
-                                 RelativeSource="{RelativeSource AncestorType={x:Type local:EditorBarControl}}" />
+                                 RelativeSource="{RelativeSource AncestorType={x:Type local:EditorBarBreadcrumbs}}" />
                         <Binding Path="Background" />
                         <!--  ReSharper disable once Xaml.PossibleNullReferenceException  -->
                         <Binding Path="NextBreadcrumb.Background" />
@@ -102,7 +102,6 @@
             x:Name="BreadcrumbsItemsControl"
             DockPanel.Dock="Left"
             Focusable="False"
-            ItemsSource="{Binding Breadcrumbs}"
             Style="{DynamicResource BreadcrumbsPart}">
             <ItemsControl.ItemsPanel>
                 <ItemsPanelTemplate>

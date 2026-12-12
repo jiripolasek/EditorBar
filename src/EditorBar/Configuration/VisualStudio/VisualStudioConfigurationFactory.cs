@@ -19,11 +19,13 @@ using Microsoft.VisualStudio.Shell.Settings;
 namespace JPSoftworks.EditorBar.Configuration.VisualStudio;
 
 /// <summary>
-/// Builds, but does not initialize or register, the service for the actual VS instance.
-/// The host must quiesce legacy writers before initialization and switch all consumers together.
+/// Builds the service for the current Visual Studio instance before any legacy writes.
 /// </summary>
 internal static class VisualStudioConfigurationFactory
 {
+    internal static string GetDirectory(AsyncPackage package) =>
+        Path.Combine(package.UserLocalDataPath, "JPSoftworks.EditorBar", "Configuration");
+
     internal static async Task<ConfigurationService> CreateAsync(
         AsyncPackage package,
         GeneralOptionPage legacyPage,
@@ -46,8 +48,10 @@ internal static class VisualStudioConfigurationFactory
         var manager = new ShellSettingsManager(package);
         var local = new VisualStudioLegacySettingsStore(manager.GetReadOnlySettingsStore(SettingsScope.UserSettings));
         var profile = new VisualStudioSharedSettingsStore(sharedSettings);
-        var profilePath = legacyPage.LegacySharedSettingsPath;
-        var directory = Path.Combine(package.UserLocalDataPath, "JPSoftworks.EditorBar", "Configuration");
+
+        // DialogPage used the previous automation type's full name as its shared store path.
+        var profilePath = typeof(GeneralOptionPageSettings).FullName;
+        var directory = GetDirectory(package);
         var bootstrap = new VisualStudioConfigurationBootstrap(manager.GetWritableSettingsStore(SettingsScope.UserSettings), package.JoinableTaskFactory);
 
         async Task<LegacySettingsBackup> ReadLegacyAsync(CancellationToken token)

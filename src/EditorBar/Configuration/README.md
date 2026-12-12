@@ -1,10 +1,10 @@
 # Configuration foundation
 
-Status: side-by-side configuration service, migration, ordinary-save persistence, host adapters, shared options editing, and an inactive WPF options shell with all six section editors. The live extension still uses `GeneralOptionsModel` and the #159 synchronization bridge. The new service, adapters, session, coordinator, shell, and section editors are tested/compiled but are not registered or invoked by the live UI or package startup. No live user settings have been migrated or changed.
+The package initializes one configuration service per Visual Studio instance. The standalone settings dialog, commands, integrations, editor views and application state use this service. The old model and automation declarations remain available for migration coverage.
 
 ## Ownership contract
 
-`ConfigurationService` publishes immutable, revisioned snapshots and owns all new-format writes. `OptionsEditingSession` owns one shared preference draft and Apply/Cancel lifecycle for the future pages and designer; pages do not own persistence. `PortableConfigurationTransfer` defines the only eligible Import/Export/roaming payload. The XML adapter exists; registration and actual roaming transport are not active yet.
+`ConfigurationService` publishes immutable, revisioned snapshots and owns all new-format writes. `OptionsEditingSession` owns one shared preference draft and Apply/Cancel lifecycle for all six sections; pages do not own persistence. `PortableConfigurationTransfer` defines the only eligible Import/Export/roaming payload. The registered page supports Visual Studio XML transfer. Online roaming remains unverified.
 
 | Document | Contents | Options surface |
 | --- | --- | --- |
@@ -37,7 +37,7 @@ The pure migration boundary accepts decoded scalar values from both legacy store
 
 Legacy local `Version` is the old schema, not a VSIX release. It belongs to migration provenance, not the new document's `SchemaVersion`. `VsixVersion` is the last acknowledged What's New release and maps to local `LastAcknowledgedReleaseVersion` without being advanced during migration.
 
-Only actual local legacy data establishes an existing local installation. A profile-only import can supply preferences without suppressing first-run welcome on a new machine. Existing local data sets `WelcomeCompleted`; an unknown old release remains unknown. The future OOBE integration must preserve pending first-run welcome until shown/dismissed and must not use absence of the new config document as install detection.
+Only actual local legacy data establishes an existing local installation. A profile-only import can supply preferences without suppressing first-run welcome on a new machine. Existing local data sets `WelcomeCompleted`; an unknown old release remains unknown. The welcome screen stays pending until shown and dismissed.
 
 No legacy data may be deleted at cutover. Preference reset/import/roaming must not reset local onboarding or rating state.
 
@@ -55,13 +55,13 @@ The [full property inventory](MIGRATION-INVENTORY.md) records all 69 model prope
 - Canonical service, document-level optimistic conflicts, atomic update operations, and ordered post-commit notifications.
 - Ordinary saves with immutable generations, retained previous commit markers, atomic head replacement, and explicit uncertain-outcome recovery.
 - Enable-before-save/disable-after-save bootstrap projection, with reported repair status.
-- Per-instance VS host factory and portable-only JSON/XML adapters, deliberately inactive until consumer cutover.
+- Per-instance Visual Studio settings, portable JSON and XML transfer, legacy XML import and change notifications from the active commit marker.
 - Shared options session with one immutable preference draft, aggregate validation, content-based dirty tracking, one atomic Apply, and discard on Cancel.
-- One dialog coordinator with internal General, Appearance, Designer, Matching, Integrations, and Advanced navigation plus validation-error routing; it is not connected to the live page yet.
-- Inactive, Visual Studio-themed WPF shell with accessible internal navigation, exact section-content registration, binding commit on navigation, aggregate validation, busy state, and worker-to-UI invalidation marshalling.
-- One inactive `EditorBarOptionsControl` composition root that owns the shell and all six live section instances, with transactional attach/detach and one pending-edit commit boundary for the future registered page.
-- Inactive General editor for global enable and five document-eligibility switches, backed directly by `Portable.General`; profile, machine, and application-state fields are excluded.
-- Inactive profile foundation with ID-stable selection, rename, create-from-current-defaults, complete-profile duplication, fallback-profile selection, and guarded deletion that cannot orphan the default or a matching rule.
+- One dialog coordinator with internal General, Appearance, Designer, Matching, Integrations, and Advanced navigation and validation-error routing.
+- Visual Studio-themed WPF shell with accessible internal navigation, exact section-content registration, binding commit on navigation, aggregate validation, busy state, and worker-to-UI invalidation marshalling.
+- One `EditorBarOptionsControl` composition root that owns the shell and all six live section instances, with transactional attach/detach and one pending-edit commit boundary for the standalone dialog.
+- General editor for global enable and five document-eligibility switches, backed directly by `Portable.General`; profile, machine, and application-state fields are excluded.
+- Profile foundation with ID-stable selection, rename, create-from-current-defaults, complete-profile duplication, fallback-profile selection, and guarded deletion that cannot orphan the default or a matching rule.
 - Flattened Appearance workspace for profile identity plus visual settings shared across its rows, including both complete color palettes with palette-scoped copy/reset.
 - Ordered first-match-wins Matching editor with stable rule identities, explicit complete-profile targets, live pattern validation, duplication, deletion, and deterministic move-up/move-down operations.
 - Machine-local Integrations editor with external-editor browsing, shared runtime terminal presets, read-only built-in commands, and retained Custom command values.
@@ -78,16 +78,13 @@ See [service and host cutover](SERVICE.md) for the edit contract, notifications,
 
 See [shared options editing](OPTIONS.md) for draft ownership, validation, Apply/Cancel semantics, and the page-coordinator contract.
 
-Not yet implemented: host startup/Visual Studio Import-Export/roaming wiring; cross-instance refresh notifications; options page/dialog integration; OOBE cutover; rule resolver; responsive overflow measurement; element renderers; or multi-surface rendering. The legacy runtime path must remain until its consumers can switch together and host smoke tests are complete.
+## Runtime and remaining checks
 
-## Remaining sequence
+Each editor view shares a workspace and structure provider across all populated margins. A rename, content type change or preference update resolves the profile again. When a row gets narrower, its overflow menu retains the original item order. Widening the row brings items back.
 
-1. Review the completed inactive shell and its designer before dialog-host integration.
-2. Coordinated startup/consumer cutover, including commands, editor refresh, integrations, rating, and OOBE; activate portable Import/Export and verify real roaming support.
-3. Real-host restart/upgrade/recovery and multiple-instance validation, including error/repair UI.
-4. Profile resolver and management UI.
-5. Shared editor session, element catalog/renderers, independent surfaces.
-6. Remove obsolete runtime settings models only after the coordinated cutover is validated.
+The row menu targets the profile and physical row that opened it. Density stays with that row. Position moves the ordered contents to an empty destination only, checked again under the write lock. Even a single Flexible space counts as occupied. The Designer also offers an explicit swap.
+
+Before release, verify migration from actual installations, file import/export, recovery, simultaneous Visual Studio processes, keyboard and accessibility behavior and any online roaming support. Keep the legacy declarations until that work is complete.
 
 ## Validation
 
@@ -105,4 +102,4 @@ Build the VSIX with VS MSBuild, `DeployExtension=false`, and `CreateVsixContaine
 & "$env:WINDIR\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -File .\Tests\JPSoftworks.EditorBar.Configuration.Tests\Verify-NetFrameworkSerialization.ps1 -AssemblyPath .\bin\Debug\EditorBar.dll
 ```
 
-The smoke script loads the built assembly and known dependencies into its own STA process. It checks codecs, old/native legacy decoding, current fresh-install defaults, aggregate validation, the preference-only draft, an ordinary atomic save/reload with bounded recovery history in a uniquely named temporary directory, and construction/disposal of the compiled WPF shell and all six sections, including the Designer. It then removes only that directory and uses no Visual Studio services. An execution policy requiring signed scripts may require an explicitly approved process-only policy override. This is not a substitute for a later Visual Studio hive/import/export/roaming smoke test.
+The smoke script loads the built assembly and known dependencies into its own STA process. It checks codecs, old/native legacy decoding, current fresh-install defaults, aggregate validation, the preference-only draft, an ordinary atomic save/reload with bounded recovery history in a uniquely named temporary directory, WPF row overflow and recovery after a resize, and construction/disposal of the compiled WPF shell and all six sections, including the Designer. It then removes only that directory and uses no Visual Studio services. An execution policy requiring signed scripts may require an explicitly approved process-only policy override. This is not a substitute for a later Visual Studio hive/import/export/roaming smoke test.

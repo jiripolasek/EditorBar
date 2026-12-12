@@ -1,6 +1,6 @@
 # Persistence and migration recovery
 
-This infrastructure is deliberately not connected to package startup. It supports migration and ordinary edits through `ConfigurationService`, without activating a second writer alongside the existing runtime bridge.
+Package startup initializes `ConfigurationService` before any preference or application-state writes. Startup and ordinary edits use the same local transaction protocol.
 
 ## Legacy capture
 
@@ -8,7 +8,7 @@ This infrastructure is deliberately not connected to package startup. It support
 
 `VisualStudioLegacySettingsStore` adapts the read-only registry `SettingsStore` for the frozen local collection `JPSoftworks.EditorBar.Options.GeneralPage`.
 
-The current SDK's `DialogPage` uses **`ISettingsManager`**, not the historical `SettingsRegistryPath`, for this automation class. `VisualStudioSharedSettingsStore` captures the actual page's `SharedSettingsStorePath` using `NamesStartingWith(path + ".")` and `TryGetValue<object>`. Only successfully read, enumerated values count as present. A read error or a key disappearing during capture stops migration instead of substituting a default. [ISettingsManager documentation](https://learn.microsoft.com/en-us/dotnet/api/microsoft.visualstudio.settings.isettingsmanager?view=visualstudiosdk-2022).
+The current SDK's `DialogPage` uses **`ISettingsManager`**, not the historical `SettingsRegistryPath`, for this automation class. `VisualStudioSharedSettingsStore` captures the previous automation type's full name, which was the legacy page's `SharedSettingsStorePath`, using `NamesStartingWith(path + ".")` and `TryGetValue<object>`. Only successfully read, enumerated values count as present. A read error or a key disappearing during capture stops migration instead of substituting a default. [ISettingsManager documentation](https://learn.microsoft.com/en-us/dotnet/api/microsoft.visualstudio.settings.isettingsmanager?view=visualstudiosdk-2022).
 
 This was verified against the resolved `Microsoft.VisualStudio.Shell.15.0` 17.14.40264 assembly: `SaveSetting`, `LoadSettingFromStorage`, `GetSharedSettingsStorePath`, and `ConvertPropertyValueToPersistableType`. `TrySaveToRegistry` requires a property-level `RegistrySettingPathAttribute`, which the legacy automation class does not have. `SettingsRegistryPath` already includes `DialogPage\`; it must not be prefixed again or substituted for the shared-store path. Historical registry data is left untouched, not activated as another fallback authority.
 
@@ -85,13 +85,8 @@ Incomplete generations and orphaned temporary files are not active. A retry may 
 
 Before migration commits, an unreadable/missing backup, source drift, or an invalid staged document is an error and no marker is published. After commit, a missing/corrupt backup degrades legacy recovery but does not invalidate the active configuration; committed document damage, missing committed files, hash mismatches, and future schemas still require recovery and never signal a fresh install. A missing first-ever marker with no archived history is indistinguishable from an interrupted initial migration; a missing marker after an ordinary save is detected by the retained previous head. This is process-interruption recovery; physical power-loss behavior and real host lifecycle tests remain part of cutover validation.
 
-## Next integration gate
+## Host verification
 
-- Invoke the host factory before the legacy startup code can save or upgrade either source, with all legacy writers quiescent. Use its actual per-instance directory and shared-profile backend.
-- Switch all readers/writers to the service together, including the second `UpgradeAsync` call in `EditorBarViewModel`, commands, options, rating, and What's New.
-- Define the failed-migration and degraded-backup UI/recovery path. A source that changes during one attempt is retried from a fresh stable capture; committed preferences remain authoritative afterward.
-- Handle bootstrap repair failures explicitly before completing cutover; `RefreshAsync` retries the projection.
-- Register the portable XML adapter, retain old-format import compatibility, and verify actual roaming support instead of assuming `ProvideProfile` enables it.
-- Test real Visual Studio first install, upgrade, restart, import/export, failure recovery, and multiple instances before removing the #159 bridge.
+On migration failure the package reports the error and the Options page can retry. Bootstrap failures surface in the status bar. Verify restart, old and new imports, backup recovery, simultaneous Visual Studio instances and online roaming independently. Keep the legacy sources until host verification is complete.
 
 The test suite covers pure migration, all legacy property mappings, native shared capture through the actual SDK interface, codec identity/preservation, strict rejection, stale/concurrent edits, interrupted and uncertain saves, retry behavior, real-file replacement/history/locking, and safe paths. The .NET Framework script tests the built VSIX codec and ordinary file-save path without loading a Visual Studio hive.

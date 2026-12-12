@@ -13,7 +13,6 @@ using System.Windows.Input;
 using JPSoftworks.EditorBar.Commands;
 using JPSoftworks.EditorBar.Commands.Abstractions;
 using JPSoftworks.EditorBar.Helpers;
-using JPSoftworks.EditorBar.Options;
 using JPSoftworks.EditorBar.ViewModels;
 using Microsoft.VisualStudio.Threading;
 
@@ -27,23 +26,27 @@ public partial class MemberList : UserControl
     public event EventHandler? ItemSelected;
 
     private readonly CollectionViewSource _collectionViewSource;
+    private readonly MemberListPreferences? _preferences;
     private SearchPatternMatcher? _filterMatcher;
     private bool _showFilterBoxWhenEmpty;
 
     public MemberList()
+        : this(Array.Empty<MemberListItemViewModel>())
     {
-        this.InitializeComponent();
-        this._showFilterBoxWhenEmpty = GeneralOptionsModel.Instance.ShowMemberListFilterBoxWhenEmpty;
-        this._collectionViewSource = new CollectionViewSource();
-        this.ListBox!.ItemsSource = this._collectionViewSource.View;
-        this.ApplyEmptyFilterVisibilityPreference();
-        this.UpdateFilterPredicate();
     }
 
     public MemberList(IEnumerable<MemberListItemViewModel> members)
-        : this()
+        : this(members, null)
     {
-        this._collectionViewSource.Source = members;
+    }
+
+    internal MemberList(IEnumerable<MemberListItemViewModel> members, MemberListPreferences? preferences)
+    {
+        this.InitializeComponent();
+        this._preferences = preferences;
+        this._showFilterBoxWhenEmpty = preferences?.Settings.ShowFilterBoxWhenEmpty == true;
+        this._collectionViewSource = new CollectionViewSource { Source = members };
+        this.ApplyEmptyFilterVisibilityPreference();
         this.ListBox!.ItemsSource = this._collectionViewSource.View;
         this.UpdateFilterPredicate();
     }
@@ -472,12 +475,7 @@ public partial class MemberList : UserControl
 
         this._showFilterBoxWhenEmpty = showFilterBoxWhenEmpty;
 
-        var options = GeneralOptionsModel.Instance;
-        if (options.ShowMemberListFilterBoxWhenEmpty != showFilterBoxWhenEmpty)
-        {
-            options.ShowMemberListFilterBoxWhenEmpty = showFilterBoxWhenEmpty;
-            options.Save();
-        }
+        this._preferences?.SetFilterVisibility(showFilterBoxWhenEmpty);
 
         if (string.IsNullOrEmpty(this.FilterTextBox?.Text))
         {

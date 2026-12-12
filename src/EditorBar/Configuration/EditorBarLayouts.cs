@@ -4,6 +4,11 @@
 
 #nullable enable
 
+using System;
+using System.Collections.Generic;
+using System.Collections.Immutable;
+using System.Linq;
+
 namespace JPSoftworks.EditorBar.Configuration;
 
 /// <summary>
@@ -35,6 +40,22 @@ internal sealed record EditorBarLayouts(
     /// Gets a value indicating whether the layout keeps an options entry point whenever an Editor Bar is present.
     /// </summary>
     internal bool HasRequiredOptionsAccess => !this.HasFunctionalElements || this.HasTrailingOptions;
+
+    internal IEnumerable<LayoutElement> AllElements =>
+        this.Top.Elements.Concat(this.Bottom.Elements).Concat(this.BottomControl.Elements);
+
+    internal EditorBarLayouts MoveContents(EditorBarSurface sourceSurface, EditorBarSurface targetSurface)
+    {
+        var source = this.GetSurface(sourceSurface);
+        var target = this.GetSurface(targetSurface);
+        if (!source.HasElements || target.HasElements)
+        {
+            throw new InvalidOperationException("Move a populated row into an empty row.");
+        }
+
+        return this.WithSurface(sourceSurface, source with { Elements = ImmutableArray<LayoutElement>.Empty })
+            .WithSurface(targetSurface, target with { Elements = source.Elements });
+    }
 
     internal SurfaceLayout GetSurface(EditorBarSurface surface) => surface switch
     {

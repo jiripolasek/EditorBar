@@ -11,4 +11,8 @@ namespace JPSoftworks.EditorBar.Configuration;
 internal sealed record AppearanceConfiguration(
     VisualStyle VisualStyle,
     EditorBarColorSet DarkColors,
-    EditorBarColorSet LightColors);
+    EditorBarColorSet LightColors)
+{
+    internal EditorBarColorSet GetColorSet(EditorColorMode mode) =>
+        mode == EditorColorMode.Light ? this.LightColors : this.DarkColors;
+}

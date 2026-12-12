@@ -1,0 +1,176 @@
+// ------------------------------------------------------------
+// Copyright (c) Jiří Polášek. All rights reserved.
+// ------------------------------------------------------------
+
+#nullable enable
+
+using System.ComponentModel;
+using System.Windows;
+using System.Windows.Threading;
+using JPSoftworks.EditorBar.Configuration;
+using JPSoftworks.EditorBar.Controls;
+using Microsoft.VisualStudio.PlatformUI;
+using Microsoft.VisualStudio.Shell;
+
+namespace JPSoftworks.EditorBar.Dialogs;
+
+public partial class EditorBarOptionsDialog : DialogWindow
+{
+    private readonly EditorBarOptionsControl _optionsControl = new();
+    private readonly OptionsDialogCoordinator _coordinator;
+    private readonly ConfigurationService _service;
+    private readonly bool _preview;
+    private bool _saving;
+    private bool _disposed;
+
+    internal EditorBarOptionsDialog(ConfigurationService service, Action<Exception> reportFailure, bool preview)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        this.InitializeComponent();
+        this._service = service;
+        this._preview = preview;
+        this._coordinator = new OptionsDialogCoordinator(service, reportFailure);
+        if (preview)
+        {
+            this.Title = "Editor Bar Settings Preview";
+            this.PreviewBanner.Visibility = Visibility.Visible;
+            this.ApplyButton.Content = "_Apply to preview";
+            this._coordinator.NavigateTo(OptionsSection.Designer);
+        }
+
+        this._coordinator.Changed += this.CoordinatorOnChanged;
+        this._optionsControl.Attach(this._coordinator);
+        this.OptionsHost.Content = this._optionsControl;
+        this.UpdateState();
+    }
+
+    protected override void OnClosing(CancelEventArgs e)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        if (this._saving || this._coordinator.IsBusy)
+        {
+            e.Cancel = true;
+            return;
+        }
+
+        base.OnClosing(e);
+    }
+
+    protected override void OnClosed(EventArgs e)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        this._disposed = true;
+        this._coordinator.Changed -= this.CoordinatorOnChanged;
+        this.OptionsHost.Content = null;
+        this._optionsControl.Dispose();
+        this._coordinator.Dispose();
+        base.OnClosed(e);
+    }
+
+    private void OkButton_OnClick(object sender, RoutedEventArgs e) => this.ApplyAsync(true).FireAndForget();
+
+    private void ApplyButton_OnClick(object sender, RoutedEventArgs e) => this.ApplyAsync(false).FireAndForget();
+
+    private async Task ApplyAsync(bool closeOnSuccess)
+    {
+        await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+        if (this._saving || this._disposed)
+        {
+            return;
+        }
+
+        try
+        {
+            if (!this._optionsControl.TryCommitPendingEdit())
+            {
+                this.StatusTextBlock.Text = "Correct the current value before saving.";
+                return;
+            }
+
+            this._saving = true;
+            this.UpdateState();
+            try
+            {
+                if (this._service.RequiresRefresh)
+                {
+                    await this._coordinator.RefreshAsync();
+                }
+
+                await this._coordinator.ApplyAsync();
+            }
+            catch (ConfigurationConflictException)
+            {
+                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+                if (MessageBox.Show(
+                    this,
+                    "Settings changed in another window. Discard your edits and reload the saved settings?",
+                    this.Title,
+                    MessageBoxButton.YesNo,
+                    MessageBoxImage.Warning,
+                    MessageBoxResult.No) == MessageBoxResult.Yes)
+                {
+                    await this._coordinator.ReloadAndDiscardChangesAsync();
+                    this.StatusTextBlock.Text = "Reloaded saved settings.";
+                }
+                else
+                {
+                    this.StatusTextBlock.Text = "Your edits are still open. No settings were overwritten.";
+                }
+
+                return;
+            }
+
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+            this.StatusTextBlock.Text = this._preview ? "Applied to the preview only." : "Settings saved.";
+        }
+        catch (ConfigurationValidationException)
+        {
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+            this.StatusTextBlock.Text = "Correct the highlighted settings before saving.";
+            return;
+        }
+        catch (Exception exception)
+        {
+            this._coordinator.ReportFailure(exception);
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+            this.StatusTextBlock.Text = "Could not confirm the changes. Your edits are still open. Try again or check the Activity Log.";
+            return;
+        }
+        finally
+        {
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+            this._saving = false;
+            this.UpdateState();
+        }
+
+        if (closeOnSuccess)
+        {
+            this.Close();
+        }
+    }
+
+    private void CoordinatorOnChanged(object? sender, EventArgs e)
+    {
+        if (!this.Dispatcher.HasShutdownStarted)
+        {
+#pragma warning disable VSTHRD001 // Invalidation returns to the owning WPF dispatcher.
+            _ = this.Dispatcher.BeginInvoke(DispatcherPriority.DataBind, new Action(this.UpdateState));
+#pragma warning restore VSTHRD001
+        }
+    }
+
+    private void UpdateState()
+    {
+        this.Dispatcher.VerifyAccess();
+        if (this._disposed)
+        {
+            return;
+        }
+
+        var busy = this._saving || this._coordinator.IsBusy;
+        this.ApplyButton.IsEnabled = !busy;
+        this.OkButton.IsEnabled = !busy;
+        this.CancelButton.IsEnabled = !busy;
+        this.OptionsHost.IsEnabled = !busy;
+    }
+}

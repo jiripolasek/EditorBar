@@ -5,7 +5,7 @@
 #nullable enable
 
 using Community.VisualStudio.Toolkit;
-using JPSoftworks.EditorBar.Options;
+using JPSoftworks.EditorBar.Configuration.VisualStudio;
 using Microsoft.VisualStudio.Shell;
 
 namespace JPSoftworks.EditorBar.Commands;
@@ -16,19 +16,18 @@ internal sealed class ToggleEditorBarCommand : BaseCommand<ToggleEditorBarComman
 {
     protected override async Task ExecuteAsync(OleMenuCmdEventArgs e)
     {
-        GeneralOptionsModel.Instance.Enabled = !GeneralOptionsModel.Instance.Enabled;
-        await GeneralOptionsModel.Instance.SaveAsync();
+        await ConfigurationHost.ToggleAsync();
     }
 
     protected override Task InitializeCompletedAsync()
     {
-        this.Command.Checked = GeneralOptionsModel.Instance.Enabled;
+        this.Command.Checked = ConfigurationHost.IsReady && ConfigurationHost.Current.Portable.General.Enabled;
         return base.InitializeCompletedAsync();
     }
 
     protected override void BeforeQueryStatus(EventArgs e)
     {
         base.BeforeQueryStatus(e);
-        this.Command.Checked = GeneralOptionsModel.Instance.Enabled;
+        this.Command.Checked = ConfigurationHost.IsReady && ConfigurationHost.Current.Portable.General.Enabled;
     }
 }

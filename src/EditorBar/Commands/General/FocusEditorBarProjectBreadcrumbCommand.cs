@@ -13,8 +13,8 @@ namespace JPSoftworks.EditorBar.Commands;
 internal sealed class
     FocusEditorBarProjectBreadcrumbCommand : BaseFocusBreadcrumbCommand<FocusEditorBarProjectBreadcrumbCommand>
 {
-    protected override void ExecuteCore(EditorBarControl control)
+    protected override bool ExecuteCore(EditorBarControl control)
     {
-        control.FocusAndOpenProjectCrumb();
+        return control.FocusAndOpenProjectCrumb();
     }
 }

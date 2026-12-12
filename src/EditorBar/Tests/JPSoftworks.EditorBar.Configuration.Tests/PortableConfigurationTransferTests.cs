@@ -5,6 +5,7 @@
 #nullable enable
 
 using JPSoftworks.EditorBar.Configuration.Persistence;
+using JPSoftworks.EditorBar.Options;
 using Newtonsoft.Json.Linq;
 using Xunit;
 
@@ -40,6 +41,44 @@ public sealed class PortableConfigurationTransferTests
         Assert.Equal(latest.Configuration.Machine, saved.Configuration.Machine);
         Assert.Equal(latest.Configuration.State, saved.Configuration.State);
         Assert.Equal("Imported", saved.Configuration.Portable.Profiles[0].Name);
+    }
+
+    [Fact]
+    public async Task LegacyImportReadsPortableAliasesAndLeavesLocalSettingsAlone()
+    {
+        var context = await ServiceTestContext.CreateAsync();
+        var baseline = context.Service.Current;
+        var transfer = new PortableConfigurationTransfer(context.Service);
+        var saved = await transfer.ImportLegacyAsync(name => name switch
+        {
+            "BarPosition" => "Bottom",
+            "DisplayStyle" => "Compact",
+            "DarkSolutionBackground" => "Control",
+            "Enabled" => "False",
+            "DebugMode" or "ExternalEditorCommand" or "RatingRequests" => throw new InvalidOperationException(name),
+            _ => null,
+        }, baseline);
+
+        Assert.Equal(baseline.Configuration.Machine, saved.Configuration.Machine);
+        Assert.Equal(baseline.Configuration.State, saved.Configuration.State);
+        Assert.False(saved.Configuration.Portable.General.Enabled);
+        var profile = Assert.Single(saved.Configuration.Portable.Profiles);
+        Assert.Equal(System.Drawing.SystemColors.Control, profile.Appearance.DarkColors.SolutionBackground);
+        Assert.False(profile.Layouts.Top.IsDisplayed);
+        Assert.True(profile.Layouts.Bottom.IsDisplayed);
+        Assert.Equal(DisplayStyle.Compact, profile.Layouts.Bottom.Density);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("invalid position")]
+    public async Task EmptyOrMalformedLegacyImportsDoNotWrite(string? position)
+    {
+        var context = await ServiceTestContext.CreateAsync();
+        var transfer = new PortableConfigurationTransfer(context.Service);
+        await Assert.ThrowsAsync<InvalidDataException>(() =>
+            transfer.ImportLegacyAsync(name => name == "BarPosition" ? position : null, context.Service.Current));
+        Assert.Empty(context.Store.Writes);
     }
 
     [Fact]

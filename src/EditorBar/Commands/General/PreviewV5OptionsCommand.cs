@@ -14,5 +14,5 @@ namespace JPSoftworks.EditorBar.Commands;
 [UsedImplicitly]
 internal sealed class PreviewV5OptionsCommand : BaseCommand<PreviewV5OptionsCommand>
 {
-    protected override Task ExecuteAsync(OleMenuCmdEventArgs e) => OptionsPreviewService.ShowAsync();
+    protected override Task ExecuteAsync(OleMenuCmdEventArgs e) => EditorBarOptionsService.ShowAsync(preview: true);
 }

@@ -26,19 +26,20 @@ internal abstract class BaseMenuContextCommand<TMenuContext, TCommand> : BaseCom
         this._contextService = await this.Package.GetServiceAsync<IMenuContextService, IMenuContextService>();
     }
 
+    protected TMenuContext? ActiveContext
+    {
+        get
+        {
+            var menu = typeof(TMenuContext).GetCustomAttribute<MenuIdAttribute>();
+            return menu != null ? this._contextService?.GetActiveContext<TMenuContext>(menu.MenuId) : null;
+        }
+    }
+
     protected override void Execute(object sender, EventArgs e)
     {
         try
         {
-            var menuIdAttr = typeof(TMenuContext).GetCustomAttribute<MenuIdAttribute>();
-            if (menuIdAttr == null)
-            {
-                new Exception($"Context type {typeof(TMenuContext).Name} missing MenuId attribute").Log();
-                return;
-            }
-
-            var menuId = menuIdAttr.MenuId;
-            var context = this._contextService?.GetActiveContext<TMenuContext>(menuId);
+            var context = this.ActiveContext;
             if (context == null || !context.Validate())
             {
                 return;

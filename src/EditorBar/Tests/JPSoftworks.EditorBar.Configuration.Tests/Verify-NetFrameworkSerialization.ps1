@@ -277,6 +277,37 @@ finally {
     if ([IO.Directory]::Exists($resolvedSmokeDirectory)) { Remove-Item -LiteralPath $resolvedSmokeDirectory -Recurse -Force }
 }
 
+# Exercise the WPF panel with fixed-size elements and no running editor.
+$portable = $defaultsType.GetMethod('CreatePortable', $staticFlags).Invoke($null, @())
+$machine = $defaultsType.GetMethod('CreateMachine', $staticFlags).Invoke($null, @())
+$layoutType = $configurationAssembly.GetType('JPSoftworks.EditorBar.Configuration.RowLayout', $true)
+$panelType = $configurationAssembly.GetType('JPSoftworks.EditorBar.Controls.EditorBarRowPanel', $true)
+$layout = $layoutType.GetConstructors($instanceFlags)[0].Invoke([object[]]@($portable.Profiles[0].Layouts.Top, $machine.PSObject.BaseObject))
+$panelConstructor = $panelType.GetConstructors($instanceFlags)[0]
+$factoryType = $panelConstructor.GetParameters()[1].ParameterType
+$factory = [Management.Automation.LanguagePrimitives]::ConvertTo({
+    param($element)
+    $child = New-Object Windows.Controls.Border
+    $child.Height = 20
+    if ($element.ElementId -ne 'flexible-space') { $child.Width = 40 }
+    return $child
+}, $factoryType)
+$more = New-Object Windows.Controls.Button
+$more.Width = 24
+$panel = $panelConstructor.Invoke([object[]]@($layout.PSObject.BaseObject, $factory.PSObject.BaseObject, $more.PSObject.BaseObject))
+foreach ($width in @(800, 115, 800)) {
+    $panel.Measure([Windows.Size]::new($width, 24))
+    $panel.Arrange([Windows.Rect]::new(0, 0, $width, 24))
+    $overflow = @($panelType.GetProperty('OverflowElements', $instanceFlags).GetValue($panel, $null))
+    if ($width -eq 115) {
+        if ($overflow.Count -eq 0 -or $more.Visibility -ne 'Visible' -or $more.ActualWidth -ne 24) {
+            throw 'The narrow row did not reserve the More button.'
+        }
+    } elseif ($overflow.Count -ne 0 -or $more.Visibility -ne 'Hidden' -or $panel.Children[2].ActualWidth -le 0) {
+        throw 'The wide row did not restore its items and flexible space.'
+    }
+}
+
 $optionsShellType = $configurationAssembly.GetType('JPSoftworks.EditorBar.Controls.OptionsShellControl', $true)
 $optionsShell = [Activator]::CreateInstance($optionsShellType)
 if ($null -eq $optionsShell) { throw 'The WPF options shell constructor returned null.' }
@@ -317,4 +348,4 @@ if ($null -eq $advancedSection) { throw 'The WPF Advanced options section constr
 $advancedSection.Dispose()
 
 [AppDomain]::CurrentDomain.remove_AssemblyResolve($dependencyResolver)
-Write-Output 'PASS: built VSIX assembly on .NET Framework; codec/color identity, legacy decoding, portable v1 upgrade, fresh-install defaults, aggregate validation, preference-only draft, atomic save/reload, bounded head history, and composed WPF options-shell/General/Profiles/Designer/Matching/Integrations/Advanced construction.'
+Write-Output 'PASS: built VSIX assembly on .NET Framework; codec/color identity, legacy decoding, portable v1 upgrade, fresh-install defaults, aggregate validation, preference-only draft, atomic save/reload, bounded head history, WPF row resize/overflow, and composed WPF options-shell/General/Profiles/Designer/Matching/Integrations/Advanced construction.'

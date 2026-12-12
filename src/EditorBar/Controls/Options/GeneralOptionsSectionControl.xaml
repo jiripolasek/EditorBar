@@ -23,7 +23,7 @@
             <Thickness x:Key="OptionSpacing">0,0,0,11</Thickness>
             <Style x:Key="OptionHintStyle" BasedOn="{StaticResource FluentHintTextStyle}" TargetType="{x:Type TextBlock}" />
             <Style BasedOn="{StaticResource FluentGroupBoxStyle}" TargetType="{x:Type GroupBox}" />
-            <Style TargetType="{x:Type CheckBox}">
+            <Style BasedOn="{StaticResource FluentCheckBoxStyle}" TargetType="{x:Type CheckBox}">
                 <Setter Property="Margin" Value="{StaticResource OptionSpacing}" />
             </Style>
         </ResourceDictionary>

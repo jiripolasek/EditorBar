@@ -5,8 +5,11 @@
 #nullable enable
 
 using System;
+using System.Collections.Immutable;
+using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
+using JPSoftworks.EditorBar.Configuration.Migration;
 using JPSoftworks.EditorBar.Configuration.Persistence;
 
 namespace JPSoftworks.EditorBar.Configuration;
@@ -25,6 +28,35 @@ internal sealed class PortableConfigurationTransfer
     }
 
     internal string Export() => ConfigurationJsonSerializer.SerializePortable(this._service.Current.Configuration.Portable);
+
+    internal Task<ConfigurationSnapshot> ImportLegacyAsync(
+        Func<string, string?> readSetting,
+        ConfigurationSnapshot baseline,
+        CancellationToken cancellationToken = default)
+    {
+        var values = ImmutableDictionary.CreateBuilder<string, LegacyStoredValue>();
+        foreach (var setting in LegacySettingsCatalog.Settings)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            if (setting.Scope == ConfigurationScope.Portable &&
+                setting.ProfileName is { } name && readSetting(name) is { } value)
+            {
+                values.Add(name, LegacyStoredValue.FromString(value));
+            }
+        }
+
+        if (values.Count == 0)
+        {
+            throw new InvalidDataException("No Editor Bar preferences were found in the settings file.");
+        }
+
+        var backup = new LegacySettingsBackup(
+            LegacySettingsBackup.CurrentSchemaVersion,
+            new LegacyStoreSnapshot("Local", ImmutableDictionary<string, LegacyStoredValue>.Empty),
+            new LegacyStoreSnapshot("Profile", values.ToImmutable()));
+        var imported = LegacyConfigurationMigrator.Migrate(LegacySettingsDecoder.Decode(backup));
+        return this._service.SaveAsync(new ConfigurationEdit(baseline, Portable: imported.Configuration.Portable), cancellationToken);
+    }
 
     internal Task<ConfigurationSnapshot> ImportAsync(
         string contents,

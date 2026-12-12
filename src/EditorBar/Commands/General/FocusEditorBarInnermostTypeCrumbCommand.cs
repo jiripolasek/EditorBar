@@ -13,8 +13,8 @@ namespace JPSoftworks.EditorBar.Commands;
 internal sealed class FocusEditorBarInnermostTypeCrumbCommand
     : BaseFocusBreadcrumbCommand<FocusEditorBarInnermostTypeCrumbCommand>
 {
-    protected override void ExecuteCore(EditorBarControl control)
+    protected override bool ExecuteCore(EditorBarControl control)
     {
-        control.FocusAndOpenLastSymbolCrumb();
+        return control.FocusAndOpenLastSymbolCrumb();
     }
 }

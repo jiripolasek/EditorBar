@@ -7,6 +7,7 @@
 using Community.VisualStudio.Toolkit;
 using JPSoftworks.EditorBar.Commands;
 using JPSoftworks.EditorBar.Commands.Abstractions;
+using JPSoftworks.EditorBar.Configuration;
 using JPSoftworks.EditorBar.Helpers;
 using JPSoftworks.EditorBar.Options;
 using JPSoftworks.EditorBar.Services.LocationProviders;
@@ -17,11 +18,11 @@ using Microsoft.VisualStudio.Text;
 
 namespace JPSoftworks.EditorBar.ViewModels;
 
-internal class LegacyLabelViewModel : ObservableObject, IDisposable
+internal class LegacyLabelViewModel : ObservableObject
 {
+    private readonly FileLabelElementSettings _settings;
     private string? _label;
     private LocationNavModel? _locationNavModel;
-    private FileLabel _style;
 
     public DispatchedDelegateCommand PrimaryCommand { get; }
 
@@ -47,61 +48,36 @@ internal class LegacyLabelViewModel : ObservableObject, IDisposable
         private set => this.SetProperty(ref this._label, value);
     }
 
-    public FileLabel Style
-    {
-        get => this._style;
-        set
-        {
-            if (this.SetProperty(ref this._style, value))
-            {
-                this.UpdateLabel();
-            }
-        }
-    }
-
-    public LegacyLabelViewModel(ITextDocument textDocument)
+    public LegacyLabelViewModel(ITextDocument textDocument, FileLabelElementSettings settings)
     {
         Requires.NotNull(textDocument);
+        this._settings = settings;
 
         this.PrimaryCommand = new DispatchedDelegateCommand(_ => this.ExecuteFileAction(false));
         this.SecondaryCommand = new DispatchedDelegateCommand(_ => this.ExecuteFileAction(true));
         this.ContextMenuCommand
             = new DispatchedDelegateCommand(_ => new FileActionMenuContext(textDocument).ShowMenu());
-
-        GeneralOptionsModel.Saved += this.GeneralOptionsModelOnSaved;
-        this.Style = GeneralOptionsModel.Instance.FileLabelStyle;
-    }
-
-    public void Dispose()
-    {
-        GeneralOptionsModel.Saved -= this.GeneralOptionsModelOnSaved;
-    }
-
-    private void GeneralOptionsModelOnSaved(GeneralOptionsModel obj)
-    {
-        this.Style = obj.FileLabelStyle;
     }
 
     private void UpdateLabel()
     {
-        this.Label = FormatFileNameLabel(this.LocationNavModel?.FilePath, this.LocationNavModel?.Project) ??
+        this.Label = this.FormatFileNameLabel(this.LocationNavModel?.FilePath, this.LocationNavModel?.Project) ??
                      string.Empty;
     }
 
-    private static string? FormatFileNameLabel(string? fullFileName, IProjectInfo? projectInfo)
+    private string? FormatFileNameLabel(string? fullFileName, IProjectInfo? projectInfo)
     {
         if (string.IsNullOrWhiteSpace(fullFileName!))
         {
             return null;
         }
 
-        return GeneralOptionsModel.Instance.FileLabelStyle switch
+        return this._settings.Display switch
         {
-            FileLabel.AbsolutePath => fullFileName,
-            FileLabel.RelativePathInProject => GetRelativePathToProject(fullFileName ?? string.Empty, projectInfo),
-            FileLabel.RelativePathInSolution => GetRelativePathToSolution(fullFileName),
-            FileLabel.FileName => Path.GetFileName(fullFileName),
-            FileLabel.Hidden => null,
+            FileLabelDisplay.AbsolutePath => fullFileName,
+            FileLabelDisplay.RelativePathInProject => GetRelativePathToProject(fullFileName ?? string.Empty, projectInfo),
+            FileLabelDisplay.RelativePathInSolution => GetRelativePathToSolution(fullFileName),
+            FileLabelDisplay.FileName => Path.GetFileName(fullFileName),
             _ => throw new ArgumentOutOfRangeException()
         };
     }
@@ -139,8 +115,8 @@ internal class LegacyLabelViewModel : ObservableObject, IDisposable
         }
 
         var action = isAlternative
-            ? GeneralOptionsModel.Instance.AlternateFileAction
-            : GeneralOptionsModel.Instance.FileAction;
+            ? this._settings.ControlDoubleClickAction
+            : this._settings.DoubleClickAction;
 
         switch (action)
         {

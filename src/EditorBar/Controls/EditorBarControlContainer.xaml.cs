@@ -5,105 +5,38 @@
 #nullable enable
 
 using System.Windows;
-using JPSoftworks.EditorBar.Helpers;
-using JPSoftworks.EditorBar.Options;
-using JPSoftworks.EditorBar.Services.StructureProviders;
-using Microsoft.VisualStudio.Text.Editor;
-using Microsoft.VisualStudio.Threading;
+using JPSoftworks.EditorBar.Configuration;
+using JPSoftworks.EditorBar.Services;
 
 namespace JPSoftworks.EditorBar.Controls;
 
-/// <summary>
-/// This container is ugly wrapper around <see cref="EditorBarControl" /> to allow for dynamic loading and unloading of the
-/// control. At least until I refactore it.
-/// </summary>
-/// <remarks>
-/// It seems that <see cref="IWpfTextViewMargin" /> has to always return some control, so I have to create this wrapper to
-/// allow for dynamic loading and unloading of the control.
-/// </remarks>
 internal partial class EditorBarControlContainer : IDisposable
 {
-    private readonly JoinableTaskFactory _joinableTaskFactory;
-    private readonly BarPosition _position;
-    private readonly IStructureProviderService _structureProviderService;
-    private readonly IWpfTextView _textView;
+    private readonly EditorBarViewSession _session;
+    private readonly EditorBarSurface _surface;
 
-    public EditorBarControlContainer(
-        IWpfTextView textView,
-        JoinableTaskFactory joinableTaskFactory,
-        IStructureProviderService structureProviderService,
-        BarPosition position,
-        bool visible)
+    internal EditorBarControlContainer(EditorBarViewSession session, EditorBarSurface surface)
     {
-        this._textView = textView;
-        this._joinableTaskFactory = joinableTaskFactory;
-        this._structureProviderService = structureProviderService;
-        this._position = position;
-        this.Visibility = visible ? Visibility.Visible : Visibility.Collapsed;
+        this._session = session;
+        this._surface = surface;
         this.InitializeComponent();
-        this.RebuildUI(visible);
+        this.Visibility = Visibility.Collapsed;
     }
 
-    public void Dispose()
+    internal bool Refresh(bool enabled)
     {
-        this.DisposeCurrentContent();
-    }
-
-    protected override void OnPropertyChanged(DependencyPropertyChangedEventArgs e)
-    {
-        base.OnPropertyChanged(e);
-        if (e.Property == VisibilityProperty && e.NewValue is Visibility newVisibility)
+        this._session.ReleaseRow(this._surface);
+        this.Content = null;
+        this.Visibility = Visibility.Collapsed;
+        if (enabled && this._session.CreateRow(this._surface) is { } control)
         {
-            this.RebuildUI(newVisibility == Visibility.Visible);
-        }
-    }
-
-    private void RebuildUI(bool visible)
-    {
-        if (visible && this.Content == null)
-        {
-            var textDocument = this._textView.GetTextDocumentFromDocumentBuffer();
-            if (textDocument != null)
-            {
-                try
-                {
-                    this.Content = new EditorBarControl(
-                        this._textView,
-                        textDocument,
-                        this._joinableTaskFactory,
-                        this._structureProviderService,
-                        this._position);
-                    return;
-                }
-                catch (Exception ex)
-                {
-                    ex.Log();
-                    this.Content = CreateFallbackContent(textDocument.FilePath);
-                    return;
-                }
-            }
+            this.Content = control;
+            this.Visibility = Visibility.Visible;
+            return true;
         }
 
-        this.DisposeCurrentContent();
-        this.Content = null!;
+        return false;
     }
 
-    private static UIElement CreateFallbackContent(string? filePath)
-    {
-        return new System.Windows.Controls.TextBlock
-        {
-            Text = filePath ?? "(unknown file)",
-            VerticalAlignment = VerticalAlignment.Center,
-            Margin = new Thickness(6, 2, 6, 2),
-            TextTrimming = TextTrimming.CharacterEllipsis
-        };
-    }
-
-    private void DisposeCurrentContent()
-    {
-        if (this.Content is IDisposable disposable)
-        {
-            disposable.Dispose();
-        }
-    }
+    public void Dispose() => this.Refresh(false);
 }

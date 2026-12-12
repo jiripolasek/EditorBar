@@ -5,8 +5,9 @@
 #nullable enable
 
 using Community.VisualStudio.Toolkit;
+using JPSoftworks.EditorBar.Configuration;
+using JPSoftworks.EditorBar.Configuration.VisualStudio;
 using JPSoftworks.EditorBar.Dialogs;
-using JPSoftworks.EditorBar.Options;
 using Microsoft.VisualStudio.Shell;
 
 namespace JPSoftworks.EditorBar.Services;
@@ -14,6 +15,12 @@ namespace JPSoftworks.EditorBar.Services;
 internal static class WhatsNewService
 {
     private static bool _isShowing;
+
+    internal static bool HasPendingRelease(ApplicationState state) =>
+        !state.WelcomeCompleted ||
+        (state.LastAcknowledgedReleaseVersion != Vsix.Version &&
+        (!Version.TryParse(state.LastAcknowledgedReleaseVersion, out var previous) ||
+         !Version.TryParse(Vsix.Version, out var current) || current > previous));
 
     internal static Task ShowAsync()
     {
@@ -29,8 +36,7 @@ internal static class WhatsNewService
     {
         await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
 
-        var options = GeneralOptionsModel.Instance;
-        if (_isShowing || (isAutomatic && !options.HasUnseenWhatsNew))
+        if (_isShowing || !ConfigurationHost.IsReady || (isAutomatic && !HasPendingRelease(ConfigurationHost.Current.State)))
         {
             return;
         }
@@ -40,7 +46,7 @@ internal static class WhatsNewService
 
         try
         {
-            var context = new WhatsNewDisplayContext(options.VsixVersion, isFirstRun, isAutomatic);
+            var context = new WhatsNewDisplayContext(ConfigurationHost.Current.State.LastAcknowledgedReleaseVersion, isFirstRun, isAutomatic);
             var dialog = new WhatsNewDialog(context);
             if (dialog.HasPages)
             {
@@ -48,7 +54,13 @@ internal static class WhatsNewService
                 openOptionsRequested = dialog.OpenOptionsRequested;
             }
 
-            await options.MarkWhatsNewAsSeenAsync();
+            if (dialog.HasPages || !isFirstRun)
+            {
+                await ConfigurationHost.Service.UpdateApplicationStateAsync(state =>
+                    HasPendingRelease(state)
+                        ? state with { WelcomeCompleted = true, LastAcknowledgedReleaseVersion = Vsix.Version }
+                        : state);
+            }
         }
         catch (Exception ex)
         {
@@ -61,7 +73,7 @@ internal static class WhatsNewService
 
         if (openOptionsRequested)
         {
-            await VS.Settings.OpenAsync<GeneralOptionPage>();
+            await EditorBarOptionsService.ShowAsync();
         }
     }
 }

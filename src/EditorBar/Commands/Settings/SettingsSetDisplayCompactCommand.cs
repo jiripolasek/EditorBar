@@ -6,6 +6,7 @@
 
 using Community.VisualStudio.Toolkit;
 using JPSoftworks.EditorBar.Commands.Abstractions;
+using JPSoftworks.EditorBar.Configuration.VisualStudio;
 using JPSoftworks.EditorBar.Options;
 
 namespace JPSoftworks.EditorBar.Commands;
@@ -18,12 +19,13 @@ internal sealed class SettingsSetDisplayCompactCommand
     protected override void BeforeQueryStatus(EventArgs e)
     {
         base.BeforeQueryStatus(e);
-        this.Command.Checked = GeneralOptionsModel.Instance.DisplayStyle == DisplayStyle.Compact;
+        var row = this.ActiveContext?.Row;
+        var settings = ConfigurationHost.IsReady ? ConfigurationHost.Current.Portable : null;
+        this.Command.Checked = row != null && settings != null && row.Find(settings)?.Density == DisplayStyle.Compact;
+        this.Command.Enabled = row != null && settings != null && row.Find(settings)?.HasElements == true;
     }
 
-    protected override async Task ExecuteCoreAsync(SettingsMenuContext context)
-    {
-        GeneralOptionsModel.Instance.DisplayStyle = DisplayStyle.Compact;
-        await GeneralOptionsModel.Instance.SaveAsync();
-    }
+    protected override Task ExecuteCoreAsync(SettingsMenuContext context) =>
+        ConfigurationHost.UpdateAsync(service => service.UpdatePortableAsync(
+            settings => context.Row.SetDensity(settings, DisplayStyle.Compact)));
 }

@@ -93,6 +93,7 @@
     <Compile Include="Configuration\EditorBarConfiguration.cs" />
     <Compile Include="Configuration\EditorBarLayouts.cs" />
     <Compile Include="Configuration\EditorBarProfile.cs" />
+    <Compile Include="Configuration\EditorBarRow.cs" />
     <Compile Include="Configuration\EditorBarSurface.cs" />
     <Compile Include="Configuration\FileLabelDisplay.cs" />
     <Compile Include="Configuration\FileLabelElementSettings.cs" />
@@ -168,6 +169,7 @@
     <Compile Include="Configuration\VisualStudio\VisualStudioLegacySettingsStore.cs" />
     <Compile Include="Configuration\VisualStudio\VisualStudioSharedSettingsStore.cs" />
     <Compile Include="Configuration\VisualStudio\VisualStudioConfigurationBootstrap.cs" />
+    <Compile Include="Configuration\VisualStudio\ConfigurationHost.cs" />
     <Compile Include="Configuration\VisualStudio\VisualStudioConfigurationFactory.cs" />
     <Compile Include="Configuration\VisualStudio\VisualStudioPortableSettings.cs" />
     <Compile Include="Commands\Abstractions\BaseMenuContextCommand`2.cs" />
@@ -243,6 +245,8 @@
     <Compile Include="Services\StructureProviders\Roslyn\RoslynStructureProviderFactory.cs" />
     <Compile Include="Services\StructureProviders\Xml\XmlStructureProviderFactory.cs" />
     <Compile Include="ViewModels\EditorBarViewModel.cs" />
+    <Compile Include="Services\EditorBarViewSession.cs" />
+    <Compile Include="Controls\EditorBarRowPanel.cs" />
     <Compile Include="ViewModels\EnumViewModel`1.cs" />
     <Compile Include="ViewModels\LegacyLabelViewModel.cs" />
     <Compile Include="ViewModels\LocationBreadcrumbsViewModel.cs" />
@@ -287,6 +291,7 @@
     <Compile Include="Helpers\Events\Abstractions\IEventAggregator.cs" />
     <Compile Include="Helpers\IntelliSenseProjectContextContainer.cs" />
     <Compile Include="Helpers\Events\Abstractions\SolutionProjectChangedEventArgs.cs" />
+    <Compile Include="Controls\MemberListPreferences.cs" />
     <Compile Include="Controls\MemberList.xaml.cs">
       <DependentUpon>MemberList.xaml</DependentUpon>
     </Compile>
@@ -355,6 +360,7 @@
     <Compile Include="Polyfill\System.Runtime.CompilerServices.CompilerFeatureRequiredAttribute.cs" />
     <Compile Include="Polyfill\System.Runtime.CompilerServices.RequiredMemberAttribute.cs" />
     <Compile Include="Presentation\BrightnessConverter.cs" />
+    <Compile Include="Presentation\DialogStyleExtension.cs" />
     <Compile Include="Presentation\GenericType.cs" />
     <Compile Include="Presentation\ColorToBrushConverter.cs" />
     <Compile Include="Controls\EditorBarControl.xaml.cs">
@@ -403,7 +409,7 @@
     <Compile Include="Services\LocationProviders\WorkspaceLocationProvider.cs" />
     <Compile Include="Services\TextViewExtensions.cs" />
     <Compile Include="Services\WhatsNewService.cs" />
-    <Compile Include="Services\OptionsPreviewService.cs" />
+    <Compile Include="Services\EditorBarOptionsService.cs" />
     <Compile Include="Services\WorkspaceMonitor.cs" />
     <Compile Include="VSCommandTable.cs">
       <AutoGen>True</AutoGen>
@@ -461,8 +467,8 @@
     <Compile Include="Dialogs\WhatsNewDialog.xaml.cs">
       <DependentUpon>WhatsNewDialog.xaml</DependentUpon>
     </Compile>
-    <Compile Include="Dialogs\OptionsPreviewDialog.xaml.cs">
-      <DependentUpon>OptionsPreviewDialog.xaml</DependentUpon>
+    <Compile Include="Dialogs\EditorBarOptionsDialog.xaml.cs">
+      <DependentUpon>EditorBarOptionsDialog.xaml</DependentUpon>
     </Compile>
     <Compile Include="Dialogs\WhatsNewDisplayContext.cs" />
     <Compile Include="Dialogs\WhatsNewPageDefinition.cs" />
@@ -633,7 +639,7 @@
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>
-    <Page Include="Dialogs\OptionsPreviewDialog.xaml">
+    <Page Include="Dialogs\EditorBarOptionsDialog.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>

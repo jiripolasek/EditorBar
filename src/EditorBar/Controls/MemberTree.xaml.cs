@@ -15,7 +15,6 @@ using System.Windows.Media;
 using JPSoftworks.EditorBar.Commands;
 using JPSoftworks.EditorBar.Commands.Abstractions;
 using JPSoftworks.EditorBar.Helpers;
-using JPSoftworks.EditorBar.Options;
 using JPSoftworks.EditorBar.ViewModels;
 using Microsoft.VisualStudio.Shell;
 
@@ -26,7 +25,7 @@ public partial class MemberTree : UserControl
     private static readonly TimeSpan FilterThrottleDelay = TimeSpan.FromMilliseconds(350);
 
     private readonly List<MemberTreeItemViewModel> _items;
-    private readonly bool _rememberResultsViewPreference;
+    private readonly MemberListPreferences? _preferences;
     private CancellationTokenSource? _filterDebounceCancellationTokenSource;
     private List<MemberTreeItemViewModel> _filteredListItems = [];
     private EventHandler? _pendingSelectFirstItemHandler;
@@ -44,19 +43,18 @@ public partial class MemberTree : UserControl
     internal bool ShowFilterBoxWhenEmpty => this._showFilterBoxWhenEmpty;
 
     public MemberTree(IEnumerable<MemberTreeItemViewModel> items)
+        : this(items, null)
+    {
+    }
+
+    internal MemberTree(IEnumerable<MemberTreeItemViewModel> items, MemberListPreferences? preferences)
     {
         this.InitializeComponent();
 
-        var options = GeneralOptionsModel.Instance;
+        this._preferences = preferences;
         this._items = items.ToList();
-        this._showFilterBoxWhenEmpty = options.ShowMemberListFilterBoxWhenEmpty;
-        this._rememberResultsViewPreference = options.MemberTreeSearchResultViewDefault == MemberTreeSearchResultView.RememberLastUsed;
-        this._preferListResultsView = options.MemberTreeSearchResultViewDefault switch
-        {
-            MemberTreeSearchResultView.List => true,
-            MemberTreeSearchResultView.RememberLastUsed => options.LastUsedMemberTreeSearchResultViewIsList,
-            _ => false
-        };
+        this._showFilterBoxWhenEmpty = preferences?.Settings.ShowFilterBoxWhenEmpty == true;
+        this._preferListResultsView = preferences?.PreferList == true;
         this.TreeView.ItemsSource = this._items;
         this.ApplyEmptyFilterVisibilityPreference();
         this.UpdatePlaceholders(this._items.Count > 0);
@@ -1114,19 +1112,7 @@ public partial class MemberTree : UserControl
     private void UpdatePreferredResultsView(bool preferList)
     {
         this._preferListResultsView = preferList;
-        if (!this._rememberResultsViewPreference)
-        {
-            return;
-        }
-
-        var options = GeneralOptionsModel.Instance;
-        if (options.LastUsedMemberTreeSearchResultViewIsList == preferList)
-        {
-            return;
-        }
-
-        options.LastUsedMemberTreeSearchResultViewIsList = preferList;
-        options.Save();
+        this._preferences?.RememberResultsView(preferList);
     }
 
     private void ApplyPreferredResultsView(bool preferList)
@@ -1154,12 +1140,7 @@ public partial class MemberTree : UserControl
 
         this._showFilterBoxWhenEmpty = showFilterBoxWhenEmpty;
 
-        var options = GeneralOptionsModel.Instance;
-        if (options.ShowMemberListFilterBoxWhenEmpty != showFilterBoxWhenEmpty)
-        {
-            options.ShowMemberListFilterBoxWhenEmpty = showFilterBoxWhenEmpty;
-            options.Save();
-        }
+        this._preferences?.SetFilterVisibility(showFilterBoxWhenEmpty);
 
         if (string.IsNullOrEmpty(this.FilterTextBox?.Text))
         {
