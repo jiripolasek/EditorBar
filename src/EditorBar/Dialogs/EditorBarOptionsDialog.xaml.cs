@@ -5,12 +5,17 @@
 #nullable enable
 
 using System.ComponentModel;
+using System.Runtime.InteropServices;
 using System.Windows;
+using System.Windows.Input;
+using System.Windows.Interop;
 using System.Windows.Threading;
 using JPSoftworks.EditorBar.Configuration;
 using JPSoftworks.EditorBar.Controls;
 using Microsoft.VisualStudio.PlatformUI;
 using Microsoft.VisualStudio.Shell;
+using NativePoint = System.Drawing.Point;
+using Screen = System.Windows.Forms.Screen;
 
 namespace JPSoftworks.EditorBar.Dialogs;
 
@@ -44,6 +49,15 @@ public partial class EditorBarOptionsDialog : DialogWindow
         this.UpdateState();
     }
 
+    protected override void OnSourceInitialized(EventArgs e)
+    {
+        base.OnSourceInitialized(e);
+        if (PresentationSource.FromVisual(this) is HwndSource source)
+        {
+            source.AddHook(AdjustMaximizedBounds);
+        }
+    }
+
     protected override void OnClosing(CancelEventArgs e)
     {
         ThreadHelper.ThrowIfNotOnUIThread();
@@ -66,6 +80,29 @@ public partial class EditorBarOptionsDialog : DialogWindow
         this._coordinator.Dispose();
         base.OnClosed(e);
     }
+
+    private static IntPtr AdjustMaximizedBounds(IntPtr hwnd, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        const int WmGetMinMaxInfo = 0x0024;
+        if (message == WmGetMinMaxInfo)
+        {
+            // Keep the custom frame inside this monitor's work area. WPF still applies the minimum size.
+            var screen = Screen.FromHandle(hwnd);
+            var area = screen.WorkingArea;
+            var info = Marshal.PtrToStructure<MinMaxInfo>(lParam);
+            info.MaxPosition = new NativePoint(area.Left - screen.Bounds.Left, area.Top - screen.Bounds.Top);
+            info.MaxSize = new NativePoint(area.Width, area.Height);
+            Marshal.StructureToPtr(info, lParam, false);
+        }
+
+        return IntPtr.Zero;
+    }
+
+    private void MaximizeWindow_OnExecuted(object sender, ExecutedRoutedEventArgs e) => SystemCommands.MaximizeWindow(this);
+
+    private void RestoreWindow_OnExecuted(object sender, ExecutedRoutedEventArgs e) => SystemCommands.RestoreWindow(this);
+
+    private void CloseWindow_OnExecuted(object sender, ExecutedRoutedEventArgs e) => SystemCommands.CloseWindow(this);
 
     private void OkButton_OnClick(object sender, RoutedEventArgs e) => this.ApplyAsync(true).FireAndForget();
 
@@ -172,5 +209,15 @@ public partial class EditorBarOptionsDialog : DialogWindow
         this.OkButton.IsEnabled = !busy;
         this.CancelButton.IsEnabled = !busy;
         this.OptionsHost.IsEnabled = !busy;
+    }
+
+    [StructLayout(LayoutKind.Sequential)]
+    private struct MinMaxInfo
+    {
+        public NativePoint Reserved;
+        public NativePoint MaxSize;
+        public NativePoint MaxPosition;
+        public NativePoint MinTrackSize;
+        public NativePoint MaxTrackSize;
     }
 }

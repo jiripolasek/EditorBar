@@ -722,6 +722,9 @@
       <LastGenOutput>VSCommandTable.cs</LastGenOutput>
     </VSCTCompile>
     <Content Include="Resources\CommandIcons.png" />
+    <Resource Include="Resources\Icon.png">
+      <LogicalName>EditorBarIcon.png</LogicalName>
+    </Resource>
     <Content Include="Resources\Icon.png">
       <CopyToOutputDirectory>Always</CopyToOutputDirectory>
       <IncludeInVSIX>true</IncludeInVSIX>

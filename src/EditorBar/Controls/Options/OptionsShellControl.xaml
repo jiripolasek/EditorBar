@@ -6,6 +6,7 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:platformUI="clr-namespace:Microsoft.VisualStudio.PlatformUI;assembly=Microsoft.VisualStudio.Shell.15.0"
     xmlns:shell="clr-namespace:Microsoft.VisualStudio.Shell;assembly=Microsoft.VisualStudio.Shell.15.0"
+    xmlns:windowShell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
     AutomationProperties.Name="Editor Bar options"
     Background="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBackgroundBrushKey}}"
     FontFamily="{DynamicResource {x:Static shell:VsFonts.EnvironmentFontFamilyKey}}"
@@ -24,6 +25,36 @@
             <ItemsPanelTemplate x:Key="HorizontalNavigationPanel">
                 <StackPanel Orientation="Horizontal" />
             </ItemsPanelTemplate>
+
+            <Style x:Key="CaptionButtonStyle" TargetType="{x:Type Button}">
+                <Setter Property="Width" Value="46" />
+                <Setter Property="Height" Value="32" />
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="Foreground" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowButtonActiveGlyphBrushKey}}" />
+                <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets" />
+                <Setter Property="FontSize" Value="10" />
+                <Setter Property="Focusable" Value="False" />
+                <Setter Property="ToolTip" Value="{Binding Path=(AutomationProperties.Name), RelativeSource={RelativeSource Self}}" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="{x:Type Button}">
+                            <Border Background="{TemplateBinding Background}">
+                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+                <Style.Triggers>
+                    <Trigger Property="IsMouseOver" Value="True">
+                        <Setter Property="Background" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowButtonHoverActiveBrushKey}}" />
+                        <Setter Property="Foreground" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowButtonHoverActiveGlyphBrushKey}}" />
+                    </Trigger>
+                    <Trigger Property="IsPressed" Value="True">
+                        <Setter Property="Background" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowButtonDownBrushKey}}" />
+                        <Setter Property="Foreground" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowButtonDownActiveGlyphBrushKey}}" />
+                    </Trigger>
+                </Style.Triggers>
+            </Style>
 
         <Style x:Key="OptionsNavigationItemStyle" TargetType="{x:Type ListBoxItem}">
             <Setter Property="AutomationProperties.Name" Value="{Binding Title}" />
@@ -48,7 +79,7 @@
                                 BorderThickness="{TemplateBinding BorderThickness}"
                                 CornerRadius="6">
                                 <ContentPresenter
-                                    Margin="13,7"
+                                    Margin="8,7"
                                     HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                                     VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
                             </Border>
@@ -92,27 +123,38 @@
 
         <Border
             Grid.Row="0"
-            Padding="24,9,24,8"
+            Padding="18,0,4,0"
             Background="{DynamicResource {x:Static platformUI:EnvironmentColors.CommandBarGradientBeginBrushKey}}"
             BorderBrush="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBorderBrushKey}}"
             BorderThickness="0,0,0,1">
             <Grid>
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="18" />
+                    <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
                 </Grid.ColumnDefinitions>
 
-                <TextBlock
+                <Image
+                    Width="24"
+                    Height="24"
                     VerticalAlignment="Center"
-                    FontSize="19"
+                    RenderOptions.BitmapScalingMode="HighQuality"
+                    Source="{Binding Icon, RelativeSource={RelativeSource AncestorType=Window}}" />
+                <TextBlock
+                    Grid.Column="1"
+                    Margin="10,0,14,0"
+                    VerticalAlignment="Center"
+                    FontSize="16"
                     FontWeight="SemiBold"
-                    Text="Editor Bar" />
+                    Text="{Binding Title, RelativeSource={RelativeSource AncestorType=Window}, FallbackValue='Editor Bar Settings'}" />
 
                 <ListBox
                     x:Name="SectionListBox"
                     Grid.Column="2"
+                    Margin="0,9,10,8"
                     HorizontalAlignment="Left"
+                    windowShell:WindowChrome.IsHitTestVisibleInChrome="True"
                     AutomationProperties.Name="Options sections"
                     Background="Transparent"
                     BorderThickness="0"
@@ -131,6 +173,35 @@
                         </DataTemplate>
                     </ListBox.ItemTemplate>
                 </ListBox>
+
+                <StackPanel
+                    Grid.Column="3"
+                    Margin="0,4,0,0"
+                    VerticalAlignment="Top"
+                    windowShell:WindowChrome.IsHitTestVisibleInChrome="True"
+                    Orientation="Horizontal">
+                    <Button>
+                        <Button.Style>
+                            <Style BasedOn="{StaticResource CaptionButtonStyle}" TargetType="{x:Type Button}">
+                                <Setter Property="AutomationProperties.Name" Value="Maximize" />
+                                <Setter Property="Command" Value="{x:Static SystemCommands.MaximizeWindowCommand}" />
+                                <Setter Property="Content" Value="&#xE922;" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding WindowState, RelativeSource={RelativeSource AncestorType=Window}}" Value="Maximized">
+                                        <Setter Property="AutomationProperties.Name" Value="Restore" />
+                                        <Setter Property="Command" Value="{x:Static SystemCommands.RestoreWindowCommand}" />
+                                        <Setter Property="Content" Value="&#xE923;" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+                    <Button
+                        AutomationProperties.Name="Close"
+                        Command="{x:Static SystemCommands.CloseWindowCommand}"
+                        Content="&#xE8BB;"
+                        Style="{StaticResource CaptionButtonStyle}" />
+                </StackPanel>
             </Grid>
         </Border>
 

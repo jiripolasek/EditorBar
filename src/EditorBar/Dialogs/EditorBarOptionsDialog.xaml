@@ -6,15 +6,17 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:platformUI="clr-namespace:Microsoft.VisualStudio.PlatformUI;assembly=Microsoft.VisualStudio.Shell.15.0"
     xmlns:shell="clr-namespace:Microsoft.VisualStudio.Shell;assembly=Microsoft.VisualStudio.Shell.15.0"
+    xmlns:windowShell="clr-namespace:System.Windows.Shell;assembly=PresentationFramework"
     Width="1280"
     Height="820"
     MinWidth="780"
     MinHeight="560"
-    Background="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBackgroundBrushKey}}"
+    Background="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBorderBrushKey}}"
     FontFamily="{DynamicResource {x:Static shell:VsFonts.EnvironmentFontFamilyKey}}"
     FontSize="{DynamicResource {x:Static shell:VsFonts.EnvironmentFontSizeKey}}"
     Foreground="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowTextBrushKey}}"
-    HasDialogFrame="True"
+    HasDialogFrame="False"
+    Icon="/EditorBar;component/EditorBarIcon.png"
     ResizeMode="CanResizeWithGrip"
     ShowInTaskbar="False"
     SnapsToDevicePixels="True"
@@ -24,21 +26,41 @@
     d:DesignHeight="820"
     d:DesignWidth="1280"
     mc:Ignorable="d">
-    <Grid>
+    <windowShell:WindowChrome.WindowChrome>
+        <windowShell:WindowChrome
+            CaptionHeight="55"
+            CornerRadius="0"
+            GlassFrameThickness="0"
+            ResizeBorderThickness="5"
+            UseAeroCaptionButtons="False" />
+    </windowShell:WindowChrome.WindowChrome>
+    <platformUI:DialogWindow.CommandBindings>
+        <CommandBinding Command="{x:Static SystemCommands.MaximizeWindowCommand}" Executed="MaximizeWindow_OnExecuted" />
+        <CommandBinding Command="{x:Static SystemCommands.RestoreWindowCommand}" Executed="RestoreWindow_OnExecuted" />
+        <CommandBinding Command="{x:Static SystemCommands.CloseWindowCommand}" Executed="CloseWindow_OnExecuted" />
+    </platformUI:DialogWindow.CommandBindings>
+
+    <Grid Margin="1" Background="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBackgroundBrushKey}}">
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
+        <ContentControl
+            x:Name="OptionsHost"
+            Grid.Row="0"
+            HorizontalContentAlignment="Stretch"
+            VerticalContentAlignment="Stretch" />
+
         <Border
             x:Name="PreviewBanner"
-            Grid.Row="0"
+            Grid.Row="1"
             Visibility="Collapsed"
             Padding="14,10"
             Background="{DynamicResource {x:Static platformUI:EnvironmentColors.AccentPaleBrushKey}}"
             BorderBrush="{DynamicResource {x:Static platformUI:EnvironmentColors.AccentLightBrushKey}}"
-            BorderThickness="0,0,0,1">
+            BorderThickness="0,1,0,0">
             <StackPanel>
                 <TextBlock FontWeight="SemiBold" Text="Preview mode" />
                 <TextBlock
@@ -47,12 +69,6 @@
                     TextWrapping="Wrap" />
             </StackPanel>
         </Border>
-
-        <ContentControl
-            x:Name="OptionsHost"
-            Grid.Row="1"
-            HorizontalContentAlignment="Stretch"
-            VerticalContentAlignment="Stretch" />
 
         <Border
             Grid.Row="2"
