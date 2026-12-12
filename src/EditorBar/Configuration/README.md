@@ -18,7 +18,7 @@ A profile owns shared background treatment, both color palettes, and the three p
 
 Element IDs describe existing functionality or the one structural Flexible space, not controls or CLR types. Entries have per-surface instance IDs and functional entries have an explicit responsive overflow policy: Keep visible, Automatic, or Overflow first. Flexible space never overflows and does not make a row visible by itself. Overflow first candidates leave before Automatic candidates; Keep visible candidates leave only after both. Within one policy, functional elements nearest Flexible space leave before elements nearest an outer edge. Placement is visibility: current elements have no independent enable flag, and formerly hidden legacy commands are omitted while the relative order of retained commands is preserved. Debug and external-editor availability are runtime capability gates; device-specific paths/debug mode do not leak into the portable layout. The overflow affordance belongs to the renderer and is not another persisted catalog element.
 
-Profile rules will use ordered first-match-wins content-type or normalized extension matching. The first version has no profile inheritance or sparse property patches.
+Profile rules select the first matching content type or final file extension, falling back to the default profile. Content types use the editor's IsOfType predicate, including base types. Extensions are case-insensitive, with an optional leading dot. Rules select complete profiles without inheritance or sparse property patches.
 
 ## Migration preservation contract
 
