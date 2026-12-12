@@ -16,18 +16,17 @@
     d:DesignWidth="580"
     mc:Ignorable="d">
     <controls:OptionsSectionControlBase.Resources>
-        <Thickness x:Key="OptionSpacing">0,0,0,10</Thickness>
-        <Style x:Key="OptionHintStyle" TargetType="{x:Type TextBlock}">
-            <Setter Property="Foreground" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.SystemGrayTextBrushKey}}" />
-            <Setter Property="TextWrapping" Value="Wrap" />
-        </Style>
-        <Style TargetType="{x:Type GroupBox}">
-            <Setter Property="Margin" Value="0,0,0,16" />
-            <Setter Property="Padding" Value="10,8,10,10" />
-        </Style>
-        <Style TargetType="{x:Type CheckBox}">
-            <Setter Property="Margin" Value="{StaticResource OptionSpacing}" />
-        </Style>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="OptionsFluentStyles.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+            <Thickness x:Key="OptionSpacing">0,0,0,11</Thickness>
+            <Style x:Key="OptionHintStyle" BasedOn="{StaticResource FluentHintTextStyle}" TargetType="{x:Type TextBlock}" />
+            <Style BasedOn="{StaticResource FluentGroupBoxStyle}" TargetType="{x:Type GroupBox}" />
+            <Style TargetType="{x:Type CheckBox}">
+                <Setter Property="Margin" Value="{StaticResource OptionSpacing}" />
+            </Style>
+        </ResourceDictionary>
     </controls:OptionsSectionControlBase.Resources>
 
     <ScrollViewer
@@ -77,11 +76,7 @@
             </GroupBox>
 
             <Border
-                Padding="10,8"
-                Background="{DynamicResource {x:Static platformUI:EnvironmentColors.AccentPaleBrushKey}}"
-                BorderBrush="{DynamicResource {x:Static platformUI:EnvironmentColors.AccentLightBrushKey}}"
-                BorderThickness="1"
-                CornerRadius="3">
+                Style="{StaticResource FluentInfoBarStyle}">
                 <TextBlock
                     Style="{StaticResource OptionHintStyle}"
                     Text="These global settings decide whether Editor Bar may appear. Layout, colors, breadcrumbs, and member behavior belong to profiles." />

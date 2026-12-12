@@ -10,7 +10,7 @@ This is the reviewed inventory for legacy schema 9 (69 model properties, 60 prof
 | --- | --- | --- | --- | --- |
 | `BarPosition` | `BarPosition` | Portable | Profile.Layouts (selected surface) | Designer |
 | `ShowPathRelativeToSolutionRoot` | `ShowPathRelativeToSolutionRoot` | Portable | Recovery source; pre-v2 FileLabelStyle normalization | None |
-| `FileLabelStyle` | `FileLabelStyle` | Portable | Profile.Layouts.file-label.Enabled/Settings.Display | Designer |
+| `FileLabelStyle` | `FileLabelStyle` | Portable | Profile.Layouts file-label presence/Settings.Display; Hidden is omitted | Designer |
 | `ShowSolutionFolders` | `ShowSolutionFolders` | Portable | Profile.Layouts.location-breadcrumbs.Settings.ShowSolutionFolders | Designer |
 | `ShowProjectFolders` | `ShowProjectFolders` | Portable | Profile.Layouts.location-breadcrumbs.Settings.ShowProjectFolders | Designer |
 | `ShowParentFolder` | `ShowParentFolder` | Portable | Profile.Layouts.location-breadcrumbs.Settings.ShowParentFolder | Designer |
@@ -18,14 +18,14 @@ This is the reviewed inventory for legacy schema 9 (69 model properties, 60 prof
 | `ShowProject` | `ShowProject` | Portable | Profile.Layouts.location-breadcrumbs.Settings.ShowProject | Designer |
 | `DisplayStyle` | `DisplayStyle` | Portable | Profile.Layouts.*.Density | Designer |
 | `VisualStyle` | `VisualStyle` | Portable | Profile.Appearance.VisualStyle | Appearance |
-| `ShowCodeStructureBreadcrumbs` | `ShowCodeStructureBreadcrumbs` | Portable | Profile.Layouts.structure-breadcrumbs.Enabled | Designer |
+| `ShowCodeStructureBreadcrumbs` | `ShowCodeStructureBreadcrumbs` | Portable | Profile.Layouts structure-breadcrumbs presence | Designer |
 | `ShowFileNameBreadcrumb` | `ShowFileNameBreadcrumb` | Portable | Profile.Layouts.location-breadcrumbs.Settings.ShowFileName | Designer |
 | `Enabled` | `Enabled` | Portable | General.Enabled (bootstrap projection required) | General |
-| `ShowLocateInSolutionExplorerButton` | `ShowLocateInSolutionExplorerButton` | Portable | Profile.Layouts.locate-in-solution-explorer.Enabled | Designer |
-| `ShowOpenDefaultEditorButton` | `ShowOpenDefaultEditorButton` | Portable | Profile.Layouts.open-default-editor.Enabled | Designer |
-| `ShowOpenExternalEditorButton` | `ShowOpenExternalEditorButton` | Portable | Profile.Layouts.open-external-editor.Enabled | Designer |
-| `ShowOpenContainingFolderButton` | `ShowOpenContainingFolderButton` | Portable | Profile.Layouts.open-containing-folder.Enabled | Designer |
-| `ShowOpenTerminalButton` | `ShowOpenTerminalButton` | Portable | Profile.Layouts.open-terminal.Enabled | Designer |
+| `ShowLocateInSolutionExplorerButton` | `ShowLocateInSolutionExplorerButton` | Portable | Profile.Layouts locate-in-solution-explorer presence | Designer |
+| `ShowOpenDefaultEditorButton` | `ShowOpenDefaultEditorButton` | Portable | Profile.Layouts open-default-editor presence | Designer |
+| `ShowOpenExternalEditorButton` | `ShowOpenExternalEditorButton` | Portable | Profile.Layouts open-external-editor presence | Designer |
+| `ShowOpenContainingFolderButton` | `ShowOpenContainingFolderButton` | Portable | Profile.Layouts open-containing-folder presence | Designer |
+| `ShowOpenTerminalButton` | `ShowOpenTerminalButton` | Portable | Profile.Layouts open-terminal presence | Designer |
 | `ExternalEditorCommand` | — | Machine | Machine.ExternalEditorCommand | Integrations |
 | `ExternalEditorCommandArguments` | — | Machine | Machine.ExternalEditorCommandArguments | Integrations |
 | `TerminalProfile` | — | Machine | Machine.TerminalProfile | Integrations |

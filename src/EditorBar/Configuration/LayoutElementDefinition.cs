@@ -14,4 +14,9 @@ internal sealed record LayoutElementDefinition(
     string DisplayName,
     string PreviewName,
     string Description,
-    LayoutOverflowBehavior DefaultOverflowBehavior);
+    LayoutOverflowBehavior DefaultOverflowBehavior,
+    bool IsStructural = false)
+{
+    /// <summary>Gets a value indicating whether the element is rendered as an icon-only command on the Editor Bar.</summary>
+    public bool IsIconButton => LayoutElementCatalog.IsIconButton(this.ElementId);
+}

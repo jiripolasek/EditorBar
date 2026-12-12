@@ -14,7 +14,7 @@ internal static class LayoutElementTestData
     {
         foreach (var surface in new[] { profile.Layouts.Top, profile.Layouts.Bottom, profile.Layouts.BottomControl })
         {
-            var match = surface.Leading.Concat(surface.Trailing)
+            var match = surface.Elements
                 .FirstOrDefault(element => string.Equals(element.ElementId, elementId, StringComparison.Ordinal));
             if (match != null)
             {
@@ -34,7 +34,7 @@ internal static class LayoutElementTestData
             EditorBarSurface.BottomControl => profile.Layouts.BottomControl,
             _ => throw new ArgumentOutOfRangeException(nameof(surface)),
         };
-        return layout.Leading.Concat(layout.Trailing)
+        return layout.Elements
             .Single(element => string.Equals(element.ElementId, elementId, StringComparison.Ordinal));
     }
 
@@ -50,8 +50,10 @@ internal static class LayoutElementTestData
 
     internal static FileLabel LegacyFileLabel(EditorBarProfile profile)
     {
-        var element = Find(profile, BuiltInElementIds.FileLabel);
-        if (!element.Enabled)
+        var element = new[] { profile.Layouts.Top, profile.Layouts.Bottom, profile.Layouts.BottomControl }
+            .SelectMany(surface => surface.Elements)
+            .FirstOrDefault(candidate => string.Equals(candidate.ElementId, BuiltInElementIds.FileLabel, StringComparison.Ordinal));
+        if (element == null)
         {
             return FileLabel.Hidden;
         }

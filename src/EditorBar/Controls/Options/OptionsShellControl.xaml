@@ -6,7 +6,7 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:platformUI="clr-namespace:Microsoft.VisualStudio.PlatformUI;assembly=Microsoft.VisualStudio.Shell.15.0"
     xmlns:shell="clr-namespace:Microsoft.VisualStudio.Shell;assembly=Microsoft.VisualStudio.Shell.15.0"
-    MinWidth="1040"
+    MinWidth="1080"
     MinHeight="650"
     AutomationProperties.Name="Editor Bar options"
     Background="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBackgroundBrushKey}}"
@@ -19,12 +19,16 @@
     d:DesignWidth="1280"
     mc:Ignorable="d">
     <UserControl.Resources>
-        <ItemsPanelTemplate x:Key="HorizontalNavigationPanel">
-            <StackPanel Orientation="Horizontal" />
-        </ItemsPanelTemplate>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="OptionsFluentStyles.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+            <ItemsPanelTemplate x:Key="HorizontalNavigationPanel">
+                <StackPanel Orientation="Horizontal" />
+            </ItemsPanelTemplate>
 
         <Style x:Key="OptionsNavigationItemStyle" TargetType="{x:Type ListBoxItem}">
-            <Setter Property="Margin" Value="1,0" />
+            <Setter Property="Margin" Value="2,0" />
             <Setter Property="Padding" Value="0" />
             <Setter Property="HorizontalContentAlignment" Value="Center" />
             <Setter Property="VerticalContentAlignment" Value="Center" />
@@ -35,30 +39,32 @@
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="{x:Type ListBoxItem}">
-                        <Grid MinHeight="38">
+                        <Grid MinHeight="44">
                             <Border
                                 x:Name="ItemBackground"
-                                Margin="0,2"
+                                Margin="0,3,0,6"
                                 Background="{TemplateBinding Background}"
                                 BorderBrush="{TemplateBinding BorderBrush}"
                                 BorderThickness="{TemplateBinding BorderThickness}"
-                                CornerRadius="3">
+                                CornerRadius="6">
                                 <ContentPresenter
-                                    Margin="12,6"
+                                    Margin="13,7"
                                     HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                                     VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
                             </Border>
                             <Border
                                 x:Name="SelectionIndicator"
+                                Width="18"
                                 Height="3"
-                                HorizontalAlignment="Stretch"
+                                Margin="0,0,0,1"
+                                HorizontalAlignment="Center"
                                 VerticalAlignment="Bottom"
                                 Background="Transparent"
-                                CornerRadius="2,2,0,0" />
+                                CornerRadius="2" />
                         </Grid>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="ItemBackground" Property="Background" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.AccentLightBrushKey}}" />
+                                <Setter TargetName="ItemBackground" Property="Background" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.AccentPaleBrushKey}}" />
                             </Trigger>
                             <Trigger Property="IsSelected" Value="True">
                                 <Setter TargetName="ItemBackground" Property="Background" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.AccentPaleBrushKey}}" />
@@ -75,6 +81,7 @@
                 </Setter.Value>
             </Setter>
         </Style>
+        </ResourceDictionary>
     </UserControl.Resources>
 
     <Grid>
@@ -85,7 +92,8 @@
 
         <Border
             Grid.Row="0"
-            Padding="18,8,18,7"
+            Padding="24,9,24,8"
+            Background="{DynamicResource {x:Static platformUI:EnvironmentColors.CommandBarGradientBeginBrushKey}}"
             BorderBrush="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBorderBrushKey}}"
             BorderThickness="0,0,0,1">
             <Grid>
@@ -97,7 +105,7 @@
 
                 <TextBlock
                     VerticalAlignment="Center"
-                    FontSize="17"
+                    FontSize="19"
                     FontWeight="SemiBold"
                     Text="Editor Bar" />
 
@@ -126,7 +134,7 @@
             </Grid>
         </Border>
 
-        <Grid Grid.Row="1" Margin="24,16,24,18">
+        <Grid Grid.Row="1" Margin="28,20,28,22">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
@@ -137,7 +145,7 @@
 
             <TextBlock
                 x:Name="SectionHeadingTextBlock"
-                FontSize="20"
+                FontSize="24"
                 FontWeight="SemiBold" />
             <TextBlock
                 x:Name="SectionDescriptionTextBlock"
@@ -150,11 +158,11 @@
                 x:Name="ValidationBorder"
                 Grid.Row="2"
                 Margin="0,12,0,0"
-                Padding="10,8"
+                Padding="12,10"
                 Background="{DynamicResource {x:Static platformUI:EnvironmentColors.AccentPaleBrushKey}}"
                 BorderBrush="{DynamicResource {x:Static platformUI:EnvironmentColors.AccentLightBrushKey}}"
                 BorderThickness="1"
-                CornerRadius="3"
+                CornerRadius="6"
                 Visibility="Collapsed">
                 <StackPanel>
                     <TextBlock FontWeight="SemiBold" Text="Review these settings before applying:" />
@@ -168,7 +176,7 @@
                 </StackPanel>
             </Border>
 
-            <Grid Grid.Row="3" Margin="0,14,0,0">
+            <Grid Grid.Row="3" Margin="0,18,0,0">
                 <ContentControl
                     x:Name="SectionContentPresenter"
                     HorizontalContentAlignment="Stretch"

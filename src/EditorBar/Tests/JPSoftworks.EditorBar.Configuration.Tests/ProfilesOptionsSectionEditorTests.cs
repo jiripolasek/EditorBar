@@ -6,12 +6,40 @@
 
 using System.Collections.Immutable;
 using JPSoftworks.EditorBar.Configuration.Persistence;
+using JPSoftworks.EditorBar.Options;
 using Xunit;
 
 namespace JPSoftworks.EditorBar.Configuration.Tests;
 
 public sealed class ProfilesOptionsSectionEditorTests
 {
+    [Fact]
+    public async Task AppearanceAndDesignerEditTheSameProfileAcrossNavigation()
+    {
+        var context = await ServiceTestContext.CreateAsync();
+        using var coordinator = new OptionsDialogCoordinator(context.Service, context.Reports.Enqueue);
+        coordinator.NavigateTo(OptionsSection.Designer);
+        var designer = new ProfileLayoutsOptionsEditor(coordinator.ProfilesEditor);
+        var original = coordinator.ProfilesEditor.SelectedProfile!;
+
+        coordinator.NavigateTo(OptionsSection.Profiles);
+        var appearance = coordinator.ProfilesEditor;
+        var createdId = appearance.CreateProfile();
+        coordinator.NavigateTo(OptionsSection.Designer);
+        designer.SetSurfaceDensity(EditorBarSurface.Top, DisplayStyle.Compact);
+
+        Assert.Equal(createdId, appearance.SelectedProfileId);
+        Assert.Equal(DisplayStyle.Compact, appearance.SelectedProfile!.Layouts.Top.Density);
+        Assert.Same(original, coordinator.Draft.Portable.Profiles.Single(profile => profile.Id == original.Id));
+
+        var draft = coordinator.Draft;
+        Assert.True(coordinator.ProfilesEditor.TrySelectProfile(original.Id));
+        coordinator.NavigateTo(OptionsSection.Profiles);
+        Assert.Equal(original.Id, appearance.SelectedProfileId);
+        Assert.Same(draft, coordinator.Draft);
+        Assert.Empty(context.Store.Writes);
+    }
+
     [Fact]
     public async Task SelectionStartsAtTheDefaultAndUsesStableProfileIdentities()
     {

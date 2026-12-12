@@ -11,7 +11,7 @@ namespace JPSoftworks.EditorBar.Configuration;
 /// </summary>
 internal static class ConfigurationSchema
 {
-    internal const int Portable = 4;
+    internal const int Portable = 5;
     internal const int Machine = 1;
     internal const int ApplicationState = 1;
 }

@@ -105,7 +105,6 @@
     <Compile Include="Configuration\LayoutElementDefinition.cs" />
     <Compile Include="Configuration\LayoutElementSettings.cs" />
     <Compile Include="Configuration\LayoutElementSummary.cs" />
-    <Compile Include="Configuration\LayoutAlignment.cs" />
     <Compile Include="Configuration\LayoutOverflowBehavior.cs" />
     <Compile Include="Configuration\MachineConfiguration.cs" />
     <Compile Include="Configuration\MatchingOptionsSectionEditor.cs" />
@@ -430,6 +429,7 @@
     <Compile Include="Controls\Options\DesignerOptionsSectionControl.xaml.cs">
       <DependentUpon>DesignerOptionsSectionControl.xaml</DependentUpon>
     </Compile>
+    <Compile Include="Controls\Options\DesignerRowPanel.cs" />
     <Compile Include="Controls\Options\DesignerOptionsSectionControl.ElementSettings.cs">
       <DependentUpon>DesignerOptionsSectionControl.xaml</DependentUpon>
     </Compile>
@@ -618,6 +618,10 @@
     <Page Include="Controls\Options\OptionsShellControl.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Controls\Options\OptionsFluentStyles.xaml">
+      <Generator>MSBuild:Compile</Generator>
+      <SubType>Designer</SubType>
     </Page>
     <Page Include="Controls\Options\ProfilesOptionsSectionControl.xaml">
       <SubType>Designer</SubType>

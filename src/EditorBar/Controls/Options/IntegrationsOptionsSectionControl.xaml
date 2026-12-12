@@ -16,29 +16,25 @@
     d:DesignWidth="650"
     mc:Ignorable="d">
     <controls:OptionsSectionControlBase.Resources>
-        <Style x:Key="HintTextStyle" TargetType="{x:Type TextBlock}">
-            <Setter Property="Foreground" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.SystemGrayTextBrushKey}}" />
-            <Setter Property="TextWrapping" Value="Wrap" />
-        </Style>
-        <Style TargetType="{x:Type GroupBox}">
-            <Setter Property="Margin" Value="0,0,0,16" />
-            <Setter Property="Padding" Value="10,8,10,10" />
-        </Style>
-        <Style TargetType="{x:Type Button}">
-            <Setter Property="MinWidth" Value="76" />
-            <Setter Property="Padding" Value="8,3" />
-        </Style>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="OptionsFluentStyles.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+            <Style x:Key="HintTextStyle" BasedOn="{StaticResource FluentHintTextStyle}" TargetType="{x:Type TextBlock}" />
+            <Style BasedOn="{StaticResource FluentGroupBoxStyle}" TargetType="{x:Type GroupBox}" />
+            <Style BasedOn="{StaticResource FluentButtonStyle}" TargetType="{x:Type Button}">
+                <Setter Property="MinWidth" Value="80" />
+            </Style>
+            <Style BasedOn="{StaticResource FluentComboBoxStyle}" TargetType="{x:Type ComboBox}" />
+            <Style BasedOn="{StaticResource FluentTextBoxStyle}" TargetType="{x:Type TextBox}" />
+        </ResourceDictionary>
     </controls:OptionsSectionControlBase.Resources>
 
     <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
         <StackPanel>
             <Border
                 Margin="0,0,0,16"
-                Padding="10,8"
-                Background="{DynamicResource {x:Static platformUI:EnvironmentColors.AccentPaleBrushKey}}"
-                BorderBrush="{DynamicResource {x:Static platformUI:EnvironmentColors.AccentLightBrushKey}}"
-                BorderThickness="1"
-                CornerRadius="3">
+                Style="{StaticResource FluentInfoBarStyle}">
                 <TextBlock
                     Style="{StaticResource HintTextStyle}"
                     Text="Executable paths stay on this machine. Profiles, matching rules, appearance, and layouts remain portable." />

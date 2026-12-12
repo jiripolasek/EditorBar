@@ -23,6 +23,7 @@ public partial class ProfilesOptionsSectionControl
     private ImmutableArray<EditorBarProfile> _presentedProfiles;
     private ImmutableArray<ProfileRule> _presentedRules;
     private string? _presentedDefaultProfileId;
+    private string? _presentedSelectedProfileId;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="ProfilesOptionsSectionControl" /> class.
@@ -99,7 +100,7 @@ public partial class ProfilesOptionsSectionControl
 
     internal override void OnAttached()
     {
-        this._editor = new ProfilesOptionsSectionEditor(this.Coordinator);
+        this._editor = this.Coordinator.ProfilesEditor;
         this.AttachProfileDetails(this._editor);
         this._presentedProfiles = default;
         this._presentedRules = default;
@@ -113,6 +114,7 @@ public partial class ProfilesOptionsSectionControl
         var portable = this.Coordinator.Draft.Portable;
         if (this._presentedProfiles.Equals(portable.Profiles) &&
             this._presentedRules.Equals(portable.Rules) &&
+            string.Equals(this._presentedSelectedProfileId, this.SelectedProfileId, StringComparison.Ordinal) &&
             string.Equals(this._presentedDefaultProfileId, portable.DefaultProfileId, StringComparison.Ordinal))
         {
             return;
@@ -132,6 +134,7 @@ public partial class ProfilesOptionsSectionControl
         this._presentedProfiles = default;
         this._presentedRules = default;
         this._presentedDefaultProfileId = null;
+        this._presentedSelectedProfileId = null;
         this._editor = null;
     }
 
@@ -185,6 +188,7 @@ public partial class ProfilesOptionsSectionControl
     private void RaiseSelectionProperties()
     {
         ThreadHelper.ThrowIfNotOnUIThread();
+        this._presentedSelectedProfileId = this.SelectedProfileId;
         this.RaisePropertyChanged(
             nameof(this.SelectedProfileId),
             nameof(this.SelectedProfileName),

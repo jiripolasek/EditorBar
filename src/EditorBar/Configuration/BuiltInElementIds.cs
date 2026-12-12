@@ -11,6 +11,7 @@ namespace JPSoftworks.EditorBar.Configuration;
 /// </summary>
 internal static class BuiltInElementIds
 {
+    internal const string FlexibleSpace = "flexible-space";
     internal const string LocationBreadcrumbs = "location-breadcrumbs";
     internal const string StructureBreadcrumbs = "structure-breadcrumbs";
     internal const string FileLabel = "file-label";

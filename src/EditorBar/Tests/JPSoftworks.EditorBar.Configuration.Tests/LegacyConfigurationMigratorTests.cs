@@ -174,19 +174,18 @@ public sealed class LegacyConfigurationMigratorTests
             BarPosition.Bottom => layouts.Bottom,
             _ => layouts.BottomControl,
         };
-        Assert.False(selected.Leading.IsEmpty);
+        Assert.False(selected.Elements.IsEmpty);
         Assert.All(
             new[] { layouts.Top, layouts.Bottom, layouts.BottomControl }.Where(layout => !ReferenceEquals(layout, selected)),
             layout =>
             {
-                Assert.Empty(layout.Leading);
-                Assert.Empty(layout.Trailing);
+                Assert.Empty(layout.Elements);
                 Assert.False(layout.IsDisplayed);
             });
     }
 
     [Fact]
-    public void ClassicOrderHiddenEntriesAndInstanceIdsArePreservedOnTheSelectedSurface()
+    public void ClassicOrderOmitsHiddenEntriesAndPreservesInstanceIdsOnTheSelectedSurface()
     {
         var local = MigrationTestData.LocalV9();
         local["ShowCodeStructureBreadcrumbs"] = false;
@@ -196,21 +195,27 @@ public sealed class LegacyConfigurationMigratorTests
         var surface = layouts.Top;
         var instanceIds = new HashSet<string>(StringComparer.Ordinal);
 
-        Assert.Equal(new[] { "location-breadcrumbs", "structure-breadcrumbs", "file-label" }, surface.Leading.Select(item => item.ElementId));
         Assert.Equal(
-            new[] { "locate-in-solution-explorer", "debug-information", "open-default-editor", "open-external-editor", "open-containing-folder", "open-terminal", "options" },
-            surface.Trailing.Select(item => item.ElementId));
-        Assert.False(surface.Leading[1].Enabled);
-        Assert.False(surface.Trailing[2].Enabled);
-        Assert.False(surface.Trailing[5].Enabled);
-        Assert.True(surface.Trailing[1].Enabled); // Machine.DebugMode controls availability, not the portable layout.
-        Assert.True(surface.Trailing[6].Enabled);
-        Assert.All(surface.Leading.Concat(surface.Trailing), item => Assert.True(instanceIds.Add(item.InstanceId)));
-        Assert.Equal(10, instanceIds.Count);
-        Assert.Empty(layouts.Bottom.Leading);
-        Assert.Empty(layouts.Bottom.Trailing);
-        Assert.Empty(layouts.BottomControl.Leading);
-        Assert.Empty(layouts.BottomControl.Trailing);
+            new[]
+            {
+                BuiltInElementIds.LocationBreadcrumbs,
+                BuiltInElementIds.FlexibleSpace,
+                BuiltInElementIds.LocateInSolutionExplorer,
+                BuiltInElementIds.DebugInformation,
+                BuiltInElementIds.OpenExternalEditor,
+                BuiltInElementIds.OpenContainingFolder,
+                BuiltInElementIds.Options,
+            },
+            surface.Elements.Select(item => item.ElementId));
+        Assert.DoesNotContain(surface.Elements, item => item.ElementId == BuiltInElementIds.StructureBreadcrumbs);
+        Assert.DoesNotContain(surface.Elements, item => item.ElementId == BuiltInElementIds.FileLabel);
+        Assert.DoesNotContain(surface.Elements, item => item.ElementId == BuiltInElementIds.OpenDefaultEditor);
+        Assert.DoesNotContain(surface.Elements, item => item.ElementId == BuiltInElementIds.OpenTerminal);
+        Assert.Contains(surface.Elements, item => item.ElementId == BuiltInElementIds.DebugInformation); // Machine.DebugMode controls runtime availability.
+        Assert.All(surface.Elements, item => Assert.True(instanceIds.Add(item.InstanceId)));
+        Assert.Equal(7, instanceIds.Count);
+        Assert.Empty(layouts.Bottom.Elements);
+        Assert.Empty(layouts.BottomControl.Elements);
     }
 
     [Fact]
@@ -292,8 +297,8 @@ public sealed class LegacyConfigurationMigratorTests
         Assert.Equal(MigrationTestData.ProjectBack(first).OrderBy(pair => pair.Key), MigrationTestData.ProjectBack(second).OrderBy(pair => pair.Key));
         Assert.Equal(first.Configuration.Portable.DefaultProfileId, second.Configuration.Portable.DefaultProfileId);
         Assert.Equal(
-            first.Configuration.Portable.Profiles.Single().Layouts.BottomControl.Trailing.ToArray(),
-            second.Configuration.Portable.Profiles.Single().Layouts.BottomControl.Trailing.ToArray());
+            first.Configuration.Portable.Profiles.Single().Layouts.BottomControl.Elements.ToArray(),
+            second.Configuration.Portable.Profiles.Single().Layouts.BottomControl.Elements.ToArray());
         Assert.Same(source, first.Source);
         Assert.Same(source, second.Source);
     }

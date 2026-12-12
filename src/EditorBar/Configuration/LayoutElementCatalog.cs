@@ -18,6 +18,13 @@ internal static class LayoutElementCatalog
     private static readonly ImmutableArray<LayoutElementDefinition> Definitions =
     [
         new(
+            BuiltInElementIds.FlexibleSpace,
+            "Flexible space",
+            "Flexible space",
+            "Fills the available width. Move it to decide where trailing elements begin.",
+            LayoutOverflowBehavior.KeepVisible,
+            true),
+        new(
             BuiltInElementIds.LocationBreadcrumbs,
             "Location breadcrumbs",
             "Location",
@@ -101,6 +108,20 @@ internal static class LayoutElementCatalog
 
     internal static LayoutOverflowBehavior GetDefaultOverflowBehavior(string? elementId) =>
         Find(elementId)?.DefaultOverflowBehavior ?? LayoutOverflowBehavior.Automatic;
+
+    internal static bool IsStructural(string? elementId) => Find(elementId)?.IsStructural == true;
+
+    internal static bool IsIconButton(string? elementId) => elementId switch
+    {
+        BuiltInElementIds.LocateInSolutionExplorer or
+        BuiltInElementIds.DebugInformation or
+        BuiltInElementIds.OpenDefaultEditor or
+        BuiltInElementIds.OpenExternalEditor or
+        BuiltInElementIds.OpenContainingFolder or
+        BuiltInElementIds.OpenTerminal or
+        BuiltInElementIds.Options => true,
+        _ => false,
+    };
 
     internal static LayoutElementSettings CreateDefaultSettings(string? elementId) => elementId switch
     {

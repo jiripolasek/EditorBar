@@ -63,14 +63,14 @@
                             Style="{DynamicResource NoBorderButtonStyle}"
                             TabIndex="4"
                             ToolTip="Open in Default Editor">
-                            <imaging:CrispImage Moniker="{x:Static catalog:KnownMonikers.OpenFileDialog}" />
+                            <imaging:CrispImage Moniker="{x:Static catalog:KnownMonikers.OpenFile}" />
                         </Button>
                         <Button
                             x:Name="OpenExternalEditorButton"
                             Command="{Binding OpenExternalEditorCommand}"
                             Style="{DynamicResource NoBorderButtonStyle}"
                             ToolTip="Open in External Editor">
-                            <imaging:CrispImage Moniker="{x:Static catalog:KnownMonikers.OpenFile}" />
+                            <imaging:CrispImage Moniker="{x:Static catalog:KnownMonikers.OpenFileDialog}" />
                         </Button>
                         <Button
                             x:Name="OpenContainingFolderButton"

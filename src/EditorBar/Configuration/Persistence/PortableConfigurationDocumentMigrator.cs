@@ -4,6 +4,8 @@
 
 #nullable enable
 
+using System.Collections.Generic;
+using System.Collections.Immutable;
 using System.IO;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
@@ -23,9 +25,10 @@ internal static class PortableConfigurationDocumentMigrator
         return version switch
         {
             ConfigurationSchema.Portable => document,
-            3 => UpgradeVersionThree(document),
-            2 => UpgradeVersionThree(UpgradeVersionTwo(document)),
-            FirstSchemaVersion => UpgradeVersionThree(UpgradeVersionTwo(UpgradeVersionOne(document))),
+            4 => UpgradeVersionFour(document),
+            3 => UpgradeVersionFour(UpgradeVersionThree(document)),
+            2 => UpgradeVersionFour(UpgradeVersionThree(UpgradeVersionTwo(document))),
+            FirstSchemaVersion => UpgradeVersionFour(UpgradeVersionThree(UpgradeVersionTwo(UpgradeVersionOne(document)))),
             _ => throw new InvalidDataException("Unsupported configuration document schema. Original data must be retained."),
         };
     }
@@ -105,8 +108,180 @@ internal static class PortableConfigurationDocumentMigrator
             UpgradeSurfaceDensity(RequireObject(layouts["bottomControl"]), density);
         }
 
+        document["schemaVersion"] = 4;
+        return document;
+    }
+
+    private static JObject UpgradeVersionFour(JObject document)
+    {
+        var profiles = RequireArray(document["profiles"]);
+        var serializer = StrictJson.CreateSerializer();
+        foreach (var profileToken in profiles)
+        {
+            var profile = RequireObject(profileToken);
+            StrictJson.RequireProperties(profile, "id", "name", "appearance", "layouts");
+            var layouts = RequireObject(profile["layouts"]);
+            StrictJson.RequireProperties(layouts, "top", "bottom", "bottomControl");
+            var usedInstanceIds = ValidateAndFilterElements(layouts, serializer);
+            UpgradeSurfaceElements(RequireObject(layouts["top"]), "top/flexible-space", usedInstanceIds);
+            UpgradeSurfaceElements(RequireObject(layouts["bottom"]), "bottom/flexible-space", usedInstanceIds);
+            UpgradeSurfaceElements(RequireObject(layouts["bottomControl"]), "bottom-control/flexible-space", usedInstanceIds);
+            EnsureOptionsAccess(layouts, usedInstanceIds);
+        }
+
         document["schemaVersion"] = ConfigurationSchema.Portable;
         return document;
+    }
+
+    private static HashSet<string> ValidateAndFilterElements(JObject layouts, JsonSerializer serializer)
+    {
+        var instanceIds = new HashSet<string>(System.StringComparer.Ordinal);
+        foreach (var surfaceName in new[] { "top", "bottom", "bottomControl" })
+        {
+            var surface = RequireObject(layouts[surfaceName]);
+            StrictJson.RequireProperties(surface, "density", "leading", "trailing");
+            var elements = ImmutableArray.CreateBuilder<LayoutElement>();
+            surface["leading"] = TakeEnabledElements(RequireArray(surface["leading"]), elements, serializer);
+            surface["trailing"] = TakeEnabledElements(RequireArray(surface["trailing"]), elements, serializer);
+            ConfigurationValidator.ValidateElements(elements.ToImmutable(), instanceIds);
+        }
+
+        return instanceIds;
+    }
+
+    private static void UpgradeSurfaceElements(JObject surface, string spacerInstanceId, ISet<string> usedInstanceIds)
+    {
+        var leading = RequireArray(surface["leading"]);
+        var trailing = RequireArray(surface["trailing"]);
+        var elements = new JArray();
+        foreach (var element in leading)
+        {
+            elements.Add(element);
+        }
+
+        if (trailing.Count > 0)
+        {
+            var candidate = spacerInstanceId;
+            for (var suffix = 2; usedInstanceIds.Contains(candidate); suffix++)
+            {
+                candidate = spacerInstanceId + "-" + suffix.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            }
+
+            usedInstanceIds.Add(candidate);
+            elements.Add(new JObject
+            {
+                ["instanceId"] = candidate,
+                ["elementId"] = BuiltInElementIds.FlexibleSpace,
+                ["overflowBehavior"] = JToken.FromObject(LayoutOverflowBehavior.KeepVisible, StrictJson.CreateSerializer()),
+                ["settings"] = new JObject(),
+            });
+            foreach (var element in trailing)
+            {
+                elements.Add(element);
+            }
+        }
+
+        surface.Remove("leading");
+        surface.Remove("trailing");
+        surface["elements"] = elements;
+    }
+
+    private static JArray TakeEnabledElements(
+        JArray source,
+        ImmutableArray<LayoutElement>.Builder elements,
+        JsonSerializer serializer)
+    {
+        var result = new JArray();
+        foreach (var elementToken in source)
+        {
+            var element = RequireObject(elementToken);
+            StrictJson.RequireProperties(element, "instanceId", "elementId", "enabled", "overflowBehavior", "settings");
+            RequireBoolean(element["enabled"]);
+            var enabled = element["enabled"]!.Value<bool>();
+            element.Remove("enabled");
+            elements.Add(element.ToObject<LayoutElement>(serializer) ??
+                throw new JsonSerializationException("A layout element is required."));
+            if (enabled)
+            {
+                result.Add(element);
+            }
+        }
+
+        return result;
+    }
+
+    private static void EnsureOptionsAccess(JObject layouts, ISet<string> usedInstanceIds)
+    {
+        JObject? firstOptions = null;
+        JArray? firstOptionsOwner = null;
+        JArray? firstFunctionalSurface = null;
+        string? firstFunctionalSurfaceId = null;
+        foreach (var surfaceName in new[] { "top", "bottom", "bottomControl" })
+        {
+            var surface = RequireObject(layouts[surfaceName]);
+            StrictJson.RequireProperties(surface, "density", "elements");
+            var elements = RequireArray(surface["elements"]);
+            var hasFunctionalElements = false;
+            foreach (var elementToken in elements)
+            {
+                var element = RequireObject(elementToken);
+                StrictJson.RequireProperties(element, "instanceId", "elementId", "overflowBehavior", "settings");
+                var elementId = StrictJson.String(element["elementId"]);
+                if (!string.Equals(elementId, BuiltInElementIds.FlexibleSpace, System.StringComparison.Ordinal))
+                {
+                    hasFunctionalElements = true;
+                }
+
+                if (firstOptions == null && string.Equals(elementId, BuiltInElementIds.Options, System.StringComparison.Ordinal))
+                {
+                    firstOptions = element;
+                    firstOptionsOwner = elements;
+                }
+            }
+
+            if (elements.Count > 0 &&
+                string.Equals(
+                    StrictJson.String(RequireObject(elements[elements.Count - 1])["elementId"]),
+                    BuiltInElementIds.Options,
+                    System.StringComparison.Ordinal))
+            {
+                return;
+            }
+
+            if (firstFunctionalSurface == null && hasFunctionalElements)
+            {
+                firstFunctionalSurface = elements;
+                firstFunctionalSurfaceId = surfaceName == "bottomControl" ? "bottom-control" : surfaceName;
+            }
+        }
+
+        if (firstFunctionalSurface == null)
+        {
+            return;
+        }
+
+        if (firstOptions != null && firstOptionsOwner != null)
+        {
+            firstOptions.Remove();
+            firstOptionsOwner.Add(firstOptions);
+            return;
+        }
+
+        var baseInstanceId = firstFunctionalSurfaceId + "/options";
+        var instanceId = baseInstanceId;
+        for (var suffix = 2; usedInstanceIds.Contains(instanceId); suffix++)
+        {
+            instanceId = baseInstanceId + "-" + suffix.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        usedInstanceIds.Add(instanceId);
+        firstFunctionalSurface.Add(new JObject
+        {
+            ["instanceId"] = instanceId,
+            ["elementId"] = BuiltInElementIds.Options,
+            ["overflowBehavior"] = JToken.FromObject(LayoutOverflowBehavior.KeepVisible, StrictJson.CreateSerializer()),
+            ["settings"] = new JObject(),
+        });
     }
 
     private static void UpgradeSurfaceDensity(JObject surface, JToken density)
@@ -175,6 +350,7 @@ internal static class PortableConfigurationDocumentMigrator
         {
             var element = RequireObject(elementToken);
             StrictJson.RequireProperties(element, "instanceId", "elementId", "enabled", "overflowBehavior");
+            RequireBoolean(element["enabled"]);
             var elementId = StrictJson.String(element["elementId"]);
             element["settings"] = elementId switch
             {

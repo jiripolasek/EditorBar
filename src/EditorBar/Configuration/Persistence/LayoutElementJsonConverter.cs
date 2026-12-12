@@ -27,7 +27,6 @@ internal sealed class LayoutElementJsonConverter : JsonConverter
         writer.WriteStartObject();
         WriteProperty(writer, serializer, "instanceId", element.InstanceId);
         WriteProperty(writer, serializer, "elementId", element.ElementId);
-        WriteProperty(writer, serializer, "enabled", element.Enabled);
         WriteProperty(writer, serializer, "overflowBehavior", element.OverflowBehavior);
         writer.WritePropertyName("settings");
         WriteSettings(writer, serializer, element);
@@ -42,10 +41,9 @@ internal sealed class LayoutElementJsonConverter : JsonConverter
         }
 
         var document = JObject.Load(reader);
-        StrictJson.RequireProperties(document, "instanceId", "elementId", "enabled", "overflowBehavior", "settings");
+        StrictJson.RequireProperties(document, "instanceId", "elementId", "overflowBehavior", "settings");
         var instanceId = StrictJson.String(document["instanceId"]);
         var elementId = StrictJson.String(document["elementId"]);
-        var enabled = Deserialize<bool>(document["enabled"], serializer);
         var overflowBehavior = Deserialize<LayoutOverflowBehavior>(document["overflowBehavior"], serializer);
         var settings = document["settings"] as JObject ??
             throw new JsonSerializationException("Expected an element settings object.");
@@ -53,7 +51,6 @@ internal sealed class LayoutElementJsonConverter : JsonConverter
         return new LayoutElement(
             instanceId,
             elementId,
-            enabled,
             overflowBehavior,
             ReadSettings(elementId, settings, serializer));
     }

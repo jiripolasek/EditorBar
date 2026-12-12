@@ -14,18 +14,18 @@ internal sealed record LayoutElementSummary(
     string ElementId,
     string DisplayName,
     string PreviewName,
-    bool Enabled,
     LayoutOverflowBehavior OverflowBehavior,
     bool IsAvailable,
-    bool IsSelected)
+    bool IsSelected,
+    bool IsStructural)
 {
-    /// <summary>Gets the concise visibility and responsive status.</summary>
-    public string Status => Enabled
-        ? GetOverflowLabel(OverflowBehavior)
-        : "Hidden";
+    /// <summary>Gets a value indicating whether the element is rendered as an icon-only command on the Editor Bar.</summary>
+    public bool IsIconButton => LayoutElementCatalog.IsIconButton(this.ElementId);
 
-    /// <summary>Gets the preview opacity for the persisted visibility state.</summary>
-    public double Opacity => Enabled ? 1 : 0.45;
+    /// <summary>Gets the concise visibility and responsive status.</summary>
+    public string Status => IsStructural
+        ? "Fills available width"
+        : GetOverflowLabel(OverflowBehavior);
 
     internal static string GetOverflowLabel(LayoutOverflowBehavior behavior) => behavior switch
     {

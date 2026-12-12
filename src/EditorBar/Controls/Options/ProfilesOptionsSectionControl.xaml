@@ -16,118 +16,137 @@
     d:DesignWidth="1120"
     mc:Ignorable="d">
     <controls:OptionsSectionControlBase.Resources>
-        <Style x:Key="HintTextStyle" TargetType="{x:Type TextBlock}">
-            <Setter Property="Foreground" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.SystemGrayTextBrushKey}}" />
-            <Setter Property="TextWrapping" Value="Wrap" />
-        </Style>
-        <Style x:Key="SectionHeadingStyle" TargetType="{x:Type TextBlock}">
-            <Setter Property="FontSize" Value="14" />
-            <Setter Property="FontWeight" Value="SemiBold" />
-        </Style>
-        <Style TargetType="{x:Type Button}">
-            <Setter Property="MinWidth" Value="72" />
-            <Setter Property="Padding" Value="8,3" />
-        </Style>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="OptionsFluentStyles.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+            <Style x:Key="HintTextStyle" BasedOn="{StaticResource FluentHintTextStyle}" TargetType="{x:Type TextBlock}" />
+            <Style x:Key="SectionHeadingStyle" BasedOn="{StaticResource FluentSectionHeadingStyle}" TargetType="{x:Type TextBlock}" />
+            <Style BasedOn="{StaticResource FluentButtonStyle}" TargetType="{x:Type Button}">
+                <Setter Property="MinWidth" Value="76" />
+            </Style>
+            <Style BasedOn="{StaticResource FluentComboBoxStyle}" TargetType="{x:Type ComboBox}" />
+            <Style BasedOn="{StaticResource FluentTextBoxStyle}" TargetType="{x:Type TextBox}" />
+        </ResourceDictionary>
     </controls:OptionsSectionControlBase.Resources>
 
     <Grid>
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
+            <RowDefinition Height="18" />
             <RowDefinition Height="*" />
         </Grid.RowDefinitions>
 
-        <Grid>
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="210" />
-                <ColumnDefinition Width="14" />
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="220" />
-                <ColumnDefinition Width="14" />
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="6" />
-                <ColumnDefinition Width="Auto" />
-                <ColumnDefinition Width="16" />
-                <ColumnDefinition Width="*" />
-            </Grid.ColumnDefinitions>
+        <Border Style="{StaticResource FluentSurfaceStyle}">
+            <Grid>
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="12" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
 
-            <Label
-                Padding="0,3,8,3"
-                VerticalAlignment="Center"
-                Content="_Profile"
-                FontWeight="SemiBold"
-                Target="{Binding ElementName=ProfileSelector}" />
-            <ComboBox
-                x:Name="ProfileSelector"
-                Grid.Column="1"
-                AutomationProperties.HelpText="Selects the complete Editor Bar profile to edit."
-                DisplayMemberPath="Name"
-                ItemsSource="{Binding Profiles}"
-                SelectedValue="{Binding SelectedProfileId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                SelectedValuePath="Id" />
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <StackPanel>
+                        <TextBlock Style="{StaticResource SectionHeadingStyle}" Text="Profile manager" />
+                        <TextBlock
+                            Margin="0,3,0,0"
+                            Style="{StaticResource HintTextStyle}"
+                            Text="Choose which complete Editor Bar profile to customize." />
+                    </StackPanel>
+                    <TextBlock
+                        Grid.Column="1"
+                        Margin="18,0,2,0"
+                        HorizontalAlignment="Right"
+                        VerticalAlignment="Center"
+                        Style="{StaticResource HintTextStyle}"
+                        Text="{Binding DefaultProfileStatus}"
+                        TextAlignment="Right"
+                        TextTrimming="CharacterEllipsis"
+                        ToolTip="{Binding DefaultProfileStatus}" />
+                </Grid>
 
-            <Label
-                Grid.Column="3"
-                Padding="0,3,8,3"
-                VerticalAlignment="Center"
-                Content="_Name"
-                Target="{Binding ElementName=ProfileNameTextBox}" />
-            <TextBox
-                x:Name="ProfileNameTextBox"
-                Grid.Column="4"
-                IsEnabled="{Binding HasSelectedProfile}"
-                Text="{Binding SelectedProfileName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                <Grid Grid.Row="2">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="280" />
+                        <ColumnDefinition Width="16" />
+                        <ColumnDefinition Width="280" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="8" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
 
-            <Button
-                Grid.Column="6"
-                AutomationProperties.HelpText="Creates a profile from current product defaults."
-                Click="AddButton_OnClick"
-                Content="_New profile" />
-            <Button
-                x:Name="ProfileActionsButton"
-                Grid.Column="8"
-                MinWidth="0"
-                AutomationProperties.Name="Profile actions"
-                Click="ProfileActionsButton_OnClick"
-                Content="More"
-                IsEnabled="{Binding HasSelectedProfile}">
-                <Button.ContextMenu>
-                    <ContextMenu>
-                        <MenuItem
-                            AutomationProperties.HelpText="Uses this profile when no matching rule selects another profile."
-                            Click="SetDefaultButton_OnClick"
-                            Header="Set as _default"
-                            IsEnabled="{Binding CanSetSelectedProfileAsDefault}" />
-                        <MenuItem
-                            AutomationProperties.HelpText="Copies every setting from this profile under a new identity."
-                            Click="DuplicateButton_OnClick"
-                            Header="D_uplicate profile"
-                            IsEnabled="{Binding CanDuplicateSelectedProfile}" />
-                        <Separator />
-                        <MenuItem
-                            AutomationProperties.HelpText="{Binding DeleteHelpText}"
-                            Click="DeleteButton_OnClick"
-                            Header="_Delete profile"
-                            IsEnabled="{Binding CanDeleteSelectedProfile}"
-                            ToolTip="{Binding DeleteHelpText}" />
-                    </ContextMenu>
-                </Button.ContextMenu>
-            </Button>
+                    <StackPanel>
+                        <Label
+                            Padding="0,0,0,4"
+                            Content="_Profile"
+                            FontWeight="SemiBold"
+                            Target="{Binding ElementName=ProfileSelector}" />
+                        <ComboBox
+                            x:Name="ProfileSelector"
+                            AutomationProperties.HelpText="Selects the complete Editor Bar profile to edit."
+                            DisplayMemberPath="Name"
+                            ItemsSource="{Binding Profiles}"
+                            SelectedValue="{Binding SelectedProfileId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                            SelectedValuePath="Id" />
+                    </StackPanel>
 
-            <TextBlock
-                Grid.Column="10"
-                Margin="0,0,2,0"
-                HorizontalAlignment="Right"
-                VerticalAlignment="Center"
-                Style="{StaticResource HintTextStyle}"
-                Text="{Binding DefaultProfileStatus}"
-                TextAlignment="Right"
-                TextTrimming="CharacterEllipsis"
-                ToolTip="{Binding DefaultProfileStatus}" />
-        </Grid>
+                    <StackPanel Grid.Column="2">
+                        <Label
+                            Padding="0,0,0,4"
+                            Content="_Name"
+                            Target="{Binding ElementName=ProfileNameTextBox}" />
+                        <TextBox
+                            x:Name="ProfileNameTextBox"
+                            IsEnabled="{Binding HasSelectedProfile}"
+                            Text="{Binding SelectedProfileName, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                    </StackPanel>
 
-        <Separator Grid.Row="1" Margin="0,14,0,16" />
+                    <Button
+                        Grid.Column="4"
+                        VerticalAlignment="Bottom"
+                        AutomationProperties.HelpText="Creates a profile from current product defaults."
+                        Click="AddButton_OnClick"
+                        Content="_New profile" />
+                    <Button
+                        x:Name="ProfileActionsButton"
+                        Grid.Column="6"
+                        VerticalAlignment="Bottom"
+                        AutomationProperties.Name="Profile actions"
+                        Click="ProfileActionsButton_OnClick"
+                        Content="&#xE712;"
+                        IsEnabled="{Binding HasSelectedProfile}"
+                        Style="{StaticResource FluentIconButtonStyle}"
+                        ToolTip="Profile actions">
+                        <Button.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem
+                                    AutomationProperties.HelpText="Uses this profile when no matching rule selects another profile."
+                                    Click="SetDefaultButton_OnClick"
+                                    Header="Set as _default"
+                                    IsEnabled="{Binding CanSetSelectedProfileAsDefault}" />
+                                <MenuItem
+                                    AutomationProperties.HelpText="Copies every setting from this profile under a new identity."
+                                    Click="DuplicateButton_OnClick"
+                                    Header="D_uplicate profile"
+                                    IsEnabled="{Binding CanDuplicateSelectedProfile}" />
+                                <Separator />
+                                <MenuItem
+                                    AutomationProperties.HelpText="{Binding DeleteHelpText}"
+                                    Click="DeleteButton_OnClick"
+                                    Header="_Delete profile"
+                                    IsEnabled="{Binding CanDeleteSelectedProfile}"
+                                    ToolTip="{Binding DeleteHelpText}" />
+                            </ContextMenu>
+                        </Button.ContextMenu>
+                    </Button>
+                </Grid>
+            </Grid>
+        </Border>
 
         <ScrollViewer
             Grid.Row="2"
@@ -160,20 +179,12 @@
 
                 <Separator Margin="0,22,0,14" />
 
-                <Expander
-                    x:Name="ColorsExpander"
-                    AutomationProperties.HelpText="Reveals advanced foreground and background colors for every breadcrumb type."
-                    IsExpanded="False">
-                    <Expander.Header>
-                        <StackPanel>
-                            <TextBlock Style="{StaticResource SectionHeadingStyle}" Text="Breadcrumb colors" />
-                            <TextBlock
-                                Margin="0,3,0,0"
-                                Style="{StaticResource HintTextStyle}"
-                                Text="Advanced: customize separate palettes for dark and light editor backgrounds." />
-                        </StackPanel>
-                    </Expander.Header>
-                    <StackPanel Margin="20,14,0,8">
+                <TextBlock Style="{StaticResource SectionHeadingStyle}" Text="Breadcrumb colors" />
+                <TextBlock
+                    Margin="0,3,0,0"
+                    Style="{StaticResource HintTextStyle}"
+                    Text="Customize separate palettes for dark and light editor backgrounds." />
+                <StackPanel Margin="0,14,0,8">
                         <Grid Margin="0,0,0,12">
                             <Grid.ColumnDefinitions>
                                 <ColumnDefinition Width="Auto" />
@@ -259,8 +270,7 @@
                                 IsCheckable="False"
                                 LabelContent="File structure" />
                         </UniformGrid>
-                    </StackPanel>
-                </Expander>
+                </StackPanel>
             </StackPanel>
         </ScrollViewer>
     </Grid>

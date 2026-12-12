@@ -42,14 +42,12 @@ internal static class ConfigurationDefaults
         {
             return new SurfaceLayout(
                 DisplayStyle.Normal,
-                ImmutableArray<LayoutElement>.Empty,
                 ImmutableArray<LayoutElement>.Empty);
         }
 
-        LayoutElement Element(string id, bool visible = true) => new(
+        LayoutElement Element(string id) => new(
             surfaceId + "/" + id,
             id,
-            visible,
             LayoutElementCatalog.GetDefaultOverflowBehavior(id));
 
         return new SurfaceLayout(
@@ -57,8 +55,7 @@ internal static class ConfigurationDefaults
             ImmutableArray.Create(
                 Element(BuiltInElementIds.LocationBreadcrumbs),
                 Element(BuiltInElementIds.StructureBreadcrumbs),
-                Element(BuiltInElementIds.FileLabel, false)),
-            ImmutableArray.Create(
+                Element(BuiltInElementIds.FlexibleSpace),
                 Element(BuiltInElementIds.LocateInSolutionExplorer),
                 Element(BuiltInElementIds.DebugInformation),
                 Element(BuiltInElementIds.OpenDefaultEditor),

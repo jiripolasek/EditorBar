@@ -105,11 +105,45 @@ foreach ($scope in @('Portable', 'Machine')) {
         foreach ($profile in $versionOne.profiles) {
             $profile.appearance | Add-Member -MemberType NoteProperty -Name displayStyle -Value $profile.layouts.top.density
             $layoutElements = @()
-            foreach ($surface in @($profile.layouts.top, $profile.layouts.bottom, $profile.layouts.bottomControl)) {
-                $hasElements = @($surface.leading).Count -gt 0 -or @($surface.trailing).Count -gt 0
+            foreach ($surfaceName in @('top', 'bottom', 'bottomControl')) {
+                $surface = $profile.layouts.$surfaceName
+                $leading = @()
+                $trailing = @()
+                $afterFlexibleSpace = $false
+                foreach ($element in @($surface.elements)) {
+                    $element | Add-Member -MemberType NoteProperty -Name enabled -Value $true
+                    if ($element.elementId -ceq 'flexible-space') {
+                        $afterFlexibleSpace = $true
+                    }
+                    elseif ($afterFlexibleSpace) {
+                        $trailing += $element
+                    }
+                    else {
+                        $leading += $element
+                    }
+                }
+
+                if ($surfaceName -ceq 'top') {
+                    $leading += [pscustomobject]@{
+                        instanceId = 'top/file-label'
+                        elementId = 'file-label'
+                        enabled = $false
+                        overflowBehavior = 'OverflowFirst'
+                        settings = [pscustomobject]@{
+                            display = 'FileName'
+                            doubleClickAction = 'OpenContainingFolder'
+                            controlDoubleClickAction = 'OpenInExternalEditor'
+                        }
+                    }
+                }
+
+                $hasElements = $leading.Count -gt 0 -or $trailing.Count -gt 0
                 $surface | Add-Member -MemberType NoteProperty -Name enabled -Value $hasElements
+                $surface | Add-Member -MemberType NoteProperty -Name leading -Value $leading
+                $surface | Add-Member -MemberType NoteProperty -Name trailing -Value $trailing
+                $surface.PSObject.Properties.Remove('elements')
                 $surface.PSObject.Properties.Remove('density')
-                $layoutElements += @($surface.leading) + @($surface.trailing)
+                $layoutElements += $leading + $trailing
             }
 
             $location = $layoutElements | Where-Object { $_.elementId -ceq 'location-breadcrumbs' } | Select-Object -First 1
@@ -151,7 +185,7 @@ foreach ($scope in @('Portable', 'Machine')) {
             throw 'The net48 portable v1 document did not upgrade to the current schema.'
         }
         foreach ($surface in @($upgraded.Profiles[0].Layouts.Top, $upgraded.Profiles[0].Layouts.Bottom, $upgraded.Profiles[0].Layouts.BottomControl)) {
-            foreach ($element in @($surface.Leading) + @($surface.Trailing)) {
+            foreach ($element in @($surface.Elements)) {
                 if ($null -eq $element.OverflowBehavior) { throw 'The net48 portable v1 upgrade did not add responsive behavior.' }
             }
         }

@@ -11,26 +11,25 @@ namespace JPSoftworks.EditorBar.Configuration;
 
 internal sealed record SurfaceLayout(
     DisplayStyle Density,
-    ImmutableArray<LayoutElement> Leading,
-    ImmutableArray<LayoutElement> Trailing)
+    ImmutableArray<LayoutElement> Elements)
 {
     /// <summary>
     /// Gets a value indicating whether this surface currently contributes anything visible.
     /// </summary>
-    internal bool HasEnabledElements => ContainsEnabledElement(this.Leading) || ContainsEnabledElement(this.Trailing);
+    internal bool HasFunctionalElements => ContainsFunctionalElement(this.Elements);
 
     /// <summary>
     /// Gets a value indicating whether a runtime bar should be created for this surface.
-    /// Empty surfaces and surfaces whose elements are all hidden have no visual presence.
+    /// Empty surfaces and spacer-only surfaces have no visual presence.
     /// </summary>
-    internal bool IsDisplayed => this.HasEnabledElements;
+    internal bool IsDisplayed => this.HasFunctionalElements;
 
     /// <summary>
-    /// Gets a value indicating whether the row contains configured elements, including hidden elements.
+    /// Gets a value indicating whether the row contains configured elements.
     /// </summary>
-    internal bool HasElements => !this.Leading.IsDefaultOrEmpty || !this.Trailing.IsDefaultOrEmpty;
+    internal bool HasElements => !this.Elements.IsDefaultOrEmpty;
 
-    private static bool ContainsEnabledElement(ImmutableArray<LayoutElement> elements)
+    private static bool ContainsFunctionalElement(ImmutableArray<LayoutElement> elements)
     {
         if (elements.IsDefaultOrEmpty)
         {
@@ -39,7 +38,7 @@ internal sealed record SurfaceLayout(
 
         foreach (var element in elements)
         {
-            if (element?.Enabled == true)
+            if (element != null && !LayoutElementCatalog.IsStructural(element.ElementId))
             {
                 return true;
             }

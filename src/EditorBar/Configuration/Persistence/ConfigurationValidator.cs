@@ -18,6 +18,13 @@ internal static class ConfigurationValidator
 
     internal static void Validate(MachineConfiguration configuration) => ThrowIfInvalid(GetErrors(configuration));
 
+    internal static void ValidateElements(ImmutableArray<LayoutElement> elements, HashSet<string> instanceIds)
+    {
+        var errors = new ValidationContext(ConfigurationScope.Portable);
+        ValidateElements(elements, "Elements", instanceIds, errors);
+        ThrowIfInvalid(errors.ToImmutable());
+    }
+
     internal static ImmutableArray<ConfigurationValidationError> GetErrors(PortableConfiguration? configuration)
     {
         var errors = new ValidationContext(ConfigurationScope.Portable);
@@ -118,6 +125,13 @@ internal static class ConfigurationValidator
             ValidateSurface(profile.Layouts!.Top, path + ".Layouts.Top", instanceIds, errors);
             ValidateSurface(profile.Layouts.Bottom, path + ".Layouts.Bottom", instanceIds, errors);
             ValidateSurface(profile.Layouts.BottomControl, path + ".Layouts.BottomControl", instanceIds, errors);
+            if (profile.Layouts.Top != null && profile.Layouts.Bottom != null && profile.Layouts.BottomControl != null)
+            {
+                errors.Check(
+                    profile.Layouts.HasRequiredOptionsAccess,
+                    path + ".Layouts",
+                    "At least one populated Editor Bar row must end with Editor Bar options.");
+            }
         }
     }
 
@@ -129,17 +143,21 @@ internal static class ConfigurationValidator
         }
 
         errors.CheckEnum(surface!.Density, path + ".Density");
-        ValidateElements(surface!.Leading, path + ".Leading", instanceIds, errors);
-        ValidateElements(surface.Trailing, path + ".Trailing", instanceIds, errors);
+        ValidateElements(surface.Elements, path + ".Elements", instanceIds, errors);
     }
 
-    private static void ValidateElements(ImmutableArray<LayoutElement> elements, string path, HashSet<string> instanceIds, ValidationContext errors)
+    private static void ValidateElements(
+        ImmutableArray<LayoutElement> elements,
+        string path,
+        HashSet<string> instanceIds,
+        ValidationContext errors)
     {
         if (!errors.Check(!elements.IsDefault, path, "The layout elements collection is required."))
         {
             return;
         }
 
+        var elementIds = new HashSet<string>(StringComparer.Ordinal);
         for (var index = 0; index < elements.Length; index++)
         {
             var element = elements[index];
@@ -152,8 +170,19 @@ internal static class ConfigurationValidator
             errors.Check(!string.IsNullOrWhiteSpace(element!.InstanceId) && instanceIds.Add(element.InstanceId), elementPath + ".InstanceId", "Element instance IDs must be nonempty and unique within a profile.");
 
             // An unavailable element is not a malformed document. Keep its stable ID for a future renderer/version.
-            errors.Check(!string.IsNullOrWhiteSpace(element.ElementId), elementPath + ".ElementId", "An element type is required.");
+            errors.Check(
+                !string.IsNullOrWhiteSpace(element.ElementId) && elementIds.Add(element.ElementId),
+                elementPath + ".ElementId",
+                "Element types must be nonempty and unique within a row.");
             errors.CheckEnum(element.OverflowBehavior, elementPath + ".OverflowBehavior");
+            if (string.Equals(element.ElementId, BuiltInElementIds.FlexibleSpace, StringComparison.Ordinal))
+            {
+                errors.Check(
+                    element.OverflowBehavior == LayoutOverflowBehavior.KeepVisible,
+                    elementPath + ".OverflowBehavior",
+                    "Flexible space does not participate in overflow.");
+            }
+
             ValidateElementSettings(element, elementPath + ".Settings", errors);
         }
     }

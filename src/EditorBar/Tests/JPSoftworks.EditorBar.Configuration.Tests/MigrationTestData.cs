@@ -69,17 +69,22 @@ internal static class MigrationTestData
             BarPosition.Bottom => profile.Layouts.Bottom,
             _ => profile.Layouts.BottomControl
         };
-        var elements = layout.Leading.Concat(layout.Trailing).ToDictionary(element => element.ElementId);
+        var elements = layout.Elements.ToDictionary(element => element.ElementId);
         var location = AssertSettings<LocationBreadcrumbElementSettings>(elements[BuiltInElementIds.LocationBreadcrumbs]);
-        var structure = AssertSettings<StructureBreadcrumbElementSettings>(elements[BuiltInElementIds.StructureBreadcrumbs]);
-        var fileLabelElement = elements[BuiltInElementIds.FileLabel];
-        var fileLabel = AssertSettings<FileLabelElementSettings>(fileLabelElement);
+        elements.TryGetValue(BuiltInElementIds.StructureBreadcrumbs, out var structureElement);
+        elements.TryGetValue(BuiltInElementIds.FileLabel, out var fileLabelElement);
+        var structure = structureElement == null
+            ? (StructureBreadcrumbElementSettings)LayoutElementCatalog.CreateDefaultSettings(BuiltInElementIds.StructureBreadcrumbs)
+            : AssertSettings<StructureBreadcrumbElementSettings>(structureElement);
+        var fileLabel = fileLabelElement == null
+            ? (FileLabelElementSettings)LayoutElementCatalog.CreateDefaultSettings(BuiltInElementIds.FileLabel)
+            : AssertSettings<FileLabelElementSettings>(fileLabelElement);
         var values = new Dictionary<string, object?>
         {
             ["BarPosition"] = position,
             // This flag was superseded by FileLabelStyle. Verify its retained source value without inventing a current option.
             ["ShowPathRelativeToSolutionRoot"] = GetRetainedSourceValue(result, "ShowPathRelativeToSolutionRoot"),
-            ["FileLabelStyle"] = fileLabelElement.Enabled ? ToLegacyFileLabel(fileLabel.Display) : FileLabel.Hidden,
+            ["FileLabelStyle"] = fileLabelElement == null ? FileLabel.Hidden : ToLegacyFileLabel(fileLabel.Display),
             ["ShowSolutionFolders"] = location.ShowSolutionFolders,
             ["ShowProjectFolders"] = location.ShowProjectFolders,
             ["ShowParentFolder"] = location.ShowParentFolder,
@@ -87,14 +92,14 @@ internal static class MigrationTestData
             ["ShowProject"] = location.ShowProject,
             ["DisplayStyle"] = layout.Density,
             ["VisualStyle"] = profile.Appearance.VisualStyle,
-            ["ShowCodeStructureBreadcrumbs"] = elements[BuiltInElementIds.StructureBreadcrumbs].Enabled,
+            ["ShowCodeStructureBreadcrumbs"] = structureElement != null,
             ["ShowFileNameBreadcrumb"] = location.ShowFileName,
             ["Enabled"] = general.Enabled,
-            ["ShowLocateInSolutionExplorerButton"] = elements[BuiltInElementIds.LocateInSolutionExplorer].Enabled,
-            ["ShowOpenDefaultEditorButton"] = elements[BuiltInElementIds.OpenDefaultEditor].Enabled,
-            ["ShowOpenExternalEditorButton"] = elements[BuiltInElementIds.OpenExternalEditor].Enabled,
-            ["ShowOpenContainingFolderButton"] = elements[BuiltInElementIds.OpenContainingFolder].Enabled,
-            ["ShowOpenTerminalButton"] = elements[BuiltInElementIds.OpenTerminal].Enabled,
+            ["ShowLocateInSolutionExplorerButton"] = elements.ContainsKey(BuiltInElementIds.LocateInSolutionExplorer),
+            ["ShowOpenDefaultEditorButton"] = elements.ContainsKey(BuiltInElementIds.OpenDefaultEditor),
+            ["ShowOpenExternalEditorButton"] = elements.ContainsKey(BuiltInElementIds.OpenExternalEditor),
+            ["ShowOpenContainingFolderButton"] = elements.ContainsKey(BuiltInElementIds.OpenContainingFolder),
+            ["ShowOpenTerminalButton"] = elements.ContainsKey(BuiltInElementIds.OpenTerminal),
             ["ExternalEditorCommand"] = machine.ExternalEditorCommand,
             ["ExternalEditorCommandArguments"] = machine.ExternalEditorCommandArguments,
             ["TerminalProfile"] = machine.TerminalProfile,
@@ -105,10 +110,18 @@ internal static class MigrationTestData
             ["DisplayInNonEditableDocuments"] = general.DisplayInNonEditableDocuments,
             ["DisplayInBlame"] = general.DisplayInBlame,
             ["DisplayInTempFiles"] = general.DisplayInTempFiles,
-            ["FileAction"] = fileLabel.DoubleClickAction,
-            ["AlternateFileAction"] = fileLabel.ControlDoubleClickAction,
-            ["ShowMemberListFilterBoxWhenEmpty"] = structure.ShowFilterBoxWhenEmpty,
-            ["MemberTreeSearchResultViewDefault"] = structure.SearchResultViewDefault,
+            ["FileAction"] = fileLabelElement == null
+                ? GetRetainedSourceValue(result, "FileAction")
+                : fileLabel.DoubleClickAction,
+            ["AlternateFileAction"] = fileLabelElement == null
+                ? GetRetainedSourceValue(result, "AlternateFileAction")
+                : fileLabel.ControlDoubleClickAction,
+            ["ShowMemberListFilterBoxWhenEmpty"] = structureElement == null
+                ? GetRetainedSourceValue(result, "ShowMemberListFilterBoxWhenEmpty")
+                : structure.ShowFilterBoxWhenEmpty,
+            ["MemberTreeSearchResultViewDefault"] = structureElement == null
+                ? GetRetainedSourceValue(result, "MemberTreeSearchResultViewDefault")
+                : structure.SearchResultViewDefault,
             ["DebugMode"] = machine.DebugMode,
             ["Version"] = result.SourceSchemaVersion,
             ["VsixVersion"] = state.LastAcknowledgedReleaseVersion,

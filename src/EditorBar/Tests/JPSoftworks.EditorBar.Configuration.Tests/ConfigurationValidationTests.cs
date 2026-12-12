@@ -42,13 +42,14 @@ public sealed class ConfigurationValidationTests
     [InlineData("top")]
     [InlineData("bottom")]
     [InlineData("bottom-control")]
-    [InlineData("leading")]
-    [InlineData("trailing")]
+    [InlineData("elements")]
     [InlineData("null-element")]
     [InlineData("instance-id")]
     [InlineData("duplicate-instance")]
+    [InlineData("duplicate-element-type")]
     [InlineData("element-type")]
     [InlineData("overflow-behavior")]
+    [InlineData("missing-options-entry-point")]
     [InlineData("default-profile")]
     [InlineData("missing-rules")]
     [InlineData("null-rule")]
@@ -61,6 +62,18 @@ public sealed class ConfigurationValidationTests
     {
         var portable = ConfigurationDefaults.CreatePortable();
         var profile = portable.Profiles[0];
+        profile = profile with
+        {
+            Layouts = profile.Layouts with
+            {
+                Top = profile.Layouts.Top with
+                {
+                    Elements = profile.Layouts.Top.Elements.Insert(
+                        profile.Layouts.Top.Elements.Length - 1,
+                        new LayoutElement("top/file-label", BuiltInElementIds.FileLabel)),
+                },
+            },
+        };
         var rule = new ProfileRule("rule", ProfileMatchKind.FileExtension, ".cs", profile.Id);
         var badProfile = damage switch
         {
@@ -83,13 +96,29 @@ public sealed class ConfigurationValidationTests
             "top" => profile with { Layouts = profile.Layouts with { Top = null! } },
             "bottom" => profile with { Layouts = profile.Layouts with { Bottom = null! } },
             "bottom-control" => profile with { Layouts = profile.Layouts with { BottomControl = null! } },
-            "leading" => profile with { Layouts = profile.Layouts with { Top = profile.Layouts.Top with { Leading = default } } },
-            "trailing" => profile with { Layouts = profile.Layouts with { Top = profile.Layouts.Top with { Trailing = default } } },
-            "null-element" => profile with { Layouts = profile.Layouts with { Top = profile.Layouts.Top with { Leading = [null!] } } },
-            "instance-id" => profile with { Layouts = profile.Layouts with { Top = profile.Layouts.Top with { Leading = [new LayoutElement(" ", "known", true)] } } },
-            "element-type" => profile with { Layouts = profile.Layouts with { Top = profile.Layouts.Top with { Leading = [new LayoutElement("unique", " ", true)] } } },
-            "overflow-behavior" => profile with { Layouts = profile.Layouts with { Top = profile.Layouts.Top with { Leading = [new LayoutElement("unique", "known", true, (LayoutOverflowBehavior)999)] } } },
+            "elements" => profile with { Layouts = profile.Layouts with { Top = profile.Layouts.Top with { Elements = default } } },
+            "null-element" => profile with { Layouts = profile.Layouts with { Top = profile.Layouts.Top with { Elements = [null!] } } },
+            "instance-id" => profile with { Layouts = profile.Layouts with { Top = profile.Layouts.Top with { Elements = [new LayoutElement(" ", "known")] } } },
+            "element-type" => profile with { Layouts = profile.Layouts with { Top = profile.Layouts.Top with { Elements = [new LayoutElement("unique", " ")] } } },
+            "overflow-behavior" => profile with { Layouts = profile.Layouts with { Top = profile.Layouts.Top with { Elements = [new LayoutElement("unique", "known", (LayoutOverflowBehavior)999)] } } },
+            "missing-options-entry-point" => profile with
+            {
+                Layouts = new EditorBarLayouts(
+                    new SurfaceLayout(DisplayStyle.Normal, [new LayoutElement("location", BuiltInElementIds.LocationBreadcrumbs)]),
+                    new SurfaceLayout(DisplayStyle.Normal, []),
+                    new SurfaceLayout(DisplayStyle.Normal, [])),
+            },
             "duplicate-instance" => profile with { Layouts = profile.Layouts with { BottomControl = profile.Layouts.Top } },
+            "duplicate-element-type" => profile with
+            {
+                Layouts = profile.Layouts with
+                {
+                    Top = profile.Layouts.Top with
+                    {
+                        Elements = profile.Layouts.Top.Elements.Add(profile.Layouts.Top.Elements[0] with { InstanceId = "duplicate-type" }),
+                    },
+                },
+            },
             _ => profile,
         };
         var damaged = damage switch
@@ -150,16 +179,8 @@ public sealed class ConfigurationValidationTests
         Func<LayoutElement, LayoutElement> update)
     {
         var top = profile.Layouts.Top;
-        var leadingIndex = FindElementIndex(top.Leading, elementId);
-        if (leadingIndex >= 0)
-        {
-            top = top with { Leading = top.Leading.SetItem(leadingIndex, update(top.Leading[leadingIndex])) };
-        }
-        else
-        {
-            var trailingIndex = FindElementIndex(top.Trailing, elementId);
-            top = top with { Trailing = top.Trailing.SetItem(trailingIndex, update(top.Trailing[trailingIndex])) };
-        }
+        var index = FindElementIndex(top.Elements, elementId);
+        top = top with { Elements = top.Elements.SetItem(index, update(top.Elements[index])) };
 
         return profile with { Layouts = profile.Layouts with { Top = top } };
     }
@@ -223,7 +244,7 @@ public sealed class ConfigurationValidationTests
         {
             Layouts = profile.Layouts with
             {
-                BottomControl = new SurfaceLayout(DisplayStyle.Normal, [new LayoutElement("custom-instance", "unavailable-element", false)], []),
+                BottomControl = new SurfaceLayout(DisplayStyle.Normal, [new LayoutElement("custom-instance", "unavailable-element")]),
             },
         };
         portable = portable with
@@ -250,18 +271,16 @@ public sealed class ConfigurationValidationTests
         Assert.Equal(DisplayStyle.Normal, portable.Profiles[0].Layouts.Bottom.Density);
         Assert.Equal(DisplayStyle.Normal, portable.Profiles[0].Layouts.BottomControl.Density);
         Assert.True(portable.Profiles[0].Layouts.Top.IsDisplayed);
-        Assert.Empty(portable.Profiles[0].Layouts.Bottom.Leading);
-        Assert.Empty(portable.Profiles[0].Layouts.Bottom.Trailing);
-        Assert.Empty(portable.Profiles[0].Layouts.BottomControl.Leading);
-        Assert.Empty(portable.Profiles[0].Layouts.BottomControl.Trailing);
+        Assert.Empty(portable.Profiles[0].Layouts.Bottom.Elements);
+        Assert.Empty(portable.Profiles[0].Layouts.BottomControl.Elements);
     }
 
     [Fact]
-    public void EmptyOrFullyHiddenSurfacesHaveNoRuntimePresence()
+    public void EmptyOrSpacerOnlySurfacesHaveNoRuntimePresence()
     {
-        Assert.False(new SurfaceLayout(DisplayStyle.Normal, [], []).IsDisplayed);
-        Assert.False(new SurfaceLayout(DisplayStyle.Normal, [new LayoutElement("hidden", "known", false)], []).IsDisplayed);
-        Assert.True(new SurfaceLayout(DisplayStyle.Compact, [new LayoutElement("visible", "known", true)], []).IsDisplayed);
+        Assert.False(new SurfaceLayout(DisplayStyle.Normal, []).IsDisplayed);
+        Assert.False(new SurfaceLayout(DisplayStyle.Normal, [new LayoutElement("space", BuiltInElementIds.FlexibleSpace, LayoutOverflowBehavior.KeepVisible)]).IsDisplayed);
+        Assert.True(new SurfaceLayout(DisplayStyle.Compact, [new LayoutElement("visible", "known")]).IsDisplayed);
     }
 
     [Fact]

@@ -80,8 +80,11 @@ public partial class DesignerOptionsSectionControl
         }
     }
 
-    /// <summary>Gets every functionality tile available to drag onto a surface.</summary>
-    public IEnumerable PaletteElements => LayoutElementCatalog.All;
+    /// <summary>Gets structural elements available to drag onto a row.</summary>
+    public IEnumerable LayoutPaletteElements => new[] { LayoutElementCatalog.Find(BuiltInElementIds.FlexibleSpace)! };
+
+    /// <summary>Gets functionality elements available to drag onto a row.</summary>
+    public IEnumerable FunctionPaletteElements => LayoutElementCatalog.All.RemoveAt(0);
 
     /// <summary>Gets the available per-row density choices.</summary>
     public IEnumerable SurfaceDensities => SurfaceDensityOptions;
@@ -116,29 +119,14 @@ public partial class DesignerOptionsSectionControl
     /// <summary>Gets the Bottom Control surface's effective display status.</summary>
     public string BottomControlSurfaceStatus => this.LayoutsEditor.GetSurfaceStatus(EditorBarSurface.BottomControl);
 
-    /// <summary>Gets the elements anchored to the Top surface's leading edge.</summary>
-    public IEnumerable TopLeadingLayoutElements =>
-        this.LayoutsEditor.GetElements(EditorBarSurface.Top, LayoutAlignment.Leading);
+    /// <summary>Gets the Top row's ordered elements.</summary>
+    public IEnumerable TopLayoutElements => this.LayoutsEditor.GetElements(EditorBarSurface.Top);
 
-    /// <summary>Gets the elements anchored to the Top surface's trailing edge.</summary>
-    public IEnumerable TopTrailingLayoutElements =>
-        this.LayoutsEditor.GetElements(EditorBarSurface.Top, LayoutAlignment.Trailing);
+    /// <summary>Gets the Bottom row's ordered elements.</summary>
+    public IEnumerable BottomLayoutElements => this.LayoutsEditor.GetElements(EditorBarSurface.Bottom);
 
-    /// <summary>Gets the elements anchored to the Bottom surface's leading edge.</summary>
-    public IEnumerable BottomLeadingLayoutElements =>
-        this.LayoutsEditor.GetElements(EditorBarSurface.Bottom, LayoutAlignment.Leading);
-
-    /// <summary>Gets the elements anchored to the Bottom surface's trailing edge.</summary>
-    public IEnumerable BottomTrailingLayoutElements =>
-        this.LayoutsEditor.GetElements(EditorBarSurface.Bottom, LayoutAlignment.Trailing);
-
-    /// <summary>Gets the elements anchored to the Bottom Control surface's leading edge.</summary>
-    public IEnumerable BottomControlLeadingLayoutElements =>
-        this.LayoutsEditor.GetElements(EditorBarSurface.BottomControl, LayoutAlignment.Leading);
-
-    /// <summary>Gets the elements anchored to the Bottom Control surface's trailing edge.</summary>
-    public IEnumerable BottomControlTrailingLayoutElements =>
-        this.LayoutsEditor.GetElements(EditorBarSurface.BottomControl, LayoutAlignment.Trailing);
+    /// <summary>Gets the Bottom Controls row's ordered elements.</summary>
+    public IEnumerable BottomControlLayoutElements => this.LayoutsEditor.GetElements(EditorBarSurface.BottomControl);
 
     /// <summary>Gets the responsive overflow choices for the selected element.</summary>
     public IEnumerable OverflowBehaviors => OverflowBehaviorOptions;
@@ -146,12 +134,8 @@ public partial class DesignerOptionsSectionControl
     /// <summary>Gets a value indicating whether a canvas element is selected.</summary>
     public bool HasSelectedLayoutElement => this.LayoutsEditor.HasSelectedElement;
 
-    /// <summary>Gets or sets a value indicating whether the selected element participates in its surface.</summary>
-    public bool SelectedLayoutElementEnabled
-    {
-        get => this.LayoutsEditor.SelectedElementEnabled;
-        set => this.LayoutsEditor.SelectedElementEnabled = value;
-    }
+    /// <summary>Gets a value indicating whether the selected element controls row layout.</summary>
+    public bool SelectedLayoutElementIsStructural => this.LayoutsEditor.SelectedElementIsStructural;
 
     /// <summary>Gets or sets when the selected element enters responsive overflow.</summary>
     public int SelectedLayoutElementOverflowBehavior
@@ -178,14 +162,8 @@ public partial class DesignerOptionsSectionControl
     /// <summary>Gets a value indicating whether the selected element can move later.</summary>
     public bool CanMoveLayoutElementLater => this.LayoutsEditor.CanMoveSelectedElementLater;
 
-    /// <summary>Gets a value indicating whether the selected element can move to the opposite anchored side.</summary>
-    public bool CanMoveLayoutElementToOtherSide =>
-        this.LayoutsEditor.CanMoveSelectedElementToLeading || this.LayoutsEditor.CanMoveSelectedElementToTrailing;
-
-    /// <summary>Gets the opposite-side move label for the selected element.</summary>
-    public string MoveLayoutElementToOtherSideText => this.LayoutsEditor.CanMoveSelectedElementToLeading
-        ? "Move to leading"
-        : "Move to trailing";
+    /// <summary>Gets a value indicating whether removing the selected element keeps the layout safely configurable.</summary>
+    public bool CanRemoveLayoutElement => this.LayoutsEditor.CanRemoveSelectedElement;
 
     private ProfilesOptionsSectionEditor ProfilesEditor =>
         this._profilesEditor ?? throw new InvalidOperationException("Attach the Designer options section before using profiles.");
@@ -196,7 +174,7 @@ public partial class DesignerOptionsSectionControl
     internal override void OnAttached()
     {
         ThreadHelper.ThrowIfNotOnUIThread();
-        this._profilesEditor = new ProfilesOptionsSectionEditor(this.Coordinator);
+        this._profilesEditor = this.Coordinator.ProfilesEditor;
         this._layoutsEditor = new ProfileLayoutsOptionsEditor(this._profilesEditor);
         _ = this._layoutsEditor.SelectedElementInstanceId;
         this.DataContext = this;
@@ -222,33 +200,25 @@ public partial class DesignerOptionsSectionControl
 
     private static bool TryGetDropTarget(
         ItemsControl itemsControl,
-        out EditorBarSurface surface,
-        out LayoutAlignment alignment)
+        out EditorBarSurface surface)
     {
-        if (itemsControl.Tag is not string value)
+        if (itemsControl.Tag is not string value || !Enum.TryParse(value, out surface))
         {
             surface = default;
-            alignment = default;
             return false;
         }
 
-        var parts = value.Split(':');
-        surface = default;
-        alignment = default;
-        return parts.Length == 2 &&
-            Enum.TryParse(parts[0], out surface) &&
-            Enum.TryParse(parts[1], out alignment);
+        return true;
     }
 
     private static bool TryGetAncestorDropTarget(
         DependencyObject source,
-        out EditorBarSurface surface,
-        out LayoutAlignment alignment)
+        out EditorBarSurface surface)
     {
         DependencyObject? current = source;
         while (current != null)
         {
-            if (current is ItemsControl itemsControl && TryGetDropTarget(itemsControl, out surface, out alignment))
+            if (current is ItemsControl itemsControl && TryGetDropTarget(itemsControl, out surface))
             {
                 return true;
             }
@@ -257,7 +227,6 @@ public partial class DesignerOptionsSectionControl
         }
 
         surface = default;
-        alignment = default;
         return false;
     }
 
@@ -287,6 +256,12 @@ public partial class DesignerOptionsSectionControl
     {
         ThreadHelper.ThrowIfNotOnUIThread();
         this.Coordinator.NavigateTo(OptionsSection.Profiles);
+    }
+
+    private void ResetToDefaultButton_OnClick(object sender, RoutedEventArgs e)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        this.ExecuteRowAction(this.LayoutsEditor.ResetToDefaults);
     }
 
     private void SurfaceActionsButton_OnClick(object sender, RoutedEventArgs e)
@@ -397,7 +372,7 @@ public partial class DesignerOptionsSectionControl
             case LayoutElementDefinition definition:
                 this._pendingDrag = new LayoutDragPayload(null, definition.ElementId);
                 break;
-            case LayoutElementSummary summary when TryGetAncestorDropTarget(element, out var surface, out _):
+            case LayoutElementSummary summary when TryGetAncestorDropTarget(element, out var surface):
                 this._pendingDrag = new LayoutDragPayload(summary.InstanceId, summary.ElementId);
                 if (this.LayoutsEditor.TrySelectElement(surface, summary.InstanceId))
                 {
@@ -410,6 +385,96 @@ public partial class DesignerOptionsSectionControl
                 this._pendingDrag = null;
                 break;
         }
+    }
+
+    private void LayoutElementTile_OnPreviewMouseRightButtonDown(object sender, MouseButtonEventArgs e)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        if (sender is not FrameworkElement tile ||
+            tile.DataContext is not LayoutElementSummary summary ||
+            !TryGetAncestorDropTarget(tile, out var surface))
+        {
+            return;
+        }
+
+        this.LayoutsEditor.TrySelectElement(surface, summary.InstanceId);
+        this.ShowPropertiesPanel();
+        this.RaiseDesignerProperties();
+
+        var menu = this.CreateElementContextMenu(summary, surface);
+        menu.PlacementTarget = tile;
+        menu.Placement = PlacementMode.MousePoint;
+        menu.IsOpen = true;
+        e.Handled = true;
+    }
+
+    private ContextMenu CreateElementContextMenu(LayoutElementSummary summary, EditorBarSurface sourceSurface)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        var menu = new ContextMenu();
+        var moveEarlier = new MenuItem
+        {
+            Header = "Move earlier",
+            IsEnabled = this.LayoutsEditor.CanMoveSelectedElementEarlier,
+        };
+        moveEarlier.Click += (_, _) => this.ExecuteRowAction(this.LayoutsEditor.MoveSelectedElementEarlier);
+        menu.Items.Add(moveEarlier);
+
+        var moveLater = new MenuItem
+        {
+            Header = "Move later",
+            IsEnabled = this.LayoutsEditor.CanMoveSelectedElementLater,
+        };
+        moveLater.Click += (_, _) => this.ExecuteRowAction(this.LayoutsEditor.MoveSelectedElementLater);
+        menu.Items.Add(moveLater);
+
+        var moveTo = new MenuItem { Header = "Move to row" };
+        var copyTo = new MenuItem { Header = "Copy to row" };
+        foreach (var targetSurface in Surfaces)
+        {
+            if (targetSurface == sourceSurface)
+            {
+                continue;
+            }
+
+            var capturedTarget = targetSurface;
+            var move = new MenuItem
+            {
+                Header = GetSurfaceDisplayName(targetSurface),
+                IsEnabled = this.LayoutsEditor.CanPlaceElement(summary.ElementId, targetSurface, summary.InstanceId),
+            };
+            move.Click += (_, _) => this.ExecuteRowAction(
+                () => this.LayoutsEditor.MoveElement(
+                    summary.InstanceId,
+                    capturedTarget,
+                    this.LayoutsEditor.GetElements(capturedTarget).Length));
+            moveTo.Items.Add(move);
+
+            var copy = new MenuItem
+            {
+                Header = GetSurfaceDisplayName(targetSurface),
+                IsEnabled = this.LayoutsEditor.CanCopyElement(summary.InstanceId, targetSurface),
+            };
+            copy.Click += (_, _) => this.ExecuteRowAction(
+                () => this.LayoutsEditor.CopyElement(
+                    summary.InstanceId,
+                    capturedTarget,
+                    this.LayoutsEditor.GetElements(capturedTarget).Length));
+            copyTo.Items.Add(copy);
+        }
+
+        menu.Items.Add(moveTo);
+        menu.Items.Add(copyTo);
+        menu.Items.Add(new Separator());
+
+        var remove = new MenuItem
+        {
+            Header = "Remove",
+            IsEnabled = this.LayoutsEditor.CanRemoveElement(summary.InstanceId),
+        };
+        remove.Click += (_, _) => this.ExecuteRowAction(() => this.LayoutsEditor.RemoveElement(summary.InstanceId));
+        menu.Items.Add(remove);
+        return menu;
     }
 
     private void LayoutElementTile_OnMouseMove(object sender, MouseEventArgs e)
@@ -435,7 +500,7 @@ public partial class DesignerOptionsSectionControl
             DragDrop.DoDragDrop(
                 (DependencyObject)sender,
                 data,
-                payload.InstanceId == null ? DragDropEffects.Copy : DragDropEffects.Move);
+                payload.InstanceId == null ? DragDropEffects.Copy : DragDropEffects.Move | DragDropEffects.Copy);
         }
         catch (Exception exception)
         {
@@ -449,12 +514,19 @@ public partial class DesignerOptionsSectionControl
         e.Effects = DragDropEffects.None;
         var canPlace = false;
         if (sender is ItemsControl itemsControl &&
-            TryGetDropTarget(itemsControl, out var surface, out _) &&
-            GetDragPayload(e.Data) is { } payload &&
-            this.LayoutsEditor.CanPlaceElement(payload.ElementId, surface, payload.InstanceId))
+            TryGetDropTarget(itemsControl, out var surface) &&
+            GetDragPayload(e.Data) is { } payload)
         {
-            e.Effects = payload.InstanceId == null ? DragDropEffects.Copy : DragDropEffects.Move;
-            canPlace = true;
+            var copy = payload.InstanceId == null || IsCopyRequested(e);
+            canPlace = payload.InstanceId == null
+                ? this.LayoutsEditor.CanPlaceElement(payload.ElementId, surface)
+                : copy
+                    ? this.LayoutsEditor.CanCopyElement(payload.InstanceId, surface)
+                    : this.LayoutsEditor.CanPlaceElement(payload.ElementId, surface, payload.InstanceId);
+            if (canPlace)
+            {
+                e.Effects = copy ? DragDropEffects.Copy : DragDropEffects.Move;
+            }
         }
 
         if (sender is ItemsControl target)
@@ -484,9 +556,8 @@ public partial class DesignerOptionsSectionControl
         }
 
         if (sender is not ItemsControl itemsControl ||
-            !TryGetDropTarget(itemsControl, out var surface, out var alignment) ||
-            GetDragPayload(e.Data) is not { } payload ||
-            !this.LayoutsEditor.CanPlaceElement(payload.ElementId, surface, payload.InstanceId))
+            !TryGetDropTarget(itemsControl, out var surface) ||
+            GetDragPayload(e.Data) is not { } payload)
         {
             return;
         }
@@ -496,11 +567,30 @@ public partial class DesignerOptionsSectionControl
             var insertionIndex = GetInsertionIndex(itemsControl, e.GetPosition(itemsControl));
             if (payload.InstanceId == null)
             {
-                this.LayoutsEditor.AddElement(payload.ElementId, surface, alignment, insertionIndex);
+                if (!this.LayoutsEditor.CanPlaceElement(payload.ElementId, surface))
+                {
+                    return;
+                }
+
+                this.LayoutsEditor.AddElement(payload.ElementId, surface, insertionIndex);
+            }
+            else if (IsCopyRequested(e))
+            {
+                if (!this.LayoutsEditor.CanCopyElement(payload.InstanceId, surface))
+                {
+                    return;
+                }
+
+                this.LayoutsEditor.CopyElement(payload.InstanceId, surface, insertionIndex);
             }
             else
             {
-                this.LayoutsEditor.MoveElement(payload.InstanceId, surface, alignment, insertionIndex);
+                if (!this.LayoutsEditor.CanPlaceElement(payload.ElementId, surface, payload.InstanceId))
+                {
+                    return;
+                }
+
+                this.LayoutsEditor.MoveElement(payload.InstanceId, surface, insertionIndex);
             }
 
             this.RaiseDesignerProperties();
@@ -515,7 +605,8 @@ public partial class DesignerOptionsSectionControl
     private void RemoveDropZone_OnDragOver(object sender, DragEventArgs e)
     {
         ThreadHelper.ThrowIfNotOnUIThread();
-        var canRemove = GetDragPayload(e.Data)?.InstanceId != null;
+        var instanceId = GetDragPayload(e.Data)?.InstanceId;
+        var canRemove = instanceId != null && this.LayoutsEditor.CanRemoveElement(instanceId);
         e.Effects = canRemove ? DragDropEffects.Move : DragDropEffects.None;
         if (sender is Border border)
         {
@@ -544,7 +635,7 @@ public partial class DesignerOptionsSectionControl
         }
 
         var instanceId = GetDragPayload(e.Data)?.InstanceId;
-        if (instanceId == null)
+        if (instanceId == null || !this.LayoutsEditor.CanRemoveElement(instanceId))
         {
             return;
         }
@@ -566,6 +657,7 @@ public partial class DesignerOptionsSectionControl
         if (this.CanMoveLayoutElementEarlier)
         {
             this.LayoutsEditor.MoveSelectedElementEarlier();
+            this.RaiseDesignerProperties();
         }
     }
 
@@ -575,26 +667,14 @@ public partial class DesignerOptionsSectionControl
         if (this.CanMoveLayoutElementLater)
         {
             this.LayoutsEditor.MoveSelectedElementLater();
-        }
-    }
-
-    private void MoveLayoutElementToOtherSideButton_OnClick(object sender, RoutedEventArgs e)
-    {
-        ThreadHelper.ThrowIfNotOnUIThread();
-        if (this.LayoutsEditor.CanMoveSelectedElementToLeading)
-        {
-            this.LayoutsEditor.MoveSelectedElementToLeading();
-        }
-        else if (this.LayoutsEditor.CanMoveSelectedElementToTrailing)
-        {
-            this.LayoutsEditor.MoveSelectedElementToTrailing();
+            this.RaiseDesignerProperties();
         }
     }
 
     private void RemoveLayoutElementButton_OnClick(object sender, RoutedEventArgs e)
     {
         ThreadHelper.ThrowIfNotOnUIThread();
-        if (this.HasSelectedLayoutElement)
+        if (this.CanRemoveLayoutElement)
         {
             this.LayoutsEditor.RemoveSelectedElement();
             this.RaiseDesignerProperties();
@@ -621,8 +701,9 @@ public partial class DesignerOptionsSectionControl
         ThreadHelper.ThrowIfNotOnUIThread();
         this.ContextDock.Visibility = this._contextDockVisible ? Visibility.Visible : Visibility.Collapsed;
         this.ContextDockSpacerColumn.Width = this._contextDockVisible ? new GridLength(14) : new GridLength(0);
-        this.ContextDockColumn.Width = this._contextDockVisible ? new GridLength(250) : new GridLength(0);
-        this.ToggleContextDockButton.Content = this._contextDockVisible ? "Hide panel" : "Show panel";
+        this.ContextDockColumn.Width = this._contextDockVisible ? new GridLength(280) : new GridLength(0);
+        this.ToggleContextDockButton.Content = this._contextDockVisible ? "\uE89F" : "\uE8A0";
+        this.ToggleContextDockButton.ToolTip = this._contextDockVisible ? "Close element panel" : "Open element panel";
         AutomationProperties.SetName(
             this.ToggleContextDockButton,
             this._contextDockVisible ? "Hide element panel" : "Show element panel");
@@ -652,6 +733,9 @@ public partial class DesignerOptionsSectionControl
         }
     }
 
+    private static bool IsCopyRequested(DragEventArgs e) =>
+        (e.KeyStates & DragDropKeyStates.ControlKey) == DragDropKeyStates.ControlKey;
+
     private void RaiseDesignerProperties()
     {
         ThreadHelper.ThrowIfNotOnUIThread();
@@ -663,7 +747,8 @@ public partial class DesignerOptionsSectionControl
         this.RaisePropertyChanged(
             nameof(this.Profiles),
             nameof(this.SelectedProfileId),
-            nameof(this.PaletteElements),
+            nameof(this.LayoutPaletteElements),
+            nameof(this.FunctionPaletteElements),
             nameof(this.SurfaceDensities),
             nameof(this.TopSurfaceDensity),
             nameof(this.BottomSurfaceDensity),
@@ -671,14 +756,11 @@ public partial class DesignerOptionsSectionControl
             nameof(this.TopSurfaceStatus),
             nameof(this.BottomSurfaceStatus),
             nameof(this.BottomControlSurfaceStatus),
-            nameof(this.TopLeadingLayoutElements),
-            nameof(this.TopTrailingLayoutElements),
-            nameof(this.BottomLeadingLayoutElements),
-            nameof(this.BottomTrailingLayoutElements),
-            nameof(this.BottomControlLeadingLayoutElements),
-            nameof(this.BottomControlTrailingLayoutElements),
+            nameof(this.TopLayoutElements),
+            nameof(this.BottomLayoutElements),
+            nameof(this.BottomControlLayoutElements),
             nameof(this.HasSelectedLayoutElement),
-            nameof(this.SelectedLayoutElementEnabled),
+            nameof(this.SelectedLayoutElementIsStructural),
             nameof(this.SelectedLayoutElementOverflowBehavior),
             nameof(this.SelectedLayoutElementDisplayName),
             nameof(this.SelectedLayoutElementDescription),
@@ -686,8 +768,7 @@ public partial class DesignerOptionsSectionControl
             nameof(this.SelectedLayoutElementOverflowHelpText),
             nameof(this.CanMoveLayoutElementEarlier),
             nameof(this.CanMoveLayoutElementLater),
-            nameof(this.CanMoveLayoutElementToOtherSide),
-            nameof(this.MoveLayoutElementToOtherSideText),
+            nameof(this.CanRemoveLayoutElement),
             nameof(this.HasSelectedLocationBreadcrumbSettings),
             nameof(this.HasSelectedFileLabelSettings),
             nameof(this.HasSelectedStructureBreadcrumbSettings),

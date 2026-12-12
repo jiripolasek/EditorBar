@@ -16,17 +16,18 @@
     d:DesignWidth="650"
     mc:Ignorable="d">
     <controls:OptionsSectionControlBase.Resources>
-        <Style x:Key="HintTextStyle" TargetType="{x:Type TextBlock}">
-            <Setter Property="Foreground" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.SystemGrayTextBrushKey}}" />
-            <Setter Property="TextWrapping" Value="Wrap" />
-        </Style>
-        <Style TargetType="{x:Type GroupBox}">
-            <Setter Property="Padding" Value="10,8,10,10" />
-        </Style>
-        <Style TargetType="{x:Type Button}">
-            <Setter Property="MinWidth" Value="68" />
-            <Setter Property="Padding" Value="8,3" />
-        </Style>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="OptionsFluentStyles.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+            <Style x:Key="HintTextStyle" BasedOn="{StaticResource FluentHintTextStyle}" TargetType="{x:Type TextBlock}" />
+            <Style BasedOn="{StaticResource FluentGroupBoxStyle}" TargetType="{x:Type GroupBox}" />
+            <Style BasedOn="{StaticResource FluentButtonStyle}" TargetType="{x:Type Button}">
+                <Setter Property="MinWidth" Value="70" />
+            </Style>
+            <Style BasedOn="{StaticResource FluentComboBoxStyle}" TargetType="{x:Type ComboBox}" />
+            <Style BasedOn="{StaticResource FluentTextBoxStyle}" TargetType="{x:Type TextBox}" />
+        </ResourceDictionary>
     </controls:OptionsSectionControlBase.Resources>
 
     <Grid>
@@ -75,32 +76,53 @@
                         IsEnabled="{Binding CanDeleteSelectedRule}" />
                 </StackPanel>
 
-                <ListBox
-                    AutomationProperties.HelpText="Ordered rules; the first matching rule selects a complete profile."
-                    ItemsSource="{Binding Rules}"
-                    SelectedValue="{Binding SelectedRuleId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                    SelectedValuePath="Id">
-                    <ListBox.ItemTemplate>
-                        <DataTemplate>
-                            <StackPanel Margin="2,3">
-                                <TextBlock FontWeight="SemiBold" Text="{Binding Pattern}" TextTrimming="CharacterEllipsis" />
-                                <TextBlock Style="{StaticResource HintTextStyle}" Text="{Binding KindLabel}" />
-                                <TextBlock Style="{StaticResource HintTextStyle}" Text="{Binding ProfileName}" TextTrimming="CharacterEllipsis" />
-                            </StackPanel>
-                        </DataTemplate>
-                    </ListBox.ItemTemplate>
-                </ListBox>
+                <Grid MinHeight="220">
+                    <ListBox
+                        x:Name="RulesListBox"
+                        Padding="3"
+                        AutomationProperties.HelpText="Ordered rules; the first matching rule selects a complete profile."
+                        ItemsSource="{Binding Rules}"
+                        SelectedValue="{Binding SelectedRuleId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                        SelectedValuePath="Id">
+                        <ListBox.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Margin="2,3">
+                                    <TextBlock FontWeight="SemiBold" Text="{Binding Pattern}" TextTrimming="CharacterEllipsis" />
+                                    <TextBlock Style="{StaticResource HintTextStyle}" Text="{Binding KindLabel}" />
+                                    <TextBlock Style="{StaticResource HintTextStyle}" Text="{Binding ProfileName}" TextTrimming="CharacterEllipsis" />
+                                </StackPanel>
+                            </DataTemplate>
+                        </ListBox.ItemTemplate>
+                    </ListBox>
+                    <StackPanel
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        IsHitTestVisible="False">
+                        <TextBlock HorizontalAlignment="Center" FontWeight="SemiBold" Text="No matching rules" />
+                        <TextBlock
+                            Margin="0,3,0,0"
+                            HorizontalAlignment="Center"
+                            Style="{StaticResource HintTextStyle}"
+                            Text="Add a rule to override the default profile."
+                            TextAlignment="Center" />
+                        <StackPanel.Style>
+                            <Style TargetType="{x:Type StackPanel}">
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding ElementName=RulesListBox, Path=HasItems}" Value="True">
+                                        <Setter Property="Visibility" Value="Collapsed" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </StackPanel.Style>
+                    </StackPanel>
+                </Grid>
             </DockPanel>
         </GroupBox>
 
         <StackPanel Grid.Column="2">
             <Border
                 Margin="0,0,0,12"
-                Padding="10,8"
-                Background="{DynamicResource {x:Static platformUI:EnvironmentColors.AccentPaleBrushKey}}"
-                BorderBrush="{DynamicResource {x:Static platformUI:EnvironmentColors.AccentLightBrushKey}}"
-                BorderThickness="1"
-                CornerRadius="3">
+                Style="{StaticResource FluentInfoBarStyle}">
                 <TextBlock
                     Style="{StaticResource HintTextStyle}"
                     Text="Rules are evaluated from top to bottom. A match chooses one complete profile; individual settings are never inherited or merged." />

@@ -28,6 +28,7 @@ internal sealed class OptionsDialogCoordinator : IDisposable
     {
         this._reportFailure = reportFailure ?? throw new ArgumentNullException(nameof(reportFailure));
         this._session = new OptionsEditingSession(service ?? throw new ArgumentNullException(nameof(service)), reportFailure);
+        this.ProfilesEditor = new ProfilesOptionsSectionEditor(this);
         this._session.Changed += this.OnSessionChanged;
     }
 
@@ -36,6 +37,8 @@ internal sealed class OptionsDialogCoordinator : IDisposable
     internal static ImmutableArray<OptionsSection> Sections => OrderedSections;
 
     internal static ImmutableArray<OptionsSectionDefinition> SectionDefinitions => OptionsSectionDefinition.Ordered;
+
+    internal ProfilesOptionsSectionEditor ProfilesEditor { get; }
 
     internal OptionsSection SelectedSection
     {

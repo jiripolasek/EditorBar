@@ -262,34 +262,39 @@ internal static class LegacyConfigurationMigrator
         {
             return new SurfaceLayout(
                 density,
-                ImmutableArray<LayoutElement>.Empty,
                 ImmutableArray<LayoutElement>.Empty);
         }
 
-        LayoutElement Element(string id, bool visible = true)
+        var elements = ImmutableArray.CreateBuilder<LayoutElement>();
+        void AddElement(string id, bool visible = true)
         {
-            return new LayoutElement(
+            if (!visible)
+            {
+                return;
+            }
+
+            elements.Add(new LayoutElement(
                 surfaceId + "/" + id,
                 id,
-                visible,
                 LayoutElementCatalog.GetDefaultOverflowBehavior(id),
-                CreateElementSettings(id, values));
+                CreateElementSettings(id, values)));
         }
+
+        AddElement(BuiltInElementIds.LocationBreadcrumbs);
+        AddElement(BuiltInElementIds.StructureBreadcrumbs, Get<bool>(values, "ShowCodeStructureBreadcrumbs"));
+        AddElement(BuiltInElementIds.FileLabel, Get<FileLabel>(values, "FileLabelStyle") != FileLabel.Hidden);
+        AddElement(BuiltInElementIds.FlexibleSpace);
+        AddElement(BuiltInElementIds.LocateInSolutionExplorer, Get<bool>(values, "ShowLocateInSolutionExplorerButton"));
+        AddElement(BuiltInElementIds.DebugInformation);
+        AddElement(BuiltInElementIds.OpenDefaultEditor, Get<bool>(values, "ShowOpenDefaultEditorButton"));
+        AddElement(BuiltInElementIds.OpenExternalEditor, Get<bool>(values, "ShowOpenExternalEditorButton"));
+        AddElement(BuiltInElementIds.OpenContainingFolder, Get<bool>(values, "ShowOpenContainingFolderButton"));
+        AddElement(BuiltInElementIds.OpenTerminal, Get<bool>(values, "ShowOpenTerminalButton"));
+        AddElement(BuiltInElementIds.Options);
 
         return new SurfaceLayout(
             density,
-            ImmutableArray.Create(
-                Element(BuiltInElementIds.LocationBreadcrumbs),
-                Element(BuiltInElementIds.StructureBreadcrumbs, Get<bool>(values, "ShowCodeStructureBreadcrumbs")),
-                Element(BuiltInElementIds.FileLabel, Get<FileLabel>(values, "FileLabelStyle") != FileLabel.Hidden)),
-            ImmutableArray.Create(
-                Element(BuiltInElementIds.LocateInSolutionExplorer, Get<bool>(values, "ShowLocateInSolutionExplorerButton")),
-                Element(BuiltInElementIds.DebugInformation),
-                Element(BuiltInElementIds.OpenDefaultEditor, Get<bool>(values, "ShowOpenDefaultEditorButton")),
-                Element(BuiltInElementIds.OpenExternalEditor, Get<bool>(values, "ShowOpenExternalEditorButton")),
-                Element(BuiltInElementIds.OpenContainingFolder, Get<bool>(values, "ShowOpenContainingFolderButton")),
-                Element(BuiltInElementIds.OpenTerminal, Get<bool>(values, "ShowOpenTerminalButton")),
-                Element(BuiltInElementIds.Options)));
+            elements.ToImmutable());
     }
 
     private static LayoutElementSettings CreateElementSettings(string elementId, IDictionary<string, object?> values) =>

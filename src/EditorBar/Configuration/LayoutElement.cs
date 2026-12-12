@@ -12,16 +12,14 @@ namespace JPSoftworks.EditorBar.Configuration;
 internal sealed record LayoutElement(
     string InstanceId,
     string ElementId,
-    bool Enabled,
     LayoutOverflowBehavior OverflowBehavior,
     LayoutElementSettings Settings)
 {
     internal LayoutElement(
         string instanceId,
         string elementId,
-        bool enabled = true,
         LayoutOverflowBehavior overflowBehavior = LayoutOverflowBehavior.Automatic)
-        : this(instanceId, elementId, enabled, overflowBehavior, LayoutElementCatalog.CreateDefaultSettings(elementId))
+        : this(instanceId, elementId, overflowBehavior, LayoutElementCatalog.CreateDefaultSettings(elementId))
     {
     }
 }
