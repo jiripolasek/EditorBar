@@ -232,9 +232,22 @@ public class SymbolChevronButton : ChevronButton, IDisposable
         return members;
     }
 
+    private MemberListPreferences? GetPreferences()
+    {
+        for (DependencyObject? node = this; node != null; node = VisualTreeHelper.GetParent(node))
+        {
+            if (node is EditorBarBreadcrumbs breadcrumbs)
+            {
+                return breadcrumbs.Preferences;
+            }
+        }
+
+        return null;
+    }
+
     private Popup? EnsurePopupIsCreated(IEnumerable<MemberListItemViewModel> members)
     {
-        var memberList = new MemberList(members);
+        var memberList = new MemberList(members, this.GetPreferences());
         memberList.PopupHost = this._popup;
         memberList.ItemSelected += OnMemberListOnItemSelected;
 
@@ -263,7 +276,7 @@ public class SymbolChevronButton : ChevronButton, IDisposable
 
     private Popup? EnsureTreePopupIsCreated(IEnumerable<MemberTreeItemViewModel> items)
     {
-        var memberTree = new MemberTree(items);
+        var memberTree = new MemberTree(items, this.GetPreferences());
         memberTree.PopupHost = this._popup;
         memberTree.ItemInvoked += OnMemberTreeOnItemInvoked;
 

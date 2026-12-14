@@ -6,7 +6,6 @@
 
 using Community.VisualStudio.Toolkit;
 using JPSoftworks.EditorBar.Helpers.Events.Abstractions;
-using JPSoftworks.EditorBar.Options;
 
 namespace JPSoftworks.EditorBar.Helpers.Events;
 
@@ -23,20 +22,13 @@ public sealed class SettingsRefreshAggregator : ISettingsRefreshAggregator
     /// </summary>
     public SettingsRefreshAggregator()
     {
-        GeneralOptionsModel.Saved += this.OnGeneralOptionsSaved;
         VS.Events.ShellEvents.EnvironmentColorChanged += this.OnEnvironmentColorChanged;
     }
 
     /// <inheritdoc />
     public void Dispose()
     {
-        GeneralOptionsModel.Saved -= this.OnGeneralOptionsSaved;
         VS.Events.ShellEvents.EnvironmentColorChanged -= this.OnEnvironmentColorChanged;
-    }
-
-    private void OnGeneralOptionsSaved(GeneralOptionsModel model)
-    {
-        this.RaiseSettingsRefresh(SettingsRefreshReason.OptionsSaved);
     }
 
     private void OnEnvironmentColorChanged()

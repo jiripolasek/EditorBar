@@ -1,0 +1,20 @@
+{
+  "$schema": "https://aka.ms/unified-settings-experience/registration/schema",
+  "categories": {
+    "editorBar": {
+      "title": "Editor Bar",
+      "description": "Customize Editor Bar layouts by file extension or editor type.",
+      "canBeVisibleWhenEmpty": true,
+      "additionalKeywords": [ "breadcrumbs", "file types", "layouts" ],
+      "commands": [
+        {
+          "vsct": {
+            "text": "Open Editor Bar Settings...",
+            "set": "264c2d6c-e85c-4cbb-a800-0c412f8d91f1",
+            "id": 257
+          }
+        }
+      ]
+    }
+  }
+}

@@ -6,23 +6,24 @@
 
 using System.Reactive.Disposables;
 using System.Windows;
+using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Media;
 using JPSoftworks.EditorBar.Commands;
 using JPSoftworks.EditorBar.Commands.Abstractions;
+using JPSoftworks.EditorBar.Configuration;
 using JPSoftworks.EditorBar.Helpers;
 using JPSoftworks.EditorBar.Helpers.Events;
 using JPSoftworks.EditorBar.Helpers.Presentation;
 using JPSoftworks.EditorBar.Options;
-using JPSoftworks.EditorBar.Services;
-using JPSoftworks.EditorBar.Services.StructureProviders;
 using JPSoftworks.EditorBar.ViewModels;
-using Microsoft;
+using Microsoft.VisualStudio.Imaging;
+using Microsoft.VisualStudio.Imaging.Interop;
 using Microsoft.VisualStudio.PlatformUI;
 using Microsoft.VisualStudio.Shell;
-using Microsoft.VisualStudio.Text;
 using Microsoft.VisualStudio.Text.Editor;
 using Microsoft.VisualStudio.Threading;
 
@@ -36,108 +37,189 @@ internal partial class EditorBarControl : IDisposable
     private readonly SingleActionGatedExecutor _delayedSettingsApplicator;
     private readonly CompositeDisposable _disposables = [];
     private readonly JoinableTaskFactory _joinableTaskFactory;
-    private readonly BarPosition _position;
-    private readonly ITextDocument _textDocument;
+    private readonly EditorBarRow _row;
     private readonly IWpfTextView _textView;
     private readonly EditorBarViewModel _viewModel;
+    private readonly EditorBarRowPanel _panel;
+    private readonly Button _moreButton;
+    private readonly Dictionary<string, EditorBarBreadcrumbs> _crumbs = new();
+    private bool _visible;
+    private bool _disposed;
 
-    /// <summary>
-    /// Gets a value indicating whether file actions should use the compact overflow surface.
-    /// </summary>
-    public bool UsesToolbarOverflow => this._position == BarPosition.BottomControl;
+    private PlacementMode PopupPlacement => this._row.Surface == EditorBarSurface.Top
+        ? PlacementMode.Bottom
+        : PlacementMode.Top;
 
-    /// <summary>
-    /// Gets a value indicating whether file actions should use the standard toolbar surface.
-    /// </summary>
-    public bool UsesStandardToolbar => !this.UsesToolbarOverflow;
-
-    /// <summary>
-    /// Gets the placement direction for member popups hosted by this bar.
-    /// </summary>
-    public PlacementMode MemberPopupPlacement => this._position switch
-    {
-        BarPosition.Top => PlacementMode.Bottom,
-        BarPosition.Bottom or BarPosition.BottomControl => PlacementMode.Top,
-        _ => throw new ArgumentOutOfRangeException(nameof(this._position), this._position, null)
-    };
-
-    public EditorBarControl(
+    internal EditorBarControl(
         IWpfTextView textView,
-        ITextDocument textDocument,
         JoinableTaskFactory joinableTaskFactory,
-        IStructureProviderService structureProviderService,
-        BarPosition position)
+        EditorBarViewModel viewModel,
+        LayoutRowKey key,
+        RowLayout layout)
     {
-        this._textView = Requires.NotNull(textView);
-        this._joinableTaskFactory = Requires.NotNull(joinableTaskFactory);
-        this._position = position;
-        this._textDocument = Requires.NotNull(textDocument);
-        Requires.NotNull(structureProviderService);
-
-        this.DataContext = this._viewModel =
-            new EditorBarViewModel(textView, textDocument, joinableTaskFactory, structureProviderService);
-        this._viewModel.AddTo(this._disposables);
-
+        this._textView = textView;
+        this._joinableTaskFactory = joinableTaskFactory;
+        this._row = new EditorBarRow(viewModel.Profile.Id, key);
+        this.DataContext = this._viewModel = viewModel;
         this.InitializeComponent();
-
-        this._textView.SetEditorBarControl(this);
-
+        this._moreButton = CreateButton("More Editor Bar items", KnownMonikers.Ellipsis, null);
+        this._moreButton.Click += (_, _) => this.ShowOverflow();
+        this.OverflowPopup.PlacementTarget = this._moreButton;
+        this.OverflowPopup.Placement = this.PopupPlacement;
+        this._panel = new EditorBarRowPanel(layout, element => this.CreateElement(element, false), this._moreButton);
+        this.RowHost.Content = this._panel;
         this._delayedSettingsApplicator = new SingleActionGatedExecutor(this.ApplySettings);
         this._delayedSettingsApplicator.RequestExecution();
-
-        var settingsRefreshAggregator = new SettingsRefreshAggregator();
-        settingsRefreshAggregator.SettingsRefreshRequested
-            += (_, _) => this._delayedSettingsApplicator.RequestExecution();
-        settingsRefreshAggregator.AddTo(this._disposables);
-
+        var refresh = new SettingsRefreshAggregator();
+        refresh.SettingsRefreshRequested += (_, _) => this._delayedSettingsApplicator.RequestExecution();
+        refresh.AddTo(this._disposables);
         this.IsVisibleChanged += this.OnIsVisibleChanged;
-        this.Loaded += (_, _) => this._viewModel.InitializeAsync().FireAndForget();
     }
 
     public void Dispose()
     {
-        this._disposables.Dispose();
-
-        if (ReferenceEquals(this._textView.GetEditorBarControl()!, this))
+        if (this._disposed)
         {
-            this._textView.SetEditorBarControl(null);
+            return;
+        }
+
+        this._disposed = true;
+        this.IsVisibleChanged -= this.OnIsVisibleChanged;
+        this.OverflowPopup.IsOpen = false;
+        this._disposables.Dispose();
+        if (this._visible)
+        {
+            this._viewModel.SetRowVisible(false);
         }
     }
 
+    private FrameworkElement CreateElement(LayoutElement element, bool overflow)
+    {
+        switch (element.ElementId)
+        {
+            case BuiltInElementIds.FlexibleSpace:
+                return new Border();
+            case BuiltInElementIds.LocationBreadcrumbs:
+            case BuiltInElementIds.StructureBreadcrumbs:
+                var crumbs = new EditorBarBreadcrumbs { MemberPopupPlacement = this.PopupPlacement };
+                crumbs.SetBinding(BackgroundProperty, new Binding(nameof(this.Background)) { Source = this });
+                var items = new CompositeCollection();
+                var structure = this._viewModel.StructuralBreadcrumbs;
+                if (element.Settings is LocationBreadcrumbElementSettings location)
+                {
+                    items.Add(new CollectionContainer { Collection = this._viewModel.LocationBreadcrumbs.GetLocation(element.InstanceId) });
+                    if (location.ShowFileName && structure != null)
+                    {
+                        items.Add(new CollectionContainer { Collection = structure.FileBreadcrumbs });
+                    }
+                }
+                else if (structure != null)
+                {
+                    items.Add(new CollectionContainer { Collection = structure.StructuralBreadcrumbs });
+                }
+
+                crumbs.BreadcrumbsItemsControl.ItemsSource = items;
+
+                // Both the location tree and the symbol list use this row's member preferences.
+                var owner = this._viewModel.Profile.Layouts.GetRow(this._row.Key).Elements
+                    .FirstOrDefault(candidate => candidate.Settings is StructureBreadcrumbElementSettings);
+                if (owner?.Settings is StructureBreadcrumbElementSettings settings)
+                {
+                    crumbs.Preferences = new MemberListPreferences(this._row, owner.InstanceId, settings);
+                }
+
+                if (!overflow)
+                {
+                    this._crumbs.Add(element.ElementId, crumbs);
+                }
+
+                return crumbs;
+
+            case BuiltInElementIds.FileLabel:
+                return new LegacyFileLabel { DataContext = this._viewModel.LocationBreadcrumbs.GetLabel(element.InstanceId) };
+            default:
+                return this.CreateAction(element, overflow);
+        }
+    }
+
+    private Button CreateAction(LayoutElement element, bool overflow)
+    {
+        (ImageMoniker Icon, ICommand? Command) action = element.ElementId switch
+        {
+            BuiltInElementIds.LocateInSolutionExplorer => (KnownMonikers.SwitchSourceOrTarget, this._viewModel.LocateInSolutionExplorerCommand),
+            BuiltInElementIds.DebugInformation => (KnownMonikers.StatusInformation, this._viewModel.ShowDebugInformationCommand),
+            BuiltInElementIds.OpenDefaultEditor => (KnownMonikers.OpenFile, this._viewModel.OpenDefaultEditorCommand),
+            BuiltInElementIds.OpenExternalEditor => (KnownMonikers.OpenFileDialog, this._viewModel.OpenExternalEditorCommand),
+            BuiltInElementIds.OpenContainingFolder => (KnownMonikers.OpenFolder, this._viewModel.OpenContainingFolderCommand),
+            BuiltInElementIds.OpenTerminal => (KnownMonikers.Console, this._viewModel.OpenTerminalCommand),
+            BuiltInElementIds.Options => (KnownMonikers.Settings, null),
+            _ => throw new InvalidOperationException("Unsupported Editor Bar element."),
+        };
+        var title = LayoutElementCatalog.Find(element.ElementId)!.DisplayName;
+        var button = CreateButton(title, action.Icon, action.Command);
+        if (overflow)
+        {
+            button.Content = title;
+            button.HorizontalContentAlignment = HorizontalAlignment.Left;
+            button.Padding = new Thickness(8, 4, 8, 4);
+            button.Click += (_, _) => this.OverflowPopup.IsOpen = false;
+        }
+        else if (element.ElementId is BuiltInElementIds.LocateInSolutionExplorer or BuiltInElementIds.DebugInformation or BuiltInElementIds.OpenDefaultEditor)
+        {
+            button.PreviewGotKeyboardFocus += this.UIElement_OnPreviewGotKeyboardFocus;
+        }
+
+        if (element.ElementId == BuiltInElementIds.Options)
+        {
+            button.Click += (_, _) => new SettingsMenuContext(this._textView, this._row).ShowMenu();
+        }
+
+        return button;
+    }
+
+    private static Button CreateButton(string title, ImageMoniker icon, ICommand? command)
+    {
+        var button = new Button
+        {
+            ToolTip = title,
+            Content = new CrispImage { Moniker = icon },
+            Command = command,
+        };
+        AutomationProperties.SetName(button, title);
+        button.SetResourceReference(StyleProperty, "NoBorderButtonStyle");
+        return button;
+    }
+
+    private void ShowOverflow()
+    {
+        this.OverflowItems.Children.Clear();
+        foreach (var element in this._panel.OverflowElements)
+        {
+            this.OverflowItems.Children.Add(this.CreateElement(element, true));
+        }
+
+        this.OverflowPopup.IsOpen = this.OverflowItems.Children.Count > 0;
+    }
+
+    private void OverflowPopup_OnOpened(object sender, EventArgs e) =>
+        this.OverflowItems.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
+
+    private void OverflowPopup_OnClosed(object sender, EventArgs e) => this.OverflowItems.Children.Clear();
+
     private void ReapplySettings()
     {
-        var options = GeneralOptionsModel.Instance;
-
-        this.LocateInSolutionExplorerButton!.Visibility = options.ShowLocateInSolutionExplorerButton
-            ? Visibility.Visible
-            : Visibility.Collapsed;
-
-        this.OpenDefaultEditorButton!.Visibility = options.ShowOpenDefaultEditorButton
-            ? Visibility.Visible
-            : Visibility.Collapsed;
-
-        this.OpenExternalEditorButton!.Visibility = options.ShowOpenExternalEditorButton &&
-                                                    !StringHelper.IsNullOrWhiteSpace(options.ExternalEditorCommand)
-            ? Visibility.Visible
-            : Visibility.Collapsed;
-
-        this.OpenContainingFolderButton!.Visibility = options.ShowOpenContainingFolderButton
-            ? Visibility.Visible
-            : Visibility.Collapsed;
-
-        this.OpenTerminalButton!.Visibility = options.ShowOpenTerminalButton
-            ? Visibility.Visible
-            : Visibility.Collapsed;
-
-        this._viewModel.IsDevelopmentModeEnabled = options.DebugMode;
+        if (this._disposed)
+        {
+            return;
+        }
 
         this.ReloadThemeResources();
 
         // Allow the top bar to follow the editor appearance. Bottom positions use the chrome of their actual host.
-        switch (this._position)
+        switch (this._row.Surface)
         {
-            case BarPosition.Top:
-                switch (GeneralOptionsModel.Instance.VisualStyle)
+            case EditorBarSurface.Top:
+                switch (this._viewModel.Profile.Appearance.VisualStyle)
                 {
                     case VisualStyle.FullRowCommandBar:
                         this.Background = (Brush)this.FindResource(VsBrushes.CommandBarGradientKey!)!;
@@ -161,13 +243,13 @@ internal partial class EditorBarControl : IDisposable
 
                 break;
 
-            case BarPosition.Bottom:
+            case EditorBarSurface.Bottom:
                 this.Background = (Brush)this.FindResource(VsBrushes.CommandBarGradientKey!)!;
                 this.BorderBrush = Brushes.Transparent;
                 this.BorderThickness = new Thickness(0);
                 break;
 
-            case BarPosition.BottomControl:
+            case EditorBarSurface.BottomControl:
                 this.Background = (Brush)this.FindResource(VsBrushes.ScrollBarBackgroundKey!)!;
                 this.BorderBrush = Brushes.Transparent;
                 this.BorderThickness = new Thickness(0);
@@ -183,7 +265,7 @@ internal partial class EditorBarControl : IDisposable
         StyleHelper.ReplaceResourceDictionary(
             this.Resources.MergedDictionaries,
             "/Themes/EditorBar.",
-            $"{GeneralOptionsModel.Instance.DisplayStyle}.xaml");
+            $"{this._viewModel.Profile.Layouts.GetRow(this._row.Key).Density}.xaml");
         this.ForceReloadResources();
     }
 
@@ -192,12 +274,14 @@ internal partial class EditorBarControl : IDisposable
         var isVisible = (bool)e.NewValue;
         if (isVisible)
         {
-            this._viewModel.ResumeAsync().FireAndForget();
+            this._visible = true;
+            this._viewModel.SetRowVisible(true);
             this._delayedSettingsApplicator.OpenGate();
         }
         else
         {
-            this._viewModel.Suspend();
+            this._visible = false;
+            this._viewModel.SetRowVisible(false);
             this._delayedSettingsApplicator.CloseGate();
         }
     }
@@ -218,21 +302,49 @@ internal partial class EditorBarControl : IDisposable
         }).FireAndForget();
     }
 
-    public void FocusAndOpenProjectCrumb()
-    {
-        this.EditorBarBreadcrumbs!.FocusFirstBreadcrumbOfType<ProjectContainerBreadcrumbModel>();
-    }
+    internal bool FocusAndOpenProjectCrumb() =>
+        this.FocusCrumb<ProjectContainerBreadcrumbModel>(BuiltInElementIds.LocationBreadcrumbs);
 
-    public void FocusAndOpenFirstSymbolCrumb()
-    {
-        this.EditorBarBreadcrumbs!
-            .FocusFirstBreadcrumbOfType<StructureBreadcrumbViewModel>(static t => t.CanHaveChildren);
-    }
+    internal bool FocusAndOpenFirstSymbolCrumb() =>
+        this.FocusCrumb<StructureBreadcrumbViewModel>(BuiltInElementIds.LocationBreadcrumbs) ||
+        this.FocusCrumb<StructureBreadcrumbViewModel>(BuiltInElementIds.StructureBreadcrumbs);
 
-    public void FocusAndOpenLastSymbolCrumb()
+    internal bool FocusAndOpenLastSymbolCrumb() =>
+        this.FocusCrumb<StructureBreadcrumbViewModel>(BuiltInElementIds.StructureBreadcrumbs, true) ||
+        this.FocusCrumb<StructureBreadcrumbViewModel>(BuiltInElementIds.LocationBreadcrumbs, true);
+
+    private bool FocusCrumb<T>(string elementId, bool last = false)
+        where T : BreadcrumbModel
     {
-        this.EditorBarBreadcrumbs!
-            .FocusLastBreadcrumbOfType<StructureBreadcrumbViewModel>(static t => t.CanHaveChildren);
+        if (!this._crumbs.TryGetValue(elementId, out var crumbs) ||
+            !crumbs.BreadcrumbsItemsControl.Items.OfType<T>().Any(crumb => crumb.CanHaveChildren))
+        {
+            return false;
+        }
+
+        if (this._panel.IsOverflowed(elementId))
+        {
+            this.ShowOverflow();
+            var index = this._panel.OverflowElements.ToList().FindIndex(element => element.ElementId == elementId);
+            if (index < 0 || this.OverflowItems.Children[index] is not EditorBarBreadcrumbs overflow)
+            {
+                return false;
+            }
+
+            crumbs = overflow;
+            crumbs.UpdateLayout();
+        }
+
+        if (last)
+        {
+            crumbs.FocusLastBreadcrumbOfType<T>(crumb => crumb.CanHaveChildren);
+        }
+        else
+        {
+            crumbs.FocusFirstBreadcrumbOfType<T>(crumb => crumb.CanHaveChildren);
+        }
+
+        return true;
     }
 
     protected override void OnKeyDown(KeyEventArgs e)
@@ -240,6 +352,7 @@ internal partial class EditorBarControl : IDisposable
         base.OnKeyDown(e);
         if (e.Key == Key.Escape)
         {
+            this.OverflowPopup.IsOpen = false;
             this._textView.VisualElement?.Focus();
         }
     }
@@ -264,15 +377,5 @@ internal partial class EditorBarControl : IDisposable
             }).FireAndForget();
             e.Handled = true;
         }
-    }
-
-    private void SettingsMenuButton_OnClick(object sender, RoutedEventArgs e)
-    {
-        new SettingsMenuContext(this._textView).ShowMenu();
-    }
-
-    private void FileActionsMenuButton_OnClick(object sender, RoutedEventArgs e)
-    {
-        new FileActionMenuContext(this._textDocument).ShowMenu();
     }
 }

@@ -6,6 +6,7 @@
 
 using Community.VisualStudio.Toolkit;
 using JPSoftworks.EditorBar.Controls;
+using JPSoftworks.EditorBar.Services;
 using Microsoft.VisualStudio.ComponentModelHost;
 using Microsoft.VisualStudio.Editor;
 using Microsoft.VisualStudio.Shell;
@@ -42,27 +43,18 @@ internal abstract class BaseFocusBreadcrumbCommand<T> : BaseCommand<T>
         var vsEditorAdaptersFactoryService = componentModel.GetService<IVsEditorAdaptersFactoryService>();
         var wpfTextViewHost = vsEditorAdaptersFactoryService.GetWpfTextViewHost(vsTextView);
 
-        // 3) Get your custom margin by name
-        //    This name must match what you used in [Name("MyCustomMarginName")] in your IWpfTextViewMarginProvider
-        var editorBarControl = FindVisibleOne(wpfTextViewHost);
-        if (editorBarControl != null)
+        if (wpfTextViewHost?.TextView.Properties.TryGetProperty(
+                typeof(EditorBarViewSession), out EditorBarViewSession session) == true)
         {
-            // 4) Invoke a method on your margin
-            this.ExecuteCore(editorBarControl);
+            foreach (var control in session.Controls.Where(control => control.IsVisible))
+            {
+                if (this.ExecuteCore(control))
+                {
+                    break;
+                }
+            }
         }
     }
 
-    protected abstract void ExecuteCore(EditorBarControl control);
-
-    private static EditorBarControl? FindVisibleOne(IWpfTextViewHost? wpfTextViewHost)
-    {
-        if (wpfTextViewHost?.TextView?.Properties.TryGetProperty(
-                typeof(EditorBarControl),
-                out EditorBarControl editorBarControl) == true)
-        {
-            return editorBarControl;
-        }
-
-        return null;
-    }
+    protected abstract bool ExecuteCore(EditorBarControl control);
 }

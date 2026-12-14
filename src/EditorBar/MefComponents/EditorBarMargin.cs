@@ -6,11 +6,15 @@
 
 using System.IO;
 using System.Windows;
+using Community.VisualStudio.Toolkit;
 using EnvDTE;
 using EnvDTE80;
+using JPSoftworks.EditorBar.Configuration;
+using JPSoftworks.EditorBar.Configuration.VisualStudio;
 using JPSoftworks.EditorBar.Controls;
 using JPSoftworks.EditorBar.Helpers;
 using JPSoftworks.EditorBar.Options;
+using JPSoftworks.EditorBar.Services;
 using JPSoftworks.EditorBar.Services.StructureProviders;
 using Microsoft.VisualStudio.Shell;
 using Microsoft.VisualStudio.Text;
@@ -45,6 +49,7 @@ internal class EditorBarMargin : IWpfTextViewMargin
     private readonly BarPosition _position;
     private readonly IServiceProvider _serviceProvider;
     private readonly IWpfTextView _textView;
+    private readonly EditorBarViewSession _session;
 
     /// <summary>
     /// Gets the size of the margin.
@@ -104,25 +109,27 @@ internal class EditorBarMargin : IWpfTextViewMargin
         this._position = position;
         this._marginName = marginName;
         this._joinableTaskFactory = joinableTaskFactory;
-        this._editorBarControl = new EditorBarControlContainer(
-            textView,
-            joinableTaskFactory,
-            structureProviderService,
-            position,
-            false);
         this._serviceProvider = serviceProvider;
+        this._session = textView.Properties.GetOrCreateSingletonProperty(
+            typeof(EditorBarViewSession),
+            () =>
+            {
+                ThreadHelper.ThrowIfNotOnUIThread();
+                ConfigurationHost.EnsureLoadedAsync(serviceProvider).FireAndForget();
+                return new EditorBarViewSession(textView, joinableTaskFactory, structureProviderService);
+            });
+        this._editorBarControl = new EditorBarControlContainer(this._session, (EditorBarSurface)position);
 
         if (position == BarPosition.BottomControl)
         {
-            // This margin shares a row with the horizontal scrollbar. Prevent it from consuming more than half of
-            // the viewport until customizable Editor Bar layouts replace this temporary sizing policy.
+            // Leave room for the horizontal scroll bar.
             this._editorBarControl.ClipToBounds = true;
             this.UpdateBottomControlMaxWidth();
             this._textView.ViewportWidthChanged += this.TextViewOnViewportWidthChanged;
         }
 
-        GeneralOptionsModel.Saved += this.GeneralPageOnSaved;
-        this.GeneralPageOnSaved(GeneralOptionsModel.Instance);
+        this._session.Changed += this.OnSessionChanged;
+        this.Refresh();
     }
 
     /// <summary>
@@ -130,7 +137,7 @@ internal class EditorBarMargin : IWpfTextViewMargin
     /// </summary>
     public void Dispose()
     {
-        GeneralOptionsModel.Saved -= this.GeneralPageOnSaved;
+        this._session.Changed -= this.OnSessionChanged;
         this._textView.ViewportWidthChanged -= this.TextViewOnViewportWidthChanged;
         this._editorBarControl.Dispose();
     }
@@ -153,16 +160,20 @@ internal class EditorBarMargin : IWpfTextViewMargin
         return string.Equals(marginName, this._marginName, StringComparison.OrdinalIgnoreCase) ? this : null;
     }
 
-    private void GeneralPageOnSaved(GeneralOptionsModel generalOptionsModel)
-    {
-        var shouldShow = generalOptionsModel.Enabled &&
-                         generalOptionsModel.BarPosition == this._position &&
-                         this.IsSupported(generalOptionsModel);
+    private void OnSessionChanged(object sender, EventArgs e) => this.Refresh();
 
-        this.Enabled = shouldShow;
-        this._editorBarControl.Visibility = shouldShow
-            ? Visibility.Visible
-            : Visibility.Collapsed;
+    private void Refresh()
+    {
+        try
+        {
+            var general = ConfigurationHost.IsReady ? ConfigurationHost.Current.Portable.General : null;
+            this.Enabled = this._editorBarControl.Refresh(general is { Enabled: true } && this.IsSupported(general));
+        }
+        catch (Exception exception)
+        {
+            this.Enabled = false;
+            exception.Log();
+        }
     }
 
     private void TextViewOnViewportWidthChanged(object sender, EventArgs e)
@@ -178,7 +189,7 @@ internal class EditorBarMargin : IWpfTextViewMargin
             : BottomControlFallbackMaxWidth;
     }
 
-    private bool IsSupported(GeneralOptionsModel generalOptionsModel)
+    private bool IsSupported(GeneralConfiguration generalOptionsModel)
     {
         /*
          Document view roles

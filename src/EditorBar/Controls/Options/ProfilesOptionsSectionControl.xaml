@@ -1,0 +1,153 @@
+<controls:OptionsSectionControlBase
+    x:Class="JPSoftworks.EditorBar.Controls.ProfilesOptionsSectionControl"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="clr-namespace:JPSoftworks.EditorBar.Controls"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:platformUI="clr-namespace:Microsoft.VisualStudio.PlatformUI;assembly=Microsoft.VisualStudio.Shell.15.0"
+    xmlns:shell="clr-namespace:Microsoft.VisualStudio.Shell;assembly=Microsoft.VisualStudio.Shell.15.0"
+    AutomationProperties.Name="Editor Bar appearance options"
+    Background="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBackgroundBrushKey}}"
+    FontFamily="{DynamicResource {x:Static shell:VsFonts.EnvironmentFontFamilyKey}}"
+    FontSize="{DynamicResource {x:Static shell:VsFonts.EnvironmentFontSizeKey}}"
+    Foreground="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowTextBrushKey}}"
+    d:DesignHeight="680"
+    d:DesignWidth="1120"
+    mc:Ignorable="d">
+    <controls:OptionsSectionControlBase.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="OptionsFluentStyles.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+            <Style x:Key="HintTextStyle" BasedOn="{StaticResource FluentHintTextStyle}" TargetType="{x:Type TextBlock}" />
+            <Style BasedOn="{StaticResource FluentGroupBoxStyle}" TargetType="{x:Type GroupBox}" />
+            <Style BasedOn="{StaticResource FluentButtonStyle}" TargetType="{x:Type Button}">
+                <Setter Property="MinWidth" Value="76" />
+            </Style>
+            <Style BasedOn="{StaticResource FluentComboBoxStyle}" TargetType="{x:Type ComboBox}" />
+        </ResourceDictionary>
+    </controls:OptionsSectionControlBase.Resources>
+
+    <ScrollViewer
+        HorizontalScrollBarVisibility="Disabled"
+        VerticalScrollBarVisibility="Auto">
+        <StackPanel IsEnabled="{Binding HasSelectedProfile}">
+            <GroupBox Header="Row background">
+                <StackPanel>
+                    <Grid Width="520" HorizontalAlignment="Left">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="125" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Label
+                            Padding="0,3,8,3"
+                            VerticalAlignment="Center"
+                            Content="_Style"
+                            Target="{Binding ElementName=VisualStyleComboBox}" />
+                        <ComboBox
+                            x:Name="VisualStyleComboBox"
+                            Grid.Column="1"
+                            DisplayMemberPath="DisplayName"
+                            ItemsSource="{Binding VisualStyles}"
+                            SelectedValue="{Binding VisualStyle, Mode=TwoWay}"
+                            SelectedValuePath="Value" />
+                    </Grid>
+                    <TextBlock
+                        Margin="0,8,0,0"
+                        Style="{StaticResource HintTextStyle}"
+                        Text="Applies to every row in the selected layout." />
+                </StackPanel>
+            </GroupBox>
+
+            <GroupBox Header="Breadcrumb colors" Margin="0">
+                <StackPanel>
+                    <TextBlock
+                        Margin="0,3,0,0"
+                        Style="{StaticResource HintTextStyle}"
+                        Text="{Binding CurrentColorPaletteText}" />
+                    <StackPanel Margin="0,14,0,0">
+                            <Grid Margin="0,0,0,12">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                    <ColumnDefinition Width="Auto" />
+                                </Grid.ColumnDefinitions>
+                                <StackPanel Orientation="Horizontal" VerticalAlignment="Center">
+                                    <RadioButton
+                                        Margin="0,0,16,0"
+                                        Content="_Dark editor"
+                                        GroupName="ProfileColorMode"
+                                        IsChecked="{Binding IsEditingDarkColors, Mode=TwoWay}" />
+                                    <RadioButton
+                                        Content="_Light editor"
+                                        GroupName="ProfileColorMode"
+                                        IsChecked="{Binding IsEditingLightColors, Mode=TwoWay}" />
+                                </StackPanel>
+                                <StackPanel Grid.Column="2" Orientation="Horizontal">
+                                    <Button
+                                        Margin="0,0,8,0"
+                                        Click="CopyColorsButton_OnClick"
+                                        Content="{Binding CopyColorsButtonText}" />
+                                    <Button
+                                        Click="ResetColorsButton_OnClick"
+                                        Content="Reset palette" />
+                                </StackPanel>
+                            </Grid>
+
+                            <WrapPanel Grid.IsSharedSizeScope="True" MaxWidth="1000" HorizontalAlignment="Left">
+                                <controls:ColorSelector
+                                    Margin="0,0,24,2"
+                                    BackgroundColor="{Binding SolutionBackground, Mode=TwoWay}"
+                                    ForegroundColor="{Binding SolutionForeground, Mode=TwoWay}"
+                                    IsCheckable="False"
+                                    LabelContent="Solution root" />
+                                <controls:ColorSelector
+                                    Margin="0,0,0,2"
+                                    BackgroundColor="{Binding NonSolutionRootBackground, Mode=TwoWay}"
+                                    ForegroundColor="{Binding NonSolutionRootForeground, Mode=TwoWay}"
+                                    IsCheckable="False"
+                                    LabelContent="Non-solution root" />
+                                <controls:ColorSelector
+                                    Margin="0,0,24,2"
+                                    BackgroundColor="{Binding SolutionFolderBackground, Mode=TwoWay}"
+                                    ForegroundColor="{Binding SolutionFolderForeground, Mode=TwoWay}"
+                                    IsCheckable="False"
+                                    LabelContent="Solution folder" />
+                                <controls:ColorSelector
+                                    Margin="0,0,0,2"
+                                    BackgroundColor="{Binding ProjectBackground, Mode=TwoWay}"
+                                    ForegroundColor="{Binding ProjectForeground, Mode=TwoWay}"
+                                    IsCheckable="False"
+                                    LabelContent="Project" />
+                                <controls:ColorSelector
+                                    Margin="0,0,24,2"
+                                    BackgroundColor="{Binding ProjectFoldersBackground, Mode=TwoWay}"
+                                    ForegroundColor="{Binding ProjectFoldersForeground, Mode=TwoWay}"
+                                    IsCheckable="False"
+                                    LabelContent="Project folders" />
+                                <controls:ColorSelector
+                                    Margin="0,0,0,2"
+                                    BackgroundColor="{Binding ParentFolderBackground, Mode=TwoWay}"
+                                    ForegroundColor="{Binding ParentFolderForeground, Mode=TwoWay}"
+                                    IsCheckable="False"
+                                    LabelContent="Parent folder" />
+                                <controls:ColorSelector
+                                    Margin="0,0,24,2"
+                                    BackgroundColor="{Binding FileBreadcrumbBackground, Mode=TwoWay}"
+                                    ForegroundColor="{Binding FileBreadcrumbForeground, Mode=TwoWay}"
+                                    IsCheckable="False"
+                                    LabelContent="File name" />
+                                <controls:ColorSelector
+                                    Margin="0,0,0,2"
+                                    BackgroundColor="{Binding StructureBreadcrumbBackground, Mode=TwoWay}"
+                                    ForegroundColor="{Binding StructureBreadcrumbForeground, Mode=TwoWay}"
+                                    IsCheckable="False"
+                                    LabelContent="File structure" />
+                            </WrapPanel>
+                    </StackPanel>
+                </StackPanel>
+            </GroupBox>
+        </StackPanel>
+    </ScrollViewer>
+</controls:OptionsSectionControlBase>

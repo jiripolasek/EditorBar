@@ -6,7 +6,7 @@
 
 using Community.VisualStudio.Toolkit;
 using JPSoftworks.EditorBar.Commands.Abstractions;
-using JPSoftworks.EditorBar.Options;
+using JPSoftworks.EditorBar.Configuration.VisualStudio;
 
 namespace JPSoftworks.EditorBar.Commands;
 
@@ -18,12 +18,11 @@ internal sealed class SettingsToggleEditorBarCommand
     protected override void BeforeQueryStatus(EventArgs e)
     {
         base.BeforeQueryStatus(e);
-        this.Command.Checked = GeneralOptionsModel.Instance.Enabled;
+        this.Command.Checked = ConfigurationHost.IsReady && ConfigurationHost.Current.Portable.General.Enabled;
     }
 
     protected override async Task ExecuteCoreAsync(SettingsMenuContext context)
     {
-        GeneralOptionsModel.Instance.Enabled = !GeneralOptionsModel.Instance.Enabled;
-        await GeneralOptionsModel.Instance.SaveAsync();
+        await ConfigurationHost.ToggleAsync();
     }
 }

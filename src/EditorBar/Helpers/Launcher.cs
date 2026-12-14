@@ -9,6 +9,8 @@ using System.Diagnostics.CodeAnalysis;
 using System.IO;
 using System.Windows;
 using Community.VisualStudio.Toolkit;
+using JPSoftworks.EditorBar.Configuration;
+using JPSoftworks.EditorBar.Configuration.VisualStudio;
 using JPSoftworks.EditorBar.Options;
 using Microsoft.VisualStudio.Shell;
 using Process = System.Diagnostics.Process;
@@ -34,15 +36,15 @@ internal static class Launcher
     /// <param name="filePath">The path of the file to open.</param>
     internal static void OpenInExternalEditor(string? filePath)
     {
-        if (StringHelper.IsNullOrWhiteSpace(filePath) || !File.Exists(filePath) ||
-            StringHelper.IsNullOrWhiteSpace(GeneralOptionsModel.Instance.ExternalEditorCommand))
+        if (!ConfigurationHost.IsReady || StringHelper.IsNullOrWhiteSpace(filePath) || !File.Exists(filePath) ||
+            StringHelper.IsNullOrWhiteSpace(ConfigurationHost.Current.Machine.ExternalEditorCommand))
         {
             return;
         }
 
-        var command = GeneralOptionsModel.Instance.ExternalEditorCommand;
+        var command = ConfigurationHost.Current.Machine.ExternalEditorCommand;
 
-        var commandArgs = GeneralOptionsModel.Instance.ExternalEditorCommandArguments ?? string.Empty;
+        var commandArgs = ConfigurationHost.Current.Machine.ExternalEditorCommandArguments ?? string.Empty;
 
         // ensure file path as passed to the command arguments: if the arguments does not contain the placeholder, append it
         var hasPathPlaceholder =
@@ -95,7 +97,12 @@ internal static class Launcher
     /// <param name="itemPath">The file or directory path the action was invoked on.</param>
     internal static void OpenTerminal(string? itemPath)
     {
-        var terminalProfile = NormalizeSupportedTerminalProfile(GeneralOptionsModel.Instance.TerminalProfile);
+        if (!ConfigurationHost.IsReady)
+        {
+            return;
+        }
+
+        var terminalProfile = NormalizeSupportedTerminalProfile(ConfigurationHost.Current.Machine.TerminalProfile);
 
         if (!TryResolveWorkingDirectory(itemPath, out var resolvedItemPath, out var workingDirectory))
         {
@@ -103,8 +110,8 @@ internal static class Launcher
             return;
         }
 
-        var configuredCommand = (GeneralOptionsModel.Instance.TerminalCommand ?? string.Empty).Trim();
-        var configuredArguments = (GeneralOptionsModel.Instance.TerminalCommandArguments ?? string.Empty).Trim();
+        var configuredCommand = (ConfigurationHost.Current.Machine.TerminalCommand ?? string.Empty).Trim();
+        var configuredArguments = (ConfigurationHost.Current.Machine.TerminalCommandArguments ?? string.Empty).Trim();
 
         var command = terminalProfile == TerminalProfile.Custom
             ? configuredCommand
@@ -281,61 +288,22 @@ internal static class Launcher
 
     internal static TerminalProfile NormalizeSupportedTerminalProfile(TerminalProfile terminalProfile)
     {
-        return terminalProfile == TerminalProfile.VisualStudioIntegratedTerminal
-            ? TerminalProfile.WindowsTerminal
-            : terminalProfile;
+        return TerminalPresetCatalog.NormalizeSupportedProfile(terminalProfile);
     }
 
     internal static string GetTerminalDisplayCommand(TerminalProfile terminalProfile)
     {
-        terminalProfile = NormalizeSupportedTerminalProfile(terminalProfile);
-        return terminalProfile switch
-        {
-            TerminalProfile.WindowsTerminal => DefaultTerminalCommand,
-            TerminalProfile.CommandPrompt => "cmd.exe",
-            TerminalProfile.WindowsPowerShell => "powershell.exe",
-            TerminalProfile.PowerShell => "pwsh.exe",
-            TerminalProfile.DeveloperPowerShell => "powershell.exe",
-            TerminalProfile.Custom => string.Empty,
-            _ => throw new ArgumentOutOfRangeException(nameof(terminalProfile))
-        };
+        return TerminalPresetCatalog.Get(terminalProfile).Command;
     }
 
     internal static string GetTerminalDisplayArguments(TerminalProfile terminalProfile)
     {
-        terminalProfile = NormalizeSupportedTerminalProfile(terminalProfile);
-        return terminalProfile switch
-        {
-            TerminalProfile.WindowsTerminal => DefaultTerminalArguments,
-            TerminalProfile.CommandPrompt => string.Empty,
-            TerminalProfile.WindowsPowerShell => "-NoExit",
-            TerminalProfile.PowerShell => "-NoExit",
-            TerminalProfile.DeveloperPowerShell =>
-                "-NoExit -ExecutionPolicy Bypass -Command \"& '<Launch-VsDevShell.ps1>'; Set-Location -LiteralPath '$(WorkingDirectory)'\"",
-            TerminalProfile.Custom => string.Empty,
-            _ => throw new ArgumentOutOfRangeException(nameof(terminalProfile))
-        };
+        return TerminalPresetCatalog.Get(terminalProfile).Arguments;
     }
 
     internal static string GetTerminalPresetNote(TerminalProfile terminalProfile)
     {
-        terminalProfile = NormalizeSupportedTerminalProfile(terminalProfile);
-        return terminalProfile switch
-        {
-            TerminalProfile.WindowsTerminal =>
-                "Uses Windows Terminal and falls back to cmd.exe if Windows Terminal is unavailable.",
-            TerminalProfile.CommandPrompt =>
-                "Starts cmd.exe in the resolved working directory.",
-            TerminalProfile.WindowsPowerShell =>
-                "Starts Windows PowerShell and keeps the shell open in the resolved working directory.",
-            TerminalProfile.PowerShell =>
-                "Starts PowerShell (pwsh) and keeps the shell open in the resolved working directory.",
-            TerminalProfile.DeveloperPowerShell =>
-                "Starts Developer PowerShell for the current Visual Studio installation, then switches to the resolved working directory.",
-            TerminalProfile.Custom =>
-                "Use custom executable and arguments. $(WorkingDirectory) and $(ItemPath) placeholders are supported.",
-            _ => throw new ArgumentOutOfRangeException(nameof(terminalProfile))
-        };
+        return TerminalPresetCatalog.Get(terminalProfile).Description;
     }
 
     private static bool TryResolveWorkingDirectory(
@@ -421,7 +389,7 @@ internal static class Launcher
             TerminalProfile.WindowsPowerShell => "powershell.exe",
             TerminalProfile.PowerShell => "pwsh.exe",
             TerminalProfile.DeveloperPowerShell => "powershell.exe",
-            TerminalProfile.Custom => (GeneralOptionsModel.Instance.TerminalCommand ?? string.Empty).Trim(),
+            TerminalProfile.Custom => (ConfigurationHost.Current.Machine.TerminalCommand ?? string.Empty).Trim(),
             _ => null
         };
     }
@@ -436,7 +404,7 @@ internal static class Launcher
             TerminalProfile.WindowsPowerShell => "-NoExit",
             TerminalProfile.PowerShell => "-NoExit",
             TerminalProfile.DeveloperPowerShell => GetDeveloperPowerShellArguments(workingDirectory),
-            TerminalProfile.Custom => (GeneralOptionsModel.Instance.TerminalCommandArguments ?? string.Empty).Trim(),
+            TerminalProfile.Custom => (ConfigurationHost.Current.Machine.TerminalCommandArguments ?? string.Empty).Trim(),
             _ => null
         };
     }
@@ -480,5 +448,4 @@ internal static class Launcher
     {
         return value.Replace("'", "''");
     }
-
 }

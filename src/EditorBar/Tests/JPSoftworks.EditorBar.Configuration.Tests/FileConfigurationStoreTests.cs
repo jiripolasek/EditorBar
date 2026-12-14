@@ -1,0 +1,448 @@
+﻿// ------------------------------------------------------------
+// Copyright (c) Jiří Polášek. All rights reserved.
+// ------------------------------------------------------------
+
+#nullable enable
+
+using System.Text;
+using JPSoftworks.EditorBar.Configuration.Persistence;
+using Xunit;
+
+namespace JPSoftworks.EditorBar.Configuration.Tests;
+
+public sealed class FileConfigurationStoreTests : IDisposable
+{
+    private readonly string _testParent = Path.GetFullPath(Path.Combine(Path.GetTempPath(), "EditorBar.Configuration.Tests"));
+    private readonly string _id = Guid.NewGuid().ToString("N");
+    private readonly string _directory;
+
+    public FileConfigurationStoreTests()
+    {
+        this._directory = Path.Combine(this._testParent, this._id);
+    }
+
+    [Fact]
+    public async Task RealFilesRoundTripAcrossStoreInstances()
+    {
+        var first = await new ConfigurationMigrationCoordinator(new FileConfigurationStore(this._directory))
+            .MigrateForTestAsync(PersistenceTestData.CustomizedBackup);
+        var second = await new ConfigurationMigrationCoordinator(new FileConfigurationStore(this._directory))
+            .MigrateForTestAsync(() => throw new InvalidOperationException("Must not capture twice."));
+        Assert.Equal(first.Commit.Generation, second.Commit.Generation);
+        Assert.Equal(PersistenceTestData.PortableJson(first.Configuration), PersistenceTestData.PortableJson(second.Configuration));
+        Assert.False(second.WasMigrated);
+        Assert.Equal(6, Directory.GetFiles(this._directory, "*", SearchOption.AllDirectories).Length);
+        Assert.Empty(Directory.GetFiles(this._directory, "*.tmp", SearchOption.AllDirectories));
+        var bytes = File.ReadAllBytes(Path.Combine(this._directory, "current.json"));
+        Assert.Equal((byte)'{', bytes[0]);
+    }
+
+    [Fact]
+    public void OnlyOneStoreCanHoldTheMigrationLeaseAndReleaseAllowsRetry()
+    {
+        var first = new FileConfigurationStore(this._directory);
+        var second = new FileConfigurationStore(this._directory);
+        using (first.AcquireWriteLock())
+        {
+            Assert.Throws<IOException>(() => second.AcquireWriteLock());
+        }
+
+        using (second.AcquireWriteLock())
+        {
+            Assert.Throws<IOException>(() => first.AcquireWriteLock());
+        }
+
+        using var lease = first.AcquireWriteLock();
+        Assert.NotNull(lease);
+    }
+
+    [Fact]
+    public async Task PendingBackupCanBeRefreshedButDocumentsAndCommittedBackupAreImmutable()
+    {
+        var store = new FileConfigurationStore(this._directory);
+        var original = ConfigurationJsonSerializer.SerializeBackup(PersistenceTestData.Backup());
+        var replacement = ConfigurationJsonSerializer.SerializeBackup(PersistenceTestData.CustomizedBackup());
+        using (store.AcquireWriteLock())
+        {
+            store.WriteLegacyBackup(original);
+            Assert.Throws<IOException>(() => store.WriteLegacyBackup(replacement));
+            store.ReplaceLegacyBackup(original, replacement);
+            Assert.Equal(replacement, store.ReadLegacyBackup());
+            var generation = Guid.NewGuid().ToString("N");
+            store.WriteDocument(generation, ConfigurationScope.Portable, "first document");
+            Assert.Throws<IOException>(() => store.WriteDocument(generation, ConfigurationScope.Portable, "second document"));
+            Assert.Equal("first document", store.ReadDocument(generation, ConfigurationScope.Portable));
+        }
+
+        await new ConfigurationMigrationCoordinator(store).MigrateForTestAsync(PersistenceTestData.CustomizedBackup);
+        using (store.AcquireWriteLock())
+        {
+            Assert.Throws<InvalidOperationException>(() => store.WriteLegacyBackup(original));
+            Assert.Throws<InvalidOperationException>(() => store.ReplaceLegacyBackup(replacement, original));
+            Assert.Throws<IOException>(() => store.CreateCommit(store.ReadCommit()!));
+        }
+
+        Assert.Empty(Directory.GetFiles(this._directory, "*.tmp", SearchOption.AllDirectories));
+    }
+
+    [Theory]
+    [InlineData("..")]
+    [InlineData("..\\outside")]
+    [InlineData("../outside")]
+    [InlineData("/absolute")]
+    [InlineData("C:\\absolute")]
+    [InlineData("")]
+    public void UntrustedGenerationCannotEscapeTheStoreDirectory(string generation)
+    {
+        var store = new FileConfigurationStore(this._directory);
+        using var lease = store.AcquireWriteLock();
+        Assert.Throws<InvalidDataException>(() => store.ReadDocument(generation, ConfigurationScope.Portable));
+        Assert.Throws<InvalidDataException>(() => store.WriteDocument(generation, ConfigurationScope.Portable, "data"));
+        Assert.Equal(new[] { "migration.lock" }, Directory.GetFiles(this._directory).Select(Path.GetFileName));
+    }
+
+    [Fact]
+    public void OnlyTheThreeConfigurationScopesHaveDocumentPaths()
+    {
+        var store = new FileConfigurationStore(this._directory);
+        using var lease = store.AcquireWriteLock();
+        Assert.Throws<ArgumentOutOfRangeException>(() => store.WriteDocument(Guid.NewGuid().ToString("N"), ConfigurationScope.MigrationMetadata, "data"));
+    }
+
+    [Fact]
+    public async Task AnOrphanGenerationAndPartialTemporaryFileAreNotACommit()
+    {
+        var store = new FileConfigurationStore(this._directory);
+        var orphan = Guid.NewGuid().ToString("N");
+        var temporary = Path.Combine(this._directory, "current.json.interrupted.tmp");
+        using (store.AcquireWriteLock())
+        {
+            store.WriteDocument(orphan, ConfigurationScope.Portable, "incomplete generation");
+            File.WriteAllText(temporary, "{unfinished", Encoding.UTF8);
+        }
+
+        var result = await new ConfigurationMigrationCoordinator(store).MigrateForTestAsync(PersistenceTestData.CustomizedBackup);
+        Assert.True(result.WasMigrated);
+        Assert.NotEqual(orphan, result.Commit.Generation);
+        Assert.False(Directory.Exists(Path.Combine(this._directory, "generations", orphan)));
+        Assert.Equal("{unfinished", File.ReadAllText(temporary));
+    }
+
+    [Fact]
+    public async Task MissingCommittedDocumentIsAnErrorNotAFreshInstallation()
+    {
+        var store = new FileConfigurationStore(this._directory);
+        var result = await new ConfigurationMigrationCoordinator(store).MigrateForTestAsync(PersistenceTestData.CustomizedBackup);
+        var marker = File.ReadAllBytes(Path.Combine(this._directory, "current.json"));
+        File.Delete(Path.Combine(this._directory, "generations", result.Commit.Generation, "machine.json"));
+        await Assert.ThrowsAsync<FileNotFoundException>(() => new ConfigurationMigrationCoordinator(store).MigrateForTestAsync(() => throw new InvalidOperationException()));
+        Assert.Equal(marker, File.ReadAllBytes(Path.Combine(this._directory, "current.json")));
+    }
+
+    [Fact]
+    public async Task AnUnreadableMarkerIsNotTreatedAsAbsent()
+    {
+        var store = new FileConfigurationStore(this._directory);
+        using (store.AcquireWriteLock())
+        {
+            Directory.CreateDirectory(Path.Combine(this._directory, "current.json"));
+        }
+
+        await Assert.ThrowsAsync<UnauthorizedAccessException>(() => new ConfigurationMigrationCoordinator(store).MigrateForTestAsync(() => throw new InvalidOperationException()));
+    }
+
+    [Fact]
+    public void MissingFilesAreTheOnlyNormalEmptyState()
+    {
+        var store = new FileConfigurationStore(this._directory);
+        using var lease = store.AcquireWriteLock();
+        Assert.Null(store.ReadCommit());
+        Assert.Null(store.ReadLegacyBackup());
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("relative")]
+    public void RootDirectoryMustBeExplicitAndAbsolute(string directory)
+    {
+        Assert.Throws<ArgumentException>(() => new FileConfigurationStore(directory));
+    }
+
+    [Fact]
+    public async Task OrdinarySavesRetainOnlyTheCurrentAndPreviousHeadsAcrossInstances()
+    {
+        var store = new FileConfigurationStore(this._directory);
+        var migrated = await new ConfigurationMigrationCoordinator(store).MigrateForTestAsync(PersistenceTestData.CustomizedBackup);
+        var backup = store.ReadLegacyBackup();
+        string secondGeneration;
+        string thirdGeneration;
+        using (store.AcquireWriteLock())
+        {
+            var repository = new ConfigurationRepository(store);
+            var first = repository.ReadCurrent();
+            var second = repository.Save(first, first.Snapshot.Configuration with
+            {
+                State = first.Snapshot.Configuration.State with { RatingRequests = 88 },
+            }, CancellationToken.None);
+            var third = repository.Save(second, second.Snapshot.Configuration with
+            {
+                Machine = second.Snapshot.Configuration.Machine with { TerminalCommand = "changed" },
+            }, CancellationToken.None);
+            Assert.Equal(second.CommitJson, File.ReadAllText(Path.Combine(this._directory, "history", second.Commit.Generation + ".json")));
+            Assert.Equal(third.CommitJson, store.ReadCommit());
+            secondGeneration = second.Commit.Generation;
+            thirdGeneration = third.Commit.Generation;
+        }
+
+        var reloaded = await new ConfigurationMigrationCoordinator(new FileConfigurationStore(this._directory))
+            .MigrateForTestAsync(() => throw new InvalidOperationException("Must not remigrate."));
+        Assert.Equal(88, reloaded.Configuration.State.RatingRequests);
+        Assert.Equal("changed", reloaded.Configuration.Machine.TerminalCommand);
+        Assert.Equal(backup, store.ReadLegacyBackup());
+        Assert.Equal(new[] { secondGeneration + ".json" },
+            Directory.GetFiles(Path.Combine(this._directory, "history")).Select(Path.GetFileName));
+        Assert.Equal(new[] { secondGeneration, thirdGeneration }.OrderBy(value => value),
+            Directory.GetDirectories(Path.Combine(this._directory, "generations")).Select(Path.GetFileName).OrderBy(value => value));
+        Assert.False(Directory.Exists(Path.Combine(this._directory, "generations", migrated.Commit.Generation)));
+        Assert.Empty(Directory.GetFiles(this._directory, "*.tmp", SearchOption.AllDirectories));
+    }
+
+    [Fact]
+    public async Task RetentionCleanupPreservesUnknownGenerationDirectories()
+    {
+        var store = new FileConfigurationStore(this._directory);
+        await new ConfigurationMigrationCoordinator(store).MigrateForTestAsync(PersistenceTestData.CustomizedBackup);
+        var unknown = Path.Combine(this._directory, "generations", "owned-by-a-future-version");
+        Directory.CreateDirectory(unknown);
+        File.WriteAllText(Path.Combine(unknown, "data"), "keep");
+        using (store.AcquireWriteLock())
+        {
+            var repository = new ConfigurationRepository(store);
+            var current = repository.ReadCurrent();
+            repository.Save(current, current.Snapshot.Configuration with
+            {
+                State = current.Snapshot.Configuration.State with { RatingRequests = 42 },
+            }, CancellationToken.None);
+        }
+
+        Assert.Equal("keep", File.ReadAllText(Path.Combine(unknown, "data")));
+    }
+
+    [Fact]
+    public async Task ReplacingAStaleHeadDoesNotArchiveOrOverwriteAnything()
+    {
+        var store = new FileConfigurationStore(this._directory);
+        var original = await new ConfigurationMigrationCoordinator(store).MigrateForTestAsync(PersistenceTestData.CustomizedBackup);
+        using var lease = store.AcquireWriteLock();
+        var marker = store.ReadCommit();
+        var stale = ConfigurationJsonSerializer.SerializeCommit(original.Commit with { Generation = Guid.NewGuid().ToString("N") });
+        var next = ConfigurationJsonSerializer.SerializeCommit(original.Commit with { Generation = Guid.NewGuid().ToString("N") });
+        Assert.Throws<InvalidDataException>(() => store.ReplaceCommit(stale, next));
+        Assert.Equal(marker, store.ReadCommit());
+        Assert.False(store.HasCommitHistory());
+    }
+
+    [Fact]
+    public async Task AConflictingArchiveIsAnErrorNotPermissionToOverwriteRecoveryData()
+    {
+        var store = new FileConfigurationStore(this._directory);
+        var original = await new ConfigurationMigrationCoordinator(store).MigrateForTestAsync(PersistenceTestData.CustomizedBackup);
+        using var lease = store.AcquireWriteLock();
+        var marker = store.ReadCommit()!;
+        var path = Path.Combine(this._directory, "history", original.Commit.Generation + ".json");
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, "existing recovery data");
+        var next = ConfigurationJsonSerializer.SerializeCommit(original.Commit with { Generation = Guid.NewGuid().ToString("N") });
+        Assert.Throws<InvalidDataException>(() => store.ReplaceCommit(marker, next));
+        Assert.Equal(marker, store.ReadCommit());
+        Assert.Equal("existing recovery data", File.ReadAllText(path));
+    }
+
+    [Fact]
+    public async Task WindowsSharingFailureRetainsTheHeadAndAnArchivedHeadIsReusableOnRetry()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var store = new FileConfigurationStore(this._directory);
+        await new ConfigurationMigrationCoordinator(store).MigrateForTestAsync(PersistenceTestData.CustomizedBackup);
+        using var lease = store.AcquireWriteLock();
+        var repository = new ConfigurationRepository(store);
+        var original = repository.ReadCurrent();
+        var proposal = original.Snapshot.Configuration with { State = original.Snapshot.Configuration.State with { RatingRequests = 99 } };
+        using (var reader = new FileStream(Path.Combine(this._directory, "current.json"), FileMode.Open, FileAccess.Read, FileShare.Read))
+        {
+            Assert.ThrowsAny<IOException>(() => repository.Save(original, proposal, CancellationToken.None));
+            Assert.Equal(original.CommitJson, store.ReadCommit());
+            Assert.True(store.HasCommitHistory());
+        }
+
+        var saved = repository.Save(original, proposal, CancellationToken.None);
+        Assert.Equal(99, saved.Snapshot.Configuration.State.RatingRequests);
+        Assert.Equal(saved.CommitJson, store.ReadCommit());
+        Assert.Single(Directory.GetFiles(Path.Combine(this._directory, "history")));
+        Assert.Empty(Directory.GetFiles(this._directory, "*.tmp", SearchOption.AllDirectories));
+    }
+
+    [Fact]
+    public async Task APortableRecoveryCopySurvivesUnrelatedWritesAndRotatesOnTheNextLayoutChange()
+    {
+        var store = new FileConfigurationStore(this._directory);
+        await new ConfigurationMigrationCoordinator(store).MigrateForTestAsync(PersistenceTestData.CustomizedBackup);
+        using var lease = store.AcquireWriteLock();
+        var repository = new ConfigurationRepository(store);
+        var initial = repository.ReadCurrent();
+        var original = initial.Snapshot.Configuration;
+        var imported = repository.Save(initial, original with { Portable = ConfigurationDefaults.CreatePortable() }, CancellationToken.None);
+        var latest = repository.Save(imported, imported.Snapshot.Configuration with
+        {
+            State = original.State with { RatingRequests = 99 },
+        }, CancellationToken.None);
+        latest = repository.Save(latest, latest.Snapshot.Configuration with
+        {
+            Machine = original.Machine with { TerminalCommand = "local" },
+        }, CancellationToken.None);
+
+        var history = Path.Combine(this._directory, "history");
+        var backup = Assert.Single(Directory.GetFiles(history, "*.editorbar.json"));
+        Assert.Equal(ConfigurationJsonSerializer.SerializePortable(original.Portable), File.ReadAllText(backup));
+        Assert.False(Directory.Exists(Path.Combine(this._directory, "generations", initial.Commit.Generation)));
+
+        var restored = ConfigurationJsonSerializer.DeserializePortable(File.ReadAllText(backup));
+        repository.Save(latest, latest.Snapshot.Configuration with { Portable = restored }, CancellationToken.None);
+        var rotated = Assert.Single(Directory.GetFiles(history, "*.editorbar.json"));
+        Assert.Equal(ConfigurationJsonSerializer.SerializePortable(imported.Snapshot.Configuration.Portable), File.ReadAllText(rotated));
+    }
+
+    [Fact]
+    public void FailedExportPreservesTheExistingFileAndCleansUpTemporaryData()
+    {
+        Directory.CreateDirectory(this._directory);
+        var path = Path.Combine(this._directory, "settings.editorbar.json");
+        FileConfigurationStore.WritePortableFile(path, "original");
+        Assert.Throws<EncoderFallbackException>(() => FileConfigurationStore.WritePortableFile(path, "\ud800"));
+        Assert.Equal("original", File.ReadAllText(path));
+        Assert.Empty(Directory.GetFiles(this._directory, "*.tmp"));
+        FileConfigurationStore.WritePortableFile(path, "replacement");
+        Assert.Equal("replacement", File.ReadAllText(path));
+    }
+
+    [Fact]
+    public async Task AnotherInstanceCanRefreshDuringPostCommitProjectionWithoutANewFileEvent()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var projection = new DelayedDisable();
+        ConfigurationService CreateService() => new(
+            new FileConfigurationStore(this._directory),
+            _ => Task.FromResult(PersistenceTestData.Backup()),
+            projection,
+            _ => { },
+            threadingContext: null);
+
+        var writer = CreateService();
+        var reader = CreateService();
+        await writer.InitializeAsync();
+        await reader.InitializeAsync();
+        var save = writer.UpdatePortableAsync(current => current with { General = current.General with { Enabled = false } });
+        Task<ConfigurationSnapshot> refresh;
+        try
+        {
+            await projection.Started.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            refresh = reader.RefreshAsync();
+            await Task.Delay(350);
+            Assert.False(refresh.IsCompleted);
+        }
+        finally
+        {
+            projection.Resume.TrySetResult(true);
+        }
+
+        var saved = await save;
+        var observed = await refresh.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Equal(saved.Revision, observed.Revision);
+        Assert.False(reader.Current.Configuration.Portable.General.Enabled);
+    }
+
+    [Fact]
+    public async Task AWaitingReaderRetriesSharingViolationsAndCanCancelTheWait()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var store = new FileConfigurationStore(this._directory);
+        var reader = new FileConfigurationStore(this._directory);
+        Task<IDisposable> pending;
+        using (store.AcquireWriteLock())
+        {
+            pending = reader.AcquireWriteLockAsync(CancellationToken.None);
+            Assert.False(pending.IsCompleted);
+            using var cancellation = new CancellationTokenSource();
+            var cancelled = reader.AcquireWriteLockAsync(cancellation.Token);
+            await cancellation.CancelAsync();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => cancelled.WaitAsync(TimeSpan.FromSeconds(2)));
+        }
+
+        using var acquired = await pending.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Throws<IOException>(() => store.AcquireWriteLock());
+    }
+
+    [Fact]
+    public async Task MissingHeadWithHistoryRequiresRecoveryInsteadOfRemigration()
+    {
+        var store = new FileConfigurationStore(this._directory);
+        await new ConfigurationMigrationCoordinator(store).MigrateForTestAsync(PersistenceTestData.CustomizedBackup);
+        using (store.AcquireWriteLock())
+        {
+            var repository = new ConfigurationRepository(store);
+            var original = repository.ReadCurrent();
+            repository.Save(original, original.Snapshot.Configuration with
+            {
+                State = original.Snapshot.Configuration.State with { RatingRequests = 99 },
+            }, CancellationToken.None);
+            File.Delete(Path.Combine(this._directory, "current.json"));
+        }
+
+        await Assert.ThrowsAsync<InvalidDataException>(() => new ConfigurationMigrationCoordinator(store)
+            .MigrateForTestAsync(() => throw new InvalidOperationException("Must not read legacy data.")));
+        Assert.Null(store.ReadCommit());
+        Assert.Single(Directory.GetFiles(Path.Combine(this._directory, "history")));
+    }
+
+    public void Dispose()
+    {
+        var resolved = Path.GetFullPath(this._directory);
+        if (Path.GetDirectoryName(resolved) != this._testParent || Path.GetFileName(resolved) != this._id)
+        {
+            throw new InvalidOperationException("Refusing to remove a path outside this test's temporary directory.");
+        }
+
+        if (Directory.Exists(resolved))
+        {
+            Directory.Delete(resolved, true);
+        }
+    }
+
+    private sealed class DelayedDisable : IConfigurationBootstrap
+    {
+        internal TaskCompletionSource<bool> Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        internal TaskCompletionSource<bool> Resume { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public async Task EnsureEnabledAsync(bool enabled, CancellationToken cancellationToken)
+        {
+            if (!enabled)
+            {
+                this.Started.TrySetResult(true);
+                await this.Resume.Task.WaitAsync(cancellationToken);
+            }
+        }
+    }
+}

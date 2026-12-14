@@ -6,9 +6,9 @@
 
 using System.Windows.Controls;
 using System.Windows.Media;
+using JPSoftworks.EditorBar.Configuration;
 using JPSoftworks.EditorBar.Helpers.Presentation;
 using JPSoftworks.EditorBar.Helpers.VisualStudio;
-using JPSoftworks.EditorBar.Options;
 using DrawingColor = System.Drawing.Color;
 
 namespace JPSoftworks.EditorBar.Dialogs.WhatsNewPages;
@@ -23,7 +23,7 @@ public partial class WhatsNewBreadcrumbsPage : WhatsNewPageControl
 
     internal void UpdateDefaultColors()
     {
-        var defaultColors = new GeneralOptionsModel().GetColorSet(EditorAppearanceHelper.GetCurrentMode());
+        var defaultColors = ConfigurationDefaults.CreatePortable().Profiles[0].Appearance.GetColorSet(EditorAppearanceHelper.GetCurrentMode());
 
         SetColors(this.SolutionPreviewButton, defaultColors.SolutionBackground, defaultColors.SolutionForeground);
         SetColors(

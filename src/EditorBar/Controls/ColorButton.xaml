@@ -5,10 +5,12 @@
     xmlns:catalog="clr-namespace:Microsoft.VisualStudio.Imaging;assembly=Microsoft.VisualStudio.ImageCatalog"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:imaging="clr-namespace:Microsoft.VisualStudio.Imaging;assembly=Microsoft.VisualStudio.Imaging"
+    xmlns:imagingUI="clr-namespace:Microsoft.VisualStudio.PlatformUI;assembly=Microsoft.VisualStudio.Imaging"
     xmlns:local="clr-namespace:JPSoftworks.EditorBar.Controls"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:platformUi="clr-namespace:Microsoft.VisualStudio.PlatformUI;assembly=Microsoft.VisualStudio.Shell.15.0"
     xmlns:presentation="clr-namespace:JPSoftworks.EditorBar.Presentation"
+    xmlns:shell="clr-namespace:Microsoft.VisualStudio.Shell;assembly=Microsoft.VisualStudio.Shell.15.0"
     x:Name="Root"
     d:DesignHeight="450"
     d:DesignWidth="800"
@@ -16,6 +18,12 @@
     <UserControl.Resources>
         <presentation:ColorToBrushConverter x:Key="ColorToBrushConverter" />
 
+        <Style x:Key="PickerActionStyle" BasedOn="{presentation:DialogStyle {x:Static shell:VsResourceKeys.ThemedDialogButtonStyleKey}}" TargetType="Button">
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource {x:Static platformUi:EnvironmentColors.ToolWindowTextBrushKey}}" />
+            <Setter Property="Padding" Value="6,5" />
+        </Style>
 
         <Style x:Key="ColorSwatchButtonStyle" TargetType="Button">
             <Setter Property="Template">
@@ -24,13 +32,19 @@
                         <Grid>
                             <ContentPresenter />
                             <Border
-                                x:Name="Border"
-                                BorderBrush="Transparent"
-                                BorderThickness="2" />
+                                x:Name="Outline"
+                                BorderBrush="{DynamicResource {x:Static platformUi:EnvironmentColors.ToolWindowTextBrushKey}}"
+                                BorderThickness="1"
+                                Visibility="Collapsed">
+                                <Border BorderBrush="{DynamicResource {x:Static platformUi:EnvironmentColors.ToolWindowBackgroundBrushKey}}" BorderThickness="1" />
+                            </Border>
                         </Grid>
                         <ControlTemplate.Triggers>
                             <Trigger Property="IsMouseOver" Value="True">
-                                <Setter TargetName="Border" Property="BorderBrush" Value="Black" />
+                                <Setter TargetName="Outline" Property="Visibility" Value="Visible" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Outline" Property="Visibility" Value="Visible" />
                             </Trigger>
                         </ControlTemplate.Triggers>
                     </ControlTemplate>
@@ -273,8 +287,10 @@
                 Margin="0,0,5,5"
                 Color="#71000000">
                 <Border
-                    Background="{x:Static SystemColors.ControlBrush}"
-                    BorderBrush="{x:Static SystemColors.ControlDarkBrush}"
+                    x:Name="PickerSurface"
+                    imagingUI:ImageThemingUtilities.ImageBackgroundColor="{DynamicResource {x:Static platformUi:EnvironmentColors.ToolWindowBackgroundColorKey}}"
+                    Background="{DynamicResource {x:Static platformUi:EnvironmentColors.ToolWindowBackgroundBrushKey}}"
+                    BorderBrush="{DynamicResource {x:Static platformUi:EnvironmentColors.ToolWindowBorderBrushKey}}"
                     BorderThickness="1">
                     <StackPanel>
                         <!--  ad colors  -->
@@ -322,26 +338,25 @@
                                 </ItemsControl.ItemTemplate>
                             </ItemsControl>
                         </Border>
-                        <!--  extra  -->
                         <Border Margin="4">
-                            <StackPanel>
+                            <StackPanel x:Name="PickerActions">
                                 <Button
-                                    Background="Transparent"
-                                    BorderBrush="Transparent"
+                                    AutomationProperties.Name="Transparent"
                                     Click="SetColor_Click"
+                                    Style="{StaticResource PickerActionStyle}"
                                     Tag="{x:Static Colors.Transparent}">
                                     <StackPanel Orientation="Horizontal">
                                         <imaging:CrispImage Moniker="{x:Static catalog:KnownMonikers.TransparentBackground}" />
-                                        <Label>Transparent</Label>
+                                        <TextBlock Margin="6,0,0,0" VerticalAlignment="Center" Text="Transparent" />
                                     </StackPanel>
                                 </Button>
                                 <Button
-                                    Background="Transparent"
-                                    BorderBrush="Transparent"
-                                    Click="ButtonBase_OnClick">
+                                    AutomationProperties.Name="More Colors..."
+                                    Click="ButtonBase_OnClick"
+                                    Style="{StaticResource PickerActionStyle}">
                                     <StackPanel Orientation="Horizontal">
                                         <imaging:CrispImage Moniker="{x:Static catalog:KnownMonikers.ColorPalette}" />
-                                        <Label>More Colors...</Label>
+                                        <TextBlock Margin="6,0,0,0" VerticalAlignment="Center" Text="More Colors..." />
                                     </StackPanel>
                                 </Button>
                             </StackPanel>

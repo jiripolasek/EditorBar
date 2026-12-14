@@ -1,8 +1,10 @@
-**Editor Bar** is a Visual Studio 2022 extension designed to simplify your coding workflow by providing clear and intuitive breadcrumbs for effortless navigation.
+**Editor Bar** adds file and code breadcrumbs to Visual Studio 2022 and Visual Studio 2026. See which project a file belongs to and jump to a type or member in C# and VB.NET, or a node in XML.
 
-The extension shows the current file path and project name, enabling quick identification of files with similar or identical names (e.g. `launchSettings.json` or  `/Pages/Users/Edit.razor` vs `/Pages/Roles/Edit.razor`). 
+## New in 5.0
 
-It now also displays breadcrumbs for the internal structure of your code, allowing easy navigation to types, methods, and members in C# and VB.NET files, or nodes in XML documents. Additional formats and features will be supported in future updates.
+Give source files two rows for location and code structure, and keep a single compact row for other files. Open **View > Editor Bar > Options** to arrange the rows. Drag items from the **Toolbox**, then select a tile to edit its **Properties** and overflow priority.
+
+Use **File types** to assign a layout to several extensions, such as `.cs, .csx`, or to Visual Studio content types. The first matching rule wins. **All other files** supplies the default layout.
 
 <div align="center">
 
@@ -24,22 +26,21 @@ It now also displays breadcrumbs for the internal structure of your code, allowi
 
 - **Quick Actions:**
   - Copy full or relative file path to Clipboard.
-  - Open file in an custom or default external editor.
+  - Open the file in a custom or default external editor.
   - Open file location in Windows Explorer.
   - Locate the item in Solution Explorer.
   - Switch active target framework for IntelliSense (in multi-targeting projects).
 
-- **Customizable Options:**
-  - Select what to display in the breadcrumbs bar.
-  - Adjust size, colors, and quick-actions to suit your preferences.
-
-- **Seamless File Access**:
-  - Quickly open the file's location in Windows Explorer or in an external editor of your choice, enhancing file management efficiency.
+- **Layouts and settings**
+  - Stack rows above or below the editor or beside the zoom control.
+  - Choose a size for each row and colors for light and dark editors.
+  - Import and export portable preferences in **Settings > Advanced**.
 
 ## Visual Preview
-![screenshot__1.png](screenshot__1.png)
 
-## Changes
+![Editor Bar Settings](editor-bar-settings.png)
+
+## Earlier changes
 
 ### 2.0
 * Added: File structure breadcrumbs (code structure for C#, VB.NET and XML).

@@ -2,10 +2,7 @@
     x:Class="JPSoftworks.EditorBar.Controls.EditorBarControl"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
-    xmlns:catalog="clr-namespace:Microsoft.VisualStudio.Imaging;assembly=Microsoft.VisualStudio.ImageCatalog"
-    xmlns:controls="clr-namespace:JPSoftworks.EditorBar.Controls"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
-    xmlns:imaging="clr-namespace:Microsoft.VisualStudio.Imaging;assembly=Microsoft.VisualStudio.Imaging"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:puiImaging="clr-namespace:Microsoft.VisualStudio.PlatformUI;assembly=Microsoft.VisualStudio.Imaging"
     xmlns:puiShell="clr-namespace:Microsoft.VisualStudio.PlatformUI;assembly=Microsoft.VisualStudio.Shell.15.0"
@@ -24,118 +21,28 @@
         <ResourceDictionary Source="pack://application:,,,/EditorBar;component/Themes/Generic.xaml" />
     </UserControl.Resources>
 
-    <Grid>
-
-        <Border x:Name="EditorBarBorder" Style="{DynamicResource EditorBarBorderStyle}">
-            <DockPanel VerticalAlignment="Center" KeyboardNavigation.TabNavigation="Local">
-
+    <Border x:Name="EditorBarBorder" Style="{DynamicResource EditorBarBorderStyle}">
+        <Grid>
+            <ContentControl x:Name="RowHost" HorizontalContentAlignment="Stretch" Focusable="False" />
+            <Popup
+                x:Name="OverflowPopup"
+                Closed="OverflowPopup_OnClosed"
+                Opened="OverflowPopup_OnOpened"
+                StaysOpen="False">
                 <Border
-                    DockPanel.Dock="Right"
-                    Style="{StaticResource CommandBarBorderStyle}"
-                    Visibility="{Binding ElementName=RootControl, Path=UsesStandardToolbar, Converter={StaticResource BooleanToVisibilityConverter}}">
-
-                    <StackPanel
-                        KeyboardNavigation.TabIndex="2"
-                        KeyboardNavigation.TabNavigation="Local"
-                        Orientation="Horizontal">
-                        <Button
-                            x:Name="LocateInSolutionExplorerButton"
-                            Command="{Binding LocateInSolutionExplorerCommand}"
-                            PreviewGotKeyboardFocus="UIElement_OnPreviewGotKeyboardFocus"
-                            Style="{DynamicResource NoBorderButtonStyle}"
-                            TabIndex="2"
-                            ToolTip="Locate in Solution Explorer">
-                            <imaging:CrispImage Moniker="{x:Static catalog:KnownMonikers.SwitchSourceOrTarget}" />
-                        </Button>
-                        <Button
-                            Command="{Binding ShowDebugInformationCommand}"
-                            PreviewGotKeyboardFocus="UIElement_OnPreviewGotKeyboardFocus"
-                            Style="{DynamicResource NoBorderButtonStyle}"
-                            TabIndex="3"
-                            ToolTip="Debug"
-                            Visibility="{Binding IsDevelopmentModeEnabled, Converter={StaticResource BooleanToVisibilityConverter}}">
-                            <imaging:CrispImage Moniker="{x:Static catalog:KnownMonikers.StatusInformation}" />
-                        </Button>
-                        <Button
-                            x:Name="OpenDefaultEditorButton"
-                            Command="{Binding OpenDefaultEditorCommand}"
-                            PreviewGotKeyboardFocus="UIElement_OnPreviewGotKeyboardFocus"
-                            Style="{DynamicResource NoBorderButtonStyle}"
-                            TabIndex="4"
-                            ToolTip="Open in Default Editor">
-                            <imaging:CrispImage Moniker="{x:Static catalog:KnownMonikers.OpenFileDialog}" />
-                        </Button>
-                        <Button
-                            x:Name="OpenExternalEditorButton"
-                            Command="{Binding OpenExternalEditorCommand}"
-                            Style="{DynamicResource NoBorderButtonStyle}"
-                            ToolTip="Open in External Editor">
-                            <imaging:CrispImage Moniker="{x:Static catalog:KnownMonikers.OpenFile}" />
-                        </Button>
-                        <Button
-                            x:Name="OpenContainingFolderButton"
-                            Command="{Binding OpenContainingFolderCommand}"
-                            Style="{DynamicResource NoBorderButtonStyle}"
-                            ToolTip="Open Containing Folder">
-                            <imaging:CrispImage Moniker="{x:Static catalog:KnownMonikers.OpenFolder}" />
-                        </Button>
-                        <Button
-                            x:Name="OpenTerminalButton"
-                            Command="{Binding OpenTerminalCommand}"
-                            Style="{DynamicResource NoBorderButtonStyle}"
-                            ToolTip="Open in Terminal">
-                            <imaging:CrispImage Moniker="{x:Static catalog:KnownMonikers.Console}" />
-                        </Button>
-                        <Button
-                            x:Name="SettingsMenuButton"
-                            Click="SettingsMenuButton_OnClick"
-                            Style="{DynamicResource NoBorderButtonStyle}"
-                            ToolTip="Options">
-                            <imaging:CrispImage Moniker="{x:Static catalog:KnownMonikers.Settings}" />
-                        </Button>
-                    </StackPanel>
-
+                    Padding="4"
+                    Background="{DynamicResource {x:Static puiShell:EnvironmentColors.ToolWindowBackgroundBrushKey}}"
+                    BorderBrush="{DynamicResource {x:Static puiShell:EnvironmentColors.ControlOutlineBrushKey}}"
+                    BorderThickness="1">
+                    <ScrollViewer
+                        MaxWidth="720"
+                        MaxHeight="360"
+                        HorizontalScrollBarVisibility="Auto"
+                        VerticalScrollBarVisibility="Auto">
+                        <StackPanel x:Name="OverflowItems" KeyboardNavigation.TabNavigation="Cycle" />
+                    </ScrollViewer>
                 </Border>
-
-                <Border
-                    DockPanel.Dock="Right"
-                    Visibility="{Binding ElementName=RootControl, Path=UsesToolbarOverflow, Converter={StaticResource BooleanToVisibilityConverter}}">
-
-                    <StackPanel
-                        KeyboardNavigation.TabIndex="2"
-                        KeyboardNavigation.TabNavigation="Local"
-                        Orientation="Horizontal">
-                        <Button
-                            Click="FileActionsMenuButton_OnClick"
-                            Style="{DynamicResource NoBorderButtonStyle}"
-                            ToolTip="More file actions">
-                            <imaging:CrispImage Moniker="{x:Static catalog:KnownMonikers.Ellipsis}" />
-                        </Button>
-                        <Button
-                            Click="SettingsMenuButton_OnClick"
-                            Style="{DynamicResource NoBorderButtonStyle}"
-                            ToolTip="Options">
-                            <imaging:CrispImage Moniker="{x:Static catalog:KnownMonikers.Settings}" />
-                        </Button>
-                    </StackPanel>
-
-                </Border>
-
-                <!--  Breadcrumbs on the left  -->
-                <controls:EditorBarBreadcrumbs
-                    x:Name="EditorBarBreadcrumbs"
-                    Background="{Binding ElementName=RootControl, Path=Background}"
-                    DockPanel.Dock="Left"
-                    KeyboardNavigation.TabIndex="0"
-                    KeyboardNavigation.TabNavigation="Local" />
-
-                <!--  Document Path  -->
-                <controls:LegacyFileLabel
-                    DataContext="{Binding LocationBreadcrumbs.LegacyLabelModel, Mode=OneWay}"
-                    KeyboardNavigation.TabIndex="1"
-                    KeyboardNavigation.TabNavigation="Local" />
-            </DockPanel>
-
-        </Border>
-    </Grid>
+            </Popup>
+        </Grid>
+    </Border>
 </UserControl>

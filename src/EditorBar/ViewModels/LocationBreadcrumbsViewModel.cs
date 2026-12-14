@@ -13,12 +13,12 @@ using System.Windows.Media;
 using Community.VisualStudio.Toolkit;
 using JPSoftworks.EditorBar.Commands;
 using JPSoftworks.EditorBar.Commands.Abstractions;
+using JPSoftworks.EditorBar.Configuration;
 using JPSoftworks.EditorBar.Helpers;
 using JPSoftworks.EditorBar.Helpers.Events;
 using JPSoftworks.EditorBar.Helpers.Events.Abstractions;
 using JPSoftworks.EditorBar.Helpers.Presentation;
 using JPSoftworks.EditorBar.Helpers.VisualStudio;
-using JPSoftworks.EditorBar.Options;
 using JPSoftworks.EditorBar.Resources;
 using JPSoftworks.EditorBar.Services;
 using JPSoftworks.EditorBar.Services.LocationProviders;
@@ -51,9 +51,13 @@ internal class LocationBreadcrumbsViewModel : ObservableObject, IDisposable
     private readonly IWpfTextView _textView;
     private readonly IWorkspaceMonitor _workspaceMonitor;
 
-    public BulkObservableCollection<BreadcrumbModel> LocationBreadcrumbs { get; } = [];
+    private readonly Dictionary<string, BulkObservableCollection<BreadcrumbModel>> _locations = new();
+    private readonly Dictionary<string, LegacyLabelViewModel> _labels = new();
+    private int _request;
 
-    public LegacyLabelViewModel LegacyLabelModel { get; }
+    internal BulkObservableCollection<BreadcrumbModel> GetLocation(string instanceId) => this._locations[instanceId];
+
+    internal LegacyLabelViewModel GetLabel(string instanceId) => this._labels[instanceId];
 
     public LocationBreadcrumbsViewModel(
         EditorBarViewModel parent,
@@ -70,7 +74,17 @@ internal class LocationBreadcrumbsViewModel : ObservableObject, IDisposable
         this._workspaceMonitor = Requires.NotNull(workspaceMonitor);
         this._settingsRefreshAggregator = settingsRefreshAggregator;
 
-        this.LegacyLabelModel = new LegacyLabelViewModel(textDocument);
+        foreach (var element in parent.Profile.Layouts.AllElements)
+        {
+            if (element.Settings is LocationBreadcrumbElementSettings)
+            {
+                this._locations.Add(element.InstanceId, []);
+            }
+            else if (element.Settings is FileLabelElementSettings label)
+            {
+                this._labels.Add(element.InstanceId, new LegacyLabelViewModel(textDocument, label));
+            }
+        }
 
         this._settingsRefreshAggregator.SettingsRefreshRequested += this.HandleSettingsChanged;
 
@@ -125,7 +139,7 @@ internal class LocationBreadcrumbsViewModel : ObservableObject, IDisposable
     public void Dispose()
     {
         this._settingsRefreshAggregator.SettingsRefreshRequested -= this.HandleSettingsChanged;
-        this.LegacyLabelModel.Dispose();
+        Interlocked.Increment(ref this._request);
         this._disposables.Dispose();
     }
 
@@ -136,11 +150,12 @@ internal class LocationBreadcrumbsViewModel : ObservableObject, IDisposable
 
     private async Task UpdateLocationAsync()
     {
-        if (this._parent.IsUpdateSuspended)
+        if (this._parent.IsUpdateSuspended || (this._locations.Count == 0 && this._labels.Count == 0))
         {
             return;
         }
 
+        var request = Interlocked.Increment(ref this._request);
         LocationNavModel? locationModel = null;
         try
         {
@@ -150,6 +165,12 @@ internal class LocationBreadcrumbsViewModel : ObservableObject, IDisposable
         catch (Exception ex)
         {
             await ex.LogAsync();
+        }
+
+        await this._joinableTaskFactory.SwitchToMainThreadAsync();
+        if (request != this._request || this._textView.IsClosed)
+        {
+            return;
         }
 
         try
@@ -175,43 +196,38 @@ internal class LocationBreadcrumbsViewModel : ObservableObject, IDisposable
             await ex.LogAsync();
         }
 
-        try
+        foreach (var label in this._labels.Values)
         {
-            await this.UpdateFilePathLabelAsync(locationModel);
-        }
-        catch (Exception ex)
-        {
-            await ex.LogAsync();
+            label.LocationNavModel = locationModel;
         }
 
-        try
+        foreach (var element in this._parent.Profile.Layouts.AllElements)
         {
-            var locationBreadcrumbs = locationModel == null
-                ? []
-                : this.RebuildLocationBreadcrumbs(GeneralOptionsModel.Instance, locationModel);
-            this.LocationBreadcrumbs.SetRange(locationBreadcrumbs);
+            if (element.Settings is LocationBreadcrumbElementSettings settings)
+            {
+                try
+                {
+                    this._locations[element.InstanceId].SetRange(locationModel == null
+                        ? []
+                        : this.RebuildLocationBreadcrumbs(settings, locationModel));
+                }
+                catch (Exception ex)
+                {
+                    await ex.LogAsync();
+                }
+            }
         }
-        catch (Exception ex)
-        {
-            await ex.LogAsync();
-        }
-    }
-
-    private async Task UpdateFilePathLabelAsync(LocationNavModel? locationModel)
-    {
-        await this._joinableTaskFactory.SwitchToMainThreadAsync();
-        this.LegacyLabelModel.LocationNavModel = locationModel;
     }
 
     private List<BreadcrumbModel> RebuildLocationBreadcrumbs(
-        GeneralOptionsModel options,
+        LocationBreadcrumbElementSettings options,
         LocationNavModel locationModel)
     {
         Requires.NotNull(options);
         Requires.NotNull(locationModel);
 
         var project = locationModel.Project;
-        var colors = options.GetColorSet(EditorAppearanceHelper.GetCurrentMode(this._textView));
+        var colors = this._parent.Profile.Appearance.GetColorSet(EditorAppearanceHelper.GetCurrentMode(this._textView));
 
         // Rebuild breadcrumbs
         var breadcrumbs = new List<BreadcrumbModel>();

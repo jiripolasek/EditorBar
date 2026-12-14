@@ -6,7 +6,7 @@
 
 using Community.VisualStudio.Toolkit;
 using JPSoftworks.EditorBar.Commands.Abstractions;
-using JPSoftworks.EditorBar.Options;
+using JPSoftworks.EditorBar.Services;
 
 namespace JPSoftworks.EditorBar.Commands;
 
@@ -17,6 +17,6 @@ internal sealed class SettingsOpenOptionsCommand
 {
     protected override async Task ExecuteCoreAsync(SettingsMenuContext context)
     {
-        await VS.Settings.OpenAsync<GeneralOptionPage>();
+        await EditorBarOptionsService.ShowAsync(row: context.Row, view: context.CurrentTextView);
     }
 }

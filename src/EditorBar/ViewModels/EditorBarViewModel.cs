@@ -9,13 +9,12 @@ using System.Reactive.Subjects;
 using System.Text;
 using System.Windows.Input;
 using Community.VisualStudio.Toolkit;
+using JPSoftworks.EditorBar.Configuration;
 using JPSoftworks.EditorBar.Helpers;
 using JPSoftworks.EditorBar.Helpers.Events;
-using JPSoftworks.EditorBar.Options;
 using JPSoftworks.EditorBar.Services;
 using JPSoftworks.EditorBar.Services.StructureProviders;
 using Microsoft;
-using Microsoft.VisualStudio.Language.Intellisense;
 using Microsoft.VisualStudio.PlatformUI;
 using Microsoft.VisualStudio.Shell;
 using Microsoft.VisualStudio.Shell.Interop;
@@ -33,14 +32,14 @@ internal class EditorBarViewModel : ObservableObject, IDisposable
     private readonly IWorkspaceMonitor _workspaceMonitor;
     private readonly BehaviorSubject<bool> _suspendedChanged = new(true);
 
-    private bool _isDevelopmentModeEnabled;
+    private int _visibleRows;
     private bool _isUpdateSuspended = true;
 
     public LocationBreadcrumbsViewModel LocationBreadcrumbs { get; }
 
     public StructuralBreadcrumbsViewModel? StructuralBreadcrumbs { get; }
 
-    public BulkObservableCollection<BreadcrumbModel> Breadcrumbs { get; } = [];
+    internal EditorBarProfile Profile { get; }
 
     internal IObservable<bool> SuspendedChanged => this._suspendedChanged;
 
@@ -55,12 +54,6 @@ internal class EditorBarViewModel : ObservableObject, IDisposable
     public ICommand OpenExternalEditorCommand { get; }
 
     public ICommand OpenDefaultEditorCommand { get; }
-
-    public bool IsDevelopmentModeEnabled
-    {
-        get => this._isDevelopmentModeEnabled;
-        set => this.SetProperty(ref this._isDevelopmentModeEnabled, value);
-    }
 
     public bool IsUpdateSuspended
     {
@@ -78,8 +71,10 @@ internal class EditorBarViewModel : ObservableObject, IDisposable
         IWpfTextView textView,
         ITextDocument textDocument,
         JoinableTaskFactory joinableTaskFactory,
-        IStructureProviderService structureProviderService)
+        IStructureProviderService structureProviderService,
+        EditorBarProfile profile)
     {
+        this.Profile = profile;
         this._textView = Requires.NotNull(textView);
         Requires.NotNull(textDocument);
         Requires.NotNull(joinableTaskFactory);
@@ -98,8 +93,6 @@ internal class EditorBarViewModel : ObservableObject, IDisposable
             textView,
             joinableTaskFactory,
             settingsRefreshAggregator);
-        this.LocationBreadcrumbs.LocationBreadcrumbs.CollectionChanged
-            += (_, _) => this.CombineBreadcrumbsAsync().FireAndForget();
         this.LocationBreadcrumbs.AddTo(this._disposables);
 
         try
@@ -109,9 +102,8 @@ internal class EditorBarViewModel : ObservableObject, IDisposable
                 this._workspaceMonitor,
                 structureProviderService,
                 settingsRefreshAggregator,
-                this.SuspendedChanged);
-            this.StructuralBreadcrumbs.StructuralBreadcrumbs.CollectionChanged
-                += (_, _) => this.CombineBreadcrumbsAsync().FireAndForget();
+                this.SuspendedChanged,
+                profile);
             this.StructuralBreadcrumbs.AddTo(this._disposables);
         }
         catch (Exception ex)
@@ -132,30 +124,6 @@ internal class EditorBarViewModel : ObservableObject, IDisposable
             = new DispatchedDelegateCommand(_ => Launcher.OpenInDefaultEditor(textDocument.FilePath));
     }
 
-    public async Task InitializeAsync()
-    {
-        try
-        {
-            await this.LocationBreadcrumbs.InitializeAsync();
-        }
-        catch (Exception ex)
-        {
-            await ex.LogAsync();
-        }
-
-        try
-        {
-            if (this.StructuralBreadcrumbs != null)
-            {
-                await this.StructuralBreadcrumbs.InitializeAsync();
-            }
-        }
-        catch (Exception ex)
-        {
-            await ex.LogAsync();
-        }
-    }
-
     /// <inheritdoc />
     public void Dispose()
     {
@@ -163,24 +131,20 @@ internal class EditorBarViewModel : ObservableObject, IDisposable
         this._suspendedChanged.Dispose();
     }
 
-    public void Suspend()
+    internal void SetRowVisible(bool visible)
     {
-        this.IsUpdateSuspended = true;
-    }
-
-    public async Task ResumeAsync()
-    {
-        this.IsUpdateSuspended = false;
-        try
+        if (visible)
         {
-            await GeneralOptionsModel.Instance.UpgradeAsync();
+            if (++this._visibleRows == 1)
+            {
+                this.IsUpdateSuspended = false;
+                this.LocationBreadcrumbs.InitializeAsync().FireAndForget();
+            }
         }
-        catch (Exception ex)
+        else if (--this._visibleRows == 0)
         {
-            await ex.LogAsync();
+            this.IsUpdateSuspended = true;
         }
-
-        RatingService.RegisterSuccessfulUsage();
     }
 
     private void ExecuteShowDebugInfo(object obj)
@@ -210,16 +174,5 @@ internal class EditorBarViewModel : ObservableObject, IDisposable
             string.Empty,
             OLEMSGICON.OLEMSGICON_INFO,
             OLEMSGBUTTON.OLEMSGBUTTON_OK);
-    }
-
-    private async Task CombineBreadcrumbsAsync()
-    {
-        await ThreadHelper.JoinableTaskFactory!.SwitchToMainThreadAsync();
-        BreadcrumbModel[] breadcrumbs =
-        [
-            .. this.LocationBreadcrumbs.LocationBreadcrumbs,
-            .. this.StructuralBreadcrumbs?.StructuralBreadcrumbs ?? []
-        ];
-        this.Breadcrumbs.SetRange(breadcrumbs);
     }
 }

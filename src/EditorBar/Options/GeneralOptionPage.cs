@@ -7,135 +7,92 @@
 using System.ComponentModel;
 using System.Runtime.InteropServices;
 using System.Windows;
-using JPSoftworks.EditorBar.Controls;
+using System.Windows.Controls;
+using JPSoftworks.EditorBar.Configuration;
+using JPSoftworks.EditorBar.Configuration.VisualStudio;
+using JPSoftworks.EditorBar.Services;
 using Microsoft.VisualStudio.Shell;
 using Microsoft.VisualStudio.Shell.Interop;
 
 namespace JPSoftworks.EditorBar.Options;
 
-/// <summary>
-/// Represents the general options page.
-/// </summary>
+/// <summary>Provides a launcher and the Visual Studio settings import and export callbacks.</summary>
 [ComVisible(true)]
 [Guid("5ccfe329-366c-4759-9bf2-cf97fec6d28c")]
 public class GeneralOptionPage : UIElementDialogPage
 {
-    private readonly GeneralOptionPageSettings _settings = new();
+    private UIElement? _launcher;
+    private bool _resetRequested;
 
-    private GeneralOptionsControl? _control;
-    private bool _isSavingSettingsToStorage;
-
-    /// <summary>
-    /// Gets the automation object whose properties Visual Studio persists for roaming and Import/Export.
-    /// </summary>
+    /// <summary>Gets an empty automation object so the shell uses the storage and XML callbacks.</summary>
     [Browsable(false)]
-    public override object AutomationObject => this._settings;
+    public override object AutomationObject { get; } = new object();
 
-    /// <summary>
-    /// Gets the child element of the options page.
-    /// </summary>
-    protected override UIElement Child
-    {
-        get
-        {
-            if (this._control == null)
-            {
-                this._control = new GeneralOptionsControl();
-                this._control.Initialize();
-            }
+    /// <inheritdoc />
+    protected override UIElement Child => this._launcher ??= CreateLauncher();
 
-            return this._control;
-        }
-    }
-
-    /// <summary>
-    /// Initializes a new instance of the <see cref="GeneralOptionPage" /> class.
-    /// </summary>
-    public GeneralOptionPage()
-    {
-        GeneralOptionsModel.Saved += this.GeneralOptionsModelOnSaved;
-    }
-
-    /// <summary>
-    /// Handles page activation.
-    /// </summary>
-    /// <param name="e">The activation event data.</param>
-    protected override void OnActivate(CancelEventArgs e)
-    {
-        base.OnActivate(e);
-        this._control?.Initialize();
-    }
-
-    /// <summary>
-    /// Loads the settings from storage.
-    /// </summary>
+    /// <inheritdoc />
     public override void LoadSettingsFromStorage()
     {
-        this._settings.CopyFromModel(GeneralOptionsModel.Instance);
-        base.LoadSettingsFromStorage();
-        this._settings.ApplyToModel(GeneralOptionsModel.Instance);
-        this._control?.Initialize();
+        this._resetRequested = false;
     }
 
-    /// <summary>
-    /// Loads the settings from a Visual Studio settings file.
-    /// </summary>
-    /// <param name="reader">The Visual Studio settings reader.</param>
-    public override void LoadSettingsFromXml(IVsSettingsReader reader)
+    /// <inheritdoc />
+    public override void ResetSettings()
     {
-        base.LoadSettingsFromXml(reader);
-        this._settings.ApplyToModel(GeneralOptionsModel.Instance);
-        GeneralOptionsModel.Instance.Save();
-        this._control?.Initialize();
+        this._resetRequested = true;
     }
 
-    /// <summary>
-    /// Saves the settings to storage.
-    /// </summary>
+    /// <inheritdoc />
     public override void SaveSettingsToStorage()
     {
-        try
+        if (this._resetRequested)
         {
-            this._isSavingSettingsToStorage = true;
-            this._control?.Apply();
-            this._settings.CopyFromModel(GeneralOptionsModel.Instance);
-            base.SaveSettingsToStorage();
-        }
-        finally
-        {
-            this._isSavingSettingsToStorage = false;
+            this._resetRequested = false;
+            ThreadHelper.JoinableTaskFactory.Run(() => ConfigurationHost.Service.UpdatePortableAsync(_ => ConfigurationDefaults.CreatePortable()));
         }
     }
 
-    private void GeneralOptionsModelOnSaved(GeneralOptionsModel model)
-    {
-        ThreadHelper.JoinableTaskFactory.Run(
-            async () =>
-            {
-                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
-                this._settings.CopyFromModel(model);
-                this.SaveAutomationSettingsToStorage();
-                this._control?.Initialize();
-            });
-    }
-
-    private void SaveAutomationSettingsToStorage()
+    /// <inheritdoc />
+    public override void LoadSettingsFromXml(IVsSettingsReader reader)
     {
         ThreadHelper.ThrowIfNotOnUIThread();
+        this._resetRequested = false;
+        var service = ConfigurationHost.Service;
+        var transfer = new VisualStudioPortableSettings(service, ThreadHelper.JoinableTaskFactory);
+        ThreadHelper.JoinableTaskFactory.Run(() => transfer.ImportAsync(reader, service.Current));
+    }
 
-        if (this._isSavingSettingsToStorage)
-        {
-            return;
-        }
+    /// <inheritdoc />
+    public override void SaveSettingsToXml(IVsSettingsWriter writer)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        new VisualStudioPortableSettings(ConfigurationHost.Service, ThreadHelper.JoinableTaskFactory).Export(writer);
+    }
 
-        try
+    private static UIElement CreateLauncher()
+    {
+        var open = new Button
         {
-            this._isSavingSettingsToStorage = true;
-            base.SaveSettingsToStorage();
-        }
-        finally
+            Content = "_Open Editor Bar Settings...",
+            Padding = new Thickness(12, 5, 12, 5),
+            HorizontalAlignment = HorizontalAlignment.Left,
+        };
+        open.Click += (_, _) => EditorBarOptionsService.ShowAsync().FireAndForget();
+
+        return new StackPanel
         {
-            this._isSavingSettingsToStorage = false;
-        }
+            Margin = new Thickness(12),
+            Children =
+            {
+                new TextBlock
+                {
+                    Text = "Customize Editor Bar layouts by file extension or editor type.",
+                    TextWrapping = TextWrapping.Wrap,
+                    Margin = new Thickness(0, 0, 0, 12),
+                },
+                open,
+            },
+        };
     }
 }

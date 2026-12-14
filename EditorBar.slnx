@@ -13,6 +13,7 @@
     <File Path="StyleCop.json" />
   </Folder>
   <Folder Name="/Tests/">
+    <Project Path="src/EditorBar/Tests/JPSoftworks.EditorBar.Configuration.Tests/JPSoftworks.EditorBar.Configuration.Tests.csproj" />
     <Project Path="src/EditorBar/Tests/JPSoftworks.EditorBar.Roslyn.Tests/JPSoftworks.EditorBar.Roslyn.Tests.csproj" />
   </Folder>
   <Project Path="src/EditorBar/JPSoftworks.EditorBar.csproj" Id="097e6f5a-f198-49f5-b4cc-28128e82fe43">

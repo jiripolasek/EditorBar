@@ -1,0 +1,817 @@
+// ------------------------------------------------------------
+// Copyright (c) Jiří Polášek. All rights reserved.
+// ------------------------------------------------------------
+
+#nullable enable
+
+using System.Collections.Immutable;
+using JPSoftworks.EditorBar.Options;
+using Xunit;
+
+namespace JPSoftworks.EditorBar.Configuration.Tests;
+
+public sealed class ProfileLayoutsOptionsEditorTests
+{
+    private static readonly LayoutRowKey TopRow = new(EditorBarSurface.Top, "top");
+    private static readonly LayoutRowKey BottomRow = new(EditorBarSurface.Bottom, "bottom");
+    private static readonly LayoutRowKey BottomControlRow = new(EditorBarSurface.BottomControl, "bottom-control");
+
+    [Fact]
+    public void ElementCatalogCoversEveryBuiltInWithAnExplicitResponsiveDefault()
+    {
+        Assert.Equal(
+            [
+                BuiltInElementIds.FlexibleSpace,
+                BuiltInElementIds.LocationBreadcrumbs,
+                BuiltInElementIds.StructureBreadcrumbs,
+                BuiltInElementIds.FileLabel,
+                BuiltInElementIds.LocateInSolutionExplorer,
+                BuiltInElementIds.DebugInformation,
+                BuiltInElementIds.OpenDefaultEditor,
+                BuiltInElementIds.OpenExternalEditor,
+                BuiltInElementIds.OpenContainingFolder,
+                BuiltInElementIds.OpenTerminal,
+                BuiltInElementIds.Options,
+            ],
+            LayoutElementCatalog.All.Select(definition => definition.ElementId));
+        Assert.Equal(
+            [
+                BuiltInElementIds.LocateInSolutionExplorer,
+                BuiltInElementIds.DebugInformation,
+                BuiltInElementIds.OpenDefaultEditor,
+                BuiltInElementIds.OpenExternalEditor,
+                BuiltInElementIds.OpenContainingFolder,
+                BuiltInElementIds.OpenTerminal,
+                BuiltInElementIds.Options,
+            ],
+            LayoutElementCatalog.All.Where(definition => definition.IsIconButton).Select(definition => definition.ElementId));
+        Assert.Equal(
+            LayoutOverflowBehavior.KeepVisible,
+            LayoutElementCatalog.GetDefaultOverflowBehavior(BuiltInElementIds.FlexibleSpace));
+        Assert.Equal(
+            LayoutOverflowBehavior.KeepVisible,
+            LayoutElementCatalog.GetDefaultOverflowBehavior(BuiltInElementIds.LocationBreadcrumbs));
+        Assert.Equal(
+            LayoutOverflowBehavior.OverflowFirst,
+            LayoutElementCatalog.GetDefaultOverflowBehavior(BuiltInElementIds.FileLabel));
+        Assert.Equal(
+            LayoutOverflowBehavior.Automatic,
+            LayoutElementCatalog.GetDefaultOverflowBehavior("future-element"));
+    }
+
+    [Fact]
+    public async Task AllThreePopulatedSurfacesCanBeDisplayedSimultaneously()
+    {
+        var context = await ServiceTestContext.CreateAsync();
+        using var coordinator = new OptionsDialogCoordinator(context.Service, context.Reports.Enqueue);
+        var profiles = new ProfilesOptionsSectionEditor(coordinator);
+        var identities = new Queue<string>(["bottom-location", "bottom-control-options"]);
+        var editor = new ProfileLayoutsOptionsEditor(profiles, identities.Dequeue);
+        var before = profiles.SelectedProfile!;
+
+        editor.AddElement(BuiltInElementIds.LocationBreadcrumbs, BottomRow, 0);
+        editor.AddElement(BuiltInElementIds.Options, BottomControlRow, 0);
+
+        var after = profiles.SelectedProfile!;
+        Assert.True(after.Layouts.Top[0].HasElements);
+        Assert.True(after.Layouts.Bottom[0].HasElements);
+        Assert.True(after.Layouts.BottomControl[0].HasElements);
+        Assert.True(after.Layouts.Top[0].IsDisplayed);
+        Assert.True(after.Layouts.Bottom[0].IsDisplayed);
+        Assert.True(after.Layouts.BottomControl[0].IsDisplayed);
+        Assert.Equal(before.Appearance, after.Appearance);
+        Assert.Equal(before.Layouts.Top[0], after.Layouts.Top[0]);
+        Assert.IsType<LocationBreadcrumbElementSettings>(after.Layouts.Bottom[0].Elements.Single().Settings);
+        Assert.Empty(context.Store.Writes);
+    }
+
+    [Fact]
+    public async Task DensityBelongsToOnePhysicalRow()
+    {
+        var context = await ServiceTestContext.CreateAsync();
+        using var coordinator = new OptionsDialogCoordinator(context.Service, context.Reports.Enqueue);
+        var profiles = new ProfilesOptionsSectionEditor(coordinator);
+        var editor = new ProfileLayoutsOptionsEditor(profiles);
+        var appearance = profiles.SelectedProfile!.Appearance;
+
+        editor.SetRowDensity(BottomRow, DisplayStyle.Compact);
+
+        var layouts = profiles.SelectedProfile!.Layouts;
+        Assert.Equal(DisplayStyle.Normal, layouts.Top[0].Density);
+        Assert.Equal(DisplayStyle.Compact, layouts.Bottom[0].Density);
+        Assert.Equal(DisplayStyle.Normal, layouts.BottomControl[0].Density);
+        Assert.Equal(appearance, profiles.SelectedProfile.Appearance);
+        Assert.Empty(context.Store.Writes);
+    }
+
+    [Fact]
+    public async Task MoveSwapAndClearKeepDensityWithThePhysicalRow()
+    {
+        var context = await ServiceTestContext.CreateAsync();
+        using var coordinator = new OptionsDialogCoordinator(context.Service, context.Reports.Enqueue);
+        var profiles = new ProfilesOptionsSectionEditor(coordinator);
+        var editor = new ProfileLayoutsOptionsEditor(profiles, () => "top-extra");
+        var originalTop = profiles.SelectedProfile!.Layouts.Top[0];
+        var selectedId = editor.SelectedElementInstanceId;
+        editor.SetRowDensity(BottomRow, DisplayStyle.Compact);
+
+        editor.MoveRowContents(TopRow, BottomRow);
+
+        var moved = profiles.SelectedProfile!.Layouts;
+        Assert.False(moved.Top[0].HasElements);
+        Assert.Equal(originalTop.Elements, moved.Bottom[0].Elements);
+        Assert.Equal(DisplayStyle.Normal, moved.Top[0].Density);
+        Assert.Equal(DisplayStyle.Compact, moved.Bottom[0].Density);
+        Assert.Equal(BottomRow, editor.SelectedRow);
+        Assert.Equal(selectedId, editor.SelectedElementInstanceId);
+
+        var extraId = editor.AddElement(
+            BuiltInElementIds.Options,
+            TopRow,
+            0);
+        editor.SwapRowContents(TopRow, BottomRow);
+
+        var swapped = profiles.SelectedProfile!.Layouts;
+        Assert.Equal(originalTop.Elements, swapped.Top[0].Elements);
+        Assert.Equal(extraId, swapped.Bottom[0].Elements.Single().InstanceId);
+        Assert.Equal(DisplayStyle.Normal, swapped.Top[0].Density);
+        Assert.Equal(DisplayStyle.Compact, swapped.Bottom[0].Density);
+        Assert.Equal(BottomRow, editor.SelectedRow);
+        Assert.Equal(extraId, editor.SelectedElementInstanceId);
+
+        editor.ClearRow(BottomRow);
+
+        Assert.False(profiles.SelectedProfile.Layouts.Bottom[0].HasElements);
+        Assert.Equal(DisplayStyle.Compact, profiles.SelectedProfile.Layouts.Bottom[0].Density);
+        Assert.Null(editor.SelectedElementInstanceId);
+        Assert.Empty(context.Store.Writes);
+    }
+
+    [Fact]
+    public async Task RemovedElementCanBeAddedBackAtANewPositionWithANewIdentity()
+    {
+        var context = await ServiceTestContext.CreateAsync();
+        using var coordinator = new OptionsDialogCoordinator(context.Service, context.Reports.Enqueue);
+        var profiles = new ProfilesOptionsSectionEditor(coordinator);
+        var editor = new ProfileLayoutsOptionsEditor(profiles, () => "replacement-instance");
+        var removedType = editor.Elements[0].ElementId;
+
+        editor.RemoveSelectedElement();
+
+        Assert.Contains(editor.AvailableElements, definition => definition.ElementId == removedType);
+        Assert.True(editor.TrySelectAvailableElement(removedType));
+        var instanceId = editor.AddSelectedElement();
+
+        var surface = profiles.SelectedProfile!.Layouts.Top[0];
+        Assert.Equal("replacement-instance", instanceId);
+        var added = surface.Elements.Single(element => element.InstanceId == instanceId);
+        Assert.Equal(instanceId, added.InstanceId);
+        Assert.Equal(removedType, added.ElementId);
+        Assert.Equal(LayoutElementCatalog.GetDefaultOverflowBehavior(removedType), added.OverflowBehavior);
+        Assert.Equal(BuiltInElementIds.Options, surface.Elements[^1].ElementId);
+        Assert.Equal(instanceId, editor.SelectedElementInstanceId);
+        Assert.DoesNotContain(editor.AvailableElements, definition => definition.ElementId == removedType);
+        Assert.Empty(context.Store.Writes);
+    }
+
+    [Fact]
+    public async Task ReorderingAcrossFlexibleSpacePreservesTheSelectedInstance()
+    {
+        var context = await ServiceTestContext.CreateAsync();
+        using var coordinator = new OptionsDialogCoordinator(context.Service, context.Reports.Enqueue);
+        var profiles = new ProfilesOptionsSectionEditor(coordinator);
+        var editor = new ProfileLayoutsOptionsEditor(profiles);
+        var selectedId = editor.SelectedElementInstanceId;
+        var secondId = editor.Elements[1].InstanceId;
+
+        editor.MoveSelectedElementLater();
+
+        Assert.Equal([secondId, selectedId], editor.Elements.Take(2).Select(element => element.InstanceId));
+        Assert.True(editor.CanMoveSelectedElementEarlier);
+
+        editor.MoveElement(selectedId!, TopRow, editor.Elements.Length);
+
+        Assert.Equal(selectedId, editor.Elements[^2].InstanceId);
+        Assert.Equal(BuiltInElementIds.Options, editor.Elements[^1].ElementId);
+        Assert.Equal(selectedId, editor.SelectedElementInstanceId);
+        Assert.Empty(context.Store.Writes);
+    }
+
+    [Fact]
+    public async Task DragStyleMovePreservesIdentityAcrossSurfacesAndDisplaysTheTarget()
+    {
+        var context = await ServiceTestContext.CreateAsync();
+        using var coordinator = new OptionsDialogCoordinator(context.Service, context.Reports.Enqueue);
+        var profiles = new ProfilesOptionsSectionEditor(coordinator);
+        var editor = new ProfileLayoutsOptionsEditor(profiles);
+        var moved = editor.Elements[0];
+
+        editor.MoveElement(moved.InstanceId, BottomRow, 0);
+
+        var layouts = profiles.SelectedProfile!.Layouts;
+        Assert.DoesNotContain(layouts.Top[0].Elements, element => element.InstanceId == moved.InstanceId);
+        Assert.Equal(moved.InstanceId, layouts.Bottom[0].Elements.Single().InstanceId);
+        Assert.True(layouts.Bottom[0].IsDisplayed);
+        Assert.Equal(BottomRow, editor.SelectedRow);
+        Assert.Equal(moved.InstanceId, editor.SelectedElementInstanceId);
+        Assert.Empty(context.Store.Writes);
+    }
+
+    [Fact]
+    public async Task RemovingTheLastVisibleElementRemovesTheSurfaceFromEffectiveDisplay()
+    {
+        var context = await ServiceTestContext.CreateAsync();
+        using var coordinator = new OptionsDialogCoordinator(context.Service, context.Reports.Enqueue);
+        var profiles = new ProfilesOptionsSectionEditor(coordinator);
+        var editor = new ProfileLayoutsOptionsEditor(profiles, () => "only-bottom-element");
+        var instanceId = editor.AddElement(
+            BuiltInElementIds.OpenTerminal,
+            BottomRow,
+            0);
+
+        Assert.True(profiles.SelectedProfile!.Layouts.Bottom[0].IsDisplayed);
+
+        editor.RemoveElement(instanceId);
+
+        Assert.False(profiles.SelectedProfile!.Layouts.Bottom[0].HasElements);
+        Assert.False(profiles.SelectedProfile.Layouts.Bottom[0].IsDisplayed);
+        Assert.Equal("Empty · hidden in editor", editor.GetRowStatus(BottomRow));
+        Assert.Empty(context.Store.Writes);
+    }
+
+    [Fact]
+    public async Task ATypeCannotBeDuplicatedWithinOneSurfaceButCanAppearOnAllThree()
+    {
+        var context = await ServiceTestContext.CreateAsync();
+        using var coordinator = new OptionsDialogCoordinator(context.Service, context.Reports.Enqueue);
+        var profiles = new ProfilesOptionsSectionEditor(coordinator);
+        var identities = new Queue<string>(["bottom-options", "bottom-control-options"]);
+        var editor = new ProfileLayoutsOptionsEditor(profiles, identities.Dequeue);
+
+        Assert.False(editor.CanPlaceElement(BuiltInElementIds.Options, TopRow));
+        Assert.True(editor.CanPlaceElement(BuiltInElementIds.Options, BottomRow));
+        editor.AddElement(BuiltInElementIds.Options, BottomRow, 0);
+        editor.AddElement(BuiltInElementIds.Options, BottomControlRow, 0);
+
+        Assert.False(editor.CanPlaceElement(BuiltInElementIds.Options, BottomRow));
+        Assert.Single(profiles.SelectedProfile!.Layouts.Top[0].Elements, element => element.ElementId == BuiltInElementIds.Options);
+        Assert.Single(profiles.SelectedProfile.Layouts.Bottom[0].Elements, element => element.ElementId == BuiltInElementIds.Options);
+        Assert.Single(profiles.SelectedProfile.Layouts.BottomControl[0].Elements, element => element.ElementId == BuiltInElementIds.Options);
+        Assert.Empty(context.Store.Writes);
+    }
+
+    [Fact]
+    public async Task FlexibleSpaceIsStructuralAndDoesNotDisplayARowByItself()
+    {
+        var context = await ServiceTestContext.CreateAsync();
+        using var coordinator = new OptionsDialogCoordinator(context.Service, context.Reports.Enqueue);
+        var profiles = new ProfilesOptionsSectionEditor(coordinator);
+        var editor = new ProfileLayoutsOptionsEditor(profiles, () => "bottom-flexible-space");
+
+        Assert.True(editor.CanPlaceElement(BuiltInElementIds.FlexibleSpace, BottomRow));
+        var instanceId = editor.AddElement(BuiltInElementIds.FlexibleSpace, BottomRow, 0);
+        editor.SelectedElementOverflowBehavior = LayoutOverflowBehavior.Automatic;
+
+        var layout = profiles.SelectedProfile!.Layouts.Bottom[0];
+        var element = Assert.Single(layout.Elements);
+        Assert.Equal(instanceId, element.InstanceId);
+        Assert.Equal(LayoutOverflowBehavior.KeepVisible, element.OverflowBehavior);
+        Assert.True(layout.HasElements);
+        Assert.False(layout.IsDisplayed);
+        Assert.Equal("Only flexible space · hidden in editor", editor.GetRowStatus(BottomRow));
+        Assert.True(editor.Elements.Single().IsStructural);
+        Assert.False(editor.CanPlaceElement(BuiltInElementIds.FlexibleSpace, BottomRow));
+        Assert.Empty(context.Store.Writes);
+    }
+
+    [Fact]
+    public async Task OverflowPolicyEditsOnlyTheSelectedElement()
+    {
+        var context = await ServiceTestContext.CreateAsync();
+        using var coordinator = new OptionsDialogCoordinator(context.Service, context.Reports.Enqueue);
+        var profiles = new ProfilesOptionsSectionEditor(coordinator);
+        var editor = new ProfileLayoutsOptionsEditor(profiles);
+        var selectedId = editor.SelectedElementInstanceId;
+        var untouched = editor.Elements[1];
+
+        editor.SelectedElementOverflowBehavior = LayoutOverflowBehavior.OverflowFirst;
+
+        var selected = profiles.SelectedProfile!.Layouts.Top[0].Elements.Single(element => element.InstanceId == selectedId);
+        var actualUntouched = profiles.SelectedProfile.Layouts.Top[0].Elements.Single(element => element.InstanceId == untouched.InstanceId);
+        Assert.Equal(LayoutOverflowBehavior.OverflowFirst, selected.OverflowBehavior);
+        Assert.Equal(untouched.OverflowBehavior, actualUntouched.OverflowBehavior);
+        Assert.Empty(context.Store.Writes);
+    }
+
+    [Fact]
+    public async Task ElementSettingsBelongToTheSelectedInstanceAndMoveWithIt()
+    {
+        var context = await ServiceTestContext.CreateAsync();
+        using var coordinator = new OptionsDialogCoordinator(context.Service, context.Reports.Enqueue);
+        var profiles = new ProfilesOptionsSectionEditor(coordinator);
+        var editor = new ProfileLayoutsOptionsEditor(profiles, () => "bottom-location");
+        var topLocationBefore = LayoutElementTestData.Settings<LocationBreadcrumbElementSettings>(
+            profiles.SelectedProfile!,
+            BuiltInElementIds.LocationBreadcrumbs,
+            EditorBarSurface.Top);
+
+        var instanceId = editor.AddElement(
+            BuiltInElementIds.LocationBreadcrumbs,
+            BottomRow,
+            0);
+        editor.UpdateSelectedElementSettings<LocationBreadcrumbElementSettings>(
+            settings => settings with { ShowProjectFolders = false, ShowFileName = false });
+
+        var bottomLocation = profiles.SelectedProfile!.Layouts.Bottom[0].Elements.Single();
+        Assert.Equal(instanceId, bottomLocation.InstanceId);
+        var bottomSettings = Assert.IsType<LocationBreadcrumbElementSettings>(bottomLocation.Settings);
+        Assert.False(bottomSettings.ShowProjectFolders);
+        Assert.False(bottomSettings.ShowFileName);
+        Assert.Equal(
+            topLocationBefore,
+            LayoutElementTestData.Settings<LocationBreadcrumbElementSettings>(
+                profiles.SelectedProfile,
+                BuiltInElementIds.LocationBreadcrumbs,
+                EditorBarSurface.Top));
+        Assert.Throws<InvalidOperationException>(
+            () => editor.UpdateSelectedElementSettings<FileLabelElementSettings>(settings => settings));
+
+        editor.MoveElement(instanceId, BottomControlRow, 0);
+
+        var moved = profiles.SelectedProfile.Layouts.BottomControl[0].Elements.Single();
+        Assert.Equal(bottomSettings, moved.Settings);
+        Assert.Empty(context.Store.Writes);
+    }
+
+    [Fact]
+    public async Task FileLabelContentChangesTheCanvasPreviewWithoutChangingElementIdentity()
+    {
+        var context = await ServiceTestContext.CreateAsync();
+        using var coordinator = new OptionsDialogCoordinator(context.Service, context.Reports.Enqueue);
+        var profiles = new ProfilesOptionsSectionEditor(coordinator);
+        var editor = new ProfileLayoutsOptionsEditor(profiles, () => "top-file-label");
+        var fileLabelId = editor.AddElement(BuiltInElementIds.FileLabel, TopRow, 2);
+        var fileLabel = editor.Elements.Single(element => element.InstanceId == fileLabelId);
+        Assert.Equal(fileLabel.InstanceId, editor.SelectedElementInstanceId);
+
+        var cases = new[]
+        {
+            (FileLabelDisplay.FileName, "SampleDocument.cs"),
+            (FileLabelDisplay.RelativePathInProject, @"Views\SampleDocument.cs"),
+            (FileLabelDisplay.RelativePathInSolution, @"SampleProject\Views\SampleDocument.cs"),
+            (FileLabelDisplay.AbsolutePath, @"C:\src\SampleProject\Views\SampleDocument.cs"),
+        };
+        foreach (var (content, preview) in cases)
+        {
+            editor.UpdateSelectedElementSettings<FileLabelElementSettings>(settings => settings with { Display = content });
+            var summary = editor.Elements.Single(element => element.InstanceId == fileLabel.InstanceId);
+            Assert.Equal(preview, summary.PreviewName);
+            Assert.Equal(fileLabel.InstanceId, summary.InstanceId);
+        }
+
+        Assert.Empty(context.Store.Writes);
+    }
+
+    [Fact]
+    public async Task UnavailableElementsStayEditableAndPreservedByStableIdentity()
+    {
+        var context = await ServiceTestContext.CreateAsync();
+        using var coordinator = new OptionsDialogCoordinator(context.Service, context.Reports.Enqueue);
+        var profiles = new ProfilesOptionsSectionEditor(coordinator);
+        profiles.UpdateSelectedProfile(profile => profile with
+        {
+            Layouts = profile.Layouts with
+            {
+                BottomControl = [profile.Layouts.BottomControl[0] with
+                {
+                    Elements = profile.Layouts.BottomControl[0].Elements.Add(
+                        new LayoutElement("future-instance", "future-element", LayoutOverflowBehavior.KeepVisible)),
+                }],
+            },
+        });
+        var editor = new ProfileLayoutsOptionsEditor(profiles);
+        editor.TrySelectRow(BottomControlRow);
+
+        Assert.True(editor.TrySelectElement("future-instance"));
+        Assert.False(editor.Elements.Single(element => element.InstanceId == "future-instance").IsAvailable);
+        Assert.Contains("Unavailable", editor.SelectedElementDisplayName);
+
+        editor.SelectedElementOverflowBehavior = LayoutOverflowBehavior.Automatic;
+
+        var preserved = profiles.SelectedProfile!.Layouts.BottomControl[0].Elements.Single(element => element.InstanceId == "future-instance");
+        Assert.Equal("future-element", preserved.ElementId);
+        Assert.Equal(LayoutOverflowBehavior.Automatic, preserved.OverflowBehavior);
+        Assert.Empty(context.Store.Writes);
+    }
+
+    [Fact]
+    public async Task LayoutEditsApplyOnlyToTheCurrentlySelectedProfile()
+    {
+        var context = await ServiceTestContext.CreateAsync();
+        using var coordinator = new OptionsDialogCoordinator(context.Service, context.Reports.Enqueue);
+        var profiles = new ProfilesOptionsSectionEditor(coordinator, () => "second");
+        var original = profiles.SelectedProfile!;
+        profiles.CreateProfile();
+        var editor = new ProfileLayoutsOptionsEditor(profiles, () => "second-bottom-location");
+
+        editor.AddElement(BuiltInElementIds.LocationBreadcrumbs, BottomRow, 0);
+
+        var allProfiles = coordinator.Draft.Portable.Profiles;
+        Assert.Equal(original.Layouts, allProfiles.Single(profile => profile.Id == original.Id).Layouts);
+        Assert.True(allProfiles.Single(profile => profile.Id == "second").Layouts.Bottom[0].HasElements);
+        Assert.Single(allProfiles.Single(profile => profile.Id == "second").Layouts.Bottom[0].Elements);
+        Assert.Empty(context.Store.Writes);
+    }
+
+    [Fact]
+    public async Task NoOpLayoutOperationsDoNotInvalidateTheDraft()
+    {
+        var context = await ServiceTestContext.CreateAsync();
+        using var coordinator = new OptionsDialogCoordinator(context.Service, context.Reports.Enqueue);
+        var profiles = new ProfilesOptionsSectionEditor(coordinator);
+        var editor = new ProfileLayoutsOptionsEditor(profiles);
+        var notifications = 0;
+        coordinator.Changed += (_, _) => notifications++;
+
+        editor.SetRowDensity(TopRow, editor.GetRowDensity(TopRow));
+        editor.SelectedElementOverflowBehavior = editor.SelectedElementOverflowBehavior;
+        editor.UpdateSelectedElementSettings<LocationBreadcrumbElementSettings>(settings => settings);
+        editor.MoveSelectedElementEarlier();
+
+        Assert.Equal(0, notifications);
+        Assert.False(coordinator.IsDirty);
+        Assert.Empty(context.Store.Writes);
+    }
+
+    [Fact]
+    public async Task CopyingBetweenRowsCreatesANewInstanceWithTheSameSettings()
+    {
+        var context = await ServiceTestContext.CreateAsync();
+        using var coordinator = new OptionsDialogCoordinator(context.Service, context.Reports.Enqueue);
+        var profiles = new ProfilesOptionsSectionEditor(coordinator);
+        var editor = new ProfileLayoutsOptionsEditor(profiles, () => "bottom-location-copy");
+        var source = editor.Elements.Single(element => element.ElementId == BuiltInElementIds.LocationBreadcrumbs);
+        editor.TrySelectElement(source.InstanceId);
+        editor.UpdateSelectedElementSettings<LocationBreadcrumbElementSettings>(
+            settings => settings with { ShowProjectFolders = false, ShowFileName = false });
+
+        Assert.True(editor.CanCopyElement(source.InstanceId, BottomRow));
+        Assert.False(editor.CanCopyElement(source.InstanceId, TopRow));
+        var copyId = editor.CopyElement(source.InstanceId, BottomRow, 0);
+
+        var layouts = profiles.SelectedProfile!.Layouts;
+        var original = layouts.Top[0].Elements.Single(element => element.InstanceId == source.InstanceId);
+        var copy = layouts.Bottom[0].Elements.Single();
+        Assert.Equal("bottom-location-copy", copyId);
+        Assert.NotEqual(original.InstanceId, copy.InstanceId);
+        Assert.Equal(original.ElementId, copy.ElementId);
+        Assert.Equal(original.OverflowBehavior, copy.OverflowBehavior);
+        Assert.Equal(original.Settings, copy.Settings);
+        Assert.Equal(BottomRow, editor.SelectedRow);
+        Assert.Equal(copyId, editor.SelectedElementInstanceId);
+        Assert.False(editor.CanCopyElement(source.InstanceId, BottomRow));
+        Assert.Empty(context.Store.Writes);
+    }
+
+    [Fact]
+    public async Task FirstFunctionalElementOnAnEmptyCanvasAlsoCreatesTheSafetyOptionsEntryPoint()
+    {
+        var context = await ServiceTestContext.CreateAsync();
+        using var coordinator = new OptionsDialogCoordinator(context.Service, context.Reports.Enqueue);
+        var profiles = new ProfilesOptionsSectionEditor(coordinator);
+        var identities = new Queue<string>(["bottom-location", "bottom-options"]);
+        var editor = new ProfileLayoutsOptionsEditor(profiles, identities.Dequeue);
+        editor.ClearRow(TopRow);
+
+        var locationId = editor.AddElement(BuiltInElementIds.LocationBreadcrumbs, BottomRow, 0);
+
+        var layouts = profiles.SelectedProfile!.Layouts;
+        Assert.False(layouts.Top[0].HasElements);
+        Assert.Equal(
+            [BuiltInElementIds.LocationBreadcrumbs, BuiltInElementIds.Options],
+            layouts.Bottom[0].Elements.Select(element => element.ElementId));
+        Assert.Equal(locationId, layouts.Bottom[0].Elements[0].InstanceId);
+        Assert.Equal("bottom-options", layouts.Bottom[0].Elements[1].InstanceId);
+        Assert.True(layouts.HasRequiredOptionsAccess);
+        Assert.Empty(context.Store.Writes);
+    }
+
+    [Fact]
+    public async Task DropAtTheEndPreviewsTheGapBeforeTheOnlyTrailingOptionsButton()
+    {
+        var context = await ServiceTestContext.CreateAsync();
+        using var coordinator = new OptionsDialogCoordinator(context.Service, context.Reports.Enqueue);
+        var editor = new ProfileLayoutsOptionsEditor(coordinator.ProfilesEditor);
+        var row = editor.GetElements(TopRow);
+        var draft = coordinator.Draft;
+
+        var index = editor.GetDropInsertionIndex(TopRow, row.Length, BuiltInElementIds.FileLabel, null);
+
+        Assert.Equal(row.Length - 1, index);
+        Assert.Same(draft, coordinator.Draft);
+        Assert.False(editor.CanMoveElement(row[^2].InstanceId, TopRow, index));
+        var added = editor.AddElement(BuiltInElementIds.FileLabel, TopRow, index);
+        Assert.Equal(added, editor.GetElements(TopRow)[index].InstanceId);
+        Assert.Equal(row[^1].InstanceId, editor.GetElements(TopRow)[^1].InstanceId);
+    }
+
+    [Fact]
+    public async Task DraggingTheOnlyOptionsButtonPreviewsDifferentGapsForMoveAndCopy()
+    {
+        var context = await ServiceTestContext.CreateAsync();
+        using var coordinator = new OptionsDialogCoordinator(context.Service, context.Reports.Enqueue);
+        var editor = new ProfileLayoutsOptionsEditor(coordinator.ProfilesEditor);
+        var options = editor.GetElements(TopRow)[^1];
+        editor.AddElement(BuiltInElementIds.FileLabel, BottomRow, 0);
+
+        var move = editor.GetDropInsertionIndex(BottomRow, 0, options.ElementId, options.InstanceId);
+        var copy = editor.GetDropInsertionIndex(BottomRow, 0, options.ElementId, null);
+
+        Assert.Equal(1, move);
+        Assert.Equal(0, copy);
+        editor.MoveElement(options.InstanceId, BottomRow, move);
+        Assert.Equal(options.InstanceId, editor.GetElements(BottomRow)[move].InstanceId);
+    }
+
+    [Fact]
+    public async Task DraggingTheLastTileCanUncoverAnotherTrailingOptionsButton()
+    {
+        var context = await ServiceTestContext.CreateAsync();
+        using var coordinator = new OptionsDialogCoordinator(context.Service, context.Reports.Enqueue);
+        var editor = new ProfileLayoutsOptionsEditor(coordinator.ProfilesEditor);
+        editor.AddElement(BuiltInElementIds.Options, BottomRow, 0);
+        var label = editor.AddElement(BuiltInElementIds.FileLabel, BottomRow, 1);
+        var end = editor.GetElements(TopRow).Length;
+
+        var move = editor.GetDropInsertionIndex(TopRow, end, BuiltInElementIds.FileLabel, label);
+        var copy = editor.GetDropInsertionIndex(TopRow, end, BuiltInElementIds.FileLabel, null);
+
+        Assert.Equal(end, move);
+        Assert.Equal(end - 1, copy);
+        editor.MoveElement(label, TopRow, move);
+        Assert.Equal(label, editor.GetElements(TopRow)[move].InstanceId);
+    }
+
+    [Fact]
+    public async Task ReorderCommandsRespectTheLastTrailingOptionsTile()
+    {
+        var context = await ServiceTestContext.CreateAsync();
+        using var coordinator = new OptionsDialogCoordinator(context.Service, context.Reports.Enqueue);
+        var editor = new ProfileLayoutsOptionsEditor(coordinator.ProfilesEditor);
+        var row = editor.Elements;
+        var options = row[^1];
+        var neighbor = row[^2];
+        var draft = coordinator.Draft;
+        Assert.Equal(BuiltInElementIds.Options, options.ElementId);
+
+        editor.TrySelectElement(options.InstanceId);
+        Assert.False(editor.CanMoveSelectedElementEarlier);
+        Assert.False(editor.CanMoveElement(options.InstanceId, TopRow, 0));
+        editor.MoveSelectedElementEarlier();
+        editor.TrySelectElement(neighbor.InstanceId);
+        Assert.False(editor.CanMoveSelectedElementLater);
+        Assert.False(editor.CanMoveElement(neighbor.InstanceId, TopRow, row.Length));
+        editor.MoveSelectedElementLater();
+        Assert.Same(draft, coordinator.Draft);
+        Assert.False(coordinator.IsDirty);
+
+        editor.AddElement(BuiltInElementIds.Options, BottomRow, 0);
+        editor.TrySelectElement(TopRow, options.InstanceId);
+        Assert.True(editor.CanMoveSelectedElementEarlier);
+        editor.MoveSelectedElementEarlier();
+        Assert.Equal(options.InstanceId, editor.Elements[^2].InstanceId);
+        Assert.Equal(neighbor.InstanceId, editor.Elements[^1].InstanceId);
+    }
+
+    [Fact]
+    public async Task TheLastOptionsEntryPointCannotBeRemovedWhileOtherFunctionalityRemains()
+    {
+        var context = await ServiceTestContext.CreateAsync();
+        using var coordinator = new OptionsDialogCoordinator(context.Service, context.Reports.Enqueue);
+        var profiles = new ProfilesOptionsSectionEditor(coordinator);
+        var editor = new ProfileLayoutsOptionsEditor(profiles);
+        var options = editor.Elements.Single(element => element.ElementId == BuiltInElementIds.Options);
+
+        Assert.False(editor.CanRemoveElement(options.InstanceId));
+        Assert.Throws<InvalidOperationException>(() => editor.RemoveElement(options.InstanceId));
+
+        editor.ClearRow(TopRow);
+
+        Assert.False(profiles.SelectedProfile!.Layouts.HasFunctionalElements);
+        Assert.True(profiles.SelectedProfile.Layouts.HasRequiredOptionsAccess);
+        Assert.Empty(context.Store.Writes);
+    }
+
+    [Fact]
+    public async Task ClearingTheSafetyRowMovesItsOptionsEntryPointToAnotherPopulatedRow()
+    {
+        var context = await ServiceTestContext.CreateAsync();
+        using var coordinator = new OptionsDialogCoordinator(context.Service, context.Reports.Enqueue);
+        var profiles = new ProfilesOptionsSectionEditor(coordinator);
+        var editor = new ProfileLayoutsOptionsEditor(profiles, () => "bottom-location");
+        var safetyOptionsId = profiles.SelectedProfile!.Layouts.Top[0].Elements
+            .Single(element => element.ElementId == BuiltInElementIds.Options)
+            .InstanceId;
+        editor.AddElement(BuiltInElementIds.LocationBreadcrumbs, BottomRow, 0);
+
+        editor.ClearRow(TopRow);
+
+        var layouts = profiles.SelectedProfile!.Layouts;
+        Assert.Empty(layouts.Top[0].Elements);
+        Assert.Equal(
+            [BuiltInElementIds.LocationBreadcrumbs, BuiltInElementIds.Options],
+            layouts.Bottom[0].Elements.Select(element => element.ElementId));
+        Assert.Equal(safetyOptionsId, layouts.Bottom[0].Elements[^1].InstanceId);
+        Assert.True(layouts.HasRequiredOptionsAccess);
+        Assert.Empty(context.Store.Writes);
+    }
+
+    [Fact]
+    public async Task ResetRowPreservesStackOrderAndRestoresOnlyTheChosenRowsSettings()
+    {
+        var context = await ServiceTestContext.CreateAsync();
+        using var coordinator = new OptionsDialogCoordinator(context.Service, context.Reports.Enqueue);
+        var profiles = new ProfilesOptionsSectionEditor(coordinator);
+        var editor = new ProfileLayoutsOptionsEditor(profiles);
+        var original = profiles.SelectedProfile!.Layouts.Top[0];
+        var second = editor.DuplicateRow(TopRow);
+        var copy = profiles.SelectedProfile!.Layouts.GetRow(second);
+        Assert.False(editor.CanResetRow(second));
+
+        editor.SetRowDensity(second, DisplayStyle.Compact);
+        editor.TrySelectElement(second, copy.Elements[0].InstanceId);
+        editor.UpdateSelectedElementSettings<LocationBreadcrumbElementSettings>(settings => settings with { ShowProject = false });
+        editor.SelectedElementOverflowBehavior = LayoutOverflowBehavior.OverflowFirst;
+        editor.AddElement(BuiltInElementIds.FileLabel, second, 0);
+        editor.ReorderRow(second, 0);
+        Assert.True(editor.CanResetRow(second));
+
+        editor.ResetRow(second);
+
+        var rows = profiles.SelectedProfile!.Layouts.Top;
+        Assert.Equal(2, rows.Length);
+        Assert.Equal(second.Id, rows[0].Id);
+        Assert.Equal(copy.Density, rows[0].Density);
+        Assert.Equal(copy.Elements.ToArray(), rows[0].Elements.ToArray());
+        Assert.Same(original, rows[1]);
+        Assert.Equal(second, editor.SelectedRow);
+        Assert.Equal(copy.Elements[0].InstanceId, editor.SelectedElementInstanceId);
+        Assert.False(editor.CanResetRow(second));
+        Assert.Empty(coordinator.ValidationErrors);
+        Assert.Empty(context.Store.Writes);
+    }
+
+    [Fact]
+    public async Task ResetRowDoesNotReuseIdentitiesMovedToAnotherBar()
+    {
+        var context = await ServiceTestContext.CreateAsync();
+        using var coordinator = new OptionsDialogCoordinator(context.Service, context.Reports.Enqueue);
+        var profiles = new ProfilesOptionsSectionEditor(coordinator);
+        var editor = new ProfileLayoutsOptionsEditor(profiles);
+        editor.MoveRowContents(TopRow, BottomRow);
+        var moved = profiles.SelectedProfile!.Layouts.Bottom[0];
+        var selection = editor.SelectedElementInstanceId;
+
+        editor.ResetRow(TopRow);
+
+        var layouts = profiles.SelectedProfile!.Layouts;
+        Assert.Same(moved, layouts.Bottom[0]);
+        Assert.Equal(moved.Elements.Select(e => e.ElementId), layouts.Top[0].Elements.Select(e => e.ElementId));
+        var ids = layouts.AllElements.Select(e => e.InstanceId).ToArray();
+        Assert.Equal(ids.Length, ids.Distinct().Count());
+        Assert.Equal(BottomRow, editor.SelectedRow);
+        Assert.Equal(selection, editor.SelectedElementInstanceId);
+        Assert.False(editor.CanResetRow(TopRow));
+        Assert.True(coordinator.CanApply);
+        Assert.Empty(context.Store.Writes);
+    }
+
+    [Fact]
+    public async Task ResetBottomRowRestoresEmptyNormalDefaultsWithoutChangingOtherBars()
+    {
+        var context = await ServiceTestContext.CreateAsync();
+        using var coordinator = new OptionsDialogCoordinator(context.Service, context.Reports.Enqueue);
+        var profiles = new ProfilesOptionsSectionEditor(coordinator);
+        var editor = new ProfileLayoutsOptionsEditor(profiles);
+        var original = profiles.SelectedProfile!.Layouts;
+        foreach (var key in new[] { BottomRow, BottomControlRow })
+        {
+            Assert.False(editor.CanResetRow(key));
+            editor.SetRowDensity(key, DisplayStyle.Compact);
+            Assert.True(editor.CanResetRow(key));
+            editor.AddElement(BuiltInElementIds.FileLabel, key, 0);
+
+            editor.ResetRow(key);
+
+            var result = profiles.SelectedProfile!.Layouts;
+            Assert.Same(original.Top[0], result.Top[0]);
+            Assert.Empty(result.GetRow(key).Elements);
+            Assert.Equal(DisplayStyle.Normal, result.GetRow(key).Density);
+            Assert.False(editor.CanResetRow(key));
+            Assert.False(coordinator.IsDirty);
+        }
+
+        Assert.Empty(context.Store.Writes);
+    }
+
+    [Fact]
+    public async Task ResetRowRetainsTheLastOptionsButtonWithoutEditingAnotherRow()
+    {
+        var context = await ServiceTestContext.CreateAsync();
+        using var coordinator = new OptionsDialogCoordinator(context.Service, context.Reports.Enqueue);
+        var profiles = new ProfilesOptionsSectionEditor(coordinator);
+        var editor = new ProfileLayoutsOptionsEditor(profiles);
+        editor.MoveRowContents(TopRow, BottomRow);
+        editor.AddElement(BuiltInElementIds.FileLabel, TopRow, 0);
+        var before = profiles.SelectedProfile!.Layouts;
+
+        editor.ResetRow(BottomRow);
+
+        var after = profiles.SelectedProfile!.Layouts;
+        Assert.Same(before.Top[0], after.Top[0]);
+        Assert.Equal(before.Bottom[0].Elements[^1], Assert.Single(after.Bottom[0].Elements));
+        Assert.True(after.HasRequiredOptionsAccess);
+        Assert.False(editor.CanResetRow(BottomRow));
+        Assert.Empty(coordinator.ValidationErrors);
+        Assert.Empty(context.Store.Writes);
+    }
+
+    [Fact]
+    public async Task ResetRestoresOnlyTheSelectedProfilesThreeRows()
+    {
+        var context = await ServiceTestContext.CreateAsync();
+        using var coordinator = new OptionsDialogCoordinator(context.Service, context.Reports.Enqueue);
+        var profiles = new ProfilesOptionsSectionEditor(coordinator, () => "second");
+        var firstBefore = profiles.SelectedProfile!;
+        profiles.CreateProfile();
+        var secondAppearance = profiles.SelectedProfile!.Appearance;
+        var editor = new ProfileLayoutsOptionsEditor(profiles, () => "second-file-label");
+        editor.SetRowDensity(BottomRow, DisplayStyle.Compact);
+        editor.AddElement(BuiltInElementIds.FileLabel, BottomRow, 0);
+
+        editor.ResetToDefaults();
+
+        var allProfiles = coordinator.Draft.Portable.Profiles;
+        Assert.Equal(firstBefore, allProfiles.Single(profile => profile.Id == firstBefore.Id));
+        var second = allProfiles.Single(profile => profile.Id == "second");
+        var defaults = ConfigurationDefaults.CreatePortable().Profiles[0].Layouts;
+        Assert.Equal(defaults.Top[0].Density, second.Layouts.Top[0].Density);
+        Assert.Equal(defaults.Bottom[0].Density, second.Layouts.Bottom[0].Density);
+        Assert.Equal(defaults.BottomControl[0].Density, second.Layouts.BottomControl[0].Density);
+        Assert.Equal(defaults.Top[0].Elements.ToArray(), second.Layouts.Top[0].Elements.ToArray());
+        Assert.Equal(defaults.Bottom[0].Elements.ToArray(), second.Layouts.Bottom[0].Elements.ToArray());
+        Assert.Equal(defaults.BottomControl[0].Elements.ToArray(), second.Layouts.BottomControl[0].Elements.ToArray());
+        Assert.Equal(secondAppearance, second.Appearance);
+        Assert.Equal(TopRow, editor.SelectedRow);
+        Assert.Empty(context.Store.Writes);
+    }
+
+    [Fact]
+    public async Task IdentityFailureLeavesTheLayoutAndSelectionsUntouched()
+    {
+        var context = await ServiceTestContext.CreateAsync();
+        using var coordinator = new OptionsDialogCoordinator(context.Service, context.Reports.Enqueue);
+        var profiles = new ProfilesOptionsSectionEditor(coordinator);
+        var existingId = profiles.SelectedProfile!.Layouts.Top[0].Elements[1].InstanceId;
+        var editor = new ProfileLayoutsOptionsEditor(profiles, () => existingId);
+        editor.RemoveSelectedElement();
+        var before = profiles.SelectedProfile!.Layouts;
+        var selectedBefore = editor.SelectedElementInstanceId;
+        var availableBefore = editor.SelectedAvailableElementId;
+
+        Assert.Throws<InvalidOperationException>(() => editor.AddSelectedElement());
+
+        Assert.Equal(before, profiles.SelectedProfile!.Layouts);
+        Assert.Equal(selectedBefore, editor.SelectedElementInstanceId);
+        Assert.Equal(availableBefore, editor.SelectedAvailableElementId);
+        Assert.Empty(context.Store.Writes);
+    }
+
+    [Fact]
+    public async Task AddTransformsTheLatestSelectedProfile()
+    {
+        var context = await ServiceTestContext.CreateAsync();
+        using var coordinator = new OptionsDialogCoordinator(context.Service, context.Reports.Enqueue);
+        var profiles = new ProfilesOptionsSectionEditor(coordinator);
+        var injected = false;
+        var editor = new ProfileLayoutsOptionsEditor(
+            profiles,
+            () =>
+            {
+                if (!injected)
+                {
+                    injected = true;
+                    profiles.UpdateSelectedProfile(profile => profile with { Name = "Edited concurrently" });
+                }
+
+                return "new-instance";
+            });
+        editor.RemoveSelectedElement();
+
+        editor.AddSelectedElement();
+
+        Assert.Equal("Edited concurrently", profiles.SelectedProfile!.Name);
+        Assert.Contains(profiles.SelectedProfile.Layouts.Top[0].Elements, element => element.InstanceId == "new-instance");
+        Assert.Empty(context.Store.Writes);
+    }
+}

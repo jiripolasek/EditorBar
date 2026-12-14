@@ -8,8 +8,8 @@
     xmlns:platformUI="clr-namespace:Microsoft.VisualStudio.PlatformUI;assembly=Microsoft.VisualStudio.Shell.15.0"
     d:DesignHeight="260"
     d:DesignWidth="700"
-    Heading="Make it yours"
-    Subheading="Choose the layout and appearance that fit you."
+    Heading="Design your Editor Bar"
+    Subheading="Give different file types their own rows, shortcuts, and colors."
     mc:Ignorable="d">
     <Grid>
         <Grid.RowDefinitions>
@@ -41,10 +41,10 @@
                 <TextBlock
                     FontSize="15"
                     FontWeight="SemiBold"
-                    Text="Position" />
+                    Text="Layouts by file type" />
                 <TextBlock
                     Margin="0,7,0,0"
-                    Text="Top, bottom, or beside Zoom."
+                    Text="Assign a layout to several extensions or editor types in File types."
                     TextWrapping="Wrap" />
             </StackPanel>
         </Border>
@@ -67,10 +67,10 @@
                 <TextBlock
                     FontSize="15"
                     FontWeight="SemiBold"
-                    Text="Display mode" />
+                    Text="Multiple rows" />
                 <TextBlock
                     Margin="0,7,0,0"
-                    Text="Normal or space-saving Compact."
+                    Text="Stack rows above or below the editor, or beside the zoom control."
                     TextWrapping="Wrap" />
             </StackPanel>
         </Border>
@@ -93,10 +93,10 @@
                 <TextBlock
                     FontSize="15"
                     FontWeight="SemiBold"
-                    Text="Breadcrumbs and buttons" />
+                    Text="Toolbox and Properties" />
                 <TextBlock
                     Margin="0,7,0,0"
-                    Text="Show only what you use."
+                    Text="Drag a tool onto a row, then select the tile to edit its settings."
                     TextWrapping="Wrap" />
             </StackPanel>
         </Border>
@@ -119,10 +119,10 @@
                 <TextBlock
                     FontSize="15"
                     FontWeight="SemiBold"
-                    Text="Appearance" />
+                    Text="Overflow priorities" />
                 <TextBlock
                     Margin="0,7,0,0"
-                    Text="Separate colors for light and dark themes."
+                    Text="Choose which tools stay visible and which move to the overflow menu."
                     TextWrapping="Wrap" />
             </StackPanel>
         </Border>
