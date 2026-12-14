@@ -6,7 +6,7 @@ The package starts `ConfigurationHost` before registering commands. The host pub
 
 `InitializeAsync` performs/retries migration, loads the committed head, and repairs the bootstrap projection. `Current` is a synchronous immutable `ConfigurationSnapshot` containing an opaque local revision and all three documents. It throws before initialization or when storage must be refreshed after corruption/an uncertain commit.
 
-`OptionsEditingSession` now owns one baseline and preference draft shared by all future options pages:
+`OptionsEditingSession` owns one baseline and preference draft shared by all sections of Editor Bar Settings.
 
 ```csharp
 var session = new OptionsEditingSession(service, reportFailure);
@@ -37,7 +37,7 @@ The service serializes in-process operations and performs file IO on a worker th
 
 Subscriber and diagnostic-sink exceptions cannot turn a durable save into a reported failure or suppress other subscribers. Notification delivery may finish after a concurrent/reentrant operation's task completes; it is not an options-Apply transaction boundary.
 
-Known pre-commit failures preserve the previous head. An uncertain outcome sets `RequiresRefresh` and blocks `Current`/new saves until `RefreshAsync` validates storage. Refresh does not remigrate or reset configuration. No filesystem watcher is connected yet; refresh on external-change notifications belongs to host activation.
+Known pre-commit failures preserve the previous head. An uncertain outcome sets `RequiresRefresh` and blocks `Current`/new saves until `RefreshAsync` validates storage. Refresh does not remigrate or reset configuration. The host watches the commit marker and requests a refresh when another process writes a generation.
 
 ## Bootstrap ordering
 

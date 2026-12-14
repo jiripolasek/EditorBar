@@ -3,7 +3,8 @@
 [CmdletBinding()]
 param(
     [Parameter(Mandatory = $true)]
-    [string] $AssemblyPath
+    [string] $AssemblyPath,
+    [switch] $VerifyPackage
 )
 
 $ErrorActionPreference = 'Stop'
@@ -35,6 +36,32 @@ Add-Type -AssemblyName System.Drawing
 [void][Reflection.Assembly]::LoadFrom((Join-Path $assemblyDirectory 'Newtonsoft.Json.dll'))
 [void][Reflection.Assembly]::LoadFrom((Join-Path $assemblyDirectory 'System.Collections.Immutable.dll'))
 $configurationAssembly = [Reflection.Assembly]::LoadFrom($resolvedAssembly)
+
+if ($VerifyPackage) {
+    Add-Type -AssemblyName System.IO.Compression.FileSystem
+    $package = [IO.Compression.ZipFile]::OpenRead([IO.Path]::ChangeExtension($resolvedAssembly, '.vsix'))
+    try {
+        $manifest = [xml]::new()
+        $stream = $package.GetEntry('extension.vsixmanifest').Open()
+        try { $manifest.Load($stream) } finally { $stream.Dispose() }
+
+        $packageVersion = $manifest.PackageManifest.Metadata.Identity.Version
+        $fileVersion = [Diagnostics.FileVersionInfo]::GetVersionInfo($resolvedAssembly).FileVersion
+        if ($packageVersion -ne $fileVersion) {
+            throw "VSIX version $packageVersion does not match the assembly file version $fileVersion."
+        }
+
+        $stream = $package.GetEntry([IO.Path]::GetFileName($resolvedAssembly)).Open()
+        try { $packagedHash = (Get-FileHash -InputStream $stream).Hash } finally { $stream.Dispose() }
+        if ($packagedHash -ne (Get-FileHash -LiteralPath $resolvedAssembly).Hash) {
+            throw 'The packaged assembly differs from the assembly under test.'
+        }
+        Write-Output "Verified VSIX version $packageVersion and packaged assembly."
+    } finally {
+        $package.Dispose()
+    }
+}
+
 $staticFlags = [Reflection.BindingFlags]'NonPublic,Static'
 $instanceFlags = [Reflection.BindingFlags]'NonPublic,Instance'
 $snapshotType = $configurationAssembly.GetType('JPSoftworks.EditorBar.Configuration.Migration.LegacySettingsSnapshot', $true)

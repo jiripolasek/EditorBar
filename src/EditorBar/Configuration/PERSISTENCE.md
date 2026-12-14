@@ -23,7 +23,7 @@ Decoding is separate from capture:
 - Known keys are canonicalized case-insensitively for migration; raw backup names are not rewritten.
 - A bad known value is an error, not a missing property. Converter/JSON exception text is not retained when it could expose private values.
 
-The toolkit's historical ARGB storage already discarded named/empty color identity and converted null strings to empty strings. Migration preserves what is actually stored; it cannot reconstruct information already discarded by the old format. Profile color strings can still retain named/system/empty identity.
+The toolkit's historical ARGB storage already discarded named/empty color identity and converted null strings to empty strings. Migration preserves what is actually stored; it cannot reconstruct information already discarded by the old format. Profile color strings can still retain named/system/empty identity. The conflict list compares that identity as well as color values. A known color such as `WhiteSmoke` and its ARGB equivalent can appear there even when both render identically. The profile value wins and the backup keeps both representations.
 
 ## New document format
 
@@ -41,7 +41,7 @@ Only `portable.json` is eligible for `PortableConfigurationTransfer`. Machine pa
 
 ## Commit boundary
 
-The host factory derives an installation-local directory from the actual package's `UserLocalDataPath`. Package startup does not call the factory or open a real user directory yet.
+At startup the host uses `JPSoftworks.EditorBar/Configuration` under the package's `UserLocalDataPath`. Each Visual Studio instance and experimental root suffix has its own directory.
 
 ```text
 <local configuration directory>/

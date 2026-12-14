@@ -40,6 +40,7 @@ public partial class EditorBarOptionsDialog : DialogWindow
         this.UpdateState();
     }
 
+    /// <inheritdoc />
     protected override void OnSourceInitialized(EventArgs e)
     {
         base.OnSourceInitialized(e);
@@ -49,6 +50,7 @@ public partial class EditorBarOptionsDialog : DialogWindow
         }
     }
 
+    /// <inheritdoc />
     protected override void OnClosing(CancelEventArgs e)
     {
         ThreadHelper.ThrowIfNotOnUIThread();
@@ -61,6 +63,7 @@ public partial class EditorBarOptionsDialog : DialogWindow
         base.OnClosing(e);
     }
 
+    /// <inheritdoc />
     protected override void OnClosed(EventArgs e)
     {
         ThreadHelper.ThrowIfNotOnUIThread();

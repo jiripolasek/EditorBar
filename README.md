@@ -18,8 +18,7 @@
 
 The extension displays the current file path and project name, enabling quick identification of files with similar or identical names (like `launchSettings.json` in every project or `/Pages/Users/Edit.razor` vs `/Pages/Roles/Edit.razor`).
 
-In supported files, it also displays breadcrumbs for symbols or nodes up to the cursor position. This works for C# and VB.NET files, as well as nodes in XML documents. Recent updates added support for C# 14 extension blocks, flat-list member search results, richer breadcrumb context menus and child popups, a compact placement beside the zoom control, Open in Terminal, and expanded appearance customization. Additional formats will be supported in future updates.
-
+In C# and VB.NET files, follow the breadcrumb trail to the type or member at the cursor. In XML, follow it to the current node. You can give each file type its own layout.
 
 <div align="center">
 
@@ -29,6 +28,17 @@ In supported files, it also displays breadcrumbs for symbols or nodes up to the 
 ![Breadcrumbs](assets/breadcrumbs.png)
 
 </div>
+
+## Set up a layout for C# files
+
+1. Open a `.cs` file and choose **View > Editor Bar > Options**. You can also use **Tools > Options > Editor Bar > Open Editor Bar Settings**.
+2. Choose **Customize .cs files** if the current layout is shared. This gives C# files a copy you can edit independently.
+3. In **Editor bars**, select **Add row** on the top editor bar. Drag **Code structure** to the new row and leave **Location breadcrumbs** on the first. Select a tile to edit its **Properties**.
+4. To share the layout with C# scripts, open **File types**, select the `.cs` rule and change its extensions to `.cs, .csx`. Choose **Apply**.
+
+**File types** checks the rules from top to bottom. The first matching extension or Visual Studio content type selects the entire layout. The permanent **All other files** rule handles everything else.
+
+![Editor Bar Settings showing the Toolbox, editor rows and Properties](assets/editor-bar-settings.png)
 
 ## Features
 
@@ -61,13 +71,12 @@ In supported files, it also displays breadcrumbs for symbols or nodes up to the 
    - Optionally show or hide the filter box in the member list.
    - Match the filter box background to the active Visual Studio theme.
 
-- **Customizable Options**
-   - Select what to display in the breadcrumbs bar.
-   - Place the Editor Bar above or below the editor, or beside the zoom control.
-   - Adjust size, colors, and quick-actions to suit your preferences.
-   - Control toolbar button visibility.
-   - Configure separate light and dark color settings.
-   - Keep Editor Bar settings compatible with Visual Studio import/export.
+- **Layouts and appearance**
+   - Stack rows above or below the editor or beside the zoom control. Choose Normal or Compact for each row.
+   - Arrange breadcrumbs, a file label and actions. Use Flexible space to push items to the other end of the row.
+   - Choose which items move to the overflow menu first as the editor narrows.
+   - Configure separate colors for light and dark editors.
+   - Import or export layouts and preferences as JSON in **Settings > Advanced**. External tools, diagnostics and local state stay on the machine.
 
 - **Seamless Control**:
    - Toggle the Editor Bar on and off using a toolbar icon or a keyboard shortcut.
@@ -81,7 +90,6 @@ In supported files, it also displays breadcrumbs for symbols or nodes up to the 
 
 ![Extension Screenshot](assets/screenshot-dropdowns.png)
 ![Extension Screenshot](assets/screenshot.png)
-![Extension Options Screenshot](assets/options.png)
 
 ## Licence
 

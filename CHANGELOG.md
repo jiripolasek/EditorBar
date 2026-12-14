@@ -1,5 +1,14 @@
 # Change Log
 
+## 5.0.0
+
+- [x] **Choose a layout by file type.** Group extensions or Visual Studio content types in one rule with autocomplete. The first matching rule wins, with **All other files** as the permanent fallback.
+- [x] **Stack multiple rows** above or below the editor or beside the zoom control. Set the size of each row independently.
+- [x] **Customize the active layout** in the standalone Editor Bar Settings window. Drag items from the Toolbox, edit their Properties and choose which move to the overflow menu first.
+- [x] Row menu commands now affect the current row and layout. Position changes only move a row to an empty destination.
+- [x] Import and export portable preferences as JSON. External tools, diagnostics and application state stay local.
+- [x] Migrate existing preferences on first use and retain a backup of the original settings.
+
 ## 4.5.0
 - [x] **Added: Editor Bar can now be placed next to the zoom control and horizontal scrollbar.**
 - [x] **Added: Structural breadcrumb search results can now be shown as a flat list.**

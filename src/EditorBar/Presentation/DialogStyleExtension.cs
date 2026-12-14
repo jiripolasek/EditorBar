@@ -15,11 +15,13 @@ public sealed class DialogStyleExtension : MarkupExtension
 {
     private readonly object _key;
 
+    /// <summary>Initializes a new instance of the <see cref="DialogStyleExtension"/> class.</summary>
     public DialogStyleExtension(object key)
     {
         this._key = key;
     }
 
+    /// <inheritdoc />
     public override object? ProvideValue(IServiceProvider serviceProvider) =>
         Application.Current?.TryFindResource(this._key) as Style;
 }

@@ -24,7 +24,8 @@ public partial class WhatsNewDialog : DialogWindow
     private const string DarkHeaderArtworkFileName = "WhatsNewHeader.Dark.png";
     private const string CompactPositionArtworkFileName = "WhatsNewCompactPosition.png";
     private const string SearchResultsArtworkFileName = "WhatsNewSearchResults.png";
-    private static readonly Version CurrentWhatsNewContentVersion = new(4, 5, 0);
+    private static readonly Version OriginalContentVersion = new(4, 5, 0);
+    private static readonly Version LayoutsContentVersion = new(5, 0, 0);
 
     private readonly WhatsNewPageDefinition[] _pages;
     private readonly Border[] _pageIndicators;
@@ -55,20 +56,20 @@ public partial class WhatsNewDialog : DialogWindow
         [
             new(
                 this.BreadcrumbsPage,
-                CurrentWhatsNewContentVersion,
+                OriginalContentVersion,
                 WhatsNewPageAudience.FirstRun),
             new(
                 this.CompactPositionPage,
-                CurrentWhatsNewContentVersion,
+                OriginalContentVersion,
                 WhatsNewPageAudience.Upgrade | WhatsNewPageAudience.Manual),
             new(
                 this.SearchResultsPage,
-                CurrentWhatsNewContentVersion,
+                OriginalContentVersion,
                 WhatsNewPageAudience.Upgrade | WhatsNewPageAudience.Manual),
             new(
                 this.CustomizationPage,
-                CurrentWhatsNewContentVersion,
-                WhatsNewPageAudience.FirstRun)
+                LayoutsContentVersion,
+                WhatsNewPageAudience.All)
         ];
 
         foreach (var page in allPages)
@@ -227,7 +228,7 @@ public partial class WhatsNewDialog : DialogWindow
     {
         if (this._pageIndex == this._pages.Length - 1)
         {
-            this.DialogResult = true;
+            this.Close();
             return;
         }
 
@@ -238,7 +239,7 @@ public partial class WhatsNewDialog : DialogWindow
     private void OpenOptionsButton_OnClick(object sender, RoutedEventArgs e)
     {
         this.OpenOptionsRequested = true;
-        this.DialogResult = true;
+        this.Close();
     }
 
     private void ViewChangelogButton_OnClick(object sender, RoutedEventArgs e)

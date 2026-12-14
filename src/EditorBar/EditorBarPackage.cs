@@ -94,6 +94,7 @@ public sealed class EditorBarPackage : AsyncPackage
         }
     }
 
+    /// <inheritdoc />
     protected override void Dispose(bool disposing)
     {
         if (disposing)

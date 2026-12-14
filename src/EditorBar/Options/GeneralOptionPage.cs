@@ -24,22 +24,26 @@ public class GeneralOptionPage : UIElementDialogPage
     private UIElement? _launcher;
     private bool _resetRequested;
 
-    // Storage and XML callbacks below own persistence. There are no per-property writers.
+    /// <summary>Gets an empty automation object so the shell uses the storage and XML callbacks.</summary>
     [Browsable(false)]
     public override object AutomationObject { get; } = new object();
 
+    /// <inheritdoc />
     protected override UIElement Child => this._launcher ??= CreateLauncher();
 
+    /// <inheritdoc />
     public override void LoadSettingsFromStorage()
     {
         this._resetRequested = false;
     }
 
+    /// <inheritdoc />
     public override void ResetSettings()
     {
         this._resetRequested = true;
     }
 
+    /// <inheritdoc />
     public override void SaveSettingsToStorage()
     {
         if (this._resetRequested)
@@ -49,6 +53,7 @@ public class GeneralOptionPage : UIElementDialogPage
         }
     }
 
+    /// <inheritdoc />
     public override void LoadSettingsFromXml(IVsSettingsReader reader)
     {
         ThreadHelper.ThrowIfNotOnUIThread();
@@ -58,6 +63,7 @@ public class GeneralOptionPage : UIElementDialogPage
         ThreadHelper.JoinableTaskFactory.Run(() => transfer.ImportAsync(reader, service.Current));
     }
 
+    /// <inheritdoc />
     public override void SaveSettingsToXml(IVsSettingsWriter writer)
     {
         ThreadHelper.ThrowIfNotOnUIThread();
