@@ -1,0 +1,109 @@
+<UserControl
+    x:Class="JPSoftworks.EditorBar.Dialogs.WhatsNewPages.WhatsNewEditorPreview"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:catalog="clr-namespace:Microsoft.VisualStudio.Imaging;assembly=Microsoft.VisualStudio.ImageCatalog"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:imaging="clr-namespace:Microsoft.VisualStudio.Imaging;assembly=Microsoft.VisualStudio.Imaging"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:platformUI="clr-namespace:Microsoft.VisualStudio.PlatformUI;assembly=Microsoft.VisualStudio.Shell.15.0"
+    d:DesignWidth="680"
+    Focusable="False"
+    IsHitTestVisible="False"
+    mc:Ignorable="d">
+    <UserControl.Resources>
+        <Style x:Key="Crumb" TargetType="ContentControl">
+            <Setter Property="Focusable" Value="False" />
+            <Setter Property="Padding" Value="14,6,8,6" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="ContentControl">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="6" />
+                            </Grid.ColumnDefinitions>
+                            <Border Padding="{TemplateBinding Padding}" Background="{TemplateBinding Background}">
+                                <ContentPresenter VerticalAlignment="Center" />
+                            </Border>
+                            <!-- A stroke on the filled tip would inset its base and leave a vertical seam. -->
+                            <Path
+                                Grid.Column="1"
+                                Data="M0,0 L6,15 L0,30"
+                                Fill="{TemplateBinding Background}"
+                                Stretch="Fill" />
+                            <Path
+                                Grid.Column="1"
+                                Data="M0,0 L6,15 L0,30"
+                                Stretch="Fill"
+                                Stroke="{DynamicResource {x:Static platformUI:EnvironmentColors.ControlOutlineBrushKey}}" />
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </UserControl.Resources>
+
+    <StackPanel>
+        <Border Padding="8" Background="{DynamicResource PreviewBarBackground}" CornerRadius="5,5,0,0">
+            <Grid TextElement.FontSize="12">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <StackPanel Orientation="Horizontal">
+                    <!-- Paint each tip over the next solid fill to avoid seams along the diagonal. -->
+                    <ContentControl
+                        x:Name="Solution"
+                        Margin="0,0,-6,0"
+                        Padding="8,6"
+                        Panel.ZIndex="2"
+                        Content="Store"
+                        Style="{StaticResource Crumb}" />
+                    <ContentControl
+                        x:Name="Project"
+                        Margin="0,0,-6,0"
+                        Panel.ZIndex="1"
+                        Content="Web"
+                        Style="{StaticResource Crumb}" />
+                    <ContentControl x:Name="Folder" Content="Services" Style="{StaticResource Crumb}" />
+                    <ContentControl Style="{StaticResource Crumb}">
+                        <StackPanel Orientation="Horizontal">
+                            <imaging:CrispImage Margin="0,0,5,0" Moniker="{x:Static catalog:KnownMonikers.CSFile}" />
+                            <TextBlock Text="Orders.cs" />
+                        </StackPanel>
+                    </ContentControl>
+                    <ContentControl Style="{StaticResource Crumb}">
+                        <StackPanel Orientation="Horizontal">
+                            <imaging:CrispImage Margin="0,0,5,0" Moniker="{x:Static catalog:KnownMonikers.Class}" />
+                            <TextBlock Text="Orders" />
+                        </StackPanel>
+                    </ContentControl>
+                    <ContentControl Style="{StaticResource Crumb}">
+                        <StackPanel Orientation="Horizontal">
+                            <imaging:CrispImage Margin="0,0,5,0" Moniker="{x:Static catalog:KnownMonikers.Method}" />
+                            <TextBlock Text="Find(int)" />
+                        </StackPanel>
+                    </ContentControl>
+                </StackPanel>
+                <StackPanel Grid.Column="1" Margin="14,0,6,0" Orientation="Horizontal">
+                    <imaging:CrispImage Margin="0,0,14,0" Moniker="{x:Static catalog:KnownMonikers.OpenFolder}" />
+                    <imaging:CrispImage Margin="0,0,14,0" Moniker="{x:Static catalog:KnownMonikers.Console}" />
+                    <imaging:CrispImage Moniker="{x:Static catalog:KnownMonikers.Settings}" />
+                </StackPanel>
+            </Grid>
+        </Border>
+
+        <Border
+            Padding="18,12"
+            Background="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBackgroundBrushKey}}"
+            BorderBrush="{DynamicResource {x:Static platformUI:EnvironmentColors.ControlOutlineBrushKey}}"
+            BorderThickness="0,1,0,0"
+            CornerRadius="0,0,6,6">
+            <StackPanel Orientation="Horizontal" TextElement.FontFamily="Consolas" TextElement.FontSize="14">
+                <TextBlock Margin="0,0,22,0" LineHeight="18" Opacity="0.7" Text="12&#10;13&#10;14&#10;15" />
+                <TextBlock LineHeight="18" xml:space="preserve"><Bold>public</Bold> Order Find(<Bold>int</Bold> id)&#10;{&#10;    <Bold>return</Bold> orders[id];&#10;}</TextBlock>
+            </StackPanel>
+        </Border>
+    </StackPanel>
+</UserControl>

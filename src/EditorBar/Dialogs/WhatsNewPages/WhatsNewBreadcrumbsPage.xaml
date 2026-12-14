@@ -8,246 +8,53 @@
     xmlns:local="clr-namespace:JPSoftworks.EditorBar.Dialogs.WhatsNewPages"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:platformUI="clr-namespace:Microsoft.VisualStudio.PlatformUI;assembly=Microsoft.VisualStudio.Shell.15.0"
-    d:DesignHeight="260"
+    d:DesignHeight="330"
     d:DesignWidth="700"
     Heading="Navigate with breadcrumbs"
-    Subheading="Your file location and code structure, always within reach."
+    Subheading="Follow the path above your code from the solution to the method under your cursor."
     mc:Ignorable="d">
-    <local:WhatsNewPageControl.Resources>
-        <Style x:Key="BreadcrumbPreviewChevronStyle" TargetType="{x:Type Button}">
-            <Setter Property="Height" Value="30" />
-            <Setter Property="Padding" Value="0" />
-            <Setter Property="HorizontalContentAlignment" Value="Center" />
-            <Setter Property="VerticalContentAlignment" Value="Center" />
-            <Setter Property="Background" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBackgroundBrushKey}}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.ControlOutlineBrushKey}}" />
-            <Setter Property="Foreground" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowTextBrushKey}}" />
-            <Setter Property="Focusable" Value="False" />
-            <Setter Property="IsHitTestVisible" Value="False" />
-            <Setter Property="SnapsToDevicePixels" Value="True" />
-            <Setter Property="UseLayoutRounding" Value="True" />
-            <Setter Property="Template">
-                <Setter.Value>
-                    <ControlTemplate TargetType="{x:Type Button}">
-                        <Grid
-                            Height="30"
-                            Margin="0,0,-6,0"
-                            SnapsToDevicePixels="True"
-                            UseLayoutRounding="True">
-                            <StackPanel Height="30" Orientation="Horizontal">
-                                <Path
-                                    x:Name="StartChevron"
-                                    Width="6"
-                                    Height="30"
-                                    Margin="0,0,-1,0"
-                                    Data="M0,0 5,0 5,30 0,30 5,15"
-                                    Fill="{TemplateBinding Background}"
-                                    SnapsToDevicePixels="True"
-                                    Stretch="Fill" />
-                                <Grid Height="30" SnapsToDevicePixels="True">
-                                    <Rectangle Fill="{TemplateBinding Background}" />
-                                    <Border Padding="7,0">
-                                        <ContentPresenter
-                                            HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                            VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
-                                            Content="{TemplateBinding Content}"
-                                            RecognizesAccessKey="False" />
-                                    </Border>
-                                </Grid>
-                                <Path
-                                    Width="6"
-                                    Height="30"
-                                    Margin="-1,0,0,0"
-                                    Data="M0,0 5,15 0,30"
-                                    Fill="{TemplateBinding Background}"
-                                    SnapsToDevicePixels="True"
-                                    Stretch="Fill"
-                                    Stroke="{TemplateBinding BorderBrush}"
-                                    StrokeLineJoin="Round"
-                                    StrokeThickness="1" />
-                            </StackPanel>
-                        </Grid>
-                        <ControlTemplate.Triggers>
-                            <Trigger Property="Tag" Value="First">
-                                <Setter TargetName="StartChevron" Property="Visibility" Value="Collapsed" />
-                            </Trigger>
-                        </ControlTemplate.Triggers>
-                    </ControlTemplate>
-                </Setter.Value>
-            </Setter>
-        </Style>
-    </local:WhatsNewPageControl.Resources>
-
-    <Grid>
-        <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
-            <RowDefinition Height="18" />
-            <RowDefinition Height="*" />
-        </Grid.RowDefinitions>
-
-        <Border
-            x:Name="BreadcrumbsPreviewBorder"
-            Height="48"
-            AutomationProperties.Name="Editor Bar location and structural breadcrumbs"
-            Background="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBackgroundBrushKey}}"
-            BorderBrush="{DynamicResource {x:Static platformUI:EnvironmentColors.ControlOutlineBrushKey}}"
-            BorderThickness="1"
-            ClipToBounds="True"
-            CornerRadius="6">
-            <StackPanel
-                Margin="8,5"
-                HorizontalAlignment="Left"
-                VerticalAlignment="Center"
-                Orientation="Horizontal">
-                <Button
-                    x:Name="SolutionPreviewButton"
-                    BorderBrush="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBackgroundBrushKey}}"
-                    Content="Solution"
-                    Style="{StaticResource BreadcrumbPreviewChevronStyle}"
-                    Tag="First" />
-                <Button
-                    x:Name="SolutionFolderPreviewButton"
-                    BorderBrush="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBackgroundBrushKey}}"
-                    Content="Solution folder"
-                    Style="{StaticResource BreadcrumbPreviewChevronStyle}" />
-                <Button
-                    x:Name="ProjectPreviewButton"
-                    BorderBrush="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBackgroundBrushKey}}"
-                    Content="Project"
-                    Style="{StaticResource BreadcrumbPreviewChevronStyle}" />
-                <Button
-                    x:Name="ProjectFolderPreviewButton"
-                    BorderBrush="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBackgroundBrushKey}}"
-                    Content="Project folder"
-                    Style="{StaticResource BreadcrumbPreviewChevronStyle}" />
-                <Button
-                    x:Name="FilePreviewButton"
-                    Style="{StaticResource BreadcrumbPreviewChevronStyle}">
-                    <StackPanel VerticalAlignment="Center" Orientation="Horizontal">
-                        <imaging:CrispImage
-                            Width="16"
-                            Height="16"
-                            Margin="0,0,4,0"
-                            Moniker="{x:Static catalog:KnownMonikers.CSFile}" />
-                        <TextBlock VerticalAlignment="Center" Text="File" />
-                    </StackPanel>
-                </Button>
-                <Button
-                    x:Name="ClassPreviewButton"
-                    Style="{StaticResource BreadcrumbPreviewChevronStyle}">
-                    <StackPanel VerticalAlignment="Center" Orientation="Horizontal">
-                        <imaging:CrispImage
-                            Width="16"
-                            Height="16"
-                            Margin="0,0,4,0"
-                            Moniker="{x:Static catalog:KnownMonikers.Class}" />
-                        <TextBlock VerticalAlignment="Center" Text="Class" />
-                    </StackPanel>
-                </Button>
-                <Button
-                    x:Name="MethodPreviewButton"
-                    Style="{StaticResource BreadcrumbPreviewChevronStyle}">
-                    <StackPanel VerticalAlignment="Center" Orientation="Horizontal">
-                        <imaging:CrispImage
-                            Width="16"
-                            Height="16"
-                            Margin="0,0,4,0"
-                            Moniker="{x:Static catalog:KnownMonikers.Method}" />
-                        <TextBlock VerticalAlignment="Center" Text="Method" />
-                    </StackPanel>
-                </Button>
-            </StackPanel>
+    <StackPanel VerticalAlignment="Center">
+        <Border Style="{DynamicResource PreviewBorderStyle}">
+            <local:WhatsNewEditorPreview x:Name="Preview" />
         </Border>
 
-        <Grid Grid.Row="2">
+        <Grid Margin="0,24,0,0">
             <Grid.ColumnDefinitions>
                 <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="14" />
+                <ColumnDefinition Width="24" />
                 <ColumnDefinition Width="*" />
-                <ColumnDefinition Width="14" />
+                <ColumnDefinition Width="24" />
                 <ColumnDefinition Width="*" />
             </Grid.ColumnDefinitions>
+            <StackPanel Grid.Column="0">
+                <DockPanel>
+                    <imaging:CrispImage Margin="0,0,8,0" Moniker="{x:Static catalog:KnownMonikers.SolutionExplorerViews}" />
+                    <TextBlock FontSize="15" FontWeight="SemiBold" Text="Browse the project" TextWrapping="Wrap" />
+                </DockPanel>
+                <TextBlock Margin="0,8,0,0" TextWrapping="Wrap">
+                    Open a folder breadcrumb to browse its files without leaving the editor.
+                </TextBlock>
+            </StackPanel>
 
-            <Border
-                Grid.Column="0"
-                Padding="16"
-                BorderBrush="{DynamicResource {x:Static platformUI:EnvironmentColors.ControlOutlineBrushKey}}"
-                BorderThickness="1"
-                CornerRadius="5">
-                <StackPanel>
-                    <Border
-                        Width="30"
-                        Height="5"
-                        Margin="0,0,0,14"
-                        HorizontalAlignment="Left"
-                        Background="{DynamicResource EditorBarAccentBrush}"
-                        CornerRadius="2.5" />
-                    <TextBlock
-                        FontSize="15"
-                        FontWeight="SemiBold"
-                        Text="Location breadcrumbs"
-                        TextWrapping="Wrap" />
-                    <TextBlock
-                        Margin="0,8,0,0"
-                        Foreground="{DynamicResource {x:Static platformUI:EnvironmentColors.SystemGrayTextBrushKey}}"
-                        Text="Browse the solution, folders, and files."
-                        TextWrapping="Wrap" />
-                </StackPanel>
-            </Border>
+            <StackPanel Grid.Column="2">
+                <DockPanel>
+                    <imaging:CrispImage Margin="0,0,8,0" Moniker="{x:Static catalog:KnownMonikers.Search}" />
+                    <TextBlock FontSize="15" FontWeight="SemiBold" Text="Find a member" TextWrapping="Wrap" />
+                </DockPanel>
+                <TextBlock Margin="0,8,0,0" TextWrapping="Wrap">
+                    Open <Bold>Orders.cs</Bold> to find a type or <Bold>Orders</Bold> to find a member. Type part of a name to filter the list.
+                </TextBlock>
+            </StackPanel>
 
-            <Border
-                Grid.Column="2"
-                Padding="16"
-                BorderBrush="{DynamicResource {x:Static platformUI:EnvironmentColors.ControlOutlineBrushKey}}"
-                BorderThickness="1"
-                CornerRadius="5">
-                <StackPanel>
-                    <Border
-                        Width="30"
-                        Height="5"
-                        Margin="0,0,0,14"
-                        HorizontalAlignment="Left"
-                        Background="{DynamicResource EditorBarAccentBrush}"
-                        CornerRadius="2.5" />
-                    <TextBlock
-                        FontSize="15"
-                        FontWeight="SemiBold"
-                        Text="Structural breadcrumbs"
-                        TextWrapping="Wrap" />
-                    <TextBlock
-                        Margin="0,8,0,0"
-                        Foreground="{DynamicResource {x:Static platformUI:EnvironmentColors.SystemGrayTextBrushKey}}"
-                        Text="Jump between types and members."
-                        TextWrapping="Wrap" />
-                </StackPanel>
-            </Border>
-
-            <Border
-                Grid.Column="4"
-                Padding="16"
-                BorderBrush="{DynamicResource {x:Static platformUI:EnvironmentColors.ControlOutlineBrushKey}}"
-                BorderThickness="1"
-                CornerRadius="5">
-                <StackPanel>
-                    <Border
-                        Width="30"
-                        Height="5"
-                        Margin="0,0,0,14"
-                        HorizontalAlignment="Left"
-                        Background="{DynamicResource EditorBarAccentBrush}"
-                        CornerRadius="2.5" />
-                    <TextBlock
-                        FontSize="15"
-                        FontWeight="SemiBold"
-                        Text="Search and act"
-                        TextWrapping="Wrap" />
-                    <TextBlock
-                        Margin="0,8,0,0"
-                        Foreground="{DynamicResource {x:Static platformUI:EnvironmentColors.SystemGrayTextBrushKey}}"
-                        Text="Filter popups and choose tree or list results."
-                        TextWrapping="Wrap" />
-                </StackPanel>
-            </Border>
+            <StackPanel Grid.Column="4">
+                <DockPanel>
+                    <imaging:CrispImage Margin="0,0,8,0" Moniker="{x:Static catalog:KnownMonikers.Console}" />
+                    <TextBlock FontSize="15" FontWeight="SemiBold" Text="Use file actions" TextWrapping="Wrap" />
+                </DockPanel>
+                <TextBlock Margin="0,8,0,0" TextWrapping="Wrap">
+                    Open the current folder in File Explorer or a terminal from the right end of the bar.
+                </TextBlock>
+            </StackPanel>
         </Grid>
-    </Grid>
+    </StackPanel>
 </local:WhatsNewPageControl>

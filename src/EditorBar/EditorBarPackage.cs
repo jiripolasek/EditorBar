@@ -88,7 +88,7 @@ public sealed class EditorBarPackage : AsyncPackage
             var state = ConfigurationHost.Current.State;
             if (WhatsNewService.HasPendingRelease(state))
             {
-                this.ScheduleWhatsNew(!state.WelcomeCompleted);
+                this.ScheduleWhatsNew();
             }
 
             RatingService.RegisterSuccessfulUsage();
@@ -106,7 +106,7 @@ public sealed class EditorBarPackage : AsyncPackage
         base.Dispose(disposing);
     }
 
-    private void ScheduleWhatsNew(bool isFirstRun)
+    private void ScheduleWhatsNew()
     {
         var isScheduled = 0;
         Action scheduleWhatsNew =
@@ -130,7 +130,7 @@ public sealed class EditorBarPackage : AsyncPackage
                     timer.Tick += (_, _) =>
                     {
                         timer.Stop();
-                        WhatsNewService.ShowIfPendingAsync(isFirstRun).FireAndForget();
+                        WhatsNewService.ShowIfPendingAsync().FireAndForget();
                     };
                     timer.Start();
                 }).FireAndForget();

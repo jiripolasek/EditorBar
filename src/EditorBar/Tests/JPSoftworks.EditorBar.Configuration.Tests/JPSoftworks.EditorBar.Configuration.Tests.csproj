@@ -21,6 +21,8 @@
   <ItemGroup>
     <Compile Include="../../Configuration/**/*.cs" Exclude="../../Configuration/VisualStudio/**/*.cs" LinkBase="Configuration" />
     <Compile Include="../../Configuration/VisualStudio/VisualStudioSharedSettingsStore.cs" Link="Configuration/VisualStudio/VisualStudioSharedSettingsStore.cs" />
+    <Compile Include="../../Dialogs/WhatsNewDisplayContext.cs" Link="Dialogs/WhatsNewDisplayContext.cs" />
+    <Compile Include="../../Dialogs/WhatsNewPageDefinition.cs" Link="Dialogs/WhatsNewPageDefinition.cs" />
     <Compile Include="../../Options/BarPosition.cs" Link="Options/BarPosition.cs" />
     <Compile Include="../../Options/DisplayStyle.cs" Link="Options/DisplayStyle.cs" />
     <Compile Include="../../Options/VisualStyle.cs" Link="Options/VisualStyle.cs" />
