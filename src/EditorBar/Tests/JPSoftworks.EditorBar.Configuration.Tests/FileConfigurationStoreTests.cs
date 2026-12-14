@@ -287,6 +287,114 @@ public sealed class FileConfigurationStoreTests : IDisposable
     }
 
     [Fact]
+    public async Task APortableRecoveryCopySurvivesUnrelatedWritesAndRotatesOnTheNextLayoutChange()
+    {
+        var store = new FileConfigurationStore(this._directory);
+        await new ConfigurationMigrationCoordinator(store).MigrateForTestAsync(PersistenceTestData.CustomizedBackup);
+        using var lease = store.AcquireWriteLock();
+        var repository = new ConfigurationRepository(store);
+        var initial = repository.ReadCurrent();
+        var original = initial.Snapshot.Configuration;
+        var imported = repository.Save(initial, original with { Portable = ConfigurationDefaults.CreatePortable() }, CancellationToken.None);
+        var latest = repository.Save(imported, imported.Snapshot.Configuration with
+        {
+            State = original.State with { RatingRequests = 99 },
+        }, CancellationToken.None);
+        latest = repository.Save(latest, latest.Snapshot.Configuration with
+        {
+            Machine = original.Machine with { TerminalCommand = "local" },
+        }, CancellationToken.None);
+
+        var history = Path.Combine(this._directory, "history");
+        var backup = Assert.Single(Directory.GetFiles(history, "*.editorbar.json"));
+        Assert.Equal(ConfigurationJsonSerializer.SerializePortable(original.Portable), File.ReadAllText(backup));
+        Assert.False(Directory.Exists(Path.Combine(this._directory, "generations", initial.Commit.Generation)));
+
+        var restored = ConfigurationJsonSerializer.DeserializePortable(File.ReadAllText(backup));
+        repository.Save(latest, latest.Snapshot.Configuration with { Portable = restored }, CancellationToken.None);
+        var rotated = Assert.Single(Directory.GetFiles(history, "*.editorbar.json"));
+        Assert.Equal(ConfigurationJsonSerializer.SerializePortable(imported.Snapshot.Configuration.Portable), File.ReadAllText(rotated));
+    }
+
+    [Fact]
+    public void FailedExportPreservesTheExistingFileAndCleansUpTemporaryData()
+    {
+        Directory.CreateDirectory(this._directory);
+        var path = Path.Combine(this._directory, "settings.editorbar.json");
+        FileConfigurationStore.WritePortableFile(path, "original");
+        Assert.Throws<EncoderFallbackException>(() => FileConfigurationStore.WritePortableFile(path, "\ud800"));
+        Assert.Equal("original", File.ReadAllText(path));
+        Assert.Empty(Directory.GetFiles(this._directory, "*.tmp"));
+        FileConfigurationStore.WritePortableFile(path, "replacement");
+        Assert.Equal("replacement", File.ReadAllText(path));
+    }
+
+    [Fact]
+    public async Task AnotherInstanceCanRefreshDuringPostCommitProjectionWithoutANewFileEvent()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var projection = new DelayedDisable();
+        ConfigurationService CreateService() => new(
+            new FileConfigurationStore(this._directory),
+            _ => Task.FromResult(PersistenceTestData.Backup()),
+            projection,
+            _ => { },
+            threadingContext: null);
+
+        var writer = CreateService();
+        var reader = CreateService();
+        await writer.InitializeAsync();
+        await reader.InitializeAsync();
+        var save = writer.UpdatePortableAsync(current => current with { General = current.General with { Enabled = false } });
+        Task<ConfigurationSnapshot> refresh;
+        try
+        {
+            await projection.Started.Task.WaitAsync(TimeSpan.FromSeconds(10));
+            refresh = reader.RefreshAsync();
+            await Task.Delay(350);
+            Assert.False(refresh.IsCompleted);
+        }
+        finally
+        {
+            projection.Resume.TrySetResult(true);
+        }
+
+        var saved = await save;
+        var observed = await refresh.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Equal(saved.Revision, observed.Revision);
+        Assert.False(reader.Current.Configuration.Portable.General.Enabled);
+    }
+
+    [Fact]
+    public async Task AWaitingReaderRetriesSharingViolationsAndCanCancelTheWait()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var store = new FileConfigurationStore(this._directory);
+        var reader = new FileConfigurationStore(this._directory);
+        Task<IDisposable> pending;
+        using (store.AcquireWriteLock())
+        {
+            pending = reader.AcquireWriteLockAsync(CancellationToken.None);
+            Assert.False(pending.IsCompleted);
+            using var cancellation = new CancellationTokenSource();
+            var cancelled = reader.AcquireWriteLockAsync(cancellation.Token);
+            await cancellation.CancelAsync();
+            await Assert.ThrowsAnyAsync<OperationCanceledException>(() => cancelled.WaitAsync(TimeSpan.FromSeconds(2)));
+        }
+
+        using var acquired = await pending.WaitAsync(TimeSpan.FromSeconds(10));
+        Assert.Throws<IOException>(() => store.AcquireWriteLock());
+    }
+
+    [Fact]
     public async Task MissingHeadWithHistoryRequiresRecoveryInsteadOfRemigration()
     {
         var store = new FileConfigurationStore(this._directory);
@@ -319,6 +427,22 @@ public sealed class FileConfigurationStoreTests : IDisposable
         if (Directory.Exists(resolved))
         {
             Directory.Delete(resolved, true);
+        }
+    }
+
+    private sealed class DelayedDisable : IConfigurationBootstrap
+    {
+        internal TaskCompletionSource<bool> Started { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        internal TaskCompletionSource<bool> Resume { get; } = new(TaskCreationOptions.RunContinuationsAsynchronously);
+
+        public async Task EnsureEnabledAsync(bool enabled, CancellationToken cancellationToken)
+        {
+            if (!enabled)
+            {
+                this.Started.TrySetResult(true);
+                await this.Resume.Task.WaitAsync(cancellationToken);
+            }
         }
     }
 }

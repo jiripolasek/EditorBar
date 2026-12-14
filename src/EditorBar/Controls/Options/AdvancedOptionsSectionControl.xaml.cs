@@ -6,6 +6,7 @@
 
 using System;
 using System.IO;
+using System.Windows;
 using JPSoftworks.EditorBar.Configuration;
 using Microsoft.VisualStudio.Shell;
 using Microsoft.Win32;
@@ -113,7 +114,7 @@ public partial class AdvancedOptionsSectionControl
 
         try
         {
-            File.WriteAllText(dialog.FileName, this.Editor.ExportPortable());
+            this.Editor.ExportPortable(dialog.FileName);
             this.SetTransferStatus("Portable settings exported.");
         }
         catch (Exception exception)
@@ -141,7 +142,12 @@ public partial class AdvancedOptionsSectionControl
 
         try
         {
-            this.Editor.ImportPortable(File.ReadAllText(dialog.FileName));
+            if (!this.Editor.ImportPortable(File.ReadAllText(dialog.FileName), this.ConfirmReplaceDraft))
+            {
+                this.SetTransferStatus("Import cancelled. Your edits are unchanged.");
+                return;
+            }
+
             this.SetTransferStatus("Portable settings imported into this dialog. Choose Apply to save them.");
         }
         catch (Exception exception)
@@ -150,6 +156,14 @@ public partial class AdvancedOptionsSectionControl
             this.SetTransferStatus("The selected file is not a valid Editor Bar portable settings file.");
         }
     }
+
+    private bool ConfirmReplaceDraft() => MessageBox.Show(
+        Window.GetWindow(this),
+        "Replace your unsaved layouts, file type rules and general settings with the imported settings?",
+        "Import Editor Bar Settings",
+        MessageBoxButton.YesNo,
+        MessageBoxImage.Warning,
+        MessageBoxResult.No) == MessageBoxResult.Yes;
 
     private void SetTransferStatus(string status)
     {

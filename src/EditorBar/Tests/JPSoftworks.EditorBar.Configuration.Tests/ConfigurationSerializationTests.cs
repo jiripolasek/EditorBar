@@ -126,6 +126,43 @@ public sealed class ConfigurationSerializationTests
             .Single(element => element.ElementId == "future-element")
             .Settings;
         Assert.True(JToken.DeepEquals(unavailableSettings, unavailable.Value));
+        unavailable.Value["nested"]!["mode"] = "mutated";
+        Assert.Equal(json, ConfigurationJsonSerializer.SerializePortable(restored));
+    }
+
+    [Theory]
+    [InlineData("\n")]
+    [InlineData("\r\n")]
+    [InlineData("")]
+    public void OpaqueFractionalValuesKeepTheirOriginalDigits(string newline)
+    {
+        var json = JObject.Parse(ConfigurationJsonSerializer.SerializePortable(ConfigurationDefaults.CreatePortable()));
+        var row = (JArray)json["profiles"]![0]!["layouts"]!["top"]![0]!["elements"]!;
+        row.Insert(0, new JObject
+        {
+            ["elementId"] = "other",
+            ["instanceId"] = "unknown",
+            ["overflowBehavior"] = "Automatic",
+            ["settings"] = new JObject { ["nested"] = new JArray("number", "number", "text 1.25") },
+        });
+        var source = json.ToString().ReplaceLineEndings(newline).Replace("\"number\"", "0.12345678901234567890123456789, -1.234567890123456789e-200");
+        var restored = ConfigurationJsonSerializer.DeserializePortable(source);
+        var serialized = ConfigurationJsonSerializer.SerializePortable(restored);
+        Assert.Equal(2, serialized.Split("0.12345678901234567890123456789").Length - 1);
+        Assert.Equal(2, serialized.Split("-1.234567890123456789e-200").Length - 1);
+        Assert.Contains("text 1.25", serialized);
+        Assert.Equal(serialized, ConfigurationJsonSerializer.SerializePortable(ConfigurationJsonSerializer.DeserializePortable(serialized)));
+    }
+
+    [Theory]
+    [InlineData("doubleClickAction", "OpenContainingFolder, OpenInExternalEditor")]
+    [InlineData("controlDoubleClickAction", "None, OpenContainingFolder")]
+    [InlineData("density", "Compact, Normal")]
+    public void CombinedEnumNamesCannotResolveToAnotherValue(string property, string combination)
+    {
+        var json = JObject.Parse(ConfigurationJsonSerializer.SerializePortable(PersistenceTestData.Configuration().Portable));
+        json.Descendants().OfType<JProperty>().First(item => item.Name == property).Value = combination;
+        Assert.Throws<InvalidDataException>(() => ConfigurationJsonSerializer.DeserializePortable(json.ToString()));
     }
 
     [Theory]

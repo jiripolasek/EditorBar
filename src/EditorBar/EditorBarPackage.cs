@@ -9,6 +9,7 @@ using System.Threading;
 using System.Windows.Threading;
 using Community.VisualStudio.Toolkit;
 using JPSoftworks.EditorBar.Commands.Abstractions;
+using JPSoftworks.EditorBar.Configuration.Migration;
 using JPSoftworks.EditorBar.Configuration.VisualStudio;
 using JPSoftworks.EditorBar.Options;
 using JPSoftworks.EditorBar.Services;
@@ -38,7 +39,8 @@ namespace JPSoftworks.EditorBar;
 [InstalledProductRegistration(Vsix.Name, Vsix.Description, Vsix.Version)]
 [PackageRegistration(UseManagedResourcesOnly = true, AllowsBackgroundLoading = true)]
 [Guid(PackageGuids.EditorBarString)]
-[ProvideOptionPage(typeof(GeneralOptionPage), "Editor Bar", "General", 1000, 1001, true)]
+[ProvideSettingsManifest(PackageRelativeManifestFile = @"UnifiedSettings\registration.json")]
+[ProvideOptionPage(typeof(GeneralOptionPage), "Editor Bar", "General", 1000, 1001, true, IsInUnifiedSettings = true)]
 [ProvideProfile(typeof(GeneralOptionPage), "Editor Bar", "Settings", 1000, 1002, true, DescriptionResourceID = 1003)]
 [ProvideMenuResource("Menus.ctmenu", 1)]
 [ProvideService(typeof(IMenuContextService), IsAsyncQueryable = true)]
@@ -49,7 +51,7 @@ namespace JPSoftworks.EditorBar;
     "Auto load when Editor Bar is Enabled",
     "editorBarEnabled",
     ["editorBarEnabled"],
-    ["UserSettingsStoreQuery:" + GeneralOptionsModel.PathToEnabledProperty],
+    ["UserSettingsStoreQuery:" + LegacySettingsKeys.EnabledPath],
     100)]
 public sealed class EditorBarPackage : AsyncPackage
 {
@@ -70,10 +72,9 @@ public sealed class EditorBarPackage : AsyncPackage
         // Do any initialization that requires the UI thread after switching to the UI thread.
         await this.JoinableTaskFactory!.SwitchToMainThreadAsync(cancellationToken);
 
-        var page = (GeneralOptionPage)this.GetDialogPage(typeof(GeneralOptionPage));
         try
         {
-            await ConfigurationHost.InitializeAsync(this, page, cancellationToken);
+            await ConfigurationHost.InitializeAsync(this, cancellationToken);
         }
         catch (Exception exception) when (!(exception is OperationCanceledException))
         {

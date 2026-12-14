@@ -38,16 +38,21 @@ internal sealed class PortableConfigurationTransfer
         foreach (var setting in LegacySettingsCatalog.Settings)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            if (setting.Scope == ConfigurationScope.Portable &&
-                setting.ProfileName is { } name && readSetting(name) is { } value)
+            if (setting.Scope != ConfigurationScope.Portable || setting.ProfileName is not { } name)
+            {
+                continue;
+            }
+
+            var value = readSetting(name);
+            if (value != null)
             {
                 values.Add(name, LegacyStoredValue.FromString(value));
             }
-        }
-
-        if (values.Count == 0)
-        {
-            throw new InvalidDataException("No Editor Bar preferences were found in the settings file.");
+            else if (name != "MemberTreeSearchResultViewDefault")
+            {
+                // This was the only portable property added between the 4.0 and 4.5 exports.
+                throw new InvalidDataException("Incomplete legacy Editor Bar settings. No preferences were replaced.");
+            }
         }
 
         var backup = new LegacySettingsBackup(

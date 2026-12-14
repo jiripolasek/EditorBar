@@ -13,13 +13,7 @@ namespace JPSoftworks.EditorBar.Configuration.Migration;
 
 internal static class LegacySettingsReader
 {
-    internal const string LocalCollectionPath = "JPSoftworks.EditorBar.Options.GeneralPage";
-
-    internal static LegacySettingsBackup Read(ILegacySettingsStore store, string profileCollectionPath) =>
-        Read(store, store, profileCollectionPath);
-
-    // The caller supplies the actual backend and path, not a UI label or a default-initialized automation object.
-    internal static LegacySettingsBackup Read(ILegacySettingsStore localStore, ILegacySettingsStore profileStore, string profileCollectionPath)
+    internal static LegacySettingsBackup Read(ILegacySettingsStore localStore, ILegacySettingsStore profileStore)
     {
         if (localStore == null)
         {
@@ -31,16 +25,10 @@ internal static class LegacySettingsReader
             throw new ArgumentNullException(nameof(profileStore));
         }
 
-        if (string.IsNullOrWhiteSpace(profileCollectionPath) ||
-            string.Equals(profileCollectionPath, LocalCollectionPath, StringComparison.OrdinalIgnoreCase))
-        {
-            throw new ArgumentException("The separate legacy profile collection path is required.", nameof(profileCollectionPath));
-        }
-
         return new LegacySettingsBackup(
             LegacySettingsBackup.CurrentSchemaVersion,
-            ReadCollection(localStore, LocalCollectionPath),
-            ReadCollection(profileStore, profileCollectionPath));
+            ReadCollection(localStore, LegacySettingsKeys.LocalCollectionPath),
+            ReadCollection(profileStore, LegacySettingsKeys.ProfileCollectionPath));
     }
 
     private static LegacyStoreSnapshot ReadCollection(ILegacySettingsStore store, string collectionPath)

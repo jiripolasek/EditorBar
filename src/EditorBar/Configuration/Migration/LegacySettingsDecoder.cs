@@ -10,6 +10,7 @@ using System.ComponentModel;
 using System.Drawing;
 using System.IO;
 using System.Linq;
+using JPSoftworks.EditorBar.Options;
 
 namespace JPSoftworks.EditorBar.Configuration.Migration;
 
@@ -27,7 +28,44 @@ internal static class LegacySettingsDecoder
             throw new InvalidDataException("Unsupported legacy backup schema.");
         }
 
-        return new LegacySettingsSnapshot(DecodeStore(backup.Local, false), DecodeStore(backup.Profile, true));
+        var local = DecodeStore(backup.Local, false);
+        if (UsesPreTerminalActions(local))
+        {
+            DecodeHistoricalAction(local, "FileAction");
+            DecodeHistoricalAction(local, "AlternateFileAction");
+        }
+
+        return new LegacySettingsSnapshot(local, DecodeStore(backup.Profile, true));
+    }
+
+    private static bool UsesPreTerminalActions(Dictionary<string, object?> local)
+    {
+        if (local.TryGetValue("Version", out var version) && version is int schema && schema != 0)
+        {
+            return schema < 4;
+        }
+
+        // The first release had no schema key. Honor newer release metadata if the key was lost.
+        return !local.TryGetValue("VsixVersion", out var release) ||
+            !Version.TryParse(release as string, out var parsed) || parsed.Major < 4;
+    }
+
+    private static void DecodeHistoricalAction(Dictionary<string, object?> local, string name)
+    {
+        if (local.TryGetValue(name, out var value) && value is FileAction action)
+        {
+            // OpenInTerminal was inserted at ordinal 3 in v4.
+            local[name] = (int)action switch
+            {
+                0 => FileAction.None,
+                1 => FileAction.OpenContainingFolder,
+                2 => FileAction.OpenInExternalEditor,
+                3 => FileAction.CopyRelativePath,
+                4 => FileAction.CopyAbsolutePath,
+                5 => FileAction.OpenInDefaultEditor,
+                _ => throw new InvalidDataException("Invalid historical file action."),
+            };
+        }
     }
 
     private static Dictionary<string, object?> DecodeStore(LegacyStoreSnapshot source, bool profile)
@@ -106,7 +144,13 @@ internal static class LegacySettingsDecoder
         if (stored.Type == LegacyStorageType.String)
         {
             // Old string persistence and .vssettings values use invariant converters.
-            return TypeDescriptor.GetConverter(type).ConvertFromInvariantString((string)stored.Value);
+            var text = (string)stored.Value;
+            if (type.IsEnum && !Enum.GetNames(type).Contains(text, StringComparer.OrdinalIgnoreCase))
+            {
+                throw new FormatException();
+            }
+
+            return TypeDescriptor.GetConverter(type).ConvertFromInvariantString(text);
         }
 
         // Current DialogPage uses ISettingsManager and retains native property values unless a custom

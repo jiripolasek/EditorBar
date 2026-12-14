@@ -1134,20 +1134,21 @@ public partial class MemberTree : UserControl
             return;
         }
 
-        var shouldMoveFocusToResults = !showFilterBoxWhenEmpty &&
-                                       string.IsNullOrEmpty(this.FilterTextBox?.Text) &&
-                                       this.FilterTextBox?.IsKeyboardFocusWithin == true;
-
         this._showFilterBoxWhenEmpty = showFilterBoxWhenEmpty;
 
         this._preferences?.SetFilterVisibility(showFilterBoxWhenEmpty);
 
-        if (string.IsNullOrEmpty(this.FilterTextBox?.Text))
+        if (string.IsNullOrEmpty(this.FilterTextBox.Text))
         {
             this.ApplyEmptyFilterVisibilityPreference();
         }
 
-        if (shouldMoveFocusToResults)
+        // The More options button that opened the menu can now be hidden.
+        if (this.FilterTextBox.IsVisible)
+        {
+            this.FilterTextBox.Focus();
+        }
+        else if (this.IsVisible)
         {
             this.FocusCurrentResultsView();
         }

@@ -39,9 +39,17 @@ internal sealed class AdvancedOptionsSectionEditor
     internal string ExportPortable() =>
         ConfigurationJsonSerializer.SerializePortable(this._coordinator.Draft.Portable);
 
-    internal void ImportPortable(string contents)
+    internal void ExportPortable(string path) => FileConfigurationStore.WritePortableFile(path, this.ExportPortable());
+
+    internal bool ImportPortable(string contents, Func<bool>? confirmReplace = null)
     {
         var portable = ConfigurationJsonSerializer.DeserializePortable(contents);
+        if (this._coordinator.IsPortableDirty && confirmReplace?.Invoke() != true)
+        {
+            return false;
+        }
+
         this._coordinator.UpdateDraft(draft => draft with { Portable = portable });
+        return true;
     }
 }

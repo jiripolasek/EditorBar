@@ -16,7 +16,6 @@ namespace JPSoftworks.EditorBar.Configuration.VisualStudio;
 
 internal sealed class VisualStudioConfigurationBootstrap : IConfigurationBootstrap
 {
-    private const string EnabledPropertyName = "Enabled";
     private readonly WritableSettingsStore _store;
     private readonly JoinableTaskFactory _taskFactory;
 
@@ -29,19 +28,19 @@ internal sealed class VisualStudioConfigurationBootstrap : IConfigurationBootstr
     public async Task EnsureEnabledAsync(bool enabled, CancellationToken cancellationToken)
     {
         await this._taskFactory.SwitchToMainThreadAsync(cancellationToken);
-        var path = LegacySettingsReader.LocalCollectionPath;
+        const string path = LegacySettingsKeys.LocalCollectionPath;
         if (!this._store.CollectionExists(path))
         {
             this._store.CreateCollection(path);
         }
 
-        if (this._store.PropertyExists(path, EnabledPropertyName) && this._store.GetBoolean(path, EnabledPropertyName) == enabled)
+        if (this._store.PropertyExists(path, LegacySettingsKeys.Enabled) && this._store.GetBoolean(path, LegacySettingsKeys.Enabled) == enabled)
         {
             return;
         }
 
-        this._store.SetBoolean(path, EnabledPropertyName, enabled);
-        if (this._store.GetBoolean(path, EnabledPropertyName) != enabled)
+        this._store.SetBoolean(path, LegacySettingsKeys.Enabled, enabled);
+        if (this._store.GetBoolean(path, LegacySettingsKeys.Enabled) != enabled)
         {
             throw new IOException("The Editor Bar bootstrap Enabled projection could not be verified.");
         }

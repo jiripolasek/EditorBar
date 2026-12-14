@@ -113,8 +113,20 @@ internal sealed class FileConfigurationStore : IConfigurationStore
 
         // A prior interrupted replacement can have archived this head already. Never overwrite a different archive.
         ConfigurationStoreReader.RequireEqual(ReadOptional(historyPath), expectedContents);
+        string? obsoleteBackup = null;
+        if (previous.PortableHash != next.PortableHash)
+        {
+            // Key the backup by the new hash so a failed commit cannot erase the active recovery copy.
+            var portable = this.ReadDocument(previous.Generation, ConfigurationScope.Portable);
+            ConfigurationStoreReader.RequireEqual(ConfigurationContentHash.Compute(portable), previous.PortableHash);
+            var backup = Path.Combine(historyDirectory, "before-" + next.PortableHash + ".editorbar.json");
+            WritePortableFile(backup, portable);
+            ConfigurationStoreReader.RequireEqual(ReadOptional(backup), portable);
+            obsoleteBackup = Path.Combine(historyDirectory, "before-" + previous.PortableHash + ".editorbar.json");
+        }
+
         WriteFile(Path.Combine(this._directory, "current.json"), contents, replace: true);
-        this.TryPruneRetainedState(previous.Generation, next.Generation);
+        this.TryPruneRetainedState(previous.Generation, next.Generation, obsoleteBackup);
     }
 
     private static string? ReadOptional(string path)
@@ -134,6 +146,8 @@ internal sealed class FileConfigurationStore : IConfigurationStore
         }
     }
 
+    internal static void WritePortableFile(string path, string contents) => WriteFile(path, contents, replace: File.Exists(path));
+
     private static void WriteNewFile(string path, string contents) => WriteFile(path, contents, replace: false);
 
     private static void WriteFile(string path, string contents, bool replace)
@@ -152,7 +166,6 @@ internal sealed class FileConfigurationStore : IConfigurationStore
 
             if (replace)
             {
-                // The previous marker was archived and verified before this atomic replacement.
                 File.Replace(temporaryPath, path, null);
             }
             else
@@ -195,12 +208,16 @@ internal sealed class FileConfigurationStore : IConfigurationStore
         return Path.Combine(this._directory, "generations", generation, name);
     }
 
-    private void TryPruneRetainedState(string? previousGeneration, string currentGeneration)
+    private void TryPruneRetainedState(string? previousGeneration, string currentGeneration, string? obsoleteBackup = null)
     {
         try
         {
             this.PruneHistory(previousGeneration);
             this.PruneGenerations(previousGeneration, currentGeneration);
+            if (obsoleteBackup != null)
+            {
+                File.Delete(obsoleteBackup);
+            }
         }
         catch (IOException)
         {

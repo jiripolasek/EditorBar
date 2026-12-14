@@ -1,0 +1,9 @@
+{
+  "schemaVersion": 1,
+  "externalEditorCommand": "C:\\Example\\Editor.exe",
+  "externalEditorCommandArguments": "--file \"$(FilePath)\"",
+  "terminalProfile": "Custom",
+  "terminalCommand": "C:\\Example\\Shell.exe",
+  "terminalCommandArguments": "--dir \"$(WorkingDirectory)\"",
+  "debugMode": true
+}

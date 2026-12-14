@@ -8,6 +8,7 @@ using System;
 using System.IO;
 using System.Runtime.ExceptionServices;
 using System.Threading;
+using System.Threading.Tasks;
 
 namespace JPSoftworks.EditorBar.Configuration.Persistence;
 
@@ -23,7 +24,8 @@ internal sealed class ConfigurationRepository
         this._store = store ?? throw new ArgumentNullException(nameof(store));
     }
 
-    internal IDisposable AcquireWriteLock() => this._store.AcquireWriteLock();
+    internal Task<IDisposable> AcquireWriteLockAsync(CancellationToken cancellationToken) =>
+        this._store.AcquireWriteLockAsync(cancellationToken);
 
     internal StoredConfiguration ReadCurrent()
     {

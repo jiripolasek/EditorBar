@@ -9,6 +9,7 @@
     xmlns:imaging="clr-namespace:Microsoft.VisualStudio.Imaging;assembly=Microsoft.VisualStudio.Imaging"
     xmlns:imagingUI="clr-namespace:Microsoft.VisualStudio.PlatformUI;assembly=Microsoft.VisualStudio.Imaging"
     xmlns:platformUI="clr-namespace:Microsoft.VisualStudio.PlatformUI;assembly=Microsoft.VisualStudio.Shell.15.0"
+    xmlns:presentation="clr-namespace:JPSoftworks.EditorBar.Presentation"
     xmlns:shell="clr-namespace:Microsoft.VisualStudio.Shell;assembly=Microsoft.VisualStudio.Shell.15.0"
     imagingUI:ImageThemingUtilities.ImageBackgroundColor="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBackgroundColorKey}}"
     AutomationProperties.Name="Editor Bar rows"
@@ -27,6 +28,7 @@
             </ResourceDictionary.MergedDictionaries>
 
             <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
+            <presentation:BrightnessConverter x:Key="WorkspaceShade" Factor="0.9" />
 
             <Style x:Key="HintTextStyle" BasedOn="{StaticResource FluentHintTextStyle}" TargetType="{x:Type TextBlock}" />
 
@@ -216,6 +218,44 @@
             </Style.Triggers>
         </Style>
 
+        <DataTemplate x:Key="SpaceIconTemplate">
+            <Path
+                Width="16"
+                Height="16"
+                Data="M0.5,2.5 V13.5 M15.5,2.5 V13.5 M6,5 L3,8 L6,11 M3,8 H7 M10,5 L13,8 L10,11 M9,8 H13"
+                Stroke="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowTextBrushKey}}"
+                StrokeEndLineCap="Round"
+                StrokeLineJoin="Round"
+                StrokeStartLineCap="Round" />
+        </DataTemplate>
+        <DataTemplate x:Key="LocationIconTemplate">
+            <imaging:CrispImage Moniker="{x:Static catalog:KnownMonikers.SolutionExplorerViews}" />
+        </DataTemplate>
+        <DataTemplate x:Key="StructureIconTemplate">
+            <imaging:CrispImage Moniker="{x:Static catalog:KnownMonikers.DocumentOutline}" />
+        </DataTemplate>
+        <DataTemplate x:Key="FileLabelIconTemplate">
+            <imaging:CrispImage Moniker="{x:Static catalog:KnownMonikers.Document}" />
+        </DataTemplate>
+
+        <Style x:Key="PaletteIconStyle" BasedOn="{StaticResource ElementIconPresenterStyle}" TargetType="{x:Type ContentControl}">
+            <Setter Property="Visibility" Value="Visible" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding ElementId}" Value="flexible-space">
+                    <Setter Property="ContentTemplate" Value="{StaticResource SpaceIconTemplate}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding ElementId}" Value="location-breadcrumbs">
+                    <Setter Property="ContentTemplate" Value="{StaticResource LocationIconTemplate}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding ElementId}" Value="structure-breadcrumbs">
+                    <Setter Property="ContentTemplate" Value="{StaticResource StructureIconTemplate}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding ElementId}" Value="file-label">
+                    <Setter Property="ContentTemplate" Value="{StaticResource FileLabelIconTemplate}" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
         <DataTemplate x:Key="PaletteElementTemplate">
             <Button
                 AutomationProperties.HelpText="Drag to a row. Click or press Enter to choose a row."
@@ -237,7 +277,7 @@
                     <ContentControl
                         Margin="0,0,9,0"
                         Content="{Binding}"
-                        Style="{StaticResource ElementIconPresenterStyle}" />
+                        Style="{StaticResource PaletteIconStyle}" />
                     <TextBlock VerticalAlignment="Center" Text="{Binding DisplayName}" TextWrapping="Wrap" />
                 </DockPanel>
             </Button>
@@ -370,24 +410,27 @@
                             Grid.Row="1"
                             Grid.ColumnSpan="3"
                             MinHeight="54"
-                            Padding="7"
                             Background="{DynamicResource {x:Static platformUI:ThemedDialogColors.ListBoxBrushKey}}"
                             BorderBrush="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBorderBrushKey}}"
                             BorderThickness="0,1,0,0"
                             CornerRadius="0,0,7,7">
                             <Grid>
-                                <ItemsControl
-                                    x:Name="RowItems"
-                                    AllowDrop="True"
-                                    AutomationProperties.Name="{Binding Title}"
-                                    Background="Transparent"
-                                    DragLeave="LayoutDropZone_OnDragLeave"
-                                    DragOver="LayoutDropZone_OnDragOver"
-                                    Drop="LayoutDropZone_OnDrop"
-                                    ItemTemplate="{StaticResource PlacedElementTemplate}"
-                                    ItemsPanel="{StaticResource DesignerItemsPanel}"
-                                    ItemsSource="{Binding Elements}"
-                                    Tag="{Binding Key}" />
+                                <AdornerDecorator>
+                                    <ItemsControl
+                                        x:Name="RowItems"
+                                        Padding="7"
+                                        AllowDrop="True"
+                                        AutomationProperties.Name="{Binding Title}"
+                                        Background="Transparent"
+                                        DragEnter="LayoutDropZone_OnDragOver"
+                                        DragLeave="LayoutDropZone_OnDragLeave"
+                                        DragOver="LayoutDropZone_OnDragOver"
+                                        Drop="LayoutDropZone_OnDrop"
+                                        ItemTemplate="{StaticResource PlacedElementTemplate}"
+                                        ItemsPanel="{StaticResource DesignerItemsPanel}"
+                                        ItemsSource="{Binding Elements}"
+                                        Tag="{Binding Key}" />
+                                </AdornerDecorator>
                                 <TextBlock
                                     x:Name="DropHint"
                                     HorizontalAlignment="Center"
@@ -409,7 +452,7 @@
                         <Setter TargetName="DropArea" Property="Margin" Value="12,5,0,5" />
                         <Setter TargetName="DropArea" Property="BorderThickness" Value="1" />
                         <Setter TargetName="DropArea" Property="CornerRadius" Value="5" />
-                        <Setter TargetName="DropArea" Property="Padding" Value="0" />
+                        <Setter TargetName="RowItems" Property="Padding" Value="0" />
                         <Setter TargetName="DropHint" Property="Visibility" Value="Visible" />
                     </Trigger>
                 </DataTemplate.Triggers>
@@ -429,7 +472,7 @@
             <RowDefinition x:Name="ToolsArea" Height="0" />
         </Grid.RowDefinitions>
 
-        <DockPanel x:Name="ToolboxPane" Margin="0,0,18,0" AutomationProperties.Name="Toolbox">
+        <DockPanel x:Name="ToolboxPane" Margin="28,12,8,22" AutomationProperties.Name="Toolbox">
             <WrapPanel DockPanel.Dock="Top" Style="{StaticResource ToolsHeaderStyle}">
                 <TextBlock Margin="0,0,12,0" Style="{StaticResource DesignerHeadingStyle}" Text="Toolbox" />
                 <TextBlock Margin="0,3,0,0" VerticalAlignment="Center" Style="{StaticResource HintTextStyle}" Text="Drag to a row or click to choose one." />
@@ -445,51 +488,63 @@
             </ScrollViewer>
         </DockPanel>
 
-        <Grid x:Name="RowsPane" Grid.Column="1">
-            <Grid.RowDefinitions>
-                <RowDefinition Height="Auto" />
-                <RowDefinition Height="12" />
-                <RowDefinition Height="*" />
-            </Grid.RowDefinitions>
-            <DockPanel>
-                <Button
-                    DockPanel.Dock="Right"
-                    Margin="10,0,0,0"
-                    VerticalAlignment="Center"
-                    Click="ResetToDefaultButton_OnClick"
-                    Content="Reset rows"
-                    Style="{StaticResource QuietButtonStyle}"
-                    ToolTip="Restore the default rows for this layout" />
+        <Border
+            x:Name="RowsWorkspace"
+            Grid.Column="1"
+            BorderBrush="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBorderBrushKey}}"
+            BorderThickness="1,0,1,0">
+            <Grid>
                 <Border
-                    DockPanel.Dock="Right"
-                    Margin="10,0,0,0"
-                    Padding="10,7"
-                    VerticalAlignment="Center"
-                    AllowDrop="True"
-                    Background="Transparent"
-                    BorderBrush="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBorderBrushKey}}"
-                    BorderThickness="1"
-                    CornerRadius="5"
-                    DragLeave="RemoveDropZone_OnDragLeave"
-                    DragOver="RemoveDropZone_OnDragOver"
-                    Drop="RemoveDropZone_OnDrop">
-                    <TextBlock Style="{StaticResource HintTextStyle}" Text="Drop here to remove" />
-                </Border>
-                <StackPanel>
-                    <TextBlock Style="{StaticResource DesignerHeadingStyle}" Text="Editor Bar rows" />
-                    <TextBlock Margin="0,3,0,0" Style="{StaticResource HintTextStyle}" Text="Select a tile to edit it. Drag to move or Ctrl+drag to copy." />
-                </StackPanel>
-            </DockPanel>
+                    Background="{Binding Background, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource WorkspaceShade}}"
+                    IsHitTestVisible="False"
+                    Opacity="0.38" />
+                <Grid x:Name="RowsPane" Margin="10,12,10,22">
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="12" />
+                        <RowDefinition Height="*" />
+                    </Grid.RowDefinitions>
+                    <DockPanel>
+                        <Button
+                            DockPanel.Dock="Right"
+                            Margin="10,0,0,0"
+                            VerticalAlignment="Center"
+                            Click="ResetToDefaultButton_OnClick"
+                            Content="Reset all rows"
+                            Style="{StaticResource QuietButtonStyle}"
+                            ToolTip="Restore the default rows for this layout" />
+                        <Border
+                            DockPanel.Dock="Right"
+                            Margin="10,0,0,0"
+                            Padding="10,7"
+                            VerticalAlignment="Center"
+                            AllowDrop="True"
+                            Background="Transparent"
+                            BorderBrush="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBorderBrushKey}}"
+                            BorderThickness="1"
+                            CornerRadius="5"
+                            DragLeave="RemoveDropZone_OnDragLeave"
+                            DragOver="RemoveDropZone_OnDragOver"
+                            Drop="RemoveDropZone_OnDrop">
+                            <TextBlock Style="{StaticResource HintTextStyle}" Text="Drop here to remove" />
+                        </Border>
+                        <StackPanel>
+                            <TextBlock Style="{StaticResource DesignerHeadingStyle}" Text="Editor Bar rows" />
+                            <TextBlock Margin="0,3,0,0" Style="{StaticResource HintTextStyle}" Text="Select a tile to edit it. Drag to move or Ctrl+drag to copy." />
+                        </StackPanel>
+                    </DockPanel>
 
-            <ScrollViewer Grid.Row="2" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
-                <ItemsControl
-                    x:Name="RowsControl"
-                    MinWidth="610"
-                    HorizontalContentAlignment="Stretch"
-                    ItemTemplate="{StaticResource DesignerRowTemplate}"
-                    ItemsSource="{Binding Rows}" />
-            </ScrollViewer>
-        </Grid>
+                    <ScrollViewer Grid.Row="2" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+                        <ItemsControl
+                            x:Name="RowsControl"
+                            MinWidth="610"
+                            HorizontalContentAlignment="Stretch"
+                            ItemTemplate="{StaticResource DesignerRowTemplate}"
+                            ItemsSource="{Binding Rows}" />
+                    </ScrollViewer>
+                </Grid>
+            </Grid>
+        </Border>
 
         <GridSplitter
             x:Name="ToolsSplitter"
@@ -522,7 +577,7 @@
             </GridSplitter.Template>
         </GridSplitter>
 
-        <DockPanel x:Name="PropertiesPane" Grid.Column="2" Margin="18,0,0,0" AutomationProperties.Name="Properties">
+        <DockPanel x:Name="PropertiesPane" Grid.Column="2" Margin="8,12,28,22" AutomationProperties.Name="Properties">
             <WrapPanel DockPanel.Dock="Top" Style="{StaticResource ToolsHeaderStyle}">
                 <TextBlock Margin="0,0,12,0" Style="{StaticResource DesignerHeadingStyle}" Text="Properties" />
                 <TextBlock Margin="0,3,0,0" VerticalAlignment="Center" Style="{StaticResource HintTextStyle}" Text="{Binding SelectedLayoutElementAlignment}" />

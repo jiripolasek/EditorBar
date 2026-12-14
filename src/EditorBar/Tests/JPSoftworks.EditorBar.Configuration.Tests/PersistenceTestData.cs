@@ -14,17 +14,15 @@ namespace JPSoftworks.EditorBar.Configuration.Tests;
 
 internal static class PersistenceTestData
 {
-    internal const string ProfilePath = "DialogPage\\JPSoftworks.EditorBar.Options.GeneralOptionPageSettings";
-
     internal static LegacySettingsBackup Backup(
         IReadOnlyDictionary<string, LegacyStoredValue>? local = null,
         IReadOnlyDictionary<string, LegacyStoredValue>? profile = null)
     {
         return new LegacySettingsBackup(
             LegacySettingsBackup.CurrentSchemaVersion,
-            new LegacyStoreSnapshot(LegacySettingsReader.LocalCollectionPath,
+            new LegacyStoreSnapshot(LegacySettingsKeys.LocalCollectionPath,
                 (local ?? new Dictionary<string, LegacyStoredValue>()).ToImmutableDictionary(StringComparer.Ordinal)),
-            new LegacyStoreSnapshot(ProfilePath,
+            new LegacyStoreSnapshot(LegacySettingsKeys.ProfileCollectionPath,
                 (profile ?? new Dictionary<string, LegacyStoredValue>()).ToImmutableDictionary(StringComparer.Ordinal)));
     }
 

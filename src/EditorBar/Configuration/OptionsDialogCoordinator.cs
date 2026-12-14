@@ -100,6 +100,8 @@ internal sealed class OptionsDialogCoordinator : IDisposable
         }
     }
 
+    internal bool IsPortableDirty => this._session.IsPortableDirty;
+
     internal bool IsBusy
     {
         get

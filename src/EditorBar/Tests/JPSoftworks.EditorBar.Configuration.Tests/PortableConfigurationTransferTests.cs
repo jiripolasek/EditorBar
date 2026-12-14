@@ -4,6 +4,7 @@
 
 #nullable enable
 
+using JPSoftworks.EditorBar.Configuration.Migration;
 using JPSoftworks.EditorBar.Configuration.Persistence;
 using JPSoftworks.EditorBar.Options;
 using Newtonsoft.Json.Linq;
@@ -43,8 +44,10 @@ public sealed class PortableConfigurationTransferTests
         Assert.Equal("Imported", saved.Configuration.Portable.Profiles[0].Name);
     }
 
-    [Fact]
-    public async Task LegacyImportReadsPortableAliasesAndLeavesLocalSettingsAlone()
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public async Task LegacyImportReadsPortableAliasesAndLeavesLocalSettingsAlone(bool includesSearchResultView)
     {
         var context = await ServiceTestContext.CreateAsync();
         var baseline = context.Service.Current;
@@ -55,8 +58,9 @@ public sealed class PortableConfigurationTransferTests
             "DisplayStyle" => "Compact",
             "DarkSolutionBackground" => "Control",
             "Enabled" => "False",
+            "MemberTreeSearchResultViewDefault" => includesSearchResultView ? "List" : null,
             "DebugMode" or "ExternalEditorCommand" or "RatingRequests" => throw new InvalidOperationException(name),
-            _ => null,
+            _ => LegacyDefault(name),
         }, baseline);
 
         Assert.Equal(baseline.Configuration.Machine, saved.Configuration.Machine);
@@ -67,6 +71,40 @@ public sealed class PortableConfigurationTransferTests
         Assert.False(profile.Layouts.Top[0].IsDisplayed);
         Assert.True(profile.Layouts.Bottom[0].IsDisplayed);
         Assert.Equal(DisplayStyle.Compact, profile.Layouts.Bottom[0].Density);
+        var structure = LayoutElementTestData.Settings<StructureBreadcrumbElementSettings>(profile, BuiltInElementIds.StructureBreadcrumbs);
+        Assert.Equal(includesSearchResultView ? MemberTreeSearchResultView.List : MemberTreeSearchResultView.Tree, structure.SearchResultViewDefault);
+    }
+
+    [Theory]
+    [InlineData("DisplayStyle", "Compact", true)]
+    [InlineData("Enabled", null, false)]
+    [InlineData("LightStructureBreadcrumbForeground", null, false)]
+    [InlineData("BarPosition", "invalid position", false)]
+    [InlineData("FileAction", "OpenContainingFolder, OpenInExternalEditor", false)]
+    public async Task APartialOrInvalidLegacyExportCannotReplaceLayouts(string field, string? value, bool onlyOne)
+    {
+        var context = await ServiceTestContext.CreateAsync(false);
+        var original = await context.Service.UpdatePortableAsync(current => current with
+        {
+            Profiles = current.Profiles.Add(current.Profiles[0] with { Id = "cs", Name = "Source" }),
+            Rules = [new ProfileRule("source", ProfileMatchKind.FileExtension, ".cs", "cs")],
+        });
+        context.Store.Writes.Clear();
+        context.Bootstrap.Calls.Clear();
+        var transfer = new PortableConfigurationTransfer(context.Service);
+        await Assert.ThrowsAsync<InvalidDataException>(() =>
+            transfer.ImportLegacyAsync(name => name == field ? value : onlyOne ? null : LegacyDefault(name), original));
+
+        Assert.Same(original, context.Service.Current);
+        Assert.Empty(context.Store.Writes);
+        Assert.Empty(context.Bootstrap.Calls);
+        Assert.False(context.Bootstrap.Enabled);
+    }
+
+    private static string LegacyDefault(string name)
+    {
+        var setting = LegacySettingsCatalog.Settings.Single(setting => setting.ProfileName == name);
+        return (string)PersistenceTestData.ProfileValue(setting.DefaultValue!).Value;
     }
 
     [Theory]

@@ -63,13 +63,33 @@ public sealed class AdvancedOptionsSectionEditorTests
             General = ConfigurationDefaults.CreatePortable().General with { Enabled = false, DisplayInBlame = true },
         };
 
-        editor.ImportPortable(ConfigurationJsonSerializer.SerializePortable(imported));
+        Assert.True(editor.ImportPortable(ConfigurationJsonSerializer.SerializePortable(imported), () => throw new InvalidOperationException()));
 
         Assert.Equal(
             ConfigurationJsonSerializer.SerializePortable(imported),
             ConfigurationJsonSerializer.SerializePortable(coordinator.Draft.Portable));
         Assert.Same(machine, coordinator.Draft.Machine);
         Assert.Equal("machine-only.exe", coordinator.Draft.Machine.ExternalEditorCommand);
+        Assert.Empty(context.Store.Writes);
+    }
+
+    [Fact]
+    public async Task ReplacingUnsavedPortableEditsRequiresExplicitApprovalAfterValidation()
+    {
+        var context = await ServiceTestContext.CreateAsync();
+        using var coordinator = new OptionsDialogCoordinator(context.Service, context.Reports.Enqueue);
+        var editor = new AdvancedOptionsSectionEditor(coordinator);
+        coordinator.ProfilesEditor.RenameSelectedProfile("Unsaved");
+        var draft = coordinator.Draft;
+        var contents = ConfigurationJsonSerializer.SerializePortable(ServiceTestContext.RenameProfile(draft.Portable, "Imported"));
+
+        Assert.Throws<InvalidDataException>(() => editor.ImportPortable("{}", () => throw new InvalidOperationException()));
+        Assert.False(editor.ImportPortable(contents));
+        Assert.False(editor.ImportPortable(contents, () => false));
+        Assert.Same(draft, coordinator.Draft);
+        Assert.True(coordinator.IsPortableDirty);
+        Assert.True(editor.ImportPortable(contents, () => true));
+        Assert.Equal("Imported", coordinator.Draft.Portable.Profiles[0].Name);
         Assert.Empty(context.Store.Writes);
     }
 

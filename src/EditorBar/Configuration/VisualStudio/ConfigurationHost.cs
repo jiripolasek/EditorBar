@@ -10,8 +10,6 @@ using System.Threading;
 using System.Threading.Tasks;
 using Community.VisualStudio.Toolkit;
 using JPSoftworks.EditorBar.Configuration.Migration;
-using JPSoftworks.EditorBar.Configuration.Persistence;
-using JPSoftworks.EditorBar.Options;
 using JPSoftworks.EditorBar.Services.LocationProviders;
 using Microsoft.VisualStudio.Settings;
 using Microsoft.VisualStudio.Shell;
@@ -24,7 +22,6 @@ internal static class ConfigurationHost
 {
     private static volatile ConfigurationService? _service;
     private static AsyncPackage? _package;
-    private static GeneralOptionPage? _page;
     private static bool _loading;
     private static FileSystemWatcher? _watcher;
     private static int _refreshVersion;
@@ -50,8 +47,10 @@ internal static class ConfigurationHost
         {
             // A fresh hive has no Enabled key to activate the package's UI context yet.
             var store = new ShellSettingsManager(provider).GetReadOnlySettingsStore(SettingsScope.UserSettings);
-            const string path = LegacySettingsReader.LocalCollectionPath;
-            if (store.CollectionExists(path) && store.PropertyExists(path, "Enabled") && !store.GetBoolean(path, "Enabled"))
+            const string path = LegacySettingsKeys.LocalCollectionPath;
+            if (store.CollectionExists(path) &&
+                store.PropertyExists(path, LegacySettingsKeys.Enabled) &&
+                !store.GetBoolean(path, LegacySettingsKeys.Enabled))
             {
                 return;
             }
@@ -71,16 +70,16 @@ internal static class ConfigurationHost
     internal static async Task<ConfigurationService> GetRefreshedServiceAsync()
     {
         await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
-        if (_package == null || _page == null)
+        if (_package == null)
         {
             throw new InvalidOperationException("The Editor Bar package is unavailable.");
         }
 
-        await InitializeAsync(_package, _page, CancellationToken.None);
+        await InitializeAsync(_package, CancellationToken.None);
         return Service;
     }
 
-    internal static async Task InitializeAsync(AsyncPackage package, GeneralOptionPage page, CancellationToken token)
+    internal static async Task InitializeAsync(AsyncPackage package, CancellationToken token)
     {
         if (_service != null)
         {
@@ -89,8 +88,7 @@ internal static class ConfigurationHost
         }
 
         _package = package;
-        _page = page;
-        var service = await VisualStudioConfigurationFactory.CreateAsync(package, page, ReportFailure, token);
+        var service = VisualStudioConfigurationFactory.Create(package, ReportFailure);
         await service.InitializeAsync(token);
         await package.JoinableTaskFactory.SwitchToMainThreadAsync(token);
         _service = service;
@@ -110,7 +108,11 @@ internal static class ConfigurationHost
             _watcher.Created += OnFileChanged;
             _watcher.Renamed += OnFileChanged;
             _watcher.Deleted += OnFileChanged;
+            _watcher.Error += OnWatcherError;
             _watcher.EnableRaisingEvents = true;
+
+            // Catch up on a commit between the initial read and subscription.
+            RefreshAfterWriteAsync(service).FireAndForget();
         }
         catch (Exception exception)
         {
@@ -124,7 +126,6 @@ internal static class ConfigurationHost
     internal static void Shutdown()
     {
         _package = null;
-        _page = null;
         _watcher?.Dispose();
         _watcher = null;
         Interlocked.Increment(ref _refreshVersion);
@@ -165,10 +166,7 @@ internal static class ConfigurationHost
 
     private static void OnChanged(object sender, ConfigurationChangedEventArgs args)
     {
-        var before = args.Previous?.Configuration;
-        var after = args.Current.Configuration;
-        if (before == null || before.Machine != after.Machine ||
-            ConfigurationJsonSerializer.SerializePortable(before.Portable) != ConfigurationJsonSerializer.SerializePortable(after.Portable))
+        if (args.RequiresRowRefresh())
         {
             SettingsChanged?.Invoke(sender, EventArgs.Empty);
         }
@@ -178,6 +176,15 @@ internal static class ConfigurationHost
     {
         if (_service is { } service && ReferenceEquals(sender, _watcher))
         {
+            RefreshAfterWriteAsync(service).FireAndForget();
+        }
+    }
+
+    private static void OnWatcherError(object sender, ErrorEventArgs args)
+    {
+        if (_service is { } service && ReferenceEquals(sender, _watcher))
+        {
+            args.GetException().Log();
             RefreshAfterWriteAsync(service).FireAndForget();
         }
     }

@@ -36,7 +36,7 @@ internal static class StrictJson
             Formatting = Formatting.Indented,
         };
         serializer.Converters.Add(new ScalarConverter());
-        serializer.Converters.Add(new StringEnumConverter { AllowIntegerValues = false });
+        serializer.Converters.Add(new SingleNameEnumConverter { AllowIntegerValues = false });
         serializer.Converters.Add(new ConfigurationColorConverter());
         serializer.Converters.Add(new LegacyStoredValueConverter());
         serializer.Converters.Add(new LayoutElementJsonConverter());
@@ -55,6 +55,42 @@ internal static class StrictJson
 
         ValidateNames(document);
         return document;
+    }
+
+    internal static void PreserveFractionalNumbers(JObject document, string json)
+    {
+        // Json.NET reports the end position of each number. Keep its original digits in opaque settings.
+        using var lines = new StringReader(json);
+        var lineNumber = 0;
+        var line = string.Empty;
+        foreach (var token in document.Descendants().Where(item => item.Type == JTokenType.Float).ToArray())
+        {
+            if (!token.Ancestors().OfType<JProperty>().Any(property => property.Name == "settings"))
+            {
+                throw new JsonSerializationException("Unexpected fractional value.");
+            }
+
+            var position = (IJsonLineInfo)token;
+            while (lineNumber < position.LineNumber)
+            {
+                line = lines.ReadLine() ?? throw new JsonSerializationException("Missing JSON number.");
+                lineNumber++;
+            }
+
+            var end = position.LinePosition;
+            var start = end;
+            while (start > 0 && start <= line.Length && "0123456789.+-eE".IndexOf(line[start - 1]) >= 0)
+            {
+                start--;
+            }
+
+            if (start == end)
+            {
+                throw new JsonSerializationException("Invalid JSON number.");
+            }
+
+            token.Replace(new JRaw(line.Substring(start, end - start)));
+        }
     }
 
     internal static void RequireProperties(JObject value, params string[] names)
@@ -123,6 +159,21 @@ internal static class StrictJson
             // The wire format is a complete document, not a patch. Null strings are deliberately retained.
             property.Required = property.PropertyType == typeof(string) ? Required.AllowNull : Required.Always;
             return property;
+        }
+    }
+
+    private sealed class SingleNameEnumConverter : StringEnumConverter
+    {
+        public override object? ReadJson(JsonReader reader, Type objectType, object? existingValue, JsonSerializer serializer)
+        {
+            // StringEnumConverter also combines comma-separated names on non-flags enums.
+            if (reader.TokenType != JsonToken.String || reader.Value is not string name ||
+                !Enum.GetNames(objectType).Contains(name, StringComparer.OrdinalIgnoreCase))
+            {
+                throw new JsonSerializationException("Expected a single configuration enum name.");
+            }
+
+            return base.ReadJson(reader, objectType, existingValue, serializer);
         }
     }
 

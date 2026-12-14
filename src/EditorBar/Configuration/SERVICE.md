@@ -31,9 +31,11 @@ Import uses `PortableConfigurationTransfer.ImportAsync(payload, baseline)`. It v
 
 ## Publication and errors
 
-The service serializes in-process operations and performs file IO on a worker thread. The file lease coordinates instances using the same directory; a busy lease fails rather than spinning or deleting lock files. A caller can retry.
+The service serializes operations with a single-slot semaphore tied to Visual Studio's joinable task context. A synchronous settings import can then let an earlier background save finish its UI-thread work. File IO runs on a worker thread. Across processes, lease acquisition retries Windows sharing and lock violations with cancellable backoff for up to 4.75 seconds. Other failures propagate immediately.
 
 `Changed` is queued after a confirmed commit or successful refresh and delivered in publication order after that operation releases its locks. It includes both previous and current immutable snapshots. A no-op produces no notification. Handlers may call the service reentrantly and must marshal any UI work themselves. Another operation may already have advanced `Current`; use the event's snapshot when processing that event.
+
+Member list and tree popups read filter visibility from the latest committed profile, row and element when they open. A filter-only change still publishes a snapshot. It leaves the current popup and its owning editor rows in place, including when another instance observes the change.
 
 Subscriber and diagnostic-sink exceptions cannot turn a durable save into a reported failure or suppress other subscribers. Notification delivery may finish after a concurrent/reentrant operation's task completes; it is not an options-Apply transaction boundary.
 
@@ -49,20 +51,20 @@ Post-commit projection failures are diagnostic/repair failures, not failed prefe
 
 ## Visual Studio boundary
 
-`VisualStudioConfigurationFactory.CreateAsync` obtains the actual package services and creates an uninitialized service. It does not register the service, load or save an options model, or migrate settings:
+`VisualStudioConfigurationFactory.Create` sets up file storage and the startup projection. Only the migration callback requests the legacy Options page and shared settings service. Startup with committed settings skips both, even if a legacy service is unavailable.
 
 - Local files: `Path.Combine(package.UserLocalDataPath, "JPSoftworks.EditorBar", "Configuration")`, respecting the active VS instance/root.
 - Local legacy source: read-only `SettingsScope.UserSettings`, frozen toolkit collection.
-- Profile legacy source: `SVsSettingsPersistenceManager` / `ISettingsManager`, using the existing page's actual `SharedSettingsStorePath`.
+- The shared profile uses `SVsSettingsPersistenceManager` / `ISettingsManager` with the original automation object path frozen in `LegacySettingsKeys`.
 - Capture: marshal legacy registry access to the UI thread, finish already pending page work, enumerate only persisted values, and repeat the real capture before migration commit.
 - XML adapter: `VisualStudioPortableSettings` reads/writes one `PortableConfiguration` string through `IVsSettingsReader`/`IVsSettingsWriter`, checks HRESULTs, and uses the same portable transfer path.
 
 The SDK service marker is in `Microsoft.Internal.VisualStudio.Shell.Interop`; no guessed registry hive or settings path is used. The exact current SDK storage behavior and backup compatibility are documented in [persistence](PERSISTENCE.md).
 
-The registered page retains its category and GUID. Its XML adapter exports the portable document. Older files use per-property invariant strings and the migration catalog, excluding machine and application state. The settings file format alone does not establish online roaming support.
+The registered page retains its category and GUID. Its XML adapter exports the portable document. Visual Studio returns `E_FAIL` for the missing modern payload in a 4.5 export. The legacy fallback requires every portable field shared by 4.0 and 4.5. Only `MemberTreeSearchResultViewDefault`, introduced in 4.5, may be absent. A partial set cannot reset layouts to defaults. A present modern payload must parse successfully. Both paths preserve machine and application state. Online roaming remains unverified.
 
 ## Host refresh and validation
 
-The host watches the active configuration directory for changes to `current.json`, coalesces events and asks the service to load a validated snapshot. Only portable and machine changes trigger editor refresh. Opening the standalone settings window refreshes from disk even if the watcher could not start. An open draft retains its original conflict baseline.
+The host watches `current.json`, coalesces events and schedules a validated refresh after subscription and on watcher errors. Editors refresh on portable or machine changes and on recovery from an unreadable snapshot, even at the same revision. Opening the standalone settings window refreshes from disk even if the watcher could not start. An open draft retains its original conflict baseline.
 
 Use an experimental Visual Studio root suffix to verify the startup query, migration, Apply and Cancel, restart, old and new settings files, concurrent processes and recovery. Keep the old source stores as recovery data. Test online roaming separately.

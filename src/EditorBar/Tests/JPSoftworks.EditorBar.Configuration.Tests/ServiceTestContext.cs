@@ -59,7 +59,8 @@ internal sealed class ServiceTestContext
             return Task.FromResult(this.Backup);
         },
         this.Bootstrap,
-        this.Reports.Enqueue);
+        this.Reports.Enqueue,
+        threadingContext: null);
 
     internal static PortableConfiguration RenameProfile(PortableConfiguration portable, string name) =>
         portable with { Profiles = portable.Profiles.SetItem(0, portable.Profiles[0] with { Name = name }) };

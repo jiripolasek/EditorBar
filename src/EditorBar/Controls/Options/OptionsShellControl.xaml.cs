@@ -447,7 +447,9 @@ public partial class OptionsShellControl : IDisposable
             this.SectionListBox.SelectedValue = definition.IsGlobal ? OptionsSection.General : selectedSection;
             this.SectionListBox.IsEnabled = !isBusy;
             this.SettingsNavigation.Visibility = definition.IsGlobal ? Visibility.Visible : Visibility.Collapsed;
-            this.ContentArea.Margin = definition.IsGlobal ? new Thickness(0) : new Thickness(0, 18, 0, 0);
+            this.ContentArea.Margin = selectedSection == OptionsSection.Designer
+                ? new Thickness(0, validationErrors.IsEmpty ? 0 : 12, 0, 0)
+                : new Thickness(28, definition.IsGlobal ? 20 : 18, 28, isBusy ? 0 : 22);
             this.SettingsListBox.SelectedValue = definition.IsGlobal ? selectedSection : null;
             this.SettingsListBox.IsEnabled = !isBusy;
             this.SectionDescriptionTextBlock.Visibility = selectedSection == OptionsSection.Matching ? Visibility.Visible : Visibility.Collapsed;

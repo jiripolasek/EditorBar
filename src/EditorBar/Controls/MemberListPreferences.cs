@@ -12,8 +12,12 @@ using Microsoft.VisualStudio.Shell;
 namespace JPSoftworks.EditorBar.Controls;
 
 /// <summary>Keeps popup edits tied to the exact structure element that opened them.</summary>
-internal sealed record MemberListPreferences(EditorBarRow Row, string InstanceId, StructureBreadcrumbElementSettings Settings)
+internal sealed record MemberListPreferences(EditorBarRow Row, string InstanceId, StructureBreadcrumbElementSettings InitialSettings)
 {
+    internal StructureBreadcrumbElementSettings Settings => ConfigurationHost.IsReady
+        ? this.Row.FindStructureSettings(ConfigurationHost.Current.Portable, this.InstanceId) ?? this.InitialSettings
+        : this.InitialSettings;
+
     internal bool PreferList => this.Settings.SearchResultViewDefault switch
     {
         MemberTreeSearchResultView.List => true,

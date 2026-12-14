@@ -10,6 +10,7 @@ using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
+using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
 using JPSoftworks.EditorBar.Configuration;
@@ -48,6 +49,7 @@ public partial class DesignerOptionsSectionControl
     private ProfileLayoutsOptionsEditor? _layoutsEditor;
     private Point _dragStart;
     private LayoutDragPayload? _pendingDrag;
+    private InsertionAdorner? _insertionAdorner;
     private string? _displayedElementId;
 
     /// <summary>
@@ -128,6 +130,7 @@ public partial class DesignerOptionsSectionControl
 
     internal override void OnDetached()
     {
+        this.ClearInsertionAdorner();
         this.DataContext = null;
         this._pendingDrag = null;
         this._dragRow = null;
@@ -275,9 +278,10 @@ public partial class DesignerOptionsSectionControl
             menu.Items.Add(transfer);
         }
 
+        menu.Items.Add(new Separator());
+        AddAction("Reset row", () => editor.ResetRow(source), editor.CanResetRow(source));
         if (populated || count > 1)
         {
-            menu.Items.Add(new Separator());
             AddAction("Clear row", () => editor.ClearRow(source), populated);
             if (count > 1)
             {
@@ -571,44 +575,63 @@ public partial class DesignerOptionsSectionControl
         {
             this.Coordinator.ReportFailure(exception);
         }
+        finally
+        {
+            this.ClearInsertionAdorner();
+        }
+    }
+
+    private LayoutDrop? GetLayoutDrop(ItemsControl target, DragEventArgs e)
+    {
+        if (!TryGetDropTarget(target, out var row) || GetDragPayload(e.Data) is not { } payload)
+        {
+            return null;
+        }
+
+        var editor = this.LayoutsEditor;
+        var copy = payload.InstanceId == null || IsCopyRequested(e);
+        var index = editor.GetDropInsertionIndex(
+            row, GetInsertionIndex(target, e.GetPosition(target)), payload.ElementId, copy ? null : payload.InstanceId);
+        var allowed = payload.InstanceId == null
+            ? editor.CanPlaceElement(payload.ElementId, row)
+            : copy
+                ? editor.CanCopyElement(payload.InstanceId, row)
+                : editor.CanMoveElement(payload.InstanceId, row, index);
+        return allowed ? new LayoutDrop(payload, row, index, copy ? DragDropEffects.Copy : DragDropEffects.Move) : null;
     }
 
     private void LayoutDropZone_OnDragOver(object sender, DragEventArgs e)
     {
         ThreadHelper.ThrowIfNotOnUIThread();
-        e.Effects = DragDropEffects.None;
-        var canPlace = false;
-        if (sender is ItemsControl itemsControl &&
-            TryGetDropTarget(itemsControl, out var surface) &&
-            GetDragPayload(e.Data) is { } payload)
-        {
-            var copy = payload.InstanceId == null || IsCopyRequested(e);
-            canPlace = payload.InstanceId == null
-                ? this.LayoutsEditor.CanPlaceElement(payload.ElementId, surface)
-                : copy
-                    ? this.LayoutsEditor.CanCopyElement(payload.InstanceId, surface)
-                    : this.LayoutsEditor.CanMoveElement(
-                        payload.InstanceId, surface, GetInsertionIndex(itemsControl, e.GetPosition(itemsControl)));
-            if (canPlace)
-            {
-                e.Effects = copy ? DragDropEffects.Copy : DragDropEffects.Move;
-            }
-        }
-
-        if (sender is ItemsControl target)
-        {
-            SetDropZoneActive(target, canPlace);
-        }
-
+        var target = (ItemsControl)sender;
+        var drop = this.GetLayoutDrop(target, e);
+        e.Effects = drop?.Effect ?? DragDropEffects.None;
         e.Handled = true;
+        if (drop is not { } placement)
+        {
+            this.ClearInsertionAdorner();
+            return;
+        }
+
+        if (this._insertionAdorner?.AdornedElement == target && this._insertionAdorner.Index == placement.Index)
+        {
+            return;
+        }
+
+        this.ClearInsertionAdorner();
+        if (AdornerLayer.GetAdornerLayer(target) is { } layer)
+        {
+            this._insertionAdorner = new InsertionAdorner(target, placement.Index, layer);
+            layer.Add(this._insertionAdorner);
+        }
     }
 
     private void LayoutDropZone_OnDragLeave(object sender, DragEventArgs e)
     {
         ThreadHelper.ThrowIfNotOnUIThread();
-        if (sender is ItemsControl itemsControl)
+        if (this._insertionAdorner?.AdornedElement == sender)
         {
-            SetDropZoneActive(itemsControl, false);
+            this.ClearInsertionAdorner();
         }
     }
 
@@ -616,49 +639,30 @@ public partial class DesignerOptionsSectionControl
     {
         ThreadHelper.ThrowIfNotOnUIThread();
         e.Handled = true;
-        if (sender is ItemsControl dropTarget)
-        {
-            SetDropZoneActive(dropTarget, false);
-        }
-
-        if (sender is not ItemsControl itemsControl ||
-            !TryGetDropTarget(itemsControl, out var surface) ||
-            GetDragPayload(e.Data) is not { } payload)
-        {
-            return;
-        }
+        e.Effects = DragDropEffects.None;
+        this.ClearInsertionAdorner();
 
         try
         {
-            var insertionIndex = GetInsertionIndex(itemsControl, e.GetPosition(itemsControl));
-            if (payload.InstanceId == null)
+            if (this.GetLayoutDrop((ItemsControl)sender, e) is not { } drop)
             {
-                if (!this.LayoutsEditor.CanPlaceElement(payload.ElementId, surface))
-                {
-                    return;
-                }
-
-                this.LayoutsEditor.AddElement(payload.ElementId, surface, insertionIndex);
+                return;
             }
-            else if (IsCopyRequested(e))
-            {
-                if (!this.LayoutsEditor.CanCopyElement(payload.InstanceId, surface))
-                {
-                    return;
-                }
 
-                this.LayoutsEditor.CopyElement(payload.InstanceId, surface, insertionIndex);
+            if (drop.Payload.InstanceId == null)
+            {
+                this.LayoutsEditor.AddElement(drop.Payload.ElementId, drop.Row, drop.Index);
+            }
+            else if (drop.Effect == DragDropEffects.Copy)
+            {
+                this.LayoutsEditor.CopyElement(drop.Payload.InstanceId, drop.Row, drop.Index);
             }
             else
             {
-                if (!this.LayoutsEditor.CanMoveElement(payload.InstanceId, surface, insertionIndex))
-                {
-                    return;
-                }
-
-                this.LayoutsEditor.MoveElement(payload.InstanceId, surface, insertionIndex);
+                this.LayoutsEditor.MoveElement(drop.Payload.InstanceId, drop.Row, drop.Index);
             }
 
+            e.Effects = drop.Effect;
             this.RaiseDesignerProperties();
         }
         catch (Exception exception)
@@ -753,9 +757,10 @@ public partial class DesignerOptionsSectionControl
             return;
         }
 
-        const double toolboxWidth = 264;
-        const double propertiesWidth = 288;
-        var stacked = e.NewSize.Width < toolboxWidth + propertiesWidth + this.RowsControl.MinWidth + SystemParameters.VerticalScrollBarWidth;
+        const double toolboxWidth = 274;
+        const double propertiesWidth = 298;
+        const double workspaceInsets = 22;
+        var stacked = e.NewSize.Width < toolboxWidth + propertiesWidth + workspaceInsets + this.RowsControl.MinWidth + SystemParameters.VerticalScrollBarWidth;
         var star = new GridLength(1, GridUnitType.Star);
         this.ToolboxColumn.Width = stacked ? star : new GridLength(toolboxWidth);
         this.RowsColumn.Width = stacked ? new GridLength(0) : star;
@@ -767,24 +772,23 @@ public partial class DesignerOptionsSectionControl
 
         this.RowsArea.Height = star;
         this.ToolsArea.Height = stacked ? star : new GridLength(0);
-        this.ToolsArea.MinHeight = stacked ? 100 : 0;
+        this.ToolsArea.MinHeight = stacked ? 134 : 0;
         this.ToolsSplitter.Visibility = stacked ? Visibility.Visible : Visibility.Collapsed;
         this.ElementDescription.Visibility = stacked ? Visibility.Collapsed : Visibility.Visible;
-        Grid.SetColumn(this.RowsPane, stacked ? 0 : 1);
-        Grid.SetColumnSpan(this.RowsPane, stacked ? 3 : 1);
+        Grid.SetColumn(this.RowsWorkspace, stacked ? 0 : 1);
+        Grid.SetColumnSpan(this.RowsWorkspace, stacked ? 3 : 1);
+        this.RowsWorkspace.BorderThickness = stacked ? new Thickness(0, 0, 0, 1) : new Thickness(1, 0, 1, 0);
+        this.RowsPane.Margin = stacked ? new Thickness(28, 12, 28, 8) : new Thickness(10, 12, 10, 22);
         Grid.SetRow(this.ToolboxPane, stacked ? 2 : 0);
         Grid.SetRow(this.PropertiesPane, stacked ? 2 : 0);
     }
 
-    private static void SetDropZoneActive(ItemsControl target, bool active)
+    private void ClearInsertionAdorner()
     {
-        if (active)
+        if (this._insertionAdorner is { } adorner)
         {
-            target.SetResourceReference(Control.BackgroundProperty, EnvironmentColors.AccentPaleBrushKey);
-        }
-        else
-        {
-            target.Background = Brushes.Transparent;
+            adorner.Layer.Remove(adorner);
+            this._insertionAdorner = null;
         }
     }
 
@@ -884,6 +888,52 @@ public partial class DesignerOptionsSectionControl
         {
             get => this._editor.GetRowDensity(this.Key);
             set => this._editor.SetRowDensity(this.Key, value);
+        }
+    }
+
+    private readonly record struct LayoutDrop(LayoutDragPayload Payload, LayoutRowKey Row, int Index, DragDropEffects Effect);
+
+    private sealed class InsertionAdorner : Adorner
+    {
+        internal InsertionAdorner(ItemsControl target, int index, AdornerLayer layer)
+            : base(target)
+        {
+            this.Index = index;
+            this.Layer = layer;
+            this.IsHitTestVisible = false;
+        }
+
+        internal int Index { get; }
+
+        internal AdornerLayer Layer { get; }
+
+        protected override void OnRender(DrawingContext drawingContext)
+        {
+            var target = (ItemsControl)this.AdornedElement;
+            var accent = this.TryFindResource(EnvironmentColors.SystemHighlightBrushKey) as Brush ?? SystemColors.HighlightBrush;
+            if (!target.HasItems)
+            {
+                var bounds = new Rect(target.RenderSize);
+                bounds.Inflate(-1, -1);
+                drawingContext.DrawRoundedRectangle(null, new Pen(accent, 2), bounds, 4, 4);
+                return;
+            }
+
+            var afterLast = this.Index == target.Items.Count;
+            var neighbor = afterLast ? this.Index - 1 : this.Index;
+            if (target.ItemContainerGenerator.ContainerFromIndex(neighbor) is not FrameworkElement container)
+            {
+                return;
+            }
+
+            var origin = container.TranslatePoint(new Point(afterLast ? container.ActualWidth : 0, 0), target);
+            var end = new Point(origin.X, origin.Y + container.ActualHeight);
+            var background = this.TryFindResource(ThemedDialogColors.ListBoxBrushKey) as Brush ?? SystemColors.WindowBrush;
+            var outline = new Pen(background, 1);
+            drawingContext.DrawLine(new Pen(background, 5), origin, end);
+            drawingContext.DrawLine(new Pen(accent, 3), origin, end);
+            drawingContext.DrawEllipse(accent, outline, origin, 3.5, 3.5);
+            drawingContext.DrawEllipse(accent, outline, end, 3.5, 3.5);
         }
     }
 

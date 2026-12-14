@@ -52,7 +52,7 @@ public sealed class LegacyStorageTests
             new Dictionary<string, LegacyStoredValue> { ["Version"] = LegacyStoredValue.FromInt32(9), ["unknown"] = LegacyStoredValue.FromBinary([0, 255]) },
             new Dictionary<string, LegacyStoredValue> { ["Enabled"] = LegacyStoredValue.FromString("False") });
         var store = new ReadOnlyStore(backup);
-        var captured = LegacySettingsReader.Read(store, PersistenceTestData.ProfilePath);
+        var captured = LegacySettingsReader.Read(store, store);
         Assert.Equal(3, store.ReadCount);
         Assert.Equal(2, captured.Local.Properties.Count);
         Assert.Single(captured.Profile.Properties);
@@ -66,7 +66,7 @@ public sealed class LegacyStorageTests
     public void MissingCollectionsRemainMissingWithoutFillingDefaults()
     {
         var store = new ReadOnlyStore(PersistenceTestData.Backup()) { Exists = false };
-        var captured = LegacySettingsReader.Read(store, PersistenceTestData.ProfilePath);
+        var captured = LegacySettingsReader.Read(store, store);
         Assert.Empty(captured.Local.Properties);
         Assert.Empty(captured.Profile.Properties);
         Assert.Equal(0, store.ReadCount);
@@ -77,16 +77,18 @@ public sealed class LegacyStorageTests
     public void UnreadableStoresDoNotLookLikeFreshInstalls()
     {
         var store = new ReadOnlyStore(PersistenceTestData.CustomizedBackup()) { Error = new UnauthorizedAccessException("unavailable") };
-        Assert.Throws<UnauthorizedAccessException>(() => LegacySettingsReader.Read(store, PersistenceTestData.ProfilePath));
+        Assert.Throws<UnauthorizedAccessException>(() => LegacySettingsReader.Read(store, store));
     }
 
-    [Theory]
-    [InlineData("")]
-    [InlineData(" ")]
-    [InlineData(LegacySettingsReader.LocalCollectionPath)]
-    public void ASeparateExplicitProfilePathIsRequired(string path)
+    [Fact]
+    public void CaptureAndAutoloadUseTheOriginalStorageKeys()
     {
-        Assert.Throws<ArgumentException>(() => LegacySettingsReader.Read(new ReadOnlyStore(PersistenceTestData.Backup()), path));
+        var store = new ReadOnlyStore(PersistenceTestData.Backup());
+        var captured = LegacySettingsReader.Read(store, store);
+        Assert.Equal("JPSoftworks.EditorBar.Options.GeneralPage", captured.Local.CollectionPath);
+        Assert.Equal("JPSoftworks.EditorBar.Options.GeneralOptionPageSettings", captured.Profile.CollectionPath);
+        Assert.Equal("Enabled", LegacySettingsKeys.Enabled);
+        Assert.Equal(@"JPSoftworks.EditorBar.Options.GeneralPage\Enabled", LegacySettingsKeys.EnabledPath);
     }
 
     [Fact]
@@ -273,6 +275,6 @@ public sealed class LegacyStorageTests
         }
 
         private LegacyStoreSnapshot Collection(string collectionPath) =>
-            collectionPath == LegacySettingsReader.LocalCollectionPath ? backup.Local : backup.Profile;
+            collectionPath == LegacySettingsKeys.LocalCollectionPath ? backup.Local : backup.Profile;
     }
 }

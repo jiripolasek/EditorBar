@@ -16,6 +16,16 @@ namespace JPSoftworks.EditorBar.Controls;
 /// </summary>
 public partial class EditorBarBreadcrumbs
 {
+    private static readonly DependencyProperty IsContinuationProperty = DependencyProperty.Register(
+        nameof(IsContinuation), typeof(bool), typeof(EditorBarBreadcrumbs));
+
+    /// <summary>Gets a value indicating whether the first crumb joins the previous visible section.</summary>
+    public bool IsContinuation
+    {
+        get => (bool)this.GetValue(IsContinuationProperty);
+        internal set => this.SetValue(IsContinuationProperty, value);
+    }
+
     /// <summary>Gets the placement of the member list relative to the row.</summary>
     public PlacementMode MemberPopupPlacement { get; internal set; }
 

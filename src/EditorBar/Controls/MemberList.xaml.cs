@@ -178,7 +178,10 @@ public partial class MemberList : UserControl
 
     private void ListBox_OnGotKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
     {
-        this.SelectFirstItemForFocusedList();
+        if (this.ListBox!.SelectedItem is null or SeparatorListItemViewModel)
+        {
+            this.SelectFirstItemForFocusedList();
+        }
     }
 
     [System.Diagnostics.CodeAnalysis.SuppressMessage("Usage", "VSTHRD100:Avoid async void methods", Justification = "Event handler")]
@@ -469,23 +472,29 @@ public partial class MemberList : UserControl
             return;
         }
 
-        var shouldMoveFocusToList = !showFilterBoxWhenEmpty &&
-                                    string.IsNullOrEmpty(this.FilterTextBox?.Text) &&
-                                    this.FilterTextBox?.IsKeyboardFocusWithin == true;
-
         this._showFilterBoxWhenEmpty = showFilterBoxWhenEmpty;
 
         this._preferences?.SetFilterVisibility(showFilterBoxWhenEmpty);
 
-        if (string.IsNullOrEmpty(this.FilterTextBox?.Text))
+        if (string.IsNullOrEmpty(this.FilterTextBox!.Text))
         {
             this.ApplyEmptyFilterVisibilityPreference();
         }
 
-        if (shouldMoveFocusToList)
+        // The More options button that opened the menu can now be hidden.
+        if (this.FilterTextBox.IsVisible)
         {
-            this.ListBox?.Focus();
-            this.SelectFirstItemForFocusedList();
+            this.FilterTextBox.Focus();
+        }
+        else if (this.IsVisible)
+        {
+            var list = this.ListBox!;
+            if (list.SelectedIndex < 0 ||
+                list.ItemContainerGenerator.ContainerFromIndex(list.SelectedIndex) is not ListBoxItem item ||
+                !item.Focus())
+            {
+                list.Focus();
+            }
         }
     }
 

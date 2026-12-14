@@ -10,6 +10,7 @@ using System.Threading;
 using System.Threading.Tasks;
 using JPSoftworks.EditorBar.Configuration.Migration;
 using JPSoftworks.EditorBar.Configuration.Persistence;
+using Microsoft.VisualStudio.Threading;
 
 namespace JPSoftworks.EditorBar.Configuration;
 
@@ -24,7 +25,7 @@ internal sealed class ConfigurationService
     private readonly Func<CancellationToken, Task<LegacySettingsBackup>> _readLegacySettings;
     private readonly IConfigurationBootstrap _bootstrap;
     private readonly Action<Exception> _reportFailure;
-    private readonly SemaphoreSlim _gate = new(1, 1);
+    private readonly ReentrantSemaphore _gate;
     private readonly object _notificationLock = new();
     private readonly Queue<Action> _notifications = new();
     private ConfigurationSnapshot? _current;
@@ -37,13 +38,17 @@ internal sealed class ConfigurationService
         IConfigurationStore store,
         Func<CancellationToken, Task<LegacySettingsBackup>> readLegacySettings,
         IConfigurationBootstrap bootstrap,
-        Action<Exception> reportFailure)
+        Action<Exception> reportFailure,
+        JoinableTaskContext? threadingContext)
     {
         this._repository = new ConfigurationRepository(store);
         this._migration = new ConfigurationMigrationCoordinator(store);
         this._readLegacySettings = readLegacySettings ?? throw new ArgumentNullException(nameof(readLegacySettings));
         this._bootstrap = bootstrap ?? throw new ArgumentNullException(nameof(bootstrap));
         this._reportFailure = reportFailure ?? throw new ArgumentNullException(nameof(reportFailure));
+
+        // A synchronous VS import must let the current writer finish its UI-thread projection.
+        this._gate = ReentrantSemaphore.Create(1, threadingContext, ReentrantSemaphore.ReentrancyMode.NotAllowed);
     }
 
     internal event EventHandler<ConfigurationChangedEventArgs>? Changed;
@@ -75,7 +80,7 @@ internal sealed class ConfigurationService
                 }
 
                 await this._migration.MigrateIfNeededAsync(this._readLegacySettings, cancellationToken).ConfigureAwait(false);
-                using var lease = this._repository.AcquireWriteLock();
+                using var lease = await this._repository.AcquireWriteLockAsync(cancellationToken).ConfigureAwait(false);
                 var stored = this._repository.ReadCurrent();
                 await this.TryRepairBootstrapAsync(stored.Snapshot.Configuration.Portable.General.Enabled).ConfigureAwait(false);
                 this._initialized = true;
@@ -89,7 +94,7 @@ internal sealed class ConfigurationService
             async () =>
             {
                 this.RequireInitialized();
-                using var lease = this._repository.AcquireWriteLock();
+                using var lease = await this._repository.AcquireWriteLockAsync(cancellationToken).ConfigureAwait(false);
                 var stored = this.ReadCurrent();
                 await this.TryRepairBootstrapAsync(stored.Snapshot.Configuration.Portable.General.Enabled).ConfigureAwait(false);
                 this.Publish(stored.Snapshot);
@@ -161,7 +166,7 @@ internal sealed class ConfigurationService
                     throw new InvalidOperationException("Refresh the uncertain configuration before saving again.");
                 }
 
-                using var lease = this._repository.AcquireWriteLock();
+                using var lease = await this._repository.AcquireWriteLockAsync(cancellationToken).ConfigureAwait(false);
                 var current = this.ReadCurrent();
                 var enableAttempted = false;
                 try
@@ -243,15 +248,23 @@ internal sealed class ConfigurationService
         Func<Task<ConfigurationSnapshot>> operation,
         CancellationToken cancellationToken)
     {
-        await this._gate.WaitAsync(cancellationToken).ConfigureAwait(false);
+        var entered = false;
         try
         {
-            return await Task.Run(operation, cancellationToken).ConfigureAwait(false);
+            return await this._gate.ExecuteAsync<ConfigurationSnapshot>(
+                () =>
+                {
+                    entered = true;
+                    return new ValueTask<ConfigurationSnapshot>(Task.Run(operation, cancellationToken));
+                },
+                cancellationToken).ConfigureAwait(false);
         }
         finally
         {
-            this._gate.Release();
-            this.DrainNotifications();
+            if (entered)
+            {
+                this.DrainNotifications();
+            }
         }
     }
 
@@ -259,10 +272,10 @@ internal sealed class ConfigurationService
     {
         var previous = Volatile.Read(ref this._current);
         Volatile.Write(ref this._current, snapshot);
-        Volatile.Write(ref this._requiresRefresh, 0);
-        if (previous?.Revision != snapshot.Revision)
+        var recovered = Interlocked.Exchange(ref this._requiresRefresh, 0) != 0;
+        if (recovered || previous?.Revision != snapshot.Revision)
         {
-            var args = new ConfigurationChangedEventArgs(previous, snapshot);
+            var args = new ConfigurationChangedEventArgs(previous, snapshot, recovered);
             this.EnqueueNotification(() => this.RaiseChanged(args));
         }
     }

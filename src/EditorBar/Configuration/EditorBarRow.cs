@@ -18,6 +18,9 @@ internal sealed record EditorBarRow(string ProfileId, LayoutRowKey Key)
     internal SurfaceLayout? Find(PortableConfiguration settings) =>
         settings.Profiles.FirstOrDefault(profile => profile.Id == this.ProfileId)?.Layouts.FindRow(this.Key);
 
+    internal StructureBreadcrumbElementSettings? FindStructureSettings(PortableConfiguration settings, string instanceId) =>
+        this.Find(settings)?.Elements.FirstOrDefault(element => element.InstanceId == instanceId)?.Settings as StructureBreadcrumbElementSettings;
+
     internal bool CanMoveTo(PortableConfiguration settings, EditorBarSurface target)
     {
         var layouts = settings.Profiles.FirstOrDefault(profile => profile.Id == this.ProfileId)?.Layouts;

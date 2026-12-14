@@ -55,13 +55,17 @@ internal sealed class VisualStudioPortableSettings
         {
             ThreadHelper.ThrowIfNotOnUIThread();
             var result = reader.ReadSettingString(name, out var value);
-            if (result == VSConstants.S_FALSE || result == VSConstants.E_FAIL)
+
+            // VS returns E_FAIL for absent keys. Only a complete 4.x export may use the fallback.
+            if (value == null && (result == VSConstants.S_FALSE || result == VSConstants.E_FAIL))
             {
                 return null;
             }
 
             ErrorHandler.ThrowOnFailure(result);
-            return value;
+            return result == VSConstants.S_OK && value != null
+                ? value
+                : throw new System.IO.InvalidDataException("Could not read the Editor Bar settings file.");
         }
 
         // A present but invalid versioned payload must never fall back to individual properties.

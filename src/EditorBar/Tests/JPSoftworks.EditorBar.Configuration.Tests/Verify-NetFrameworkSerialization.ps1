@@ -56,7 +56,47 @@ if ($VerifyPackage) {
         if ($packagedHash -ne (Get-FileHash -LiteralPath $resolvedAssembly).Hash) {
             throw 'The packaged assembly differs from the assembly under test.'
         }
-        Write-Output "Verified VSIX version $packageVersion and packaged assembly."
+        $reader = [IO.StreamReader]::new($package.GetEntry('UnifiedSettings/registration.json').Open())
+        try { $settings = $reader.ReadToEnd() | ConvertFrom-Json } finally { $reader.Dispose() }
+        $reader = [IO.StreamReader]::new($package.GetEntry('EditorBar.pkgdef').Open())
+        try { $registration = $reader.ReadToEnd() } finally { $reader.Dispose() }
+
+        if (!$registration.Contains('"editorBarEnabled"="UserSettingsStoreQuery:JPSoftworks.EditorBar.Options.GeneralPage\Enabled"')) {
+            throw 'The packaged autoload query must use the historical Enabled key.'
+        }
+
+        $fixture = [xml]::new()
+        $fixture.Load((Join-Path $PSScriptRoot 'Fixtures\v5\disabled.vssettings'))
+        $category = $fixture.UserSettings.Category
+        $profileKey = '[$RootKey$\UserSettings\' + $category.name + ']'
+        $adapter = $configurationAssembly.GetType('JPSoftworks.EditorBar.Configuration.VisualStudio.VisualStudioPortableSettings', $true)
+        $settingName = $adapter.GetField('SettingName', [Reflection.BindingFlags]'NonPublic,Static').GetRawConstantValue()
+        if (!$registration.Contains($profileKey) -or
+            !$registration.Contains('"Category"="' + $category.Category + '"') -or
+            !$registration.Contains('"Package"="' + $category.Package + '"') -or
+            $settingName -cne $category.PropertyValue.name) {
+            throw 'The VSIX must still recognize the v5 Editor Bar settings export.'
+        }
+
+        $guids = $configurationAssembly.GetType('JPSoftworks.EditorBar.PackageGuids', $true)
+        $ids = $configurationAssembly.GetType('JPSoftworks.EditorBar.PackageIds', $true)
+        $packageId = $guids.GetField('EditorBarString').GetRawConstantValue()
+        $category = $settings.categories.editorBar
+        $command = $category.commands[0].vsct
+        if (!$category.canBeVisibleWhenEmpty -or $category.commands.Count -ne 1 -or
+            $command.set -ne $guids.GetField('EditorBarCmdSetString').GetRawConstantValue() -or
+            $command.id -ne $ids.GetField('EditorBarOptionsCommand').GetRawConstantValue()) {
+            throw 'Unified Settings must open the existing Editor Bar Options command directly.'
+        }
+
+        $manifestKey = '[$RootKey$\SettingsManifests\{' + $packageId + '}]'
+        if ($registration.IndexOf($manifestKey, [StringComparison]::OrdinalIgnoreCase) -lt 0 -or
+            !$registration.Contains('"ManifestPath"="$PackageFolder$\UnifiedSettings\registration.json"') -or
+            !$registration.Contains('"IsInUnifiedSettings"=dword:00000001')) {
+            throw 'Missing Unified Settings registration or duplicate legacy Options link.'
+        }
+
+        Write-Output "Verified VSIX version $packageVersion, packaged assembly and Unified Settings command."
     } finally {
         $package.Dispose()
     }
@@ -437,6 +477,61 @@ $advancedSectionType = $configurationAssembly.GetType('JPSoftworks.EditorBar.Con
 $advancedSection = [Activator]::CreateInstance($advancedSectionType)
 if ($null -eq $advancedSection) { throw 'The WPF Advanced options section constructor returned null.' }
 $advancedSection.Dispose()
+
+# Load the actual chevron template. The closed popup only needs a placeholder VS theme dictionary.
+[void][Reflection.Assembly]::LoadFrom((Join-Path $assemblyDirectory 'Community.VisualStudio.Toolkit.dll'))
+$app = [Windows.Application]::new()
+$app.Resources.Add('ThemedDialogDefaultStylesKey', [Windows.ResourceDictionary]::new())
+$theme = [Uri]::new('/EditorBar;component/Themes/Generic.ChevronButton.xaml', [UriKind]::Relative)
+$app.Resources.MergedDictionaries.Add([Windows.Application]::LoadComponent($theme))
+$crumbFactory = [Management.Automation.LanguagePrimitives]::ConvertTo({
+    param($element)
+    if ($element.ElementId -in @('location-breadcrumbs', 'structure-breadcrumbs')) {
+        $section = [JPSoftworks.EditorBar.Controls.EditorBarBreadcrumbs]::new()
+        $section.Background = [Windows.Media.Brushes]::White
+        return $section
+    }
+
+    return [Windows.Controls.Border]::new()
+}, $factoryType)
+$more = [Windows.Controls.Button]::new()
+$more.Width = 24
+$row = $panelConstructor.Invoke([object[]]@($layout.PSObject.BaseObject, $crumbFactory.PSObject.BaseObject, $more.PSObject.BaseObject))
+$row.Background = [Windows.Media.Brushes]::White
+$row.SnapsToDevicePixels = $true
+$row.UseLayoutRounding = $true
+$location = $row.Children[0].FindName('BreadcrumbsItemsControl')
+$structure = $row.Children[1].FindName('BreadcrumbsItemsControl')
+$file = [JPSoftworks.EditorBar.ViewModels.BreadcrumbModel]::new('Sample.cs', [Windows.Media.Brushes]::Teal, [Windows.Media.Brushes]::White)
+$symbol = [JPSoftworks.EditorBar.ViewModels.BreadcrumbModel]::new('Sample', [Windows.Media.Brushes]::Navy, [Windows.Media.Brushes]::White)
+
+function Get-BreadcrumbRowPixels([int]$width = 400) {
+    $row.Measure([Windows.Size]::new($width, 26))
+    $row.Arrange([Windows.Rect]::new(0, 0, $width, 26))
+    $row.UpdateLayout()
+    $bitmap = [Windows.Media.Imaging.RenderTargetBitmap]::new($width, 26, 96, 96, [Windows.Media.PixelFormats]::Pbgra32)
+    $bitmap.Render($row)
+    $pixels = [byte[]]::new($width * 26 * 4)
+    $bitmap.CopyPixels($pixels, $width * 4, 0)
+    return [Convert]::ToBase64String($pixels)
+}
+
+[void]$location.Items.Add($file)
+[void]$location.Items.Add($symbol)
+$continuous = Get-BreadcrumbRowPixels
+$location.Items.Remove($symbol)
+[void]$structure.Items.Add($symbol)
+if ((Get-BreadcrumbRowPixels) -cne $continuous -or $location.ActualWidth -le 0 -or $structure.ActualWidth -le $more.Width) {
+    throw 'Adjacent location and structure sections must look like one breadcrumb trail.'
+}
+[void](Get-BreadcrumbRowPixels ([Math]::Ceiling($location.ActualWidth + $more.Width)))
+if ($row.Children[1].Visibility -ne 'Hidden' -or $row.Children[1].IsContinuation) {
+    throw 'The structure section must overflow independently and lose its join.'
+}
+if ((Get-BreadcrumbRowPixels) -cne $continuous) { throw 'The breadcrumb join was not restored after overflow.' }
+$location.Items.Clear()
+[void](Get-BreadcrumbRowPixels)
+if ($row.Children[1].IsContinuation) { throw 'An empty location must leave a flat edge on the first symbol.' }
 
 [AppDomain]::CurrentDomain.remove_AssemblyResolve($dependencyResolver)
 Write-Output 'PASS: built VSIX assembly on .NET Framework; codec/color identity, legacy decoding, portable v1 upgrade, fresh-install defaults, aggregate validation, preference-only draft, atomic save/reload, bounded head history, WPF row resize/overflow, wide and narrow designer panes, dark/light rules and color picker themes, and composed WPF options-shell/General/Profiles/Designer/Matching/Integrations/Advanced construction.'

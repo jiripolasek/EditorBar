@@ -38,7 +38,8 @@ internal static class InMemoryConfigurationFactory
             static _ => Task.FromException<LegacySettingsBackup>(
                 new InvalidOperationException("A seeded test configuration must not read legacy settings.")),
             TestBootstrap.Instance,
-            reportFailure);
+            reportFailure,
+            threadingContext: null);
         await service.InitializeAsync(cancellationToken).ConfigureAwait(false);
         return service;
     }

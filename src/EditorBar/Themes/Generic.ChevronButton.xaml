@@ -26,13 +26,14 @@
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
                     <StackPanel Orientation="Horizontal">
-                        <!--  start triangle  -->
-                        <Grid VerticalAlignment="Stretch">
+                        <!-- Overlap the preceding tip without changing the measured width. -->
+                        <Grid Margin="-5,0,0,0" VerticalAlignment="Stretch">
                             <Grid.Visibility>
                                 <MultiBinding Converter="{StaticResource IsFirstItemConverter}">
-                                    <Binding
-                                        RelativeSource="{RelativeSource AncestorType={x:Type controls:SymbolChevronButton}}" />
-                                    <Binding RelativeSource="{RelativeSource AncestorType={x:Type ItemsControl}}" />
+                                    <Binding />
+                                    <Binding Path="Items[0]" RelativeSource="{RelativeSource AncestorType={x:Type ItemsControl}}" />
+                                    <Binding Path="IsContinuation"
+                                             RelativeSource="{RelativeSource AncestorType={x:Type controls:EditorBarBreadcrumbs}}" />
                                 </MultiBinding>
                             </Grid.Visibility>
                             <Path
@@ -103,7 +104,6 @@
             <Button
                 x:Name="PART_Button"
                 Height="{TemplateBinding Height}"
-                Margin="0,0,-5,0"
                 Content="{TemplateBinding Content}"
                 Style="{StaticResource ButtonInChevron}"
                 Tag="{Binding RelativeSource={RelativeSource TemplatedParent}}" />

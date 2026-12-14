@@ -31,7 +31,7 @@
                 <Setter Property="Width" Value="46" />
                 <Setter Property="Height" Value="32" />
                 <Setter Property="Background" Value="Transparent" />
-                <Setter Property="Foreground" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowButtonActiveGlyphBrushKey}}" />
+                <Setter Property="Foreground" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowTextBrushKey}}" />
                 <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets" />
                 <Setter Property="FontSize" Value="10" />
                 <Setter Property="Focusable" Value="False" />
@@ -243,7 +243,7 @@
             </Grid>
         </Border>
 
-        <Grid Grid.Row="1" Margin="28,20,28,22">
+        <Grid Grid.Row="1">
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
@@ -251,161 +251,173 @@
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
-            <Grid
+            <Border
                 x:Name="LayoutHeader"
-                Margin="0,0,0,2"
+                Padding="28,16"
+                BorderBrush="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBorderBrushKey}}"
+                BorderThickness="0,0,0,1"
                 Visibility="Collapsed">
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="Auto" />
-                </Grid.RowDefinitions>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="220" />
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <Label
-                    Padding="0,0,10,0"
-                    VerticalAlignment="Center"
-                    Content="_Layout"
-                    FontWeight="SemiBold"
-                    Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=UserControl}}"
-                    Target="{Binding ElementName=LayoutSelector}" />
-                <ComboBox
-                    x:Name="LayoutSelector"
-                    Grid.Column="1"
-                    VerticalAlignment="Center"
-                    AutomationProperties.Name="Layout"
-                    DisplayMemberPath="Name"
-                    SelectedValuePath="Id"
-                    SelectionChanged="LayoutSelector_OnSelectionChanged"
-                    Style="{StaticResource FluentComboBoxStyle}" />
-                <TextBox
-                    x:Name="LayoutNameBox"
-                    Grid.Column="1"
-                    VerticalAlignment="Center"
-                    AutomationProperties.Name="Layout name"
-                    LostKeyboardFocus="LayoutNameBox_OnLostKeyboardFocus"
-                    PreviewKeyDown="LayoutNameBox_OnPreviewKeyDown"
-                    Style="{StaticResource FluentTextBoxStyle}"
-                    Visibility="Collapsed" />
-                <Button
-                    x:Name="LayoutActionsButton"
-                    Grid.Column="2"
-                    Margin="6,0,14,0"
-                    VerticalAlignment="Center"
-                    AutomationProperties.Name="Layout actions"
-                    Click="LayoutActionsButton_OnClick"
-                    Content="&#xE712;"
-                    Style="{StaticResource FluentIconButtonStyle}"
-                    ToolTip="Layout actions">
-                    <Button.ContextMenu>
-                        <ContextMenu>
-                            <MenuItem Click="NewLayout_OnClick" Header="_New layout" />
-                            <MenuItem Click="DuplicateLayout_OnClick" Header="D_uplicate layout" />
-                            <MenuItem Click="RenameLayout_OnClick" Header="_Rename layout" />
-                            <Separator />
-                            <MenuItem x:Name="SetDefaultMenuItem" Click="SetDefault_OnClick" Header="Set as _default" />
-                            <MenuItem
-                                x:Name="DeleteLayoutMenuItem"
-                                Click="DeleteLayout_OnClick"
-                                Header="De_lete layout"
-                                ToolTipService.ShowOnDisabled="True" />
-                        </ContextMenu>
-                    </Button.ContextMenu>
-                </Button>
-                <StackPanel Grid.Column="3" VerticalAlignment="Center">
-                    <TextBlock
-                        x:Name="CurrentFileText"
+                <Border.Background>
+                    <SolidColorBrush Color="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowTextColorKey}}" Opacity="0.04" />
+                </Border.Background>
+                <Grid>
+                    <Grid.RowDefinitions>
+                        <RowDefinition Height="Auto" />
+                        <RowDefinition Height="Auto" />
+                    </Grid.RowDefinitions>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="220" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <Label
+                        Padding="0,0,10,0"
+                        VerticalAlignment="Center"
+                        Content="_Layout"
                         FontWeight="SemiBold"
-                        TextTrimming="CharacterEllipsis"
-                        ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
-                    <TextBlock
-                        x:Name="LayoutUsageText"
-                        Style="{StaticResource FluentHintTextStyle}"
-                        TextTrimming="CharacterEllipsis"
-                        TextWrapping="NoWrap"
-                        ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
-                </StackPanel>
-                <Button
-                    x:Name="CustomizeExtensionButton"
-                    Grid.Column="4"
-                    MaxWidth="190"
-                    Margin="12,0,0,0"
-                    VerticalAlignment="Center"
-                    Click="CustomizeExtension_OnClick"
-                    Style="{StaticResource FluentButtonStyle}"
-                    ToolTip="Copy this layout for the current file extension. Other file types keep their layout." />
-                <Button
-                    x:Name="AssignFileTypeButton"
-                    Grid.Column="5"
-                    Margin="8,0,0,0"
-                    VerticalAlignment="Center"
-                    Click="AssignFileType_OnClick"
-                    Content="Assign file types..."
-                    Style="{StaticResource FluentButtonStyle}"
-                    ToolTip="Use this layout for more extensions or content types" />
-                <Border
-                    x:Name="AssignmentPanel"
-                    Grid.Row="1"
-                    Grid.ColumnSpan="6"
-                    Margin="0,12,0,0"
-                    KeyDown="AssignmentPanel_OnKeyDown"
-                    Style="{StaticResource FluentSurfaceStyle}"
-                    Visibility="Collapsed">
-                    <Grid>
-                        <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="140" />
-                            <ColumnDefinition Width="*" />
-                            <ColumnDefinition Width="Auto" />
-                            <ColumnDefinition Width="Auto" />
-                        </Grid.ColumnDefinitions>
-                        <Grid.RowDefinitions>
-                            <RowDefinition Height="Auto" />
-                            <RowDefinition Height="Auto" />
-                        </Grid.RowDefinitions>
-                        <ComboBox
-                            x:Name="AssignmentKind"
-                            AutomationProperties.Name="Match by"
-                            SelectionChanged="AssignmentKind_OnSelectionChanged"
-                            Style="{StaticResource FluentComboBoxStyle}">
-                            <ComboBoxItem Content="Extensions" />
-                            <ComboBoxItem Content="Content types" />
-                        </ComboBox>
-                        <controls:FileTypePatternBox
-                            x:Name="AssignmentPatterns"
-                            Grid.Column="1"
-                            Margin="8,0"
-                            AutomationProperties.Name="New file types"
-                            Style="{StaticResource FluentTextBoxStyle}" />
-                        <Button
-                            x:Name="ConfirmAssignmentButton"
-                            Grid.Column="2"
-                            Click="ConfirmAssignment_OnClick"
-                            Content="Assign"
-                            Style="{StaticResource FluentButtonStyle}" />
-                        <Button
-                            Grid.Column="3"
-                            Margin="8,0,0,0"
-                            Click="DismissAssignment_OnClick"
-                            Content="Dismiss"
-                            Style="{StaticResource FluentButtonStyle}" />
+                        Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                        Target="{Binding ElementName=LayoutSelector}" />
+                    <ComboBox
+                        x:Name="LayoutSelector"
+                        Grid.Column="1"
+                        VerticalAlignment="Center"
+                        AutomationProperties.Name="Layout"
+                        DisplayMemberPath="Name"
+                        SelectedValuePath="Id"
+                        SelectionChanged="LayoutSelector_OnSelectionChanged"
+                        Style="{StaticResource FluentComboBoxStyle}" />
+                    <TextBox
+                        x:Name="LayoutNameBox"
+                        Grid.Column="1"
+                        VerticalAlignment="Center"
+                        AutomationProperties.Name="Layout name"
+                        LostKeyboardFocus="LayoutNameBox_OnLostKeyboardFocus"
+                        PreviewKeyDown="LayoutNameBox_OnPreviewKeyDown"
+                        Style="{StaticResource FluentTextBoxStyle}"
+                        Visibility="Collapsed" />
+                    <Button
+                        x:Name="LayoutActionsButton"
+                        Grid.Column="2"
+                        Width="{Binding ActualHeight, ElementName=LayoutSelector}"
+                        Height="{Binding ActualHeight, ElementName=LayoutSelector}"
+                        MinWidth="{Binding MinHeight, ElementName=LayoutSelector}"
+                        MinHeight="{Binding MinHeight, ElementName=LayoutSelector}"
+                        Margin="6,0,14,0"
+                        VerticalAlignment="Center"
+                        AutomationProperties.Name="Layout actions"
+                        Click="LayoutActionsButton_OnClick"
+                        Content="&#xE712;"
+                        Style="{StaticResource FluentIconButtonStyle}"
+                        ToolTip="Layout actions">
+                        <Button.ContextMenu>
+                            <ContextMenu>
+                                <MenuItem Click="NewLayout_OnClick" Header="_New layout" />
+                                <MenuItem Click="DuplicateLayout_OnClick" Header="D_uplicate layout" />
+                                <MenuItem Click="RenameLayout_OnClick" Header="_Rename layout" />
+                                <Separator />
+                                <MenuItem x:Name="SetDefaultMenuItem" Click="SetDefault_OnClick" Header="Set as _default" />
+                                <MenuItem
+                                    x:Name="DeleteLayoutMenuItem"
+                                    Click="DeleteLayout_OnClick"
+                                    Header="De_lete layout"
+                                    ToolTipService.ShowOnDisabled="True" />
+                            </ContextMenu>
+                        </Button.ContextMenu>
+                    </Button>
+                    <StackPanel Grid.Column="3" VerticalAlignment="Center">
                         <TextBlock
-                            x:Name="AssignmentHint"
-                            Grid.Row="1"
-                            Grid.Column="1"
-                            Grid.ColumnSpan="3"
-                            Margin="8,5,0,0"
-                            Style="{StaticResource FluentHintTextStyle}" />
-                    </Grid>
-                </Border>
-            </Grid>
+                            x:Name="CurrentFileText"
+                            FontWeight="SemiBold"
+                            TextTrimming="CharacterEllipsis"
+                            ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
+                        <TextBlock
+                            x:Name="LayoutUsageText"
+                            Style="{StaticResource FluentHintTextStyle}"
+                            TextTrimming="CharacterEllipsis"
+                            TextWrapping="NoWrap"
+                            ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
+                    </StackPanel>
+                    <Button
+                        x:Name="CustomizeExtensionButton"
+                        Grid.Column="4"
+                        MaxWidth="190"
+                        Margin="12,0,0,0"
+                        VerticalAlignment="Center"
+                        Click="CustomizeExtension_OnClick"
+                        Style="{StaticResource FluentButtonStyle}"
+                        ToolTip="Copy this layout for the current file extension. Other file types keep their layout." />
+                    <Button
+                        x:Name="AssignFileTypeButton"
+                        Grid.Column="5"
+                        Margin="8,0,0,0"
+                        VerticalAlignment="Center"
+                        Click="AssignFileType_OnClick"
+                        Content="Assign file types..."
+                        Style="{StaticResource FluentButtonStyle}"
+                        ToolTip="Use this layout for more extensions or content types" />
+                    <Border
+                        x:Name="AssignmentPanel"
+                        Grid.Row="1"
+                        Grid.ColumnSpan="6"
+                        Margin="0,12,0,0"
+                        KeyDown="AssignmentPanel_OnKeyDown"
+                        Style="{StaticResource FluentSurfaceStyle}"
+                        Visibility="Collapsed">
+                        <Grid>
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="140" />
+                                <ColumnDefinition Width="*" />
+                                <ColumnDefinition Width="Auto" />
+                                <ColumnDefinition Width="Auto" />
+                            </Grid.ColumnDefinitions>
+                            <Grid.RowDefinitions>
+                                <RowDefinition Height="Auto" />
+                                <RowDefinition Height="Auto" />
+                            </Grid.RowDefinitions>
+                            <ComboBox
+                                x:Name="AssignmentKind"
+                                AutomationProperties.Name="Match by"
+                                SelectionChanged="AssignmentKind_OnSelectionChanged"
+                                Style="{StaticResource FluentComboBoxStyle}">
+                                <ComboBoxItem Content="Extensions" />
+                                <ComboBoxItem Content="Content types" />
+                            </ComboBox>
+                            <controls:FileTypePatternBox
+                                x:Name="AssignmentPatterns"
+                                Grid.Column="1"
+                                Margin="8,0"
+                                AutomationProperties.Name="New file types"
+                                Style="{StaticResource FluentTextBoxStyle}" />
+                            <Button
+                                x:Name="ConfirmAssignmentButton"
+                                Grid.Column="2"
+                                Click="ConfirmAssignment_OnClick"
+                                Content="Assign"
+                                Style="{StaticResource FluentButtonStyle}" />
+                            <Button
+                                Grid.Column="3"
+                                Margin="8,0,0,0"
+                                Click="DismissAssignment_OnClick"
+                                Content="Dismiss"
+                                Style="{StaticResource FluentButtonStyle}" />
+                            <TextBlock
+                                x:Name="AssignmentHint"
+                                Grid.Row="1"
+                                Grid.Column="1"
+                                Grid.ColumnSpan="3"
+                                Margin="8,5,0,0"
+                                Style="{StaticResource FluentHintTextStyle}" />
+                        </Grid>
+                    </Border>
+                </Grid>
+            </Border>
 
             <TextBlock
                 x:Name="SectionDescriptionTextBlock"
+                Margin="28,20,28,0"
                 Visibility="Collapsed"
                 Foreground="{DynamicResource {x:Static platformUI:EnvironmentColors.SystemGrayTextBrushKey}}"
                 TextWrapping="Wrap" />
@@ -413,7 +425,7 @@
             <Border
                 x:Name="ValidationBorder"
                 Grid.Row="1"
-                Margin="0,12,0,0"
+                Margin="28,12,28,0"
                 Padding="12,10"
                 Background="{DynamicResource {x:Static platformUI:EnvironmentColors.AccentPaleBrushKey}}"
                 BorderBrush="{DynamicResource {x:Static platformUI:EnvironmentColors.AccentLightBrushKey}}"
@@ -432,7 +444,7 @@
                 </StackPanel>
             </Border>
 
-            <Grid Grid.Row="2" x:Name="ContentArea" Margin="0,18,0,0">
+            <Grid Grid.Row="2" x:Name="ContentArea">
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="Auto" />
                     <ColumnDefinition Width="*" />
@@ -481,7 +493,7 @@
             <StackPanel
                 x:Name="BusyPanel"
                 Grid.Row="3"
-                Margin="0,12,0,0"
+                Margin="28,12,28,22"
                 Orientation="Horizontal"
                 Visibility="Collapsed">
                 <ProgressBar

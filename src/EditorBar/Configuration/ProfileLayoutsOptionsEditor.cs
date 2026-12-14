@@ -615,6 +615,40 @@ internal sealed class ProfileLayoutsOptionsEditor
         return copiedInstanceId;
     }
 
+    internal int GetDropInsertionIndex(LayoutRowKey targetRow, int index, string elementId, string? movingInstanceId)
+    {
+        var target = GetElements(this.GetRow(targetRow));
+        var droppingOptions = elementId == BuiltInElementIds.Options;
+        var afterOptions = index == target.Length && index > 0 && target[index - 1]?.ElementId == BuiltInElementIds.Options;
+        if (!afterOptions && (!droppingOptions || index == target.Length))
+        {
+            return index;
+        }
+
+        // Match EnsureOptionsAccess without building a tentative layout on every drag-over.
+        foreach (var row in this.Profile.Layouts.AllRows)
+        {
+            if (row.Id == targetRow.Id)
+            {
+                continue;
+            }
+
+            var elements = GetElements(row);
+            var last = elements.Length - 1;
+            if (last >= 0 && movingInstanceId != null && elements[last]?.InstanceId == movingInstanceId)
+            {
+                last--;
+            }
+
+            if (last >= 0 && elements[last]?.ElementId == BuiltInElementIds.Options)
+            {
+                return index;
+            }
+        }
+
+        return droppingOptions ? target.Length : index - 1;
+    }
+
     internal bool CanMoveElement(string instanceId, LayoutRowKey targetRow, int insertionIndex)
     {
         var profile = this.Profile;
@@ -747,6 +781,66 @@ internal sealed class ProfileLayoutsOptionsEditor
             row,
             current with { Elements = GetElements(current).RemoveAt(index) });
         return updated.Layouts.HasRequiredOptionsAccess;
+    }
+
+    internal bool CanResetRow(LayoutRowKey row)
+    {
+        var current = this.GetRow(row);
+        var defaults = GetRowDefaults(this.Profile, row);
+        return current.Density != defaults.Density || !current.Elements.SequenceEqual(defaults.Elements);
+    }
+
+    internal void ResetRow(LayoutRowKey row)
+    {
+        if (!this.CanResetRow(row))
+        {
+            return;
+        }
+
+        this._profiles.UpdateSelectedProfile(profile =>
+        {
+            var current = GetRow(profile, row);
+            var defaults = GetRowDefaults(profile, row);
+            var ids = new HashSet<string>(defaults.Elements.Select(element => element.InstanceId), StringComparer.Ordinal);
+
+            LayoutElement ResolveIdentity(LayoutElement element)
+            {
+                // A default element may have been moved to a different row.
+                if (ContainsElementType(current, element.ElementId) || !ContainsInstance(profile.Layouts, element.InstanceId))
+                {
+                    return element;
+                }
+
+                var id = this.CreateUniqueInstanceId(ids);
+                ids.Add(id);
+                return element with { InstanceId = id };
+            }
+
+            var elements = defaults.Elements.Select(ResolveIdentity).ToImmutableArray();
+            return SetRow(profile, row, defaults with { Elements = elements });
+        });
+    }
+
+    private static SurfaceLayout GetRowDefaults(EditorBarProfile profile, LayoutRowKey row)
+    {
+        var current = GetRow(profile, row);
+        var template = ConfigurationDefaults.CreatePortable().Profiles[0].Layouts.GetRows(row.Surface)[0];
+        var defaults = template with
+        {
+            Id = row.Id,
+            Elements = template.Elements.Select(element => FindElementByType(current, element.ElementId) is { } existing
+                ? element with { InstanceId = existing.InstanceId }
+                : element).ToImmutableArray(),
+        };
+
+        // Keep the last settings button on this row instead of changing a sibling.
+        if (!profile.Layouts.WithRow(row, defaults).HasRequiredOptionsAccess &&
+            FindElementByType(current, BuiltInElementIds.Options) is { } options)
+        {
+            defaults = defaults with { Elements = [options] };
+        }
+
+        return defaults;
     }
 
     internal void ResetToDefaults()

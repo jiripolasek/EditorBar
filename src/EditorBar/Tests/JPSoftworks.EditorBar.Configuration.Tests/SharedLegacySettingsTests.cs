@@ -16,7 +16,7 @@ namespace JPSoftworks.EditorBar.Configuration.Tests;
 
 public sealed class SharedLegacySettingsTests
 {
-    private const string ProfilePath = "Actual.Host.AutomationObject";
+    private const string ProfilePath = "JPSoftworks.EditorBar.Options.GeneralOptionPageSettings";
 
     public static IEnumerable<object[]> ProfileSettings() => LegacySettingsCatalog.Settings
         .Where(setting => setting.ProfileName != null).Select(setting => new object[] { setting.Name });
@@ -141,7 +141,7 @@ public sealed class SharedLegacySettingsTests
     }
 
     private static LegacySettingsBackup Capture(TestSettingsManager manager) =>
-        LegacySettingsReader.Read(new EmptyLocalStore(), new VisualStudioSharedSettingsStore(manager), ProfilePath);
+        LegacySettingsReader.Read(new EmptyLocalStore(), new VisualStudioSharedSettingsStore(manager));
 
     private sealed class EmptyLocalStore : ILegacySettingsStore
     {

@@ -33,7 +33,7 @@ internal sealed class ConfigurationMigrationCoordinator
         }
 
         cancellationToken.ThrowIfCancellationRequested();
-        using var migrationLock = this._store.AcquireWriteLock();
+        using var migrationLock = await this._store.AcquireWriteLockAsync(cancellationToken).ConfigureAwait(false);
         var committed = this._store.ReadCommit();
         if (committed != null)
         {

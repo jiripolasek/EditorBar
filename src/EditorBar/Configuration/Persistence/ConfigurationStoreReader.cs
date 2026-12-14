@@ -6,6 +6,8 @@
 
 using System;
 using System.IO;
+using System.Threading;
+using System.Threading.Tasks;
 
 namespace JPSoftworks.EditorBar.Configuration.Persistence;
 
@@ -14,6 +16,26 @@ namespace JPSoftworks.EditorBar.Configuration.Persistence;
 /// </summary>
 internal static class ConfigurationStoreReader
 {
+    internal static async Task<IDisposable> AcquireWriteLockAsync(this IConfigurationStore store, CancellationToken cancellationToken)
+    {
+        const int sharingViolation = unchecked((int)0x80070020);
+        const int lockViolation = unchecked((int)0x80070021);
+
+        // A writer may still be projecting Enabled on the UI thread after publishing the marker.
+        for (var attempt = 0; ; attempt++)
+        {
+            cancellationToken.ThrowIfCancellationRequested();
+            try
+            {
+                return store.AcquireWriteLock();
+            }
+            catch (IOException exception) when (attempt < 12 && exception.HResult is sharingViolation or lockViolation)
+            {
+                await Task.Delay(Math.Min(50 << attempt, 500), cancellationToken).ConfigureAwait(false);
+            }
+        }
+    }
+
     internal static StoredConfiguration Read(IConfigurationStore store, string commitJson)
     {
         var commit = ConfigurationJsonSerializer.DeserializeCommit(commitJson);

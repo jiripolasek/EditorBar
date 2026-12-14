@@ -14,10 +14,14 @@ namespace JPSoftworks.EditorBar.Configuration;
 /// </summary>
 internal sealed record UnavailableLayoutElementSettings : LayoutElementSettings
 {
+    private readonly JObject _value;
+
     internal UnavailableLayoutElementSettings(JObject value)
     {
-        this.Value = (JObject)(value ?? throw new ArgumentNullException(nameof(value))).DeepClone();
+        this._value = (JObject)(value ?? throw new ArgumentNullException(nameof(value))).DeepClone();
     }
 
-    internal JObject Value { get; }
+    internal JObject Value => (JObject)this._value.DeepClone();
+
+    internal void WriteTo(Newtonsoft.Json.JsonWriter writer) => this._value.WriteTo(writer);
 }

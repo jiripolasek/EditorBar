@@ -33,8 +33,14 @@ internal partial class EditorBarControlContainer : IDisposable
         this.Visibility = Visibility.Collapsed;
         if (enabled)
         {
-            foreach (var control in this._session.CreateRows(this._surface))
+            var rows = this._session.CreateRows(this._surface);
+            foreach (var control in rows)
             {
+                if (rows.Count > 1)
+                {
+                    control.SetResourceReference(Control.PaddingProperty, "StackedRowPadding");
+                }
+
                 this._rows.Children.Add(control);
             }
         }

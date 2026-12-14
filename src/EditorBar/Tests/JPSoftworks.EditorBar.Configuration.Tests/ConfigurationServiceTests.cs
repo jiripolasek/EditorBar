@@ -30,11 +30,32 @@ public sealed class ConfigurationServiceTests
     }
 
     [Fact]
+    public async Task RestartWithCommittedSettingsDoesNotRequireLegacyServices()
+    {
+        var context = await ServiceTestContext.CreateAsync();
+        var saved = await context.Service.UpdatePortableAsync(portable =>
+            portable with { General = portable.General with { Enabled = false } });
+        context.Bootstrap.Enabled = true;
+        var restarted = new ConfigurationService(
+            context.Store,
+            _ => throw new InvalidOperationException("Legacy settings are unavailable."),
+            context.Bootstrap,
+            context.Reports.Enqueue,
+            threadingContext: null);
+
+        var loaded = await restarted.InitializeAsync();
+        Assert.Equal(saved.Revision, loaded.Revision);
+        Assert.False(loaded.Configuration.Portable.General.Enabled);
+        Assert.False(context.Bootstrap.Enabled);
+        Assert.Empty(context.Reports);
+    }
+
+    [Fact]
     public async Task ReadingOrEditingBeforeInitializationFailsWithoutPersistence()
     {
         var store = new InMemoryMigrationStore();
         var bootstrap = new ServiceTestContext.TestBootstrap(store, true);
-        var service = new ConfigurationService(store, _ => Task.FromResult(PersistenceTestData.Backup()), bootstrap, _ => { });
+        var service = new ConfigurationService(store, _ => Task.FromResult(PersistenceTestData.Backup()), bootstrap, _ => { }, threadingContext: null);
         Assert.Throws<InvalidOperationException>(() => service.Current);
         await Assert.ThrowsAsync<InvalidOperationException>(() => service.UpdateApplicationStateAsync(state => state));
         await Assert.ThrowsAsync<InvalidOperationException>(() => service.RefreshAsync());
@@ -208,7 +229,7 @@ public sealed class ConfigurationServiceTests
         Assert.Equal(9, result.Configuration.State.RatingRequests);
         Assert.Single(context.Reports);
         var second = new ConfigurationService(context.Store, _ => throw new InvalidOperationException(), context.Bootstrap,
-            _ => throw new InvalidOperationException("Broken diagnostics."));
+            _ => throw new InvalidOperationException("Broken diagnostics."), threadingContext: null);
         await second.InitializeAsync();
         second.Changed += (_, _) => throw new InvalidOperationException("Broken subscriber.");
         var next = await second.UpdateApplicationStateAsync(state => state with { RatingRequests = 10 });
@@ -252,6 +273,27 @@ public sealed class ConfigurationServiceTests
         Assert.Single(context.Changes);
         Assert.Empty(context.Store.Writes);
         Assert.Equal(2, context.LegacyReads);
+    }
+
+    [Fact]
+    public async Task RecoverySignalsWaitingViewsExactlyOnceEvenWhenTheGenerationIsUnchanged()
+    {
+        var context = await ServiceTestContext.CreateAsync();
+        var original = context.Service.Current;
+        context.Store.FailCommitReads = true;
+        await Assert.ThrowsAsync<IOException>(() => context.Service.RefreshAsync());
+        Assert.True(context.Service.RequiresRefresh);
+        Assert.Empty(context.Changes);
+
+        context.Store.FailCommitReads = false;
+        var recovered = await context.Service.RefreshAsync();
+        await context.Service.RefreshAsync();
+        Assert.False(context.Service.RequiresRefresh);
+        Assert.Equal(original.Revision, recovered.Revision);
+        var change = Assert.Single(context.Changes);
+        Assert.True(change.Recovered);
+        Assert.Same(recovered, change.Current);
+        Assert.Empty(context.Store.Writes);
     }
 
     [Fact]

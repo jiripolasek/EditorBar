@@ -40,7 +40,13 @@ internal sealed class LayoutElementJsonConverter : JsonConverter
             throw new JsonSerializationException("A layout element is required.");
         }
 
-        var document = JObject.Load(reader);
+        // Consume the validated object directly. Reloading it would lose opaque numeric tokens.
+        if (reader is not JTokenReader { CurrentToken: JObject document })
+        {
+            throw new JsonSerializationException("Expected a validated layout element.");
+        }
+
+        reader.Skip();
         StrictJson.RequireProperties(document, "instanceId", "elementId", "overflowBehavior", "settings");
         var instanceId = StrictJson.String(document["instanceId"]);
         var elementId = StrictJson.String(document["elementId"]);
@@ -119,7 +125,7 @@ internal sealed class LayoutElementJsonConverter : JsonConverter
 
                 if (LayoutElementCatalog.Find(element.ElementId) == null && element.Settings is UnavailableLayoutElementSettings unavailable)
                 {
-                    unavailable.Value.WriteTo(writer);
+                    unavailable.WriteTo(writer);
                     return;
                 }
 

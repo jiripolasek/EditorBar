@@ -11,6 +11,7 @@ using System.Diagnostics.CodeAnalysis;
 using System.Drawing;
 using System.Runtime.InteropServices;
 using Community.VisualStudio.Toolkit;
+using JPSoftworks.EditorBar.Configuration.Migration;
 using JPSoftworks.EditorBar.Helpers;
 
 namespace JPSoftworks.EditorBar.Options;
@@ -35,13 +36,8 @@ public class GeneralOptionsModel : BaseOptionModel<GeneralOptionsModel>, IRating
     private const string ExternalEditorCategoryName = "External Editor";
     private const string TerminalCategoryName = "Terminal";
 
-    private const string RegistryCollectionName = "JPSoftworks.EditorBar.Options.GeneralPage";
-    internal const string PathToEnabledProperty = RegistryCollectionName + @"\" + nameof(Enabled);
-
-    // keep legacy name to  keep settings for existing users intact
-
     /// <inheritdoc />
-    protected override string CollectionName => RegistryCollectionName;
+    protected override string CollectionName => LegacySettingsKeys.LocalCollectionPath;
 
     // -------------------------------------------
     // Appearance category

@@ -61,9 +61,15 @@ internal sealed class EditorBarRowPanel : Panel
         var used = this._layout.Measure(finalSize.Width, this._widths, more.DesiredSize.Width, this._overflow);
         var x = 0d;
         var hasOverflow = false;
+        var followsBreadcrumbs = false;
         for (var index = 0; index < this._widths.Length; index++)
         {
             var child = this.InternalChildren[index];
+            if (child is EditorBarBreadcrumbs crumbs)
+            {
+                crumbs.IsContinuation = followsBreadcrumbs && !this._overflow[index] && this._widths[index] > 0;
+            }
+
             if (this._overflow[index])
             {
                 hasOverflow = true;
@@ -71,6 +77,7 @@ internal sealed class EditorBarRowPanel : Panel
                 continue;
             }
 
+            followsBreadcrumbs = child is EditorBarBreadcrumbs && this._widths[index] > 0;
             var width = index == this._layout.SpacerIndex ? Math.Max(0, finalSize.Width - used) : this._widths[index];
             child.Visibility = Visibility.Visible;
             child.Arrange(new Rect(x, 0, width, finalSize.Height));

@@ -119,6 +119,7 @@
     <Compile Include="Configuration\Migration\LegacySettingConflict.cs" />
     <Compile Include="Configuration\Migration\LegacySettingDefinition.cs" />
     <Compile Include="Configuration\Migration\LegacySettingsBackup.cs" />
+    <Compile Include="Configuration\Migration\LegacySettingsKeys.cs" />
     <Compile Include="Configuration\Migration\LegacySettingsCatalog.cs" />
     <Compile Include="Configuration\Migration\LegacySettingsDecoder.cs" />
     <Compile Include="Configuration\Migration\LegacySettingsReader.cs" />
@@ -706,6 +707,10 @@
   <ItemGroup>
     <Content Include="..\..\LICENSE.txt">
       <Link>Resources\LICENSE.txt</Link>
+      <IncludeInVSIX>true</IncludeInVSIX>
+    </Content>
+    <Content Include="UnifiedSettings\registration.json">
+      <CopyToOutputDirectory>PreserveNewest</CopyToOutputDirectory>
       <IncludeInVSIX>true</IncludeInVSIX>
     </Content>
     <Content Include="Resources\WhatsNewHeader.Dark.png" />

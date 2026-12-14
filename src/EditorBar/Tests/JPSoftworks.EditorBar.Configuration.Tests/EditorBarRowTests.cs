@@ -103,6 +103,7 @@ public sealed class EditorBarRowTests
         Assert.False(row.CanMoveTo(other.Current.Configuration.Portable, EditorBarSurface.BottomControl));
         await other.UpdatePortableAsync(current => row.SetDensity(row.SetFilterVisibility(current, "second", true), DisplayStyle.Compact));
         await context.Service.RefreshAsync();
+        Assert.True(context.Changes.Last().RequiresRowRefresh());
         var changed = Resolve(context.Service, "Data.cs").Layouts;
         Assert.Equal(DisplayStyle.Compact, changed.Bottom[0].Density);
         Assert.Equal(DisplayStyle.Normal, changed.Top[0].Density);
@@ -116,6 +117,67 @@ public sealed class EditorBarRowTests
     }
 
     [Fact]
+    public async Task FilterToggleKeepsRowsAliveAcrossCommitsAndExternalRefreshes()
+    {
+        var context = await ServiceTestContext.CreateAsync();
+        var original = context.Service.Current.Configuration.Portable.Profiles[0];
+        var layouts = original.Layouts;
+        var stacked = new SurfaceLayout("stacked", DisplayStyle.Normal, [new LayoutElement("symbols", BuiltInElementIds.StructureBreadcrumbs)]);
+        var shared = original with { Layouts = layouts with { Top = layouts.Top.Add(stacked) } };
+        await context.Service.UpdatePortableAsync(current => current with
+        {
+            Profiles = [shared, shared with { Id = "code", Name = "Code" }],
+        });
+
+        var other = context.CreateService();
+        await other.InitializeAsync();
+        var externalChanges = new List<ConfigurationChangedEventArgs>();
+        other.Changed += (_, change) => externalChanges.Add(change);
+        var key = new LayoutRowKey(EditorBarSurface.Top, stacked.Id);
+        var row = new EditorBarRow("code", key);
+        var sibling = new EditorBarRow(original.Id, key);
+        foreach (var visible in new[] { true, false })
+        {
+            context.Changes.Clear();
+            externalChanges.Clear();
+            var saved = await context.Service.UpdatePortableAsync(current => row.SetFilterVisibility(current, "symbols", visible));
+            var reloaded = await other.RefreshAsync();
+
+            Assert.False(Assert.Single(context.Changes).RequiresRowRefresh());
+            Assert.False(Assert.Single(externalChanges).RequiresRowRefresh());
+            Assert.Equal(visible, row.FindStructureSettings(saved.Configuration.Portable, "symbols")!.ShowFilterBoxWhenEmpty);
+            Assert.Equal(visible, row.FindStructureSettings(reloaded.Configuration.Portable, "symbols")!.ShowFilterBoxWhenEmpty);
+            Assert.False(sibling.FindStructureSettings(reloaded.Configuration.Portable, "symbols")!.ShowFilterBoxWhenEmpty);
+        }
+    }
+
+    [Fact]
+    public async Task FilterVisibilityCannotMaskRecoveryMachineOrOtherStructureChanges()
+    {
+        var context = await ServiceTestContext.CreateAsync();
+        var before = context.Service.Current;
+        var profile = before.Configuration.Portable.Profiles[0];
+        var top = profile.Layouts.Top[0];
+        var owner = top.Elements.Single(element => element.ElementId == BuiltInElementIds.StructureBreadcrumbs);
+        var row = new EditorBarRow(profile.Id, new LayoutRowKey(EditorBarSurface.Top, top.Id));
+        var saved = await context.Service.UpdatePortableAsync(current => row.SetFilterVisibility(current, owner.InstanceId, true));
+
+        Assert.True(new ConfigurationChangedEventArgs(null, saved, false).RequiresRowRefresh());
+        Assert.True(new ConfigurationChangedEventArgs(before, saved, true).RequiresRowRefresh());
+        var machine = await context.Service.UpdateMachineAsync(current => current with { DebugMode = !current.DebugMode });
+        Assert.True(new ConfigurationChangedEventArgs(before, machine, false).RequiresRowRefresh());
+
+        var settings = row.FindStructureSettings(saved.Configuration.Portable, owner.InstanceId)!;
+        var updated = owner with { Settings = settings with { SearchResultViewDefault = MemberTreeSearchResultView.List } };
+        var changed = top with { Elements = top.Elements.Replace(owner, updated) };
+        var other = await context.Service.UpdatePortableAsync(current => current with
+        {
+            Profiles = [profile with { Layouts = profile.Layouts.WithRow(row.Key, changed) }],
+        });
+        Assert.True(new ConfigurationChangedEventArgs(machine, other, false).RequiresRowRefresh());
+    }
+
+    [Fact]
     public void StaleMenusCannotTargetTheDefaultProfileOrAReplacementElement()
     {
         var settings = ConfigurationDefaults.CreatePortable();
@@ -124,6 +186,7 @@ public sealed class EditorBarRowTests
         Assert.Same(settings, missing.MoveTo(settings, EditorBarSurface.Bottom));
         var row = new EditorBarRow(settings.DefaultProfileId, new LayoutRowKey(EditorBarSurface.Top, "top"));
         Assert.Same(settings, row.SetFilterVisibility(settings, "removed", true));
+        Assert.Null(row.FindStructureSettings(settings, "removed"));
         var element = row.Find(settings)!.Elements.Single(e => e.ElementId == BuiltInElementIds.StructureBreadcrumbs);
         var updated = row.SetFilterVisibility(settings, element.InstanceId, true);
         var changed = row.Find(updated)!.Elements.Single(e => e.InstanceId == element.InstanceId);

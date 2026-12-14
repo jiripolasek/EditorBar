@@ -6,7 +6,7 @@ Package startup initializes `ConfigurationService` before any preference or appl
 
 `LegacySettingsReader` enumerates actually persisted property names through separate `ILegacySettingsStore` adapters for local and profile data. A missing collection produces an empty snapshot; access errors, unsupported value types, or read failures propagate. It never constructs an options model, supplies defaults, or invokes a legacy save/upgrade method.
 
-`VisualStudioLegacySettingsStore` adapts the read-only registry `SettingsStore` for the frozen local collection `JPSoftworks.EditorBar.Options.GeneralPage`.
+`LegacySettingsKeys` keeps the historical local collection `JPSoftworks.EditorBar.Options.GeneralPage` and shared profile `JPSoftworks.EditorBar.Options.GeneralOptionPageSettings` independent of the current UI types. The autoload query and the bootstrap writer use the same local `Enabled` key. Only migration resolves the legacy Options page and shared store.
 
 The current SDK's `DialogPage` uses **`ISettingsManager`**, not the historical `SettingsRegistryPath`, for this automation class. `VisualStudioSharedSettingsStore` captures the previous automation type's full name, which was the legacy page's `SharedSettingsStorePath`, using `NamesStartingWith(path + ".")` and `TryGetValue<object>`. Only successfully read, enumerated values count as present. A read error or a key disappearing during capture stops migration instead of substituting a default. [ISettingsManager documentation](https://learn.microsoft.com/en-us/dotnet/api/microsoft.visualstudio.settings.isettingsmanager?view=visualstudiosdk-2022).
 
@@ -21,6 +21,8 @@ Decoding is separate from capture:
 - Toolkit local values use the cached 17.0.545 `OptionModelPropertyWrapper` storage contract: booleans/enums/integers/ARGB colors in Int32, strings in string storage. Nonzero booleans match the SDK's behavior.
 - Historical string profile values use the declared property's invariant `TypeConverter`. Current native shared values are decoded according to that declared type. The SDK preserves native property values unless a property-level custom converter applies; these automation properties have none. [DialogPage persistence documentation](https://learn.microsoft.com/en-us/dotnet/api/microsoft.visualstudio.shell.dialogpage.savesettingstostorage?view=visualstudiosdk-2022).
 - Known keys are canonicalized case-insensitively for migration; raw backup names are not rewritten.
+- Local file actions in schemas prior to 4 use the original order. Values 3, 4 and 5 mean copy relative path, copy absolute path and open in the default editor. The first release had no version key. If that key is missing, a known 4.x release keeps the newer order. Shared values apply after this translation. The raw backup retains the original integers.
+- Each enum string must name one declared member. Comma-separated combinations are rejected before conversion.
 - A bad known value is an error, not a missing property. Converter/JSON exception text is not retained when it could expose private values.
 
 The toolkit's historical ARGB storage already discarded named/empty color identity and converted null strings to empty strings. Migration preserves what is actually stored; it cannot reconstruct information already discarded by the old format. Profile color strings can still retain named/system/empty identity. The conflict list compares that identity as well as color values. A known color such as `WhiteSmoke` and its ARGB equivalent can appear there even when both render identically. The profile value wins and the backup keeps both representations.
@@ -49,6 +51,7 @@ At startup the host uses `JPSoftworks.EditorBar/Configuration` under the package
   legacy-backup.json
   current.json
   history/<previous generation GUID>.json
+  history/before-<current portable hash>.editorbar.json
   generations/<opaque GUID>/
     portable.json
     machine.json
@@ -76,8 +79,11 @@ Migration writes each file to a same-directory, uniquely named temporary file an
 3. Serialize and verify all three documents in a new immutable generation. Equal contents are a no-op.
 4. Revalidate the staged generation and check cancellation before the commit boundary.
 5. Compare the expected marker, archive it create-only as `history/<old generation>.json`, and verify the archive. An identical archive from an interrupted attempt is reusable; a different one is an error.
-6. Flush a temporary marker, then atomically replace only `current.json` with `File.Replace`.
-7. Read the actual marker. If the new marker is present, the save succeeded even if the write reported an error afterward. If the old marker is present, failure is known and the old snapshot remains authoritative. An unreadable or unexpected marker yields `ConfigurationCommitUncertainException`; the service blocks reads/saves until a validated refresh.
+6. When the portable hash changes, save and verify the previous portable document in `history/before-<new portable hash>.editorbar.json`. Keying the copy by the new hash keeps the active recovery copy intact if the marker replacement fails.
+7. Flush a temporary marker, then atomically replace only `current.json` with `File.Replace`.
+8. Read the actual marker. If the new marker is present, the save succeeded even if the write reported an error afterward. If the old marker is present, failure is known and the old snapshot remains authoritative. An unreadable or unexpected marker yields `ConfigurationCommitUncertainException`. The service blocks reads and saves until a validated refresh.
+
+To recover the previous layouts, read `portableHash` in `current.json` and import the corresponding `history/before-<portableHash>.editorbar.json` through Advanced in Editor Bar Settings. Review the draft before applying. This copy survives machine and application-state writes. A successful portable change rotates it. A failed or interrupted write can leave an unused copy under a different hash.
 
 Cancellation is not reported after a successful commit. The store retains the current generation and one immediately previous confirmed head/generation. After a successful commit it removes older files whose names are valid generation GUIDs; unknown directories are preserved for forward compatibility. Retention cleanup is outside the commit boundary, so inability to delete obsolete files cannot turn a confirmed preference save into failure. There is no automatic rollback or reset. The UI must not reinterpret a save error as permission to discard user settings.
 

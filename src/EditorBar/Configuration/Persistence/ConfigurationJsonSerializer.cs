@@ -33,7 +33,9 @@ internal static class ConfigurationJsonSerializer
 
         try
         {
-            var document = PortableConfigurationDocumentMigrator.Upgrade(StrictJson.Parse(json));
+            var source = StrictJson.Parse(json);
+            StrictJson.PreserveFractionalNumbers(source, json);
+            var document = PortableConfigurationDocumentMigrator.Upgrade(source);
             return DeserializeDocument<PortableConfiguration>(document, ConfigurationSchema.Portable, ConfigurationValidator.Validate);
         }
         catch (Exception exception) when (IsDocumentFormatException(exception))

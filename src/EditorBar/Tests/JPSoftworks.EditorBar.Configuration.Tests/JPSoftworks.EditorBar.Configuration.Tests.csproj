@@ -33,5 +33,6 @@
     <None Include="../../Options/GeneralOptionsModel.cs" Link="LegacySource/GeneralOptionsModel.cs" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../Options/GeneralOptionPageSettings.cs" Link="LegacySource/GeneralOptionPageSettings.cs" CopyToOutputDirectory="PreserveNewest" />
     <None Include="../../Helpers/Launcher.cs" Link="LegacySource/Launcher.cs" CopyToOutputDirectory="PreserveNewest" />
+    <None Update="Fixtures/v5/*" CopyToOutputDirectory="PreserveNewest" />
   </ItemGroup>
 </Project>
