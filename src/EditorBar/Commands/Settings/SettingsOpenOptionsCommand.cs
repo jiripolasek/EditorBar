@@ -17,6 +17,6 @@ internal sealed class SettingsOpenOptionsCommand
 {
     protected override async Task ExecuteCoreAsync(SettingsMenuContext context)
     {
-        await EditorBarOptionsService.ShowAsync(row: context.Row);
+        await EditorBarOptionsService.ShowAsync(row: context.Row, view: context.CurrentTextView);
     }
 }

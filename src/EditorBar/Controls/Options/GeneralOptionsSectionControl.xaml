@@ -36,22 +36,18 @@
             <GroupBox Header="Editor Bar">
                 <StackPanel>
                     <CheckBox
-                        AutomationProperties.HelpText="Controls Editor Bar globally without changing profiles or layouts."
+                        AutomationProperties.HelpText="Controls Editor Bar globally without changing layouts."
                         Content="Show _Editor Bar"
                         IsChecked="{Binding Enabled, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                     <TextBlock
                         Margin="22,-4,0,0"
                         Style="{StaticResource OptionHintStyle}"
-                        Text="Turning Editor Bar off hides it in every editor without changing any profile or layout." />
+                        Text="Applies to all layouts. Turning Editor Bar off keeps your settings." />
                 </StackPanel>
             </GroupBox>
 
-            <GroupBox Header="Document eligibility">
+            <GroupBox Header="Where to show Editor Bar" Margin="0">
                 <StackPanel>
-                    <TextBlock
-                        Margin="0,0,0,12"
-                        Style="{StaticResource OptionHintStyle}"
-                        Text="Choose the additional document and editor hosts where Editor Bar may appear." />
                     <CheckBox
                         Content="_Primary document views"
                         IsChecked="True"
@@ -74,13 +70,6 @@
                         IsChecked="{Binding DisplayInTempFiles, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
                 </StackPanel>
             </GroupBox>
-
-            <Border
-                Style="{StaticResource FluentInfoBarStyle}">
-                <TextBlock
-                    Style="{StaticResource OptionHintStyle}"
-                    Text="These global settings decide whether Editor Bar may appear. Layout, colors, breadcrumbs, and member behavior belong to profiles." />
-            </Border>
         </StackPanel>
     </ScrollViewer>
 </controls:OptionsSectionControlBase>

@@ -11,7 +11,8 @@
     xmlns:platformUI="clr-namespace:Microsoft.VisualStudio.PlatformUI;assembly=Microsoft.VisualStudio.Shell.15.0"
     xmlns:shell="clr-namespace:Microsoft.VisualStudio.Shell;assembly=Microsoft.VisualStudio.Shell.15.0"
     imagingUI:ImageThemingUtilities.ImageBackgroundColor="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBackgroundColorKey}}"
-    AutomationProperties.Name="Editor Bar layout designer"
+    AutomationProperties.Name="Editor Bar rows"
+    SizeChanged="Designer_OnSizeChanged"
     Background="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBackgroundBrushKey}}"
     FontFamily="{DynamicResource {x:Static shell:VsFonts.EnvironmentFontFamilyKey}}"
     FontSize="{DynamicResource {x:Static shell:VsFonts.EnvironmentFontSizeKey}}"
@@ -47,23 +48,63 @@
 
         <Style x:Key="IconButtonStyle" BasedOn="{StaticResource FluentIconButtonStyle}" TargetType="{x:Type Button}" />
 
-        <Style x:Key="PaletteTileStyle" TargetType="{x:Type Border}">
-            <Setter Property="Focusable" Value="True" />
-            <Setter Property="Margin" Value="0,0,0,4" />
-            <Setter Property="Padding" Value="10,8" />
-            <Setter Property="Background" Value="Transparent" />
-            <Setter Property="BorderBrush" Value="Transparent" />
+        <Style x:Key="DesignerHeadingStyle" TargetType="{x:Type TextBlock}">
+            <Setter Property="FontSize" Value="18" />
+            <Setter Property="FontWeight" Value="SemiBold" />
+        </Style>
+
+        <Style x:Key="ToolsHeaderStyle" TargetType="{x:Type WrapPanel}">
+            <Setter Property="Margin" Value="0,0,0,12" />
+            <Setter Property="Orientation" Value="Vertical" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Visibility, ElementName=ToolsSplitter}" Value="Visible">
+                    <Setter Property="Orientation" Value="Horizontal" />
+                    <Setter Property="Margin" Value="0,0,0,8" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="PaletteTileStyle" TargetType="{x:Type Button}">
+            <Setter Property="Foreground" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowTextBrushKey}}" />
+            <Setter Property="MinHeight" Value="34" />
+            <Setter Property="Margin" Value="0,0,4,5" />
+            <Setter Property="Padding" Value="8,6" />
+            <Setter Property="Background" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.AccentPaleBrushKey}}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBorderBrushKey}}" />
             <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CornerRadius" Value="5" />
-            <Setter Property="Cursor" Value="Hand" />
+            <Setter Property="Cursor" Value="SizeAll" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type Button}">
+                        <Border
+                            Padding="{TemplateBinding Padding}"
+                            Background="{TemplateBinding Background}"
+                            BorderBrush="{TemplateBinding BorderBrush}"
+                            BorderThickness="{TemplateBinding BorderThickness}"
+                            CornerRadius="5">
+                            <ContentPresenter VerticalAlignment="Center" />
+                        </Border>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
             <Style.Triggers>
                 <Trigger Property="IsMouseOver" Value="True">
-                    <Setter Property="Background" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.AccentPaleBrushKey}}" />
-                    <Setter Property="BorderBrush" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.AccentLightBrushKey}}" />
+                    <Setter Property="Background" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.AccentLightBrushKey}}" />
+                    <Setter Property="BorderBrush" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.SystemHighlightBrushKey}}" />
                 </Trigger>
                 <Trigger Property="IsKeyboardFocused" Value="True">
                     <Setter Property="BorderBrush" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.SystemHighlightBrushKey}}" />
+                    <Setter Property="BorderThickness" Value="2" />
+                    <Setter Property="Padding" Value="7,5" />
                 </Trigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="EmptyPropertiesStyle" BasedOn="{StaticResource HintTextStyle}" TargetType="{x:Type TextBlock}">
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding HasSelectedLayoutElement}" Value="True">
+                    <Setter Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
             </Style.Triggers>
         </Style>
 
@@ -105,8 +146,8 @@
 
         <Style x:Key="RowCardStyle" TargetType="{x:Type Border}">
             <Setter Property="Margin" Value="0,0,0,12" />
-            <Setter Property="Background" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.CommandBarGradientBeginBrushKey}}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.ControlOutlineBrushKey}}" />
+            <Setter Property="Background" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBackgroundBrushKey}}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBorderBrushKey}}" />
             <Setter Property="BorderThickness" Value="1" />
             <Setter Property="CornerRadius" Value="7" />
         </Style>
@@ -176,44 +217,30 @@
         </Style>
 
         <DataTemplate x:Key="PaletteElementTemplate">
-            <Border
-                AutomationProperties.HelpText="Press Enter to add this element to a row."
+            <Button
+                AutomationProperties.HelpText="Drag to a row. Click or press Enter to choose a row."
                 AutomationProperties.Name="{Binding DisplayName}"
-                MouseMove="LayoutElementTile_OnMouseMove"
+                Click="ToolboxTile_OnClick"
+                PreviewMouseMove="LayoutElementTile_OnMouseMove"
                 PreviewKeyDown="LayoutElementTile_OnPreviewKeyDown"
                 PreviewMouseLeftButtonDown="LayoutElementTile_OnPreviewMouseLeftButtonDown"
                 PreviewMouseRightButtonDown="LayoutElementTile_OnPreviewMouseRightButtonDown"
                 Style="{StaticResource PaletteTileStyle}"
                 ToolTip="{Binding Description}">
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="18" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-                    <Grid Width="18" VerticalAlignment="Center">
-                        <TextBlock
-                            HorizontalAlignment="Center"
-                            VerticalAlignment="Center"
-                            Foreground="{DynamicResource {x:Static platformUI:EnvironmentColors.SystemGrayTextBrushKey}}"
-                            Text="&#x283F;">
-                            <TextBlock.Style>
-                                <Style TargetType="{x:Type TextBlock}">
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding IsIconButton}" Value="True">
-                                            <Setter Property="Visibility" Value="Collapsed" />
-                                        </DataTrigger>
-                                    </Style.Triggers>
-                                </Style>
-                            </TextBlock.Style>
-                        </TextBlock>
-                        <ContentControl Content="{Binding}" Style="{StaticResource ElementIconPresenterStyle}" />
-                    </Grid>
-                    <StackPanel Grid.Column="1">
-                        <TextBlock FontWeight="SemiBold" Text="{Binding DisplayName}" TextTrimming="CharacterEllipsis" />
-                        <TextBlock Margin="0,2,0,0" FontSize="11" Style="{StaticResource HintTextStyle}" Text="{Binding Description}" TextTrimming="CharacterEllipsis" />
-                    </StackPanel>
-                </Grid>
-            </Border>
+                <DockPanel VerticalAlignment="Center">
+                    <TextBlock
+                        Margin="0,0,9,0"
+                        VerticalAlignment="Center"
+                        FontSize="14"
+                        Foreground="{DynamicResource {x:Static platformUI:EnvironmentColors.SystemGrayTextBrushKey}}"
+                        Text="&#x283F;" />
+                    <ContentControl
+                        Margin="0,0,9,0"
+                        Content="{Binding}"
+                        Style="{StaticResource ElementIconPresenterStyle}" />
+                    <TextBlock VerticalAlignment="Center" Text="{Binding DisplayName}" TextWrapping="Wrap" />
+                </DockPanel>
+            </Button>
         </DataTemplate>
 
         <DataTemplate x:Key="PlacedElementTemplate">
@@ -284,6 +311,12 @@
                             <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
 
+                        <Border
+                            Grid.ColumnSpan="3"
+                            Background="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowTextBrushKey}}"
+                            CornerRadius="6,6,0,0"
+                            IsHitTestVisible="False"
+                            Opacity="0.09" />
                         <StackPanel Margin="12,8,0,8" Orientation="Horizontal">
                             <TextBlock
                                 Margin="0,0,8,0"
@@ -338,7 +371,7 @@
                             Grid.ColumnSpan="3"
                             MinHeight="54"
                             Padding="7"
-                            Background="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBackgroundBrushKey}}"
+                            Background="{DynamicResource {x:Static platformUI:ThemedDialogColors.ListBoxBrushKey}}"
                             BorderBrush="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBorderBrushKey}}"
                             BorderThickness="0,1,0,0"
                             CornerRadius="0,0,7,7">
@@ -385,198 +418,193 @@
     </controls:OptionsSectionControlBase.Resources>
 
     <Grid>
+        <Grid.ColumnDefinitions>
+            <ColumnDefinition x:Name="ToolboxColumn" Width="Auto" />
+            <ColumnDefinition x:Name="RowsColumn" Width="*" />
+            <ColumnDefinition x:Name="PropertiesColumn" Width="Auto" />
+        </Grid.ColumnDefinitions>
         <Grid.RowDefinitions>
+            <RowDefinition x:Name="RowsArea" Height="*" MinHeight="108" />
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="16" />
-            <RowDefinition Height="*" />
+            <RowDefinition x:Name="ToolsArea" Height="0" />
         </Grid.RowDefinitions>
 
-        <Border Padding="0,0,0,14" BorderBrush="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBorderBrushKey}}" BorderThickness="0,0,0,1">
-            <Grid>
-                <Grid.ColumnDefinitions>
-                    <ColumnDefinition Width="Auto" />
-                    <ColumnDefinition Width="240" />
-                    <ColumnDefinition Width="16" />
-                    <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="Auto" />
-                </Grid.ColumnDefinitions>
-                <TextBlock Margin="0,0,10,0" VerticalAlignment="Center" FontWeight="SemiBold" Text="Profile" />
-                <ComboBox
-                    Grid.Column="1"
-                    MinHeight="28"
-                    AutomationProperties.Name="Profile"
-                    DisplayMemberPath="Name"
-                    ItemsSource="{Binding Profiles}"
-                    SelectedValue="{Binding SelectedProfileId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                    SelectedValuePath="Id" />
-                <TextBlock
-                    Grid.Column="3"
-                    VerticalAlignment="Center"
-                    Style="{StaticResource HintTextStyle}"
-                    Text="Empty rows do not appear in the editor." />
-                <StackPanel Grid.Column="4" Margin="14,0,0,0" Orientation="Horizontal">
-                    <Button
-                        Click="ResetToDefaultButton_OnClick"
-                        Content="Reset to default"
-                        Style="{StaticResource QuietButtonStyle}"
-                        ToolTip="Restore the default rows for this profile" />
-                    <Button
-                        Margin="8,0,0,0"
-                        Click="ManageProfilesButton_OnClick"
-                        Content="Appearance"
-                        Style="{StaticResource QuietButtonStyle}" />
+        <DockPanel x:Name="ToolboxPane" Margin="0,0,18,0" AutomationProperties.Name="Toolbox">
+            <WrapPanel DockPanel.Dock="Top" Style="{StaticResource ToolsHeaderStyle}">
+                <TextBlock Margin="0,0,12,0" Style="{StaticResource DesignerHeadingStyle}" Text="Toolbox" />
+                <TextBlock Margin="0,3,0,0" VerticalAlignment="Center" Style="{StaticResource HintTextStyle}" Text="Drag to a row or click to choose one." />
+            </WrapPanel>
+            <ScrollViewer x:Name="ToolboxScrollViewer" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                <StackPanel>
+                    <TextBlock Style="{StaticResource SectionLabelStyle}" Text="CONTENT AND LAYOUT" />
+                    <ItemsControl AutomationProperties.Name="Content and layout" ItemTemplate="{StaticResource PaletteElementTemplate}" ItemsSource="{Binding LayoutPaletteElements}" />
+                    <TextBlock Margin="0,10,0,8" Style="{StaticResource SectionLabelStyle}" Text="ACTIONS" />
+                    <ItemsControl AutomationProperties.Name="Actions" ItemTemplate="{StaticResource PaletteElementTemplate}" ItemsSource="{Binding FunctionPaletteElements}" />
+                    <TextBlock Margin="0,5,0,0" Style="{StaticResource HintTextStyle}" Text="Each element can appear once per row. Empty rows stay hidden in the editor." />
                 </StackPanel>
-            </Grid>
-        </Border>
+            </ScrollViewer>
+        </DockPanel>
 
-        <Grid Grid.Row="2">
-            <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="*" />
-                <ColumnDefinition x:Name="ContextDockSpacerColumn" Width="16" />
-                <ColumnDefinition x:Name="ContextDockColumn" Width="280" />
-            </Grid.ColumnDefinitions>
+        <Grid x:Name="RowsPane" Grid.Column="1">
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="12" />
+                <RowDefinition Height="*" />
+            </Grid.RowDefinitions>
+            <DockPanel>
+                <Button
+                    DockPanel.Dock="Right"
+                    Margin="10,0,0,0"
+                    VerticalAlignment="Center"
+                    Click="ResetToDefaultButton_OnClick"
+                    Content="Reset rows"
+                    Style="{StaticResource QuietButtonStyle}"
+                    ToolTip="Restore the default rows for this layout" />
+                <Border
+                    DockPanel.Dock="Right"
+                    Margin="10,0,0,0"
+                    Padding="10,7"
+                    VerticalAlignment="Center"
+                    AllowDrop="True"
+                    Background="Transparent"
+                    BorderBrush="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBorderBrushKey}}"
+                    BorderThickness="1"
+                    CornerRadius="5"
+                    DragLeave="RemoveDropZone_OnDragLeave"
+                    DragOver="RemoveDropZone_OnDragOver"
+                    Drop="RemoveDropZone_OnDrop">
+                    <TextBlock Style="{StaticResource HintTextStyle}" Text="Drop here to remove" />
+                </Border>
+                <StackPanel>
+                    <TextBlock Style="{StaticResource DesignerHeadingStyle}" Text="Editor Bar rows" />
+                    <TextBlock Margin="0,3,0,0" Style="{StaticResource HintTextStyle}" Text="Select a tile to edit it. Drag to move or Ctrl+drag to copy." />
+                </StackPanel>
+            </DockPanel>
 
+            <ScrollViewer Grid.Row="2" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+                <ItemsControl
+                    x:Name="RowsControl"
+                    MinWidth="610"
+                    HorizontalContentAlignment="Stretch"
+                    ItemTemplate="{StaticResource DesignerRowTemplate}"
+                    ItemsSource="{Binding Rows}" />
+            </ScrollViewer>
+        </Grid>
+
+        <GridSplitter
+            x:Name="ToolsSplitter"
+            Grid.Row="1"
+            Grid.ColumnSpan="3"
+            Height="16"
+            HorizontalAlignment="Stretch"
+            AutomationProperties.Name="Resize rows and tools"
+            Background="Transparent"
+            ToolTip="Drag to resize the rows and tools"
+            ResizeBehavior="PreviousAndNext"
+            ResizeDirection="Rows"
+            Visibility="Collapsed">
+            <GridSplitter.Template>
+                <ControlTemplate TargetType="{x:Type GridSplitter}">
+                    <Border Background="{TemplateBinding Background}">
+                        <Border
+                            x:Name="Grip"
+                            Width="40"
+                            Height="3"
+                            Background="{DynamicResource {x:Static platformUI:EnvironmentColors.SystemGrayTextBrushKey}}"
+                            CornerRadius="2" />
+                    </Border>
+                    <ControlTemplate.Triggers>
+                        <Trigger Property="IsMouseOver" Value="True">
+                            <Setter TargetName="Grip" Property="Background" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.SystemHighlightBrushKey}}" />
+                        </Trigger>
+                    </ControlTemplate.Triggers>
+                </ControlTemplate>
+            </GridSplitter.Template>
+        </GridSplitter>
+
+        <DockPanel x:Name="PropertiesPane" Grid.Column="2" Margin="18,0,0,0" AutomationProperties.Name="Properties">
+            <WrapPanel DockPanel.Dock="Top" Style="{StaticResource ToolsHeaderStyle}">
+                <TextBlock Margin="0,0,12,0" Style="{StaticResource DesignerHeadingStyle}" Text="Properties" />
+                <TextBlock Margin="0,3,0,0" VerticalAlignment="Center" Style="{StaticResource HintTextStyle}" Text="{Binding SelectedLayoutElementAlignment}" />
+            </WrapPanel>
             <Grid>
-                <Grid.RowDefinitions>
-                    <RowDefinition Height="Auto" />
-                    <RowDefinition Height="12" />
-                    <RowDefinition Height="*" />
-                </Grid.RowDefinitions>
-                <DockPanel LastChildFill="True">
-                    <Button
-                        x:Name="ToggleContextDockButton"
-                        DockPanel.Dock="Right"
-                        Margin="12,0,0,0"
-                        AutomationProperties.Name="Hide element panel"
-                        Click="ToggleContextDockButton_OnClick"
-                        Content="&#xE89F;"
-                        Style="{StaticResource IconButtonStyle}"
-                        ToolTip="Close element panel" />
-                    <StackPanel>
-                        <TextBlock FontSize="18" FontWeight="SemiBold" Text="Editor Bar rows" />
-                        <TextBlock Margin="0,3,0,0" Style="{StaticResource HintTextStyle}" Text="Drag a grip to reorder rows. Drag a tile to move it, Ctrl+drag to copy it, or press Enter for actions." TextWrapping="Wrap" />
-                    </StackPanel>
-                </DockPanel>
+                <TextBlock Style="{StaticResource EmptyPropertiesStyle}" Text="Select a tile in a row to edit its properties." />
+                <ScrollViewer
+                    x:Name="PropertiesScrollViewer"
+                    HorizontalScrollBarVisibility="Disabled"
+                    VerticalScrollBarVisibility="Auto"
+                    Visibility="{Binding HasSelectedLayoutElement, Converter={StaticResource BooleanToVisibilityConverter}}">
+                    <Border Style="{StaticResource FluentSurfaceStyle}">
+                        <StackPanel>
+                            <StackPanel Margin="0,0,0,12">
+                                <TextBlock
+                                    FontSize="15"
+                                    FontWeight="SemiBold"
+                                    Text="{Binding SelectedLayoutElementDisplayName}"
+                                    TextWrapping="Wrap"
+                                    ToolTip="{Binding SelectedLayoutElementDescription}" />
+                                <TextBlock
+                                    x:Name="ElementDescription"
+                                    Margin="0,4,0,0"
+                                    Style="{StaticResource HintTextStyle}"
+                                    Text="{Binding SelectedLayoutElementDescription}" />
+                            </StackPanel>
 
-                <ScrollViewer Grid.Row="2" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
-                    <ItemsControl
-                        x:Name="RowsControl"
-                        MinWidth="610"
-                        HorizontalContentAlignment="Stretch"
-                        ItemTemplate="{StaticResource DesignerRowTemplate}"
-                        ItemsSource="{Binding Rows}" />
+                            <StackPanel Visibility="{Binding HasSelectedLocationBreadcrumbSettings, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                <TextBlock Style="{StaticResource SectionLabelStyle}" Text="BREADCRUMB CONTENT" />
+                                <CheckBox Margin="0,0,0,7" Content="Solution root" IsChecked="{Binding SelectedLocationShowSolutionRoot, Mode=TwoWay}" />
+                                <CheckBox Margin="0,0,0,7" Content="Solution folders" IsChecked="{Binding SelectedLocationShowSolutionFolders, Mode=TwoWay}" />
+                                <CheckBox Margin="0,0,0,7" Content="Project" IsChecked="{Binding SelectedLocationShowProject, Mode=TwoWay}" />
+                                <CheckBox Margin="0,0,0,7" Content="Project folders" IsChecked="{Binding SelectedLocationShowProjectFolders, Mode=TwoWay}" />
+                                <CheckBox Margin="0,0,0,7" Content="Parent folder outside solutions" IsChecked="{Binding SelectedLocationShowParentFolder, Mode=TwoWay}" />
+                                <CheckBox Content="File name" IsChecked="{Binding SelectedLocationShowFileName, Mode=TwoWay}" />
+                                <Border Height="1" Margin="0,16,0,14" Background="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBorderBrushKey}}" />
+                            </StackPanel>
+
+                            <StackPanel Visibility="{Binding HasSelectedFileLabelSettings, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                <TextBlock Style="{StaticResource SectionLabelStyle}" Text="CONTENT AND ACTIONS" />
+                                <TextBlock x:Name="FileLabelContentLabel" Margin="0,0,0,4" Text="Content" />
+                                <ComboBox MinHeight="28" AutomationProperties.LabeledBy="{Binding ElementName=FileLabelContentLabel}" DisplayMemberPath="DisplayName" ItemsSource="{Binding FileLabelDisplays}" SelectedValue="{Binding SelectedFileLabelDisplay, Mode=TwoWay}" SelectedValuePath="Value" />
+                                <TextBlock x:Name="FileLabelDoubleClickLabel" Margin="0,12,0,4" Text="Double-click" />
+                                <ComboBox MinHeight="28" AutomationProperties.LabeledBy="{Binding ElementName=FileLabelDoubleClickLabel}" DisplayMemberPath="DisplayName" ItemsSource="{Binding FileLabelActions}" SelectedValue="{Binding SelectedFileLabelDoubleClickAction, Mode=TwoWay}" SelectedValuePath="Value" />
+                                <TextBlock x:Name="FileLabelControlDoubleClickLabel" Margin="0,12,0,4" Text="Ctrl + double-click" />
+                                <ComboBox MinHeight="28" AutomationProperties.LabeledBy="{Binding ElementName=FileLabelControlDoubleClickLabel}" DisplayMemberPath="DisplayName" ItemsSource="{Binding FileLabelActions}" SelectedValue="{Binding SelectedFileLabelControlDoubleClickAction, Mode=TwoWay}" SelectedValuePath="Value" />
+                                <Border Height="1" Margin="0,16,0,14" Background="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBorderBrushKey}}" />
+                            </StackPanel>
+
+                            <StackPanel Visibility="{Binding HasSelectedStructureBreadcrumbSettings, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                <TextBlock Style="{StaticResource SectionLabelStyle}" Text="MEMBER LIST" />
+                                <TextBlock x:Name="MemberResultViewLabel" Margin="0,0,0,4" Text="Filtered results" />
+                                <ComboBox MinHeight="28" AutomationProperties.LabeledBy="{Binding ElementName=MemberResultViewLabel}" DisplayMemberPath="DisplayName" ItemsSource="{Binding MemberResultViews}" SelectedValue="{Binding SelectedStructureSearchResultView, Mode=TwoWay}" SelectedValuePath="Value" />
+                                <CheckBox Margin="0,10,0,0" Content="Show the filter box before typing" IsChecked="{Binding SelectedStructureShowFilterBoxWhenEmpty, Mode=TwoWay}" />
+                                <Border Height="1" Margin="0,16,0,14" Background="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBorderBrushKey}}" />
+                            </StackPanel>
+
+                            <Border Margin="0,0,0,14" Padding="10" Background="{DynamicResource {x:Static platformUI:EnvironmentColors.AccentPaleBrushKey}}" CornerRadius="5">
+                                <TextBlock Style="{StaticResource HintTextStyle}" Text="{Binding SelectedLayoutElementOverflowHelpText}" />
+                                <Border.Style><Style TargetType="{x:Type Border}"><Setter Property="Visibility" Value="Collapsed" /><Style.Triggers><DataTrigger Binding="{Binding SelectedLayoutElementIsStructural}" Value="True"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers></Style></Border.Style>
+                            </Border>
+
+                            <StackPanel>
+                                <StackPanel.Style><Style TargetType="{x:Type StackPanel}"><Setter Property="Visibility" Value="Visible" /><Style.Triggers><DataTrigger Binding="{Binding SelectedLayoutElementIsStructural}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger></Style.Triggers></Style></StackPanel.Style>
+                                <TextBlock Style="{StaticResource SectionLabelStyle}" Text="RESPONSIVE LAYOUT" />
+                                <TextBlock x:Name="OverflowLabel" Margin="0,0,0,4" Text="Responsive overflow" />
+                                <ComboBox MinHeight="28" AutomationProperties.LabeledBy="{Binding ElementName=OverflowLabel}" DisplayMemberPath="DisplayName" ItemsSource="{Binding OverflowBehaviors}" SelectedValue="{Binding SelectedLayoutElementOverflowBehavior, Mode=TwoWay}" SelectedValuePath="Value" />
+                                <TextBlock Margin="0,6,0,14" Style="{StaticResource HintTextStyle}" Text="{Binding SelectedLayoutElementOverflowHelpText}" />
+                            </StackPanel>
+
+                            <Border Height="1" Margin="0,0,0,12" Background="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBorderBrushKey}}" />
+                            <Grid>
+                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="8" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
+                                <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="8" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
+                                <Button Click="MoveLayoutElementEarlierButton_OnClick" Content="Move earlier" IsEnabled="{Binding CanMoveLayoutElementEarlier}" Style="{StaticResource QuietButtonStyle}" />
+                                <Button Grid.Column="2" Click="MoveLayoutElementLaterButton_OnClick" Content="Move later" IsEnabled="{Binding CanMoveLayoutElementLater}" Style="{StaticResource QuietButtonStyle}" />
+                                <Button Grid.Row="2" Grid.ColumnSpan="3" Click="RemoveLayoutElementButton_OnClick" Content="Remove" IsEnabled="{Binding CanRemoveLayoutElement}" Style="{StaticResource QuietButtonStyle}" />
+                            </Grid>
+                        </StackPanel>
+                    </Border>
                 </ScrollViewer>
             </Grid>
-
-            <Border x:Name="ContextDock" Grid.Column="2" Padding="16,0,0,0" BorderBrush="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBorderBrushKey}}" BorderThickness="1,0,0,0">
-                <DockPanel LastChildFill="True">
-                    <Border
-                        DockPanel.Dock="Bottom"
-                        MinHeight="48"
-                        Margin="0,12,0,0"
-                        Padding="8"
-                        AllowDrop="True"
-                        Background="Transparent"
-                        BorderBrush="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBorderBrushKey}}"
-                        BorderThickness="1"
-                        CornerRadius="5"
-                        DragLeave="RemoveDropZone_OnDragLeave"
-                        DragOver="RemoveDropZone_OnDragOver"
-                        Drop="RemoveDropZone_OnDrop">
-                        <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" Style="{StaticResource HintTextStyle}" Text="Drop here to remove" />
-                    </Border>
-
-                    <TabControl
-                        x:Name="ContextTabControl"
-                        Padding="0"
-                        Background="Transparent"
-                        BorderThickness="0"
-                        ItemContainerStyle="{StaticResource FluentTabItemStyle}"
-                        SelectedIndex="0">
-                        <TabItem Header="Elements">
-                            <DockPanel Margin="0,14,0,0" LastChildFill="True">
-                                <TextBlock DockPanel.Dock="Bottom" Margin="0,10,0,0" Style="{StaticResource HintTextStyle}" Text="Each element can appear once per row." />
-                                <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-                                    <StackPanel>
-                                        <TextBlock Style="{StaticResource SectionLabelStyle}" Text="LAYOUT" />
-                                        <ItemsControl AutomationProperties.Name="Layout elements" ItemTemplate="{StaticResource PaletteElementTemplate}" ItemsSource="{Binding LayoutPaletteElements}" />
-                                        <TextBlock Margin="0,14,0,8" Style="{StaticResource SectionLabelStyle}" Text="FUNCTIONALITY" />
-                                        <ItemsControl AutomationProperties.Name="Available Editor Bar elements" ItemTemplate="{StaticResource PaletteElementTemplate}" ItemsSource="{Binding FunctionPaletteElements}" />
-                                    </StackPanel>
-                                </ScrollViewer>
-                            </DockPanel>
-                        </TabItem>
-
-                        <TabItem Header="Properties">
-                            <Grid Margin="0,14,0,0">
-                                <TextBlock HorizontalAlignment="Center" VerticalAlignment="Center" Text="Select an element on the canvas" TextAlignment="Center">
-                                    <TextBlock.Style><Style BasedOn="{StaticResource HintTextStyle}" TargetType="{x:Type TextBlock}"><Style.Triggers><DataTrigger Binding="{Binding HasSelectedLayoutElement}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger></Style.Triggers></Style></TextBlock.Style>
-                                </TextBlock>
-
-                                <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto" Visibility="{Binding HasSelectedLayoutElement, Converter={StaticResource BooleanToVisibilityConverter}}">
-                                    <StackPanel>
-                                        <TextBlock FontSize="17" FontWeight="SemiBold" Text="{Binding SelectedLayoutElementDisplayName}" TextWrapping="Wrap" />
-                                        <TextBlock Margin="0,3,0,0" Style="{StaticResource HintTextStyle}" Text="{Binding SelectedLayoutElementAlignment}" />
-                                        <TextBlock Margin="0,8,0,16" Style="{StaticResource HintTextStyle}" Text="{Binding SelectedLayoutElementDescription}" />
-
-                                        <StackPanel Visibility="{Binding HasSelectedLocationBreadcrumbSettings, Converter={StaticResource BooleanToVisibilityConverter}}">
-                                            <TextBlock Style="{StaticResource SectionLabelStyle}" Text="BREADCRUMB CONTENT" />
-                                            <CheckBox Margin="0,0,0,7" Content="Solution root" IsChecked="{Binding SelectedLocationShowSolutionRoot, Mode=TwoWay}" />
-                                            <CheckBox Margin="0,0,0,7" Content="Solution folders" IsChecked="{Binding SelectedLocationShowSolutionFolders, Mode=TwoWay}" />
-                                            <CheckBox Margin="0,0,0,7" Content="Project" IsChecked="{Binding SelectedLocationShowProject, Mode=TwoWay}" />
-                                            <CheckBox Margin="0,0,0,7" Content="Project folders" IsChecked="{Binding SelectedLocationShowProjectFolders, Mode=TwoWay}" />
-                                            <CheckBox Margin="0,0,0,7" Content="Parent folder outside solutions" IsChecked="{Binding SelectedLocationShowParentFolder, Mode=TwoWay}" />
-                                            <CheckBox Content="File name" IsChecked="{Binding SelectedLocationShowFileName, Mode=TwoWay}" />
-                                            <Separator Margin="0,16,0,14" />
-                                        </StackPanel>
-
-                                        <StackPanel Visibility="{Binding HasSelectedFileLabelSettings, Converter={StaticResource BooleanToVisibilityConverter}}">
-                                            <TextBlock Style="{StaticResource SectionLabelStyle}" Text="CONTENT AND ACTIONS" />
-                                            <TextBlock x:Name="FileLabelContentLabel" Margin="0,0,0,4" Text="Content" />
-                                            <ComboBox MinHeight="28" AutomationProperties.LabeledBy="{Binding ElementName=FileLabelContentLabel}" DisplayMemberPath="DisplayName" ItemsSource="{Binding FileLabelDisplays}" SelectedValue="{Binding SelectedFileLabelDisplay, Mode=TwoWay}" SelectedValuePath="Value" />
-                                            <TextBlock x:Name="FileLabelDoubleClickLabel" Margin="0,12,0,4" Text="Double-click" />
-                                            <ComboBox MinHeight="28" AutomationProperties.LabeledBy="{Binding ElementName=FileLabelDoubleClickLabel}" DisplayMemberPath="DisplayName" ItemsSource="{Binding FileLabelActions}" SelectedValue="{Binding SelectedFileLabelDoubleClickAction, Mode=TwoWay}" SelectedValuePath="Value" />
-                                            <TextBlock x:Name="FileLabelControlDoubleClickLabel" Margin="0,12,0,4" Text="Ctrl + double-click" />
-                                            <ComboBox MinHeight="28" AutomationProperties.LabeledBy="{Binding ElementName=FileLabelControlDoubleClickLabel}" DisplayMemberPath="DisplayName" ItemsSource="{Binding FileLabelActions}" SelectedValue="{Binding SelectedFileLabelControlDoubleClickAction, Mode=TwoWay}" SelectedValuePath="Value" />
-                                            <Separator Margin="0,16,0,14" />
-                                        </StackPanel>
-
-                                        <StackPanel Visibility="{Binding HasSelectedStructureBreadcrumbSettings, Converter={StaticResource BooleanToVisibilityConverter}}">
-                                            <TextBlock Style="{StaticResource SectionLabelStyle}" Text="MEMBER LIST" />
-                                            <TextBlock x:Name="MemberResultViewLabel" Margin="0,0,0,4" Text="Filtered results" />
-                                            <ComboBox MinHeight="28" AutomationProperties.LabeledBy="{Binding ElementName=MemberResultViewLabel}" DisplayMemberPath="DisplayName" ItemsSource="{Binding MemberResultViews}" SelectedValue="{Binding SelectedStructureSearchResultView, Mode=TwoWay}" SelectedValuePath="Value" />
-                                            <CheckBox Margin="0,10,0,0" Content="Show the filter box before typing" IsChecked="{Binding SelectedStructureShowFilterBoxWhenEmpty, Mode=TwoWay}" />
-                                            <Separator Margin="0,16,0,14" />
-                                        </StackPanel>
-
-                                        <Border Margin="0,0,0,14" Padding="10" Background="{DynamicResource {x:Static platformUI:EnvironmentColors.AccentPaleBrushKey}}" CornerRadius="5">
-                                            <TextBlock Style="{StaticResource HintTextStyle}" Text="{Binding SelectedLayoutElementOverflowHelpText}" />
-                                            <Border.Style><Style TargetType="{x:Type Border}"><Setter Property="Visibility" Value="Collapsed" /><Style.Triggers><DataTrigger Binding="{Binding SelectedLayoutElementIsStructural}" Value="True"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers></Style></Border.Style>
-                                        </Border>
-
-                                        <StackPanel>
-                                            <StackPanel.Style><Style TargetType="{x:Type StackPanel}"><Setter Property="Visibility" Value="Visible" /><Style.Triggers><DataTrigger Binding="{Binding SelectedLayoutElementIsStructural}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger></Style.Triggers></Style></StackPanel.Style>
-                                            <TextBlock Style="{StaticResource SectionLabelStyle}" Text="RESPONSIVE LAYOUT" />
-                                            <TextBlock x:Name="OverflowLabel" Margin="0,0,0,4" Text="Responsive overflow" />
-                                            <ComboBox MinHeight="28" AutomationProperties.LabeledBy="{Binding ElementName=OverflowLabel}" DisplayMemberPath="DisplayName" ItemsSource="{Binding OverflowBehaviors}" SelectedValue="{Binding SelectedLayoutElementOverflowBehavior, Mode=TwoWay}" SelectedValuePath="Value" />
-                                            <TextBlock Margin="0,6,0,14" Style="{StaticResource HintTextStyle}" Text="{Binding SelectedLayoutElementOverflowHelpText}" />
-                                        </StackPanel>
-
-                                        <Separator Margin="0,0,0,12" />
-                                        <Grid>
-                                            <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="8" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                                            <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="8" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
-                                            <Button Click="MoveLayoutElementEarlierButton_OnClick" Content="Move earlier" IsEnabled="{Binding CanMoveLayoutElementEarlier}" Style="{StaticResource QuietButtonStyle}" />
-                                            <Button Grid.Column="2" Click="MoveLayoutElementLaterButton_OnClick" Content="Move later" IsEnabled="{Binding CanMoveLayoutElementLater}" Style="{StaticResource QuietButtonStyle}" />
-                                            <Button Grid.Row="2" Grid.ColumnSpan="3" Click="RemoveLayoutElementButton_OnClick" Content="Remove" IsEnabled="{Binding CanRemoveLayoutElement}" Style="{StaticResource QuietButtonStyle}" />
-                                        </Grid>
-                                    </StackPanel>
-                                </ScrollViewer>
-                            </Grid>
-                        </TabItem>
-                    </TabControl>
-                </DockPanel>
-            </Border>
-        </Grid>
+        </DockPanel>
     </Grid>
 </controls:OptionsSectionControlBase>

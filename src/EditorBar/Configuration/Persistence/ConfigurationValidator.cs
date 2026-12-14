@@ -35,8 +35,8 @@ internal static class ConfigurationValidator
 
         errors.Check(configuration!.SchemaVersion == ConfigurationSchema.Portable, "SchemaVersion", "Unsupported portable settings schema.");
         errors.Check(configuration.General != null, "General", "General settings are required.");
-        errors.Check(!configuration.Profiles.IsDefaultOrEmpty, "Profiles", "At least one profile is required.");
-        errors.Check(!configuration.Rules.IsDefault, "Rules", "The profile rules collection is required.");
+        errors.Check(!configuration.Profiles.IsDefaultOrEmpty, "Profiles", "At least one layout is required.");
+        errors.Check(!configuration.Rules.IsDefault, "Rules", "The file type rules collection is required.");
         var profileIds = new HashSet<string>(StringComparer.Ordinal);
         if (!configuration.Profiles.IsDefault)
         {
@@ -46,7 +46,7 @@ internal static class ConfigurationValidator
             }
         }
 
-        errors.Check(configuration.DefaultProfileId != null && profileIds.Contains(configuration.DefaultProfileId), "DefaultProfileId", "Select an existing default profile.");
+        errors.Check(configuration.DefaultProfileId != null && profileIds.Contains(configuration.DefaultProfileId), "DefaultProfileId", "Select an existing default layout.");
         var ruleIds = new HashSet<string>(StringComparer.Ordinal);
         if (!configuration.Rules.IsDefault)
         {
@@ -54,14 +54,18 @@ internal static class ConfigurationValidator
             {
                 var rule = configuration.Rules[index];
                 var path = IndexedPath("Rules", index);
-                if (!errors.Check(rule != null, path, "A profile rule is required."))
+                if (!errors.Check(rule != null, path, "A file type rule is required."))
                 {
                     continue;
                 }
 
                 errors.Check(!string.IsNullOrWhiteSpace(rule!.Id) && ruleIds.Add(rule.Id), path + ".Id", "Rule IDs must be nonempty and unique.");
-                errors.Check(!string.IsNullOrWhiteSpace(rule.Pattern), path + ".Pattern", "A matching pattern is required.");
-                errors.Check(rule.ProfileId != null && profileIds.Contains(rule.ProfileId), path + ".ProfileId", "Select an existing profile for this rule.");
+                if (ProfilePatterns.Error(rule.Kind, rule.Pattern) is { } error)
+                {
+                    errors.Check(false, path + ".Pattern", error);
+                }
+
+                errors.Check(rule.ProfileId != null && profileIds.Contains(rule.ProfileId), path + ".ProfileId", "Select an existing layout for this rule.");
                 errors.CheckEnum(rule.Kind, path + ".Kind");
             }
         }
@@ -105,13 +109,13 @@ internal static class ConfigurationValidator
 
     private static void ValidateProfile(EditorBarProfile? profile, string path, HashSet<string> profileIds, ValidationContext errors)
     {
-        if (!errors.Check(profile != null, path, "A profile is required."))
+        if (!errors.Check(profile != null, path, "A layout is required."))
         {
             return;
         }
 
-        errors.Check(!string.IsNullOrWhiteSpace(profile!.Id) && profileIds.Add(profile.Id), path + ".Id", "Profile IDs must be nonempty and unique.");
-        errors.Check(!string.IsNullOrWhiteSpace(profile.Name), path + ".Name", "A profile name is required.");
+        errors.Check(!string.IsNullOrWhiteSpace(profile!.Id) && profileIds.Add(profile.Id), path + ".Id", "Layout IDs must be nonempty and unique.");
+        errors.Check(!string.IsNullOrWhiteSpace(profile.Name), path + ".Name", "A layout name is required.");
         if (errors.Check(profile.Appearance != null, path + ".Appearance", "Appearance settings are required."))
         {
             errors.Check(profile.Appearance!.DarkColors != null, path + ".Appearance.DarkColors", "The dark color palette is required.");
@@ -144,7 +148,7 @@ internal static class ConfigurationValidator
                         continue;
                     }
 
-                    errors.Check(!string.IsNullOrWhiteSpace(row!.Id) && rowIds.Add(row.Id), rowPath + ".Id", "Row IDs must be nonempty and unique in a profile.");
+                    errors.Check(!string.IsNullOrWhiteSpace(row!.Id) && rowIds.Add(row.Id), rowPath + ".Id", "Row IDs must be nonempty and unique in a layout.");
                     errors.CheckEnum(row.Density, rowPath + ".Density");
                     ValidateElements(row.Elements, rowPath + ".Elements", instanceIds, errors);
                 }
@@ -181,7 +185,7 @@ internal static class ConfigurationValidator
                 continue;
             }
 
-            errors.Check(!string.IsNullOrWhiteSpace(element!.InstanceId) && instanceIds.Add(element.InstanceId), elementPath + ".InstanceId", "Element instance IDs must be nonempty and unique within a profile.");
+            errors.Check(!string.IsNullOrWhiteSpace(element!.InstanceId) && instanceIds.Add(element.InstanceId), elementPath + ".InstanceId", "Element instance IDs must be nonempty and unique within a layout.");
 
             // An unavailable element is not a malformed document. Keep its stable ID for a future renderer/version.
             errors.Check(

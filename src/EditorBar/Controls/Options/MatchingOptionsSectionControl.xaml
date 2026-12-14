@@ -7,7 +7,7 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:platformUI="clr-namespace:Microsoft.VisualStudio.PlatformUI;assembly=Microsoft.VisualStudio.Shell.15.0"
     xmlns:shell="clr-namespace:Microsoft.VisualStudio.Shell;assembly=Microsoft.VisualStudio.Shell.15.0"
-    AutomationProperties.Name="Editor Bar profile matching options"
+    AutomationProperties.Name="Editor Bar file type options"
     Background="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBackgroundBrushKey}}"
     FontFamily="{DynamicResource {x:Static shell:VsFonts.EnvironmentFontFamilyKey}}"
     FontSize="{DynamicResource {x:Static shell:VsFonts.EnvironmentFontSizeKey}}"
@@ -37,7 +37,7 @@
             <ColumnDefinition Width="*" />
         </Grid.ColumnDefinitions>
 
-        <GroupBox Header="Rules (first match wins)">
+        <GroupBox Header="Rules" Margin="0">
             <DockPanel LastChildFill="True">
                 <StackPanel DockPanel.Dock="Bottom" Margin="0,10,0,0">
                     <Grid>
@@ -46,7 +46,7 @@
                             <ColumnDefinition Width="6" />
                             <ColumnDefinition Width="*" />
                         </Grid.ColumnDefinitions>
-                        <Button Click="AddButton_OnClick" Content="_Add" />
+                        <Button Click="AddButton_OnClick" Content="_Add rule" />
                         <Button
                             Grid.Column="2"
                             Click="DuplicateButton_OnClick"
@@ -76,106 +76,170 @@
                         IsEnabled="{Binding CanDeleteSelectedRule}" />
                 </StackPanel>
 
-                <Grid MinHeight="220">
+                <Grid MinHeight="80">
                     <ListBox
                         x:Name="RulesListBox"
                         Padding="3"
-                        AutomationProperties.HelpText="Ordered rules; the first matching rule selects a complete profile."
-                        ItemsSource="{Binding Rules}"
-                        SelectedValue="{Binding SelectedRuleId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                        SelectedValuePath="Id">
+                        AutomationProperties.Name="Matching rules"
+                        AutomationProperties.HelpText="The first matching rule selects the layout."
+                        SelectionChanged="RulesListBox_OnSelectionChanged"
+                        SelectedValuePath="Id"
+                        Style="{StaticResource FluentListBoxStyle}"
+                        TextSearch.TextPath="Pattern">
                         <ListBox.ItemTemplate>
                             <DataTemplate>
-                                <StackPanel Margin="2,3">
-                                    <TextBlock FontWeight="SemiBold" Text="{Binding Pattern}" TextTrimming="CharacterEllipsis" />
-                                    <TextBlock Style="{StaticResource HintTextStyle}" Text="{Binding KindLabel}" />
-                                    <TextBlock Style="{StaticResource HintTextStyle}" Text="{Binding ProfileName}" TextTrimming="CharacterEllipsis" />
+                                <StackPanel Margin="6,5">
+                                    <StackPanel.Style>
+                                        <Style TargetType="{x:Type StackPanel}">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding IsFallback}" Value="True">
+                                                    <Setter Property="ToolTip" Value="Always last. Applies when no other rule matches." />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </StackPanel.Style>
+                                    <TextBlock FontWeight="SemiBold" Text="{Binding Pattern}" TextWrapping="Wrap" ToolTip="{Binding Pattern}" />
+                                    <TextBlock Text="{Binding KindLabel}" />
+                                    <TextBlock Text="{Binding ProfileName}" TextTrimming="CharacterEllipsis" ToolTip="{Binding ProfileName}" />
                                 </StackPanel>
                             </DataTemplate>
                         </ListBox.ItemTemplate>
                     </ListBox>
-                    <StackPanel
-                        HorizontalAlignment="Center"
-                        VerticalAlignment="Center"
-                        IsHitTestVisible="False">
-                        <TextBlock HorizontalAlignment="Center" FontWeight="SemiBold" Text="No matching rules" />
-                        <TextBlock
-                            Margin="0,3,0,0"
-                            HorizontalAlignment="Center"
-                            Style="{StaticResource HintTextStyle}"
-                            Text="Add a rule to override the default profile."
-                            TextAlignment="Center" />
-                        <StackPanel.Style>
-                            <Style TargetType="{x:Type StackPanel}">
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding ElementName=RulesListBox, Path=HasItems}" Value="True">
-                                        <Setter Property="Visibility" Value="Collapsed" />
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </StackPanel.Style>
-                    </StackPanel>
                 </Grid>
             </DockPanel>
         </GroupBox>
 
-        <StackPanel Grid.Column="2">
-            <Border
-                Margin="0,0,0,12"
-                Style="{StaticResource FluentInfoBarStyle}">
-                <TextBlock
-                    Style="{StaticResource HintTextStyle}"
-                    Text="Rules are evaluated from top to bottom. A match chooses one complete profile; individual settings are never inherited or merged." />
-            </Border>
-
-            <GroupBox Header="Selected rule" IsEnabled="{Binding HasSelectedRule}">
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="135" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="8" />
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="4" />
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="12" />
-                        <RowDefinition Height="Auto" />
-                    </Grid.RowDefinitions>
-                    <Label Content="_Match by" Target="{Binding ElementName=MatchKindComboBox}" />
-                    <ComboBox
-                        x:Name="MatchKindComboBox"
-                        Grid.Column="1"
-                        DisplayMemberPath="DisplayName"
-                        ItemsSource="{Binding MatchKinds}"
-                        SelectedValue="{Binding SelectedMatchKind, Mode=TwoWay}"
-                        SelectedValuePath="Value" />
-                    <Label
-                        Grid.Row="2"
-                        Content="{Binding PatternLabel}"
-                        Target="{Binding ElementName=PatternTextBox}" />
-                    <TextBox
-                        x:Name="PatternTextBox"
-                        Grid.Row="2"
-                        Grid.Column="1"
-                        Text="{Binding SelectedPattern, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
-                    <TextBlock
-                        Grid.Row="4"
-                        Grid.Column="1"
-                        Style="{StaticResource HintTextStyle}"
-                        Text="{Binding PatternHint}" />
-                    <Label Grid.Row="6" Content="_Use profile" Target="{Binding ElementName=TargetProfileComboBox}" />
-                    <ComboBox
-                        x:Name="TargetProfileComboBox"
-                        Grid.Row="6"
-                        Grid.Column="1"
-                        DisplayMemberPath="Name"
-                        ItemsSource="{Binding Profiles}"
-                        SelectedValue="{Binding SelectedProfileId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                        SelectedValuePath="Id" />
-                </Grid>
-            </GroupBox>
-        </StackPanel>
+        <ScrollViewer Grid.Column="2" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+            <StackPanel>
+                <GroupBox Header="Selected rule" Margin="0">
+                    <GroupBox.Style>
+                        <Style BasedOn="{StaticResource FluentGroupBoxStyle}" TargetType="{x:Type GroupBox}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding HasSelectedRule}" Value="False">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </GroupBox.Style>
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="120" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="8" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="4" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="12" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <Label Content="_Match by" Target="{Binding ElementName=MatchKindComboBox}" />
+                        <ComboBox
+                            x:Name="MatchKindComboBox"
+                            AutomationProperties.Name="Match by"
+                            Grid.Column="1"
+                            DisplayMemberPath="DisplayName"
+                            ItemsSource="{Binding MatchKinds}"
+                            SelectedValue="{Binding SelectedMatchKind, Mode=TwoWay}"
+                            SelectedValuePath="Value" />
+                        <Label
+                            Grid.Row="2"
+                            Content="{Binding PatternLabel}"
+                            Target="{Binding ElementName=PatternTextBox}" />
+                        <controls:FileTypePatternBox
+                            x:Name="PatternTextBox"
+                            Style="{StaticResource FluentTextBoxStyle}"
+                            AutomationProperties.Name="File extension or editor type"
+                            Grid.Row="2"
+                            Grid.Column="1"
+                            Text="{Binding SelectedPattern, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                        <TextBlock
+                            Grid.Row="4"
+                            Grid.Column="1"
+                            Style="{StaticResource HintTextStyle}"
+                            Text="{Binding PatternHint}" />
+                        <Label Grid.Row="6" Content="_Use layout" Target="{Binding ElementName=TargetProfileComboBox}" />
+                        <ComboBox
+                            x:Name="TargetProfileComboBox"
+                            AutomationProperties.Name="Use layout"
+                            Grid.Row="6"
+                            Grid.Column="1"
+                            DisplayMemberPath="Name"
+                            ItemsSource="{Binding Profiles}"
+                            SelectedValue="{Binding SelectedProfileId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                            SelectedValuePath="Id" />
+                        <TextBlock
+                            Grid.Row="7"
+                            Grid.Column="1"
+                            Margin="0,6,0,0"
+                            Style="{StaticResource HintTextStyle}"
+                            Text="{Binding AssignmentHint}" />
+                        <WrapPanel Grid.Row="8" Grid.Column="1">
+                            <Button
+                                x:Name="EditLayoutButton"
+                                Margin="0,10,8,0"
+                                Click="EditLayoutButton_OnClick"
+                                Content="Edit layout" />
+                            <Button
+                                x:Name="SeparateLayoutButton"
+                                Margin="0,10,0,0"
+                                Click="SeparateLayoutButton_OnClick"
+                                Content="Create separate layout"
+                                IsEnabled="{Binding CanSeparateSelectedRule}"
+                                ToolTip="Copy the current layout and assign the copy to this rule" />
+                        </WrapPanel>
+                    </Grid>
+                </GroupBox>
+                <GroupBox Header="All other files" Margin="0">
+                    <GroupBox.Style>
+                        <Style BasedOn="{StaticResource FluentGroupBoxStyle}" TargetType="{x:Type GroupBox}">
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding HasSelectedRule}" Value="True">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </GroupBox.Style>
+                    <Grid>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="120" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Label Content="Default _layout" Target="{Binding ElementName=DefaultLayoutSelector}" />
+                        <ComboBox
+                            x:Name="DefaultLayoutSelector"
+                            AutomationProperties.Name="Default layout"
+                            Grid.Column="1"
+                            DisplayMemberPath="Name"
+                            ItemsSource="{Binding Profiles}"
+                            SelectedValue="{Binding DefaultProfileId, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                            SelectedValuePath="Id" />
+                        <Button
+                            x:Name="EditDefaultLayoutButton"
+                            Grid.Column="2"
+                            Margin="8,0,0,0"
+                            AutomationProperties.Name="Edit default layout"
+                            Click="EditDefaultLayoutButton_OnClick"
+                            Content="Edit layout" />
+                        <TextBlock
+                            Grid.Row="1"
+                            Grid.Column="1"
+                            Grid.ColumnSpan="2"
+                            Margin="0,8,0,0"
+                            Style="{StaticResource HintTextStyle}"
+                            Text="This rule always runs last. Its layout stays available for files with no other match." />
+                    </Grid>
+                </GroupBox>
+            </StackPanel>
+        </ScrollViewer>
     </Grid>
 </controls:OptionsSectionControlBase>

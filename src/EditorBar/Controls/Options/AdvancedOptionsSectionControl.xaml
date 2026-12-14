@@ -34,7 +34,7 @@
                 <StackPanel>
                     <TextBlock
                         Style="{StaticResource HintTextStyle}"
-                        Text="Export or import global behavior, profiles, matching rules, appearance, and all profile layouts. Import changes this dialog's draft and is saved only when you choose Apply." />
+                        Text="Export or import layouts, file type rules, and general settings. Choose Apply or OK to save imported changes." />
                     <TextBlock
                         Margin="0,10,0,0"
                         FontWeight="SemiBold"

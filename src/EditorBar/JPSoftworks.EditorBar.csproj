@@ -157,7 +157,10 @@
     <Compile Include="Configuration\ProfileDeletionBlockReason.cs" />
     <Compile Include="Configuration\ProfileDetailsOptionsEditor.cs" />
     <Compile Include="Configuration\ProfileMatchKind.cs" />
+    <Compile Include="Configuration\EditorFileContext.cs" />
+    <Compile Include="Configuration\FileTypeCatalog.cs" />
     <Compile Include="Configuration\ProfileResolver.cs" />
+    <Compile Include="Configuration\ProfilePatterns.cs" />
     <Compile Include="Configuration\ProfileRule.cs" />
     <Compile Include="Configuration\RowLayout.cs" />
     <Compile Include="Configuration\ProfileLayoutsOptionsEditor.cs" />
@@ -452,6 +455,7 @@
     <Compile Include="Controls\Options\IntegrationsOptionsSectionControl.xaml.cs">
       <DependentUpon>IntegrationsOptionsSectionControl.xaml</DependentUpon>
     </Compile>
+    <Compile Include="Controls\Options\FileTypePatternBox.cs" />
     <Compile Include="Controls\Options\MatchingOptionsSectionControl.xaml.cs">
       <DependentUpon>MatchingOptionsSectionControl.xaml</DependentUpon>
     </Compile>

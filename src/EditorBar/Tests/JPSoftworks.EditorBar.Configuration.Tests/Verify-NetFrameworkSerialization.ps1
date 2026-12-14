@@ -335,10 +335,72 @@ $profilesSection.Dispose()
 $designerSectionType = $configurationAssembly.GetType('JPSoftworks.EditorBar.Controls.DesignerOptionsSectionControl', $true)
 $designerSection = [Activator]::CreateInstance($designerSectionType)
 if ($null -eq $designerSection) { throw 'The WPF Designer options section constructor returned null.' }
+$toolboxPane = $designerSection.FindName('ToolboxPane')
+$rowsPane = $designerSection.FindName('RowsPane')
+$propertiesPane = $designerSection.FindName('PropertiesPane')
+foreach ($width in @(1222, 722, 1222)) {
+    $stacked = $width -eq 722
+    $height = if ($stacked) { 348 } else { 608 }
+    $designerSection.Measure([Windows.Size]::new($width, $height))
+    $designerSection.Arrange([Windows.Rect]::new(0, 0, $width, $height))
+    $designerSection.UpdateLayout()
+    foreach ($pane in @($toolboxPane, $rowsPane, $propertiesPane)) {
+        if ($pane.Visibility -ne 'Visible' -or $pane.ActualHeight -lt 100 -or $pane.ActualWidth -lt 200) {
+            throw "A designer pane is hidden or clipped at width $width."
+        }
+    }
+    $origin = [Windows.Point]::new(0, 0)
+    $toolbox = $toolboxPane.TranslatePoint($origin, $designerSection)
+    $rows = $rowsPane.TranslatePoint($origin, $designerSection)
+    $properties = $propertiesPane.TranslatePoint($origin, $designerSection)
+    if ($rowsPane.ActualWidth -lt 610 -or $toolbox.Y -ne $properties.Y -or $toolbox.X + $toolboxPane.ActualWidth -gt $properties.X) {
+        throw 'The row canvas is too narrow or the toolbox overlaps the properties.'
+    }
+    if ($stacked) {
+        if ($toolbox.Y -lt $rows.Y + $rowsPane.ActualHeight) { throw 'Tools must sit below the rows in narrow windows.' }
+    } elseif ($rows.X -lt $toolbox.X + $toolboxPane.ActualWidth -or $properties.X -lt $rows.X + $rowsPane.ActualWidth) {
+        throw 'The toolbox, rows and properties must fit side by side in wide windows.'
+    }
+}
 $designerSection.Dispose()
 $matchingSectionType = $configurationAssembly.GetType('JPSoftworks.EditorBar.Controls.MatchingOptionsSectionControl', $true)
 $matchingSection = [Activator]::CreateInstance($matchingSectionType)
 if ($null -eq $matchingSection) { throw 'The WPF Matching options section constructor returned null.' }
+$rulesList = $matchingSection.FindName('RulesListBox')
+$dialogColors = [Microsoft.VisualStudio.PlatformUI.ThemedDialogColors]
+$colorButton = [Activator]::CreateInstance($configurationAssembly.GetType('JPSoftworks.EditorBar.Controls.ColorButton', $true))
+$colorButton.SelectedColor = [Windows.Media.Colors]::Purple
+$pickerSurface = $colorButton.FindName('PickerSurface')
+$pickerActions = $colorButton.FindName('PickerActions').Children
+$environmentColors = [Microsoft.VisualStudio.PlatformUI.EnvironmentColors]
+if ($pickerActions.Count -ne 2) { throw 'Both color picker commands must be present.' }
+foreach ($dark in @($true, $false)) {
+    $background = if ($dark) { [Windows.Media.Brushes]::Black } else { [Windows.Media.Brushes]::White }
+    $foreground = if ($dark) { [Windows.Media.Brushes]::White } else { [Windows.Media.Brushes]::Black }
+    $matchingSection.Resources[$dialogColors::ListBoxBrushKey] = $background
+    $matchingSection.Resources[$dialogColors::ListBoxTextBrushKey] = $foreground
+    if ($rulesList.Background -ne $background -or $rulesList.Foreground -ne $foreground) {
+        throw 'Matching rules do not follow the Visual Studio list colors.'
+    }
+
+    $border = if ($dark) { [Windows.Media.Brushes]::DimGray } else { [Windows.Media.Brushes]::LightGray }
+    $colorButton.Resources[$environmentColors::ToolWindowBackgroundBrushKey] = $background
+    $colorButton.Resources[$environmentColors::ToolWindowBackgroundColorKey] = $background.Color
+    $colorButton.Resources[$environmentColors::ToolWindowTextBrushKey] = $foreground
+    $colorButton.Resources[$environmentColors::ToolWindowBorderBrushKey] = $border
+    if ($pickerSurface.Background -ne $background -or $pickerSurface.BorderBrush -ne $border) {
+        throw 'The color picker popup does not follow the Visual Studio theme.'
+    }
+    if ($colorButton.SelectedColor -ne [Windows.Media.Colors]::Purple) {
+        throw 'Changing the Visual Studio theme changed the selected color.'
+    }
+    foreach ($action in $pickerActions) {
+        $icon, $caption = $action.Content.Children
+        if ($caption.Foreground -ne $foreground -or [Microsoft.VisualStudio.PlatformUI.ImageThemingUtilities]::GetImageBackgroundColor($icon) -ne $background.Color) {
+            throw 'The color picker command text and icons must follow the popup theme.'
+        }
+    }
+}
 $matchingSection.Dispose()
 $integrationsSectionType = $configurationAssembly.GetType('JPSoftworks.EditorBar.Controls.IntegrationsOptionsSectionControl', $true)
 $integrationsSection = [Activator]::CreateInstance($integrationsSectionType)
@@ -350,4 +412,4 @@ if ($null -eq $advancedSection) { throw 'The WPF Advanced options section constr
 $advancedSection.Dispose()
 
 [AppDomain]::CurrentDomain.remove_AssemblyResolve($dependencyResolver)
-Write-Output 'PASS: built VSIX assembly on .NET Framework; codec/color identity, legacy decoding, portable v1 upgrade, fresh-install defaults, aggregate validation, preference-only draft, atomic save/reload, bounded head history, WPF row resize/overflow, and composed WPF options-shell/General/Profiles/Designer/Matching/Integrations/Advanced construction.'
+Write-Output 'PASS: built VSIX assembly on .NET Framework; codec/color identity, legacy decoding, portable v1 upgrade, fresh-install defaults, aggregate validation, preference-only draft, atomic save/reload, bounded head history, WPF row resize/overflow, wide and narrow designer panes, dark/light rules and color picker themes, and composed WPF options-shell/General/Profiles/Designer/Matching/Integrations/Advanced construction.'

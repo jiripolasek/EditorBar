@@ -29,13 +29,14 @@ public sealed class OptionsDialogCoordinatorTests
     }
 
     [Fact]
-    public async Task OpeningFromARemovedRowFallsBackToGeneral()
+    public async Task OpeningFromARemovedRowShowsDefaultLayout()
     {
         var context = await ServiceTestContext.CreateAsync();
         var profile = context.Service.Current.Configuration.Portable.DefaultProfileId;
         var stale = new EditorBarRow(profile, new LayoutRowKey(EditorBarSurface.Bottom, "removed"));
         using var dialog = new OptionsDialogCoordinator(context.Service, context.Reports.Enqueue, stale);
-        Assert.Equal(OptionsSection.General, dialog.SelectedSection);
+        Assert.Equal(OptionsSection.Designer, dialog.SelectedSection);
+        Assert.Equal(profile, dialog.ProfilesEditor.SelectedProfileId);
         Assert.Null(dialog.InitialRow);
         Assert.False(dialog.IsDirty);
     }
@@ -46,9 +47,9 @@ public sealed class OptionsDialogCoordinatorTests
         var context = await ServiceTestContext.CreateAsync();
         using var coordinator = new OptionsDialogCoordinator(context.Service, context.Reports.Enqueue);
         Assert.Equal(
-            new[] { OptionsSection.General, OptionsSection.Profiles, OptionsSection.Designer, OptionsSection.Matching, OptionsSection.Integrations, OptionsSection.Advanced },
+            new[] { OptionsSection.Designer, OptionsSection.Profiles, OptionsSection.Matching, OptionsSection.General, OptionsSection.Integrations, OptionsSection.Advanced },
             OptionsDialogCoordinator.Sections);
-        Assert.Equal(OptionsSection.General, coordinator.SelectedSection);
+        Assert.Equal(OptionsSection.Designer, coordinator.SelectedSection);
         Assert.False(coordinator.NavigateToFirstError());
         Assert.Throws<ArgumentOutOfRangeException>(() => coordinator.NavigateTo((OptionsSection)999));
         coordinator.UpdateDraft(draft => draft with { Portable = ServiceTestContext.RenameProfile(draft.Portable, "Edited") });
@@ -76,6 +77,17 @@ public sealed class OptionsDialogCoordinatorTests
             Assert.False(string.IsNullOrWhiteSpace(item.Title));
             Assert.False(string.IsNullOrWhiteSpace(item.Description));
         });
+    }
+
+    [Fact]
+    public void FileAndLayoutToolsStayAtTheTopLevelAndSettingsGroupsGlobalSections()
+    {
+        Assert.Equal(
+            new[] { "Editor bars", "Appearance", "File types", "Settings" },
+            OptionsSectionDefinition.MainNavigation.Select(item => item.Title));
+        Assert.Equal(
+            new[] { "General", "External tools", "Advanced" },
+            OptionsDialogCoordinator.SectionDefinitions.Where(item => item.IsGlobal).Select(item => item.Title));
     }
 
     [Fact]

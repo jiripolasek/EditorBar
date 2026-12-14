@@ -16,24 +16,24 @@ internal sealed class OptionsSectionDefinition
 {
     private static readonly ImmutableArray<OptionsSectionDefinition> OrderedDefinitions = ImmutableArray.Create(
         new OptionsSectionDefinition(
-            OptionsSection.General,
-            "General",
-            "Global enable and document eligibility."),
+            OptionsSection.Designer,
+            "Editor bars",
+            "Arrange rows and customize their elements."),
         new OptionsSectionDefinition(
             OptionsSection.Profiles,
             "Appearance",
-            "Manage profiles and their shared visual appearance."),
-        new OptionsSectionDefinition(
-            OptionsSection.Designer,
-            "Designer",
-            "Stack rows above or below the editor and drag elements into place."),
+            "Choose a background and colors for this layout."),
         new OptionsSectionDefinition(
             OptionsSection.Matching,
-            "Matching",
-            "Choose a complete profile by editor type or file extension."),
+            "File types",
+            "Rules run from top to bottom. The first match chooses the layout."),
+        new OptionsSectionDefinition(
+            OptionsSection.General,
+            "General",
+            "Choose when Editor Bar appears."),
         new OptionsSectionDefinition(
             OptionsSection.Integrations,
-            "Integrations",
+            "External tools",
             "External editor and terminal commands for this machine."),
         new OptionsSectionDefinition(
             OptionsSection.Advanced,
@@ -61,6 +61,16 @@ internal sealed class OptionsSectionDefinition
     /// Gets the short section description.
     /// </summary>
     public string Description { get; }
+
+    internal static ImmutableArray<OptionsSectionDefinition> MainNavigation { get; } =
+    [
+        Get(OptionsSection.Designer),
+        Get(OptionsSection.Profiles),
+        Get(OptionsSection.Matching),
+        new OptionsSectionDefinition(OptionsSection.General, "Settings", "General settings, external tools, and advanced options."),
+    ];
+
+    internal bool IsGlobal => this.Section is OptionsSection.General or OptionsSection.Integrations or OptionsSection.Advanced;
 
     internal static ImmutableArray<OptionsSectionDefinition> Ordered => OrderedDefinitions;
 

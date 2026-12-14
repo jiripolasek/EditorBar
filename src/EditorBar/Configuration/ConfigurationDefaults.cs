@@ -16,12 +16,14 @@ namespace JPSoftworks.EditorBar.Configuration;
 /// </summary>
 internal static class ConfigurationDefaults
 {
+    internal const string BuiltInProfileId = "default";
+
     internal static PortableConfiguration CreatePortable() => new(
         ConfigurationSchema.Portable,
         new GeneralConfiguration(true, false, false, false, false, false),
-        "default",
+        BuiltInProfileId,
         ImmutableArray.Create(new EditorBarProfile(
-            "default",
+            BuiltInProfileId,
             "Default",
             new AppearanceConfiguration(VisualStyle.FullRowTransparent, CreateDarkColors(), CreateLightColors()),
             new EditorBarLayouts([CreateLayout("top", true)], [CreateLayout("bottom", false)], [CreateLayout("bottom-control", false)]))),

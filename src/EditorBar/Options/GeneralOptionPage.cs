@@ -81,7 +81,7 @@ public class GeneralOptionPage : UIElementDialogPage
             {
                 new TextBlock
                 {
-                    Text = "Configure profiles, editor rows, colors, and external tools in the Editor Bar Settings window.",
+                    Text = "Customize Editor Bar layouts by file extension or editor type.",
                     TextWrapping = TextWrapping.Wrap,
                     Margin = new Thickness(0, 0, 0, 12),
                 },

@@ -13,4 +13,11 @@ internal sealed record MatchingRuleSummary(
     string Id,
     string Pattern,
     string KindLabel,
-    string ProfileName);
+    string ProfileName)
+{
+    /// <summary>Gets a value indicating whether this is the permanent last rule.</summary>
+    public bool IsFallback => this.Id == MatchingOptionsSectionEditor.FallbackId;
+
+    /// <inheritdoc/>
+    public override string ToString() => this.IsFallback ? $"All other files, layout {this.ProfileName}" : $"{this.KindLabel} {this.Pattern}, layout {this.ProfileName}";
+}

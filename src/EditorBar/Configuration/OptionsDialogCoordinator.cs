@@ -21,19 +21,25 @@ internal sealed class OptionsDialogCoordinator : IDisposable
     private readonly OptionsEditingSession _session;
     private readonly Action<Exception> _reportFailure;
     private readonly object _gate = new();
-    private OptionsSection _selectedSection = OptionsSection.General;
+    private OptionsSection _selectedSection = OptionsSection.Designer;
     private bool _disposed;
 
-    internal OptionsDialogCoordinator(ConfigurationService service, Action<Exception> reportFailure, EditorBarRow? row = null)
+    internal OptionsDialogCoordinator(ConfigurationService service, Action<Exception> reportFailure, EditorBarRow? row = null, EditorFileContext? file = null, FileTypeCatalog? catalog = null)
     {
         this._reportFailure = reportFailure ?? throw new ArgumentNullException(nameof(reportFailure));
         this._session = new OptionsEditingSession(service ?? throw new ArgumentNullException(nameof(service)), reportFailure);
         this.ProfilesEditor = new ProfilesOptionsSectionEditor(this);
+        this.File = file;
+        this.Catalog = catalog ?? FileTypeCatalog.Fallback;
+        this.MatchingEditor = new MatchingOptionsSectionEditor(this);
         if (row?.Find(this.Draft.Portable) != null)
         {
             this.ProfilesEditor.TrySelectProfile(row.ProfileId);
             this.InitialRow = row.Key;
-            this._selectedSection = OptionsSection.Designer;
+        }
+        else if (this.MatchingEditor.ActiveRule is { } rule)
+        {
+            this.ProfilesEditor.TrySelectProfile(rule.ProfileId);
         }
 
         this._session.Changed += this.OnSessionChanged;
@@ -46,6 +52,12 @@ internal sealed class OptionsDialogCoordinator : IDisposable
     internal static ImmutableArray<OptionsSectionDefinition> SectionDefinitions => OptionsSectionDefinition.Ordered;
 
     internal ProfilesOptionsSectionEditor ProfilesEditor { get; }
+
+    internal MatchingOptionsSectionEditor MatchingEditor { get; }
+
+    internal EditorFileContext? File { get; }
+
+    internal FileTypeCatalog Catalog { get; }
 
     internal LayoutRowKey? InitialRow { get; }
 
@@ -106,6 +118,14 @@ internal sealed class OptionsDialogCoordinator : IDisposable
         }
     }
 
+    internal void SelectLayout(string? profileId)
+    {
+        if (this.ProfilesEditor.TrySelectProfile(profileId))
+        {
+            this.RaiseChanged();
+        }
+    }
+
     internal void NavigateTo(OptionsSection section)
     {
         if (!Enum.IsDefined(typeof(OptionsSection), section))
@@ -119,6 +139,11 @@ internal sealed class OptionsDialogCoordinator : IDisposable
             this.RequireActive();
             if (this._selectedSection != section)
             {
+                if (section == OptionsSection.Matching && this._selectedSection is OptionsSection.Designer or OptionsSection.Profiles)
+                {
+                    this.MatchingEditor.SelectRuleForLayout();
+                }
+
                 this._selectedSection = section;
                 changed = true;
             }

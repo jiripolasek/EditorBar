@@ -6,10 +6,8 @@
 
 using System;
 using System.Collections;
-using System.Collections.Immutable;
 using System.Linq;
 using System.Windows;
-using System.Windows.Automation;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
@@ -47,11 +45,10 @@ public partial class DesignerOptionsSectionControl
     private LayoutRowKey? _dragRow;
     private LayoutRowKey? _revealRow;
 
-    private ProfilesOptionsSectionEditor? _profilesEditor;
     private ProfileLayoutsOptionsEditor? _layoutsEditor;
     private Point _dragStart;
     private LayoutDragPayload? _pendingDrag;
-    private bool _contextDockVisible = true;
+    private string? _displayedElementId;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="DesignerOptionsSectionControl" /> class.
@@ -61,29 +58,11 @@ public partial class DesignerOptionsSectionControl
         this.InitializeComponent();
     }
 
-    /// <summary>Gets the complete profiles available for editing.</summary>
-    public IEnumerable Profiles => this.ProfilesEditor.ProfileChoices;
+    /// <summary>Gets the content and layout tools.</summary>
+    public IEnumerable LayoutPaletteElements => LayoutElementCatalog.All.Where(element => !element.IsIconButton);
 
-    /// <summary>Gets or sets the profile whose surfaces are shown on the canvas.</summary>
-    public string? SelectedProfileId
-    {
-        get => this.ProfilesEditor.SelectedProfileId;
-        set
-        {
-            ThreadHelper.ThrowIfNotOnUIThread();
-            if (this.ProfilesEditor.TrySelectProfile(value))
-            {
-                _ = this.LayoutsEditor.SelectedElementInstanceId;
-                this.RaiseDesignerProperties();
-            }
-        }
-    }
-
-    /// <summary>Gets structural elements available to drag onto a row.</summary>
-    public IEnumerable LayoutPaletteElements => new[] { LayoutElementCatalog.Find(BuiltInElementIds.FlexibleSpace)! };
-
-    /// <summary>Gets functionality elements available to drag onto a row.</summary>
-    public IEnumerable FunctionPaletteElements => LayoutElementCatalog.All.RemoveAt(0);
+    /// <summary>Gets the action buttons.</summary>
+    public IEnumerable FunctionPaletteElements => LayoutElementCatalog.All.Where(element => element.IsIconButton);
 
     /// <summary>Gets the rows in visual order across the three locations.</summary>
     public IEnumerable Rows => this.LayoutsEditor.Rows.Select(key => new DesignerRow(this.LayoutsEditor, key)).ToArray();
@@ -125,35 +104,25 @@ public partial class DesignerOptionsSectionControl
     /// <summary>Gets a value indicating whether removing the selected element keeps the layout safely configurable.</summary>
     public bool CanRemoveLayoutElement => this.LayoutsEditor.CanRemoveSelectedElement;
 
-    private ProfilesOptionsSectionEditor ProfilesEditor =>
-        this._profilesEditor ?? throw new InvalidOperationException("Attach the Designer options section before using profiles.");
-
     private ProfileLayoutsOptionsEditor LayoutsEditor =>
         this._layoutsEditor ?? throw new InvalidOperationException("Attach the Designer options section before editing layouts.");
 
     internal override void OnAttached()
     {
         ThreadHelper.ThrowIfNotOnUIThread();
-        this._profilesEditor = this.Coordinator.ProfilesEditor;
-        this._layoutsEditor = new ProfileLayoutsOptionsEditor(this._profilesEditor);
+        this._layoutsEditor = new ProfileLayoutsOptionsEditor(this.Coordinator.ProfilesEditor);
         if (this.Coordinator.InitialRow is { } key)
         {
             this._layoutsEditor.TrySelectRow(key);
             this._revealRow = key;
         }
 
-        _ = this._layoutsEditor.SelectedElementInstanceId;
         this.DataContext = this;
-        this.ContextTabControl.SelectedIndex = 0;
-        this._contextDockVisible = true;
-        this.UpdateContextDockState();
     }
 
     internal override void OnCoordinatorChangedOnUIThread()
     {
         ThreadHelper.ThrowIfNotOnUIThread();
-        _ = this.LayoutsEditor.SelectedElementInstanceId;
-        this.RaisePropertyChanged(nameof(this.Profiles), nameof(this.SelectedProfileId));
         this.RaiseDesignerProperties();
     }
 
@@ -163,8 +132,8 @@ public partial class DesignerOptionsSectionControl
         this._pendingDrag = null;
         this._dragRow = null;
         this._revealRow = null;
+        this._displayedElementId = null;
         this._layoutsEditor = null;
-        this._profilesEditor = null;
     }
 
     private static bool TryGetDropTarget(
@@ -221,12 +190,6 @@ public partial class DesignerOptionsSectionControl
 
     private static LayoutDragPayload? GetDragPayload(IDataObject data) =>
         data.GetDataPresent(LayoutDragFormat) ? data.GetData(LayoutDragFormat) as LayoutDragPayload : null;
-
-    private void ManageProfilesButton_OnClick(object sender, RoutedEventArgs e)
-    {
-        ThreadHelper.ThrowIfNotOnUIThread();
-        this.Coordinator.NavigateTo(OptionsSection.Profiles);
-    }
 
     private void ResetToDefaultButton_OnClick(object sender, RoutedEventArgs e)
     {
@@ -437,7 +400,6 @@ public partial class DesignerOptionsSectionControl
                 this._pendingDrag = new LayoutDragPayload(summary.InstanceId, summary.ElementId);
                 if (this.LayoutsEditor.TrySelectElement(surface, summary.InstanceId))
                 {
-                    this.ShowPropertiesPanel();
                     this.RaiseDesignerProperties();
                 }
 
@@ -446,6 +408,13 @@ public partial class DesignerOptionsSectionControl
                 this._pendingDrag = null;
                 break;
         }
+    }
+
+    private void ToolboxTile_OnClick(object sender, RoutedEventArgs e)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        this._pendingDrag = null;
+        this.ShowTileMenu((Button)sender, PlacementMode.Bottom);
     }
 
     private void LayoutElementTile_OnPreviewKeyDown(object sender, KeyEventArgs e)
@@ -487,8 +456,11 @@ public partial class DesignerOptionsSectionControl
         }
         else if (tile.DataContext is LayoutElementSummary summary && TryGetAncestorDropTarget(tile, out var surface))
         {
-            this.LayoutsEditor.TrySelectElement(surface, summary.InstanceId);
-            this.ShowPropertiesPanel();
+            if (this.LayoutsEditor.TrySelectElement(surface, summary.InstanceId))
+            {
+                this.RaiseSelectionProperties();
+            }
+
             menu = this.CreateElementContextMenu(summary, surface);
             menu.Closed += (_, _) => this.RaiseDesignerProperties();
         }
@@ -583,6 +555,12 @@ public partial class DesignerOptionsSectionControl
         this._pendingDrag = null;
         try
         {
+            // Release the toolbox button before dragging so dropping does not open its menu.
+            if (sender is Button button)
+            {
+                button.ReleaseMouseCapture();
+            }
+
             var data = new DataObject(LayoutDragFormat, payload);
             DragDrop.DoDragDrop(
                 (DependencyObject)sender,
@@ -682,7 +660,6 @@ public partial class DesignerOptionsSectionControl
             }
 
             this.RaiseDesignerProperties();
-            this.ShowPropertiesPanel();
         }
         catch (Exception exception)
         {
@@ -769,32 +746,34 @@ public partial class DesignerOptionsSectionControl
         }
     }
 
-    private void ToggleContextDockButton_OnClick(object sender, RoutedEventArgs e)
+    private void Designer_OnSizeChanged(object sender, SizeChangedEventArgs e)
     {
-        ThreadHelper.ThrowIfNotOnUIThread();
-        this._contextDockVisible = !this._contextDockVisible;
-        this.UpdateContextDockState();
-    }
+        if (!e.WidthChanged)
+        {
+            return;
+        }
 
-    private void ShowPropertiesPanel()
-    {
-        ThreadHelper.ThrowIfNotOnUIThread();
-        this._contextDockVisible = true;
-        this.UpdateContextDockState();
-        this.ContextTabControl.SelectedIndex = 1;
-    }
+        const double toolboxWidth = 264;
+        const double propertiesWidth = 288;
+        var stacked = e.NewSize.Width < toolboxWidth + propertiesWidth + this.RowsControl.MinWidth + SystemParameters.VerticalScrollBarWidth;
+        var star = new GridLength(1, GridUnitType.Star);
+        this.ToolboxColumn.Width = stacked ? star : new GridLength(toolboxWidth);
+        this.RowsColumn.Width = stacked ? new GridLength(0) : star;
+        this.PropertiesColumn.Width = stacked ? star : new GridLength(propertiesWidth);
+        if (stacked == this.ToolsArea.Height.IsStar)
+        {
+            return;
+        }
 
-    private void UpdateContextDockState()
-    {
-        ThreadHelper.ThrowIfNotOnUIThread();
-        this.ContextDock.Visibility = this._contextDockVisible ? Visibility.Visible : Visibility.Collapsed;
-        this.ContextDockSpacerColumn.Width = this._contextDockVisible ? new GridLength(14) : new GridLength(0);
-        this.ContextDockColumn.Width = this._contextDockVisible ? new GridLength(280) : new GridLength(0);
-        this.ToggleContextDockButton.Content = this._contextDockVisible ? "\uE89F" : "\uE8A0";
-        this.ToggleContextDockButton.ToolTip = this._contextDockVisible ? "Close element panel" : "Open element panel";
-        AutomationProperties.SetName(
-            this.ToggleContextDockButton,
-            this._contextDockVisible ? "Hide element panel" : "Show element panel");
+        this.RowsArea.Height = star;
+        this.ToolsArea.Height = stacked ? star : new GridLength(0);
+        this.ToolsArea.MinHeight = stacked ? 100 : 0;
+        this.ToolsSplitter.Visibility = stacked ? Visibility.Visible : Visibility.Collapsed;
+        this.ElementDescription.Visibility = stacked ? Visibility.Collapsed : Visibility.Visible;
+        Grid.SetColumn(this.RowsPane, stacked ? 0 : 1);
+        Grid.SetColumnSpan(this.RowsPane, stacked ? 3 : 1);
+        Grid.SetRow(this.ToolboxPane, stacked ? 2 : 0);
+        Grid.SetRow(this.PropertiesPane, stacked ? 2 : 0);
     }
 
     private static void SetDropZoneActive(ItemsControl target, bool active)
@@ -827,15 +806,21 @@ public partial class DesignerOptionsSectionControl
     private void RaiseDesignerProperties()
     {
         ThreadHelper.ThrowIfNotOnUIThread();
-        if (!this.HasSelectedLayoutElement)
+        this.RaisePropertyChanged(nameof(this.Rows));
+        this.RaiseSelectionProperties();
+    }
+
+    private void RaiseSelectionProperties()
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        var selectedId = this.LayoutsEditor.SelectedElementInstanceId;
+        if (selectedId != this._displayedElementId)
         {
-            this.ContextTabControl.SelectedIndex = 0;
+            this._displayedElementId = selectedId;
+            this.PropertiesScrollViewer.ScrollToTop();
         }
 
         this.RaisePropertyChanged(
-            nameof(this.LayoutPaletteElements),
-            nameof(this.FunctionPaletteElements),
-            nameof(this.Rows),
             nameof(this.HasSelectedLayoutElement),
             nameof(this.SelectedLayoutElementIsStructural),
             nameof(this.SelectedLayoutElementOverflowBehavior),

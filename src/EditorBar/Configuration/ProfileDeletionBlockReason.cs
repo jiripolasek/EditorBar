@@ -15,5 +15,6 @@ internal enum ProfileDeletionBlockReason
     NoSelection,
     LastRemainingProfile,
     DefaultProfile,
+    BuiltInProfile,
     ReferencedByMatchingRule,
 }

@@ -42,7 +42,7 @@
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="{x:Type GroupBox}">
-                    <Grid Margin="{TemplateBinding Margin}">
+                    <Grid>
                         <Grid.RowDefinitions>
                             <RowDefinition Height="Auto" />
                             <RowDefinition Height="*" />
@@ -78,61 +78,6 @@
         <Setter Property="CornerRadius" Value="7" />
     </Style>
 
-    <Style x:Key="FluentTabItemStyle" TargetType="{x:Type TabItem}">
-        <Setter Property="Foreground" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowTextBrushKey}}" />
-        <Setter Property="Margin" Value="1,0" />
-        <Setter Property="Padding" Value="0" />
-        <Setter Property="Background" Value="Transparent" />
-        <Setter Property="BorderBrush" Value="Transparent" />
-        <Setter Property="FocusVisualStyle" Value="{x:Null}" />
-        <Setter Property="Template">
-            <Setter.Value>
-                <ControlTemplate TargetType="{x:Type TabItem}">
-                    <Grid MinHeight="36">
-                        <Border
-                            x:Name="TabBackground"
-                            Margin="1,1,1,5"
-                            Padding="11,6"
-                            Background="{TemplateBinding Background}"
-                            BorderBrush="{TemplateBinding BorderBrush}"
-                            BorderThickness="1"
-                            CornerRadius="5">
-                            <ContentPresenter
-                                HorizontalAlignment="Center"
-                                VerticalAlignment="Center"
-                                ContentSource="Header"
-                                RecognizesAccessKey="True" />
-                        </Border>
-                        <Border
-                            x:Name="SelectionPill"
-                            Width="18"
-                            Height="3"
-                            Margin="0,0,0,1"
-                            HorizontalAlignment="Center"
-                            VerticalAlignment="Bottom"
-                            Background="Transparent"
-                            CornerRadius="2" />
-                    </Grid>
-                    <ControlTemplate.Triggers>
-                        <Trigger Property="IsMouseOver" Value="True">
-                            <Setter TargetName="TabBackground" Property="Background" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.AccentPaleBrushKey}}" />
-                        </Trigger>
-                        <Trigger Property="IsSelected" Value="True">
-                            <Setter TargetName="TabBackground" Property="Background" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.AccentPaleBrushKey}}" />
-                            <Setter TargetName="SelectionPill" Property="Background" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.SystemHighlightBrushKey}}" />
-                        </Trigger>
-                        <Trigger Property="IsKeyboardFocusWithin" Value="True">
-                            <Setter TargetName="TabBackground" Property="BorderBrush" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.SystemHighlightBrushKey}}" />
-                        </Trigger>
-                        <Trigger Property="IsEnabled" Value="False">
-                            <Setter Property="Opacity" Value="0.6" />
-                        </Trigger>
-                    </ControlTemplate.Triggers>
-                </ControlTemplate>
-            </Setter.Value>
-        </Setter>
-    </Style>
-
     <Style x:Key="FluentButtonStyle" BasedOn="{presentation:DialogStyle {x:Static shell:VsResourceKeys.ThemedDialogButtonStyleKey}}" TargetType="{x:Type Button}">
         <Setter Property="MinHeight" Value="29" />
         <Setter Property="Padding" Value="11,3" />
@@ -149,6 +94,15 @@
         <Setter Property="FontSize" Value="14" />
         <Setter Property="HorizontalContentAlignment" Value="Center" />
         <Setter Property="VerticalContentAlignment" Value="Center" />
+    </Style>
+
+    <Style x:Key="FluentListBoxStyle" BasedOn="{presentation:DialogStyle {x:Static shell:VsResourceKeys.ThemedDialogListBoxStyleKey}}" TargetType="{x:Type ListBox}">
+        <Setter Property="Background" Value="{DynamicResource {x:Static platformUI:ThemedDialogColors.ListBoxBrushKey}}" />
+        <Setter Property="BorderBrush" Value="{DynamicResource {x:Static platformUI:ThemedDialogColors.ListBoxBorderBrushKey}}" />
+        <Setter Property="Foreground" Value="{DynamicResource {x:Static platformUI:ThemedDialogColors.ListBoxTextBrushKey}}" />
+        <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+        <Setter Property="ScrollViewer.HorizontalScrollBarVisibility" Value="Disabled" />
+        <Setter Property="ScrollViewer.VerticalScrollBarVisibility" Value="Auto" />
     </Style>
 
     <Style x:Key="FluentComboBoxStyle" BasedOn="{presentation:DialogStyle {x:Static shell:VsResourceKeys.ThemedDialogComboBoxStyleKey}}" TargetType="{x:Type ComboBox}">

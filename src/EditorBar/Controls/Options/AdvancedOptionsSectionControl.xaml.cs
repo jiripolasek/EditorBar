@@ -47,7 +47,7 @@ public partial class AdvancedOptionsSectionControl
             var portable = this.Coordinator.Draft.Portable;
             var profileCount = portable.Profiles.IsDefault ? 0 : portable.Profiles.Length;
             var ruleCount = portable.Rules.IsDefault ? 0 : portable.Rules.Length;
-            return $"{profileCount} {Pluralize(profileCount, "profile", "profiles")} · {ruleCount} {Pluralize(ruleCount, "matching rule", "matching rules")}";
+            return $"{profileCount} {Pluralize(profileCount, "layout", "layouts")}, {ruleCount} {Pluralize(ruleCount, "file type rule", "file type rules")}";
         }
     }
 

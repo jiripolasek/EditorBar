@@ -37,7 +37,7 @@
                 Style="{StaticResource FluentInfoBarStyle}">
                 <TextBlock
                     Style="{StaticResource HintTextStyle}"
-                    Text="Executable paths stay on this machine. Profiles, matching rules, appearance, and layouts remain portable." />
+                    Text="Executable paths stay on this machine. Layouts and file type rules remain portable." />
             </Border>
 
             <GroupBox Header="External editor">

@@ -6,9 +6,12 @@
 
 using System;
 using System.Collections.Generic;
+using System.Linq;
 using System.Threading;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Controls.Primitives;
+using System.Windows.Input;
 using System.Windows.Threading;
 using JPSoftworks.EditorBar.Configuration;
 using Microsoft.VisualStudio.Shell;
@@ -32,7 +35,8 @@ public partial class OptionsShellControl : IDisposable
     public OptionsShellControl()
     {
         this.InitializeComponent();
-        this.SectionListBox.ItemsSource = OptionsDialogCoordinator.SectionDefinitions;
+        this.SectionListBox.ItemsSource = OptionsSectionDefinition.MainNavigation;
+        this.SettingsListBox.ItemsSource = OptionsDialogCoordinator.SectionDefinitions.Where(item => item.IsGlobal);
     }
 
     internal void Attach(
@@ -59,6 +63,7 @@ public partial class OptionsShellControl : IDisposable
         }
 
         this._coordinator = coordinator;
+        this.AssignmentPatterns.Catalog = coordinator.Catalog;
         this._coordinator.Changed += this.CoordinatorOnChanged;
         this.SynchronizeFromCoordinator(this._coordinator);
     }
@@ -67,7 +72,8 @@ public partial class OptionsShellControl : IDisposable
     {
         this.Dispatcher.VerifyAccess();
         this.RequireAttached();
-        return this.SectionContentPresenter.BindingGroup?.CommitEdit() != false;
+        this.EndRename(true);
+        return this.SectionContentPresenter.BindingGroup?.CommitEdit() != false && this.FinishAssignment();
     }
 
     internal void Detach()
@@ -85,8 +91,11 @@ public partial class OptionsShellControl : IDisposable
         try
         {
             this.SectionListBox.SelectedItem = null;
+            this.SettingsListBox.SelectedItem = null;
+            this.LayoutSelector.ItemsSource = null;
+            this.LayoutHeader.Visibility = Visibility.Collapsed;
+            this.SettingsNavigation.Visibility = Visibility.Collapsed;
             this.SectionContentPresenter.Content = null;
-            this.SectionHeadingTextBlock.Text = string.Empty;
             this.SectionDescriptionTextBlock.Text = string.Empty;
             this.ValidationItemsControl.ItemsSource = null;
             this.ValidationBorder.Visibility = Visibility.Collapsed;
@@ -150,7 +159,7 @@ public partial class OptionsShellControl : IDisposable
         ThreadHelper.ThrowIfNotOnUIThread();
         if (this._synchronizing ||
             this._coordinator == null ||
-            this.SectionListBox.SelectedItem is not OptionsSectionDefinition definition ||
+            sender is not ListBox { SelectedItem: OptionsSectionDefinition definition } ||
             definition.Section == this._coordinator.SelectedSection)
         {
             return;
@@ -163,6 +172,202 @@ public partial class OptionsShellControl : IDisposable
         }
 
         this._coordinator.NavigateTo(definition.Section);
+    }
+
+    private void LayoutSelector_OnSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        if (this._synchronizing || this._coordinator == null || this.LayoutSelector.SelectedValue is not string id)
+        {
+            return;
+        }
+
+        if (this.TryCommitPendingEdit())
+        {
+            this._coordinator.SelectLayout(id);
+        }
+        else
+        {
+            this.SynchronizeFromCoordinator(this._coordinator);
+        }
+    }
+
+    private void LayoutActionsButton_OnClick(object sender, RoutedEventArgs e)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        var menu = this.LayoutActionsButton.ContextMenu;
+        menu.PlacementTarget = this.LayoutActionsButton;
+        menu.Placement = PlacementMode.Bottom;
+        menu.IsOpen = true;
+    }
+
+    private void NewLayout_OnClick(object sender, RoutedEventArgs e)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        this._coordinator!.ProfilesEditor.CreateProfile();
+        this.BeginRename();
+    }
+
+    private void DuplicateLayout_OnClick(object sender, RoutedEventArgs e)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        this._coordinator!.ProfilesEditor.DuplicateSelectedProfile();
+        this.BeginRename();
+    }
+
+    private void RenameLayout_OnClick(object sender, RoutedEventArgs e)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        this.BeginRename();
+    }
+
+    private void BeginRename()
+    {
+        this.Dispatcher.VerifyAccess();
+        this.LayoutNameBox.Text = this._coordinator!.ProfilesEditor.SelectedProfileName;
+        this.LayoutSelector.Visibility = Visibility.Collapsed;
+        this.LayoutNameBox.Visibility = Visibility.Visible;
+        this.LayoutNameBox.Focus();
+        this.LayoutNameBox.SelectAll();
+    }
+
+    private void LayoutNameBox_OnPreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        if (e.Key is Key.Enter or Key.Escape)
+        {
+            e.Handled = true;
+            this.EndRename(e.Key == Key.Enter);
+            this.LayoutSelector.Focus();
+        }
+    }
+
+    private void LayoutNameBox_OnLostKeyboardFocus(object sender, KeyboardFocusChangedEventArgs e)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        this.EndRename(true);
+    }
+
+    private void EndRename(bool commit)
+    {
+        this.Dispatcher.VerifyAccess();
+        if (this.LayoutNameBox.Visibility != Visibility.Visible)
+        {
+            return;
+        }
+
+        this.LayoutNameBox.Visibility = Visibility.Collapsed;
+        this.LayoutSelector.Visibility = Visibility.Visible;
+        if (commit && this._coordinator != null && !string.IsNullOrWhiteSpace(this.LayoutNameBox.Text))
+        {
+            this._coordinator.ProfilesEditor.RenameSelectedProfile(this.LayoutNameBox.Text.Trim());
+        }
+    }
+
+    private void SetDefault_OnClick(object sender, RoutedEventArgs e)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        this._coordinator!.ProfilesEditor.SetSelectedProfileAsDefault();
+    }
+
+    private void DeleteLayout_OnClick(object sender, RoutedEventArgs e)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        this._coordinator!.ProfilesEditor.DeleteSelectedProfile();
+    }
+
+    private void CustomizeExtension_OnClick(object sender, RoutedEventArgs e)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        if (this.TryCommitPendingEdit())
+        {
+            this._coordinator!.MatchingEditor.CustomizeExtension();
+        }
+    }
+
+    private void AssignFileType_OnClick(object sender, RoutedEventArgs e)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        if (this.TryCommitPendingEdit())
+        {
+            this.ToggleAssignment(true);
+            this.AssignmentKind.SelectedIndex = 0;
+            this.AssignmentPatterns.Focus();
+        }
+    }
+
+    private void AssignmentKind_OnSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        var extensions = this.AssignmentKind.SelectedIndex == 0;
+        this.AssignmentPatterns.Kind = extensions ? ProfileMatchKind.FileExtension : ProfileMatchKind.ContentType;
+        this.AssignmentHint.Text = extensions
+            ? "Enter extensions such as .cs, .csx. Press Ctrl+Space for suggestions."
+            : "Enter content types such as CSharp, Basic. Press Ctrl+Space for suggestions.";
+    }
+
+    private void ConfirmAssignment_OnClick(object sender, RoutedEventArgs e)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        this.FinishAssignment(requirePattern: true);
+    }
+
+    private void DismissAssignment_OnClick(object sender, RoutedEventArgs e)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        this.ToggleAssignment(false);
+    }
+
+    private void AssignmentPanel_OnKeyDown(object sender, KeyEventArgs e)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        if (e.Key == Key.Enter)
+        {
+            this.FinishAssignment(requirePattern: true);
+            e.Handled = true;
+        }
+        else if (e.Key == Key.Escape)
+        {
+            this.ToggleAssignment(false);
+            e.Handled = true;
+        }
+    }
+
+    private bool FinishAssignment(bool requirePattern = false)
+    {
+        this.Dispatcher.VerifyAccess();
+        if (this.AssignmentPanel.Visibility != Visibility.Visible)
+        {
+            return true;
+        }
+
+        var box = this.AssignmentPatterns;
+        if ((requirePattern || !string.IsNullOrWhiteSpace(box.Text)) &&
+            this._coordinator!.MatchingEditor.AssignToSelectedLayout(box.Kind, box.Text) is { } error)
+        {
+            this.AssignmentHint.Text = error;
+            box.Focus();
+            return false;
+        }
+
+        this.ToggleAssignment(false);
+        return true;
+    }
+
+    private void ToggleAssignment(bool open)
+    {
+        this.Dispatcher.VerifyAccess();
+        this.AssignmentPanel.Visibility = open ? Visibility.Visible : Visibility.Collapsed;
+        this.LayoutSelector.IsEnabled = !open;
+        this.LayoutActionsButton.IsEnabled = !open;
+        this.CustomizeExtensionButton.IsEnabled = !open;
+        this.AssignFileTypeButton.IsEnabled = !open;
+        if (!open)
+        {
+            this.AssignmentPatterns.Clear();
+            this.AssignmentKind.SelectedIndex = -1;
+            this.AssignFileTypeButton.Focus();
+        }
     }
 
     private void CoordinatorOnChanged(object? sender, EventArgs e)
@@ -239,9 +444,20 @@ public partial class OptionsShellControl : IDisposable
         this._synchronizing = true;
         try
         {
-            this.SectionListBox.SelectedValue = selectedSection;
+            this.SectionListBox.SelectedValue = definition.IsGlobal ? OptionsSection.General : selectedSection;
             this.SectionListBox.IsEnabled = !isBusy;
-            this.SectionHeadingTextBlock.Text = definition.Title;
+            this.SettingsNavigation.Visibility = definition.IsGlobal ? Visibility.Visible : Visibility.Collapsed;
+            this.ContentArea.Margin = definition.IsGlobal ? new Thickness(0) : new Thickness(0, 18, 0, 0);
+            this.SettingsListBox.SelectedValue = definition.IsGlobal ? selectedSection : null;
+            this.SettingsListBox.IsEnabled = !isBusy;
+            this.SectionDescriptionTextBlock.Visibility = selectedSection == OptionsSection.Matching ? Visibility.Visible : Visibility.Collapsed;
+            this.LayoutHeader.IsEnabled = !isBusy;
+            this.LayoutHeader.Visibility = selectedSection is OptionsSection.Designer or OptionsSection.Profiles ? Visibility.Visible : Visibility.Collapsed;
+            if (this.LayoutHeader.Visibility == Visibility.Visible)
+            {
+                this.SynchronizeLayoutHeader(coordinator);
+            }
+
             this.SectionDescriptionTextBlock.Text = definition.Description;
             this.SectionContentPresenter.Content = this._sectionContents[selectedSection];
             this.SectionContentPresenter.IsEnabled = !isBusy;
@@ -254,6 +470,24 @@ public partial class OptionsShellControl : IDisposable
         {
             this._synchronizing = false;
         }
+    }
+
+    private void SynchronizeLayoutHeader(OptionsDialogCoordinator coordinator)
+    {
+        this.Dispatcher.VerifyAccess();
+        var layouts = coordinator.ProfilesEditor;
+        var assignments = coordinator.MatchingEditor;
+        this.LayoutSelector.ItemsSource = layouts.ProfileChoices;
+        this.LayoutSelector.SelectedValue = layouts.SelectedProfileId;
+        this.SetDefaultMenuItem.IsEnabled = layouts.CanSetSelectedProfileAsDefault;
+        this.DeleteLayoutMenuItem.IsEnabled = layouts.CanDeleteSelectedProfile;
+        this.DeleteLayoutMenuItem.ToolTip = layouts.DeleteHelpText;
+        this.LayoutUsageText.Text = assignments.LayoutUsage;
+        this.LayoutUsageText.Visibility = string.IsNullOrEmpty(this.LayoutUsageText.Text) ? Visibility.Collapsed : Visibility.Visible;
+        this.CurrentFileText.Text = assignments.CurrentFileHint;
+        this.CurrentFileText.Visibility = string.IsNullOrEmpty(this.CurrentFileText.Text) ? Visibility.Collapsed : Visibility.Visible;
+        this.CustomizeExtensionButton.Visibility = assignments.CanCustomizeExtension ? Visibility.Visible : Visibility.Collapsed;
+        this.CustomizeExtensionButton.Content = $"Customize .{coordinator.File?.Extension} files";
     }
 
     private void RequireAttached()

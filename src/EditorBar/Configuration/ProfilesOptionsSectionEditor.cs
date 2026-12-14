@@ -126,43 +126,47 @@ internal sealed class ProfilesOptionsSectionEditor
                 var profile = template with
                 {
                     Id = profileId,
-                    Name = CreateUniqueProfileName(profiles, "New profile"),
+                    Name = CreateUniqueProfileName(profiles, "New layout"),
                 };
                 return portable with { Profiles = profiles.Add(profile) };
             });
         return profileId;
     }
 
-    internal string DuplicateSelectedProfile()
+    internal string DuplicateSelectedProfile() => this.CopyProfile(this.RequireSelectedProfile().Id);
+
+    internal string CopyProfile(
+        string sourceId,
+        string? name = null,
+        Func<PortableConfiguration, string, PortableConfiguration>? assign = null)
     {
-        var source = this.RequireSelectedProfile();
-        var profiles = this.Profiles;
-        var profileId = this.CreateUniqueProfileId(profiles);
+        var profileId = this.CreateUniqueProfileId(this.Profiles);
         this.UpdatePortableAndSelection(
             profileId,
             portable =>
             {
                 var latestProfiles = GetProfiles(portable);
-                var sourceIndex = FindProfileIndex(latestProfiles, source.Id);
+                var sourceIndex = FindProfileIndex(latestProfiles, sourceId);
                 if (sourceIndex < 0)
                 {
-                    throw new InvalidOperationException("The selected profile no longer exists.");
+                    throw new InvalidOperationException("The selected layout no longer exists.");
                 }
 
                 RequireUniqueProfileId(latestProfiles, profileId);
                 var latestSource = latestProfiles[sourceIndex];
-                var sourceName = string.IsNullOrWhiteSpace(latestSource.Name) ? "Profile" : latestSource.Name.Trim();
+                var sourceName = string.IsNullOrWhiteSpace(latestSource.Name) ? "Layout" : latestSource.Name.Trim();
                 var duplicate = latestSource with
                 {
                     Id = profileId,
-                    Name = CreateUniqueProfileName(latestProfiles, sourceName + " copy"),
+                    Name = CreateUniqueProfileName(latestProfiles, name ?? sourceName + " copy"),
                     Appearance = latestSource.Appearance with
                     {
                         DarkColors = ProfileColorPalette.Clone(latestSource.Appearance.DarkColors),
                         LightColors = ProfileColorPalette.Clone(latestSource.Appearance.LightColors),
                     },
                 };
-                return portable with { Profiles = latestProfiles.Insert(sourceIndex + 1, duplicate) };
+                var result = portable with { Profiles = latestProfiles.Insert(sourceIndex + 1, duplicate) };
+                return assign == null ? result : assign(result, profileId);
             });
         return profileId;
     }
@@ -188,10 +192,11 @@ internal sealed class ProfilesOptionsSectionEditor
         this.UpdateProfile(this.RequireSelectedProfile().Id, update);
     }
 
-    internal void SetSelectedProfileAsDefault()
+    internal void SetSelectedProfileAsDefault() => this.SetDefaultProfile(this.RequireSelectedProfile().Id);
+
+    internal void SetDefaultProfile(string profileId)
     {
-        var selected = this.RequireSelectedProfile();
-        if (string.Equals(selected.Id, this._coordinator.Draft.Portable.DefaultProfileId, StringComparison.Ordinal))
+        if (string.Equals(profileId, this._coordinator.Draft.Portable.DefaultProfileId, StringComparison.Ordinal))
         {
             return;
         }
@@ -199,14 +204,14 @@ internal sealed class ProfilesOptionsSectionEditor
         this._coordinator.UpdateDraft(
             draft =>
             {
-                if (FindProfileIndex(GetProfiles(draft.Portable), selected.Id) < 0)
+                if (FindProfileIndex(GetProfiles(draft.Portable), profileId) < 0)
                 {
-                    throw new InvalidOperationException("The selected profile no longer exists.");
+                    throw new InvalidOperationException("The selected layout no longer exists.");
                 }
 
                 return draft with
                 {
-                    Portable = draft.Portable with { DefaultProfileId = selected.Id },
+                    Portable = draft.Portable with { DefaultProfileId = profileId },
                 };
             });
     }
@@ -277,7 +282,7 @@ internal sealed class ProfilesOptionsSectionEditor
             }
         }
 
-        throw new InvalidOperationException("A unique profile name could not be created.");
+        throw new InvalidOperationException("A unique layout name could not be created.");
     }
 
     private static bool ContainsProfileName(ImmutableArray<EditorBarProfile> profiles, string name)
@@ -295,11 +300,12 @@ internal sealed class ProfilesOptionsSectionEditor
 
     private static string GetDeleteHelpText(ProfileDeletionBlockReason reason) => reason switch
     {
-        ProfileDeletionBlockReason.None => "Delete the selected profile.",
-        ProfileDeletionBlockReason.NoSelection => "Select a profile to delete.",
-        ProfileDeletionBlockReason.LastRemainingProfile => "At least one profile is required.",
-        ProfileDeletionBlockReason.DefaultProfile => "Choose another default profile before deleting this one.",
-        ProfileDeletionBlockReason.ReferencedByMatchingRule => "Remove or retarget matching rules that use this profile before deleting it.",
+        ProfileDeletionBlockReason.None => "Delete the selected layout.",
+        ProfileDeletionBlockReason.NoSelection => "Select a layout to delete.",
+        ProfileDeletionBlockReason.LastRemainingProfile => "At least one layout is required.",
+        ProfileDeletionBlockReason.DefaultProfile => "Choose another layout for All other files before deleting this one.",
+        ProfileDeletionBlockReason.BuiltInProfile => "The built-in layout is always available.",
+        ProfileDeletionBlockReason.ReferencedByMatchingRule => "Reassign its file types before deleting this layout.",
         _ => throw new ArgumentOutOfRangeException(nameof(reason)),
     };
 
@@ -334,14 +340,16 @@ internal sealed class ProfilesOptionsSectionEditor
             }
         }
 
-        return ProfileDeletionBlockReason.None;
+        return selectedProfileId == ConfigurationDefaults.BuiltInProfileId
+            ? ProfileDeletionBlockReason.BuiltInProfile
+            : ProfileDeletionBlockReason.None;
     }
 
     private static void RequireUniqueProfileId(ImmutableArray<EditorBarProfile> profiles, string profileId)
     {
         if (FindProfileIndex(profiles, profileId) >= 0)
         {
-            throw new InvalidOperationException("The generated profile identity is already in use.");
+            throw new InvalidOperationException("The generated layout identity is already in use.");
         }
     }
 
@@ -366,7 +374,7 @@ internal sealed class ProfilesOptionsSectionEditor
     }
 
     private EditorBarProfile RequireSelectedProfile() =>
-        this.SelectedProfile ?? throw new InvalidOperationException("Select an existing profile first.");
+        this.SelectedProfile ?? throw new InvalidOperationException("Select an existing layout first.");
 
     private string CreateUniqueProfileId(ImmutableArray<EditorBarProfile> profiles)
     {
@@ -379,7 +387,7 @@ internal sealed class ProfilesOptionsSectionEditor
             }
         }
 
-        throw new InvalidOperationException("A unique profile identity could not be created.");
+        throw new InvalidOperationException("A unique layout identity could not be created.");
     }
 
     private void UpdateProfile(string profileId, Func<EditorBarProfile, EditorBarProfile> update)
@@ -390,7 +398,7 @@ internal sealed class ProfilesOptionsSectionEditor
             var profileIndex = FindProfileIndex(profiles, profileId);
             if (profileIndex < 0)
             {
-                throw new InvalidOperationException("The selected profile no longer exists.");
+                throw new InvalidOperationException("The selected layout no longer exists.");
             }
 
             return draft with
@@ -425,6 +433,9 @@ internal sealed class ProfilesOptionsSectionEditor
 
     internal sealed record ProfileChoice(string Id, string Name)
     {
+        /// <inheritdoc/>
+        public override string ToString() => this.Name;
+
         internal bool Matches(EditorBarProfile profile) => this.Id == profile.Id && this.Name == profile.Name;
     }
 }

@@ -2,6 +2,7 @@
     x:Class="JPSoftworks.EditorBar.Controls.OptionsShellControl"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="clr-namespace:JPSoftworks.EditorBar.Controls"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:platformUI="clr-namespace:Microsoft.VisualStudio.PlatformUI;assembly=Microsoft.VisualStudio.Shell.15.0"
@@ -112,6 +113,43 @@
                 </Setter.Value>
             </Setter>
         </Style>
+        <Style x:Key="SettingsNavigationItemStyle" TargetType="{x:Type ListBoxItem}">
+            <Setter Property="AutomationProperties.Name" Value="{Binding Title}" />
+            <Setter Property="Foreground" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowTextBrushKey}}" />
+            <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="{x:Type ListBoxItem}">
+                        <Border
+                            x:Name="Surface"
+                            MinHeight="40"
+                            Margin="0,2"
+                            Background="Transparent"
+                            BorderBrush="Transparent"
+                            BorderThickness="1"
+                            CornerRadius="5">
+                            <Grid>
+                                <Border x:Name="Indicator" Width="3" Height="20" HorizontalAlignment="Left" CornerRadius="1.5" />
+                                <ContentPresenter Margin="14,8" VerticalAlignment="Center" />
+                            </Grid>
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter TargetName="Surface" Property="Background" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.AccentPaleBrushKey}}" />
+                            </Trigger>
+                            <Trigger Property="IsSelected" Value="True">
+                                <Setter TargetName="Surface" Property="Background" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.AccentLightBrushKey}}" />
+                                <Setter TargetName="Indicator" Property="Background" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.SystemHighlightBrushKey}}" />
+                                <Setter Property="FontWeight" Value="SemiBold" />
+                            </Trigger>
+                            <Trigger Property="IsKeyboardFocused" Value="True">
+                                <Setter TargetName="Surface" Property="BorderBrush" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.SystemHighlightBrushKey}}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
         </ResourceDictionary>
     </UserControl.Resources>
 
@@ -209,25 +247,172 @@
             <Grid.RowDefinitions>
                 <RowDefinition Height="Auto" />
                 <RowDefinition Height="Auto" />
-                <RowDefinition Height="Auto" />
                 <RowDefinition Height="*" />
                 <RowDefinition Height="Auto" />
             </Grid.RowDefinitions>
 
-            <TextBlock
-                x:Name="SectionHeadingTextBlock"
-                FontSize="24"
-                FontWeight="SemiBold" />
+            <Grid
+                x:Name="LayoutHeader"
+                Margin="0,0,0,2"
+                Visibility="Collapsed">
+                <Grid.RowDefinitions>
+                    <RowDefinition Height="Auto" />
+                    <RowDefinition Height="Auto" />
+                </Grid.RowDefinitions>
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="220" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="Auto" />
+                </Grid.ColumnDefinitions>
+                <Label
+                    Padding="0,0,10,0"
+                    VerticalAlignment="Center"
+                    Content="_Layout"
+                    FontWeight="SemiBold"
+                    Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=UserControl}}"
+                    Target="{Binding ElementName=LayoutSelector}" />
+                <ComboBox
+                    x:Name="LayoutSelector"
+                    Grid.Column="1"
+                    VerticalAlignment="Center"
+                    AutomationProperties.Name="Layout"
+                    DisplayMemberPath="Name"
+                    SelectedValuePath="Id"
+                    SelectionChanged="LayoutSelector_OnSelectionChanged"
+                    Style="{StaticResource FluentComboBoxStyle}" />
+                <TextBox
+                    x:Name="LayoutNameBox"
+                    Grid.Column="1"
+                    VerticalAlignment="Center"
+                    AutomationProperties.Name="Layout name"
+                    LostKeyboardFocus="LayoutNameBox_OnLostKeyboardFocus"
+                    PreviewKeyDown="LayoutNameBox_OnPreviewKeyDown"
+                    Style="{StaticResource FluentTextBoxStyle}"
+                    Visibility="Collapsed" />
+                <Button
+                    x:Name="LayoutActionsButton"
+                    Grid.Column="2"
+                    Margin="6,0,14,0"
+                    VerticalAlignment="Center"
+                    AutomationProperties.Name="Layout actions"
+                    Click="LayoutActionsButton_OnClick"
+                    Content="&#xE712;"
+                    Style="{StaticResource FluentIconButtonStyle}"
+                    ToolTip="Layout actions">
+                    <Button.ContextMenu>
+                        <ContextMenu>
+                            <MenuItem Click="NewLayout_OnClick" Header="_New layout" />
+                            <MenuItem Click="DuplicateLayout_OnClick" Header="D_uplicate layout" />
+                            <MenuItem Click="RenameLayout_OnClick" Header="_Rename layout" />
+                            <Separator />
+                            <MenuItem x:Name="SetDefaultMenuItem" Click="SetDefault_OnClick" Header="Set as _default" />
+                            <MenuItem
+                                x:Name="DeleteLayoutMenuItem"
+                                Click="DeleteLayout_OnClick"
+                                Header="De_lete layout"
+                                ToolTipService.ShowOnDisabled="True" />
+                        </ContextMenu>
+                    </Button.ContextMenu>
+                </Button>
+                <StackPanel Grid.Column="3" VerticalAlignment="Center">
+                    <TextBlock
+                        x:Name="CurrentFileText"
+                        FontWeight="SemiBold"
+                        TextTrimming="CharacterEllipsis"
+                        ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
+                    <TextBlock
+                        x:Name="LayoutUsageText"
+                        Style="{StaticResource FluentHintTextStyle}"
+                        TextTrimming="CharacterEllipsis"
+                        TextWrapping="NoWrap"
+                        ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
+                </StackPanel>
+                <Button
+                    x:Name="CustomizeExtensionButton"
+                    Grid.Column="4"
+                    MaxWidth="190"
+                    Margin="12,0,0,0"
+                    VerticalAlignment="Center"
+                    Click="CustomizeExtension_OnClick"
+                    Style="{StaticResource FluentButtonStyle}"
+                    ToolTip="Copy this layout for the current file extension. Other file types keep their layout." />
+                <Button
+                    x:Name="AssignFileTypeButton"
+                    Grid.Column="5"
+                    Margin="8,0,0,0"
+                    VerticalAlignment="Center"
+                    Click="AssignFileType_OnClick"
+                    Content="Assign file types..."
+                    Style="{StaticResource FluentButtonStyle}"
+                    ToolTip="Use this layout for more extensions or content types" />
+                <Border
+                    x:Name="AssignmentPanel"
+                    Grid.Row="1"
+                    Grid.ColumnSpan="6"
+                    Margin="0,12,0,0"
+                    KeyDown="AssignmentPanel_OnKeyDown"
+                    Style="{StaticResource FluentSurfaceStyle}"
+                    Visibility="Collapsed">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="140" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
+                        <ComboBox
+                            x:Name="AssignmentKind"
+                            AutomationProperties.Name="Match by"
+                            SelectionChanged="AssignmentKind_OnSelectionChanged"
+                            Style="{StaticResource FluentComboBoxStyle}">
+                            <ComboBoxItem Content="Extensions" />
+                            <ComboBoxItem Content="Content types" />
+                        </ComboBox>
+                        <controls:FileTypePatternBox
+                            x:Name="AssignmentPatterns"
+                            Grid.Column="1"
+                            Margin="8,0"
+                            AutomationProperties.Name="New file types"
+                            Style="{StaticResource FluentTextBoxStyle}" />
+                        <Button
+                            x:Name="ConfirmAssignmentButton"
+                            Grid.Column="2"
+                            Click="ConfirmAssignment_OnClick"
+                            Content="Assign"
+                            Style="{StaticResource FluentButtonStyle}" />
+                        <Button
+                            Grid.Column="3"
+                            Margin="8,0,0,0"
+                            Click="DismissAssignment_OnClick"
+                            Content="Dismiss"
+                            Style="{StaticResource FluentButtonStyle}" />
+                        <TextBlock
+                            x:Name="AssignmentHint"
+                            Grid.Row="1"
+                            Grid.Column="1"
+                            Grid.ColumnSpan="3"
+                            Margin="8,5,0,0"
+                            Style="{StaticResource FluentHintTextStyle}" />
+                    </Grid>
+                </Border>
+            </Grid>
+
             <TextBlock
                 x:Name="SectionDescriptionTextBlock"
-                Grid.Row="1"
-                Margin="0,3,0,0"
+                Visibility="Collapsed"
                 Foreground="{DynamicResource {x:Static platformUI:EnvironmentColors.SystemGrayTextBrushKey}}"
                 TextWrapping="Wrap" />
 
             <Border
                 x:Name="ValidationBorder"
-                Grid.Row="2"
+                Grid.Row="1"
                 Margin="0,12,0,0"
                 Padding="12,10"
                 Background="{DynamicResource {x:Static platformUI:EnvironmentColors.AccentPaleBrushKey}}"
@@ -247,8 +432,34 @@
                 </StackPanel>
             </Border>
 
-            <Grid Grid.Row="3" Margin="0,18,0,0">
+            <Grid Grid.Row="2" x:Name="ContentArea" Margin="0,18,0,0">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="Auto" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <GroupBox
+                    x:Name="SettingsNavigation"
+                    Width="180"
+                    Margin="0,0,18,0"
+                    Padding="6"
+                    VerticalAlignment="Top"
+                    Header="Settings"
+                    Style="{StaticResource FluentGroupBoxStyle}"
+                    Visibility="Collapsed">
+                    <ListBox
+                        x:Name="SettingsListBox"
+                        AutomationProperties.Name="Settings sections"
+                        Background="Transparent"
+                        BorderThickness="0"
+                        DisplayMemberPath="Title"
+                        HorizontalContentAlignment="Stretch"
+                        ItemContainerStyle="{StaticResource SettingsNavigationItemStyle}"
+                        ScrollViewer.HorizontalScrollBarVisibility="Disabled"
+                        SelectedValuePath="Section"
+                        SelectionChanged="SectionListBox_OnSelectionChanged" />
+                </GroupBox>
                 <ContentControl
+                    Grid.Column="1"
                     x:Name="SectionContentPresenter"
                     HorizontalContentAlignment="Stretch"
                     VerticalContentAlignment="Stretch">
@@ -258,6 +469,7 @@
                 </ContentControl>
                 <TextBlock
                     x:Name="UninitializedTextBlock"
+                    Grid.Column="1"
                     HorizontalAlignment="Center"
                     VerticalAlignment="Center"
                     Foreground="{DynamicResource {x:Static platformUI:EnvironmentColors.SystemGrayTextBrushKey}}"
@@ -268,7 +480,7 @@
 
             <StackPanel
                 x:Name="BusyPanel"
-                Grid.Row="4"
+                Grid.Row="3"
                 Margin="0,12,0,0"
                 Orientation="Horizontal"
                 Visibility="Collapsed">

@@ -30,7 +30,7 @@
         <windowShell:WindowChrome
             CaptionHeight="55"
             CornerRadius="0"
-            GlassFrameThickness="0"
+            GlassFrameThickness="1"
             ResizeBorderThickness="5"
             UseAeroCaptionButtons="False" />
     </windowShell:WindowChrome.WindowChrome>

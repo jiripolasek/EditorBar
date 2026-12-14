@@ -102,10 +102,10 @@ public sealed class ProfilesOptionsSectionEditorTests
         var expected = ConfigurationDefaults.CreatePortable().Profiles[0] with
         {
             Id = createdId,
-            Name = "New profile",
+            Name = "New layout",
         };
         AssertProfilesEquivalent(after.Portable, expected, created);
-        Assert.Equal("New profile 2", secondCreated.Name);
+        Assert.Equal("New layout 2", secondCreated.Name);
         Assert.Equal(secondCreatedId, editor.SelectedProfileId);
         Assert.Equal(before.Portable.General, after.Portable.General);
         Assert.Equal(before.Portable.DefaultProfileId, after.Portable.DefaultProfileId);

@@ -28,13 +28,13 @@ public partial class EditorBarOptionsDialog : DialogWindow
     private bool _saving;
     private bool _disposed;
 
-    internal EditorBarOptionsDialog(ConfigurationService service, Action<Exception> reportFailure, bool preview, EditorBarRow? row)
+    internal EditorBarOptionsDialog(ConfigurationService service, Action<Exception> reportFailure, bool preview, EditorBarRow? row, EditorFileContext? file, FileTypeCatalog catalog)
     {
         ThreadHelper.ThrowIfNotOnUIThread();
         this.InitializeComponent();
         this._service = service;
         this._preview = preview;
-        this._coordinator = new OptionsDialogCoordinator(service, reportFailure, row);
+        this._coordinator = new OptionsDialogCoordinator(service, reportFailure, row, file, catalog);
         if (preview)
         {
             this.Title = "Editor Bar Settings Preview";
