@@ -123,7 +123,7 @@ public record SymbolFileStructureElementModel : FileStructureElementModel
         };
 
         // Secondary name:
-        // - namespace for named type
+        // - union cases and namespace for named types
         // - parameter types for methods (in format "Type1, Type2, ...")
         // - type for properties & fields
         // - type for events
@@ -155,7 +155,7 @@ public record SymbolFileStructureElementModel : FileStructureElementModel
                 INamedTypeSymbol { TypeKind: TypeKind.Delegate } namedType => FormatMethodParameters(
                     namedType
                         .DelegateInvokeMethod?.Parameters) ?? string.Empty,
-                INamedTypeSymbol namedType => namedType.ContainingNamespace?.ToDisplayString(),
+                INamedTypeSymbol namedType => namedType.GetTypeSecondaryName(),
                 IMethodSymbol method => FormatMethodParameters(method.Parameters),
                 IPropertySymbol { IsIndexer: true } indexer => FormatMethodParameters(indexer.Parameters, true),
                 IPropertySymbol property => property.Type.ToDisplayString(),

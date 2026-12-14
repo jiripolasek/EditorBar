@@ -40,7 +40,7 @@ In supported files, it also displays breadcrumbs for symbols or nodes up to the 
       - Parent folder name
       - File name
       - File structure (types, members, nodes, ...)
-        - C# (including C# 14)
+        - C# (including C# 15 unions and extension indexers in compatible versions of Visual Studio 2026)
         - VB.NET
         - XML
 
