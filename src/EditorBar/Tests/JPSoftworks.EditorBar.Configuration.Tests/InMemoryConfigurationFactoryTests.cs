@@ -9,14 +9,14 @@ using Xunit;
 
 namespace JPSoftworks.EditorBar.Configuration.Tests;
 
-public sealed class OptionsPreviewConfigurationFactoryTests
+public sealed class InMemoryConfigurationFactoryTests
 {
     [Fact]
-    public async Task PreviewStartsFromCurrentDefaults()
+    public async Task ServiceStartsFromCurrentDefaults()
     {
         var reports = new ConcurrentQueue<Exception>();
 
-        var service = await OptionsPreviewConfigurationFactory.CreateAsync(reports.Enqueue);
+        var service = await InMemoryConfigurationFactory.CreateAsync(reports.Enqueue);
 
         Assert.Equal(
             Persistence.ConfigurationJsonSerializer.SerializePortable(ConfigurationDefaults.CreatePortable()),
@@ -29,9 +29,9 @@ public sealed class OptionsPreviewConfigurationFactoryTests
     }
 
     [Fact]
-    public async Task AppliedPreviewChangesDoNotEscapeItsService()
+    public async Task AppliedChangesDoNotEscapeTheTestService()
     {
-        var first = await OptionsPreviewConfigurationFactory.CreateAsync(static _ => { });
+        var first = await InMemoryConfigurationFactory.CreateAsync(static _ => { });
         using (var coordinator = new OptionsDialogCoordinator(first, static _ => { }))
         {
             coordinator.UpdateDraft(draft => draft with
@@ -45,7 +45,7 @@ public sealed class OptionsPreviewConfigurationFactoryTests
             await coordinator.ApplyAsync();
         }
 
-        var second = await OptionsPreviewConfigurationFactory.CreateAsync(static _ => { });
+        var second = await InMemoryConfigurationFactory.CreateAsync(static _ => { });
 
         Assert.False(first.Current.Configuration.Portable.General.Enabled);
         Assert.True(second.Current.Configuration.Portable.General.Enabled);

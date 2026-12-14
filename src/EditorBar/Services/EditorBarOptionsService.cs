@@ -20,7 +20,7 @@ internal static class EditorBarOptionsService
 {
     private static bool _isShowing;
 
-    internal static async Task ShowAsync(bool preview = false, EditorBarRow? row = null, ITextView? view = null)
+    internal static async Task ShowAsync(EditorBarRow? row = null, ITextView? view = null)
     {
         await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
         if (_isShowing)
@@ -31,13 +31,11 @@ internal static class EditorBarOptionsService
         _isShowing = true;
         try
         {
-            var file = preview ? null : await GetFileContextAsync(view);
+            var file = await GetFileContextAsync(view);
             var catalog = await GetFileTypesAsync(file);
-            var service = preview
-                ? await OptionsPreviewConfigurationFactory.CreateAsync(static exception => exception.Log())
-                : await ConfigurationHost.GetRefreshedServiceAsync();
+            var service = await ConfigurationHost.GetRefreshedServiceAsync();
             await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
-            new EditorBarOptionsDialog(service, ConfigurationHost.ReportFailure, preview, row, file, catalog).ShowModal();
+            new EditorBarOptionsDialog(service, ConfigurationHost.ReportFailure, row, file, catalog).ShowModal();
         }
         catch (Exception exception)
         {

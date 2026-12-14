@@ -1,6 +1,6 @@
 # Shared options editing
 
-Editor Bar Settings opens on **Editor bars**. From a row, it selects that row and its layout. From Tools > Options or the settings command, it selects the layout that matches the active document, or the default layout if no rule matches. The preview command still uses a separate in-memory store.
+Editor Bar Settings opens on **Editor bars**. From a row, it selects that row and its layout. From Tools > Options or the settings command, it selects the layout that matches the active document, or the default layout if no rule matches.
 
 To give C# files different rows, open settings in a `.cs` editor and choose **Customize .cs files**. This copies the current layout, including its appearance, and assigns the copy to `.cs`. Changes to the copy leave the original layout intact. If the extension already has a dedicated layout, edit it directly.
 
@@ -50,8 +50,6 @@ The host releases the shared session on dialog close. Reopening creates a new se
 The registered `GeneralOptionPage` launches the standalone `EditorBarOptionsDialog` and handles Visual Studio settings files. The editor commands and welcome screen open the dialog directly. `OptionsDialogCoordinator` owns exactly one `OptionsEditingSession` and one selected internal section for each open-dialog lifetime. It routes validation to Editor bars, Appearance, File types, or the relevant page in Settings (General, External tools, or Advanced).
 
 `OptionsShellControl` is the WPF host for that boundary. It requires exactly one distinct content element for each coordinator section, keeps those elements alive while navigating, and presents the coordinator's aggregate validation and busy state. `EditorBarOptionsControl` is the dialog content. It constructs all six section controls, attaches them to the same coordinator before attaching the shell, exposes one pending-binding commit boundary, and detaches/disposes every control together. Navigation commits the active WPF `BindingGroup` before changing sections; a binding conversion error keeps the current section selected. Coordinator invalidations may arrive on a worker thread, so the shell coalesces and marshals them back to its dispatcher before touching controls. Attaching, detaching, and committing bindings remain UI-thread operations.
-
-The branch-only `EditorBar.PreviewV5Options` command hosts that same composition root in a Visual Studio-themed dialog. Its configuration service uses a freshly seeded in-memory store for each dialog lifetime. "Apply to preview" exercises validation and transaction behavior without writing the live legacy model, Visual Studio settings, roaming data, migration files, or active Editor Bars; closing the dialog discards the entire preview authority.
 
 `GeneralOptionsSectionEditor` reads every value from the latest shared draft and updates only `Portable.General`. It owns no copied settings object and performs no save. `GeneralOptionsSectionControl` exposes only global enable plus eligibility for comparison, auxiliary, non-editable, blame, and temporary-file views. Each layout owns its appearance, rows, and element settings. The reusable section-control base marshals coordinator invalidations before raising WPF binding notifications; a no-op assignment does not invalidate the session, and reverting all General fields clears dirty state.
 

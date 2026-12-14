@@ -12,10 +12,8 @@ using JPSoftworks.EditorBar.Configuration.Persistence;
 
 namespace JPSoftworks.EditorBar.Configuration;
 
-/// <summary>
-/// Creates an isolated configuration authority for the in-Visual-Studio options preview.
-/// </summary>
-internal static class OptionsPreviewConfigurationFactory
+/// <summary>Creates a test service with the current defaults and no Visual Studio dependencies.</summary>
+internal static class InMemoryConfigurationFactory
 {
     internal static async Task<ConfigurationService> CreateAsync(
         Action<Exception> reportFailure,
@@ -38,16 +36,16 @@ internal static class OptionsPreviewConfigurationFactory
         var service = new ConfigurationService(
             new InMemoryConfigurationStore(configuration),
             static _ => Task.FromException<LegacySettingsBackup>(
-                new InvalidOperationException("A seeded preview configuration must not read legacy settings.")),
-            PreviewBootstrap.Instance,
+                new InvalidOperationException("A seeded test configuration must not read legacy settings.")),
+            TestBootstrap.Instance,
             reportFailure);
         await service.InitializeAsync(cancellationToken).ConfigureAwait(false);
         return service;
     }
 
-    private sealed class PreviewBootstrap : IConfigurationBootstrap
+    private sealed class TestBootstrap : IConfigurationBootstrap
     {
-        internal static PreviewBootstrap Instance { get; } = new();
+        internal static TestBootstrap Instance { get; } = new();
 
         public Task EnsureEnabledAsync(bool enabled, CancellationToken cancellationToken)
         {

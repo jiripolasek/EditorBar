@@ -24,24 +24,15 @@ public partial class EditorBarOptionsDialog : DialogWindow
     private readonly EditorBarOptionsControl _optionsControl = new();
     private readonly OptionsDialogCoordinator _coordinator;
     private readonly ConfigurationService _service;
-    private readonly bool _preview;
     private bool _saving;
     private bool _disposed;
 
-    internal EditorBarOptionsDialog(ConfigurationService service, Action<Exception> reportFailure, bool preview, EditorBarRow? row, EditorFileContext? file, FileTypeCatalog catalog)
+    internal EditorBarOptionsDialog(ConfigurationService service, Action<Exception> reportFailure, EditorBarRow? row, EditorFileContext? file, FileTypeCatalog catalog)
     {
         ThreadHelper.ThrowIfNotOnUIThread();
         this.InitializeComponent();
         this._service = service;
-        this._preview = preview;
         this._coordinator = new OptionsDialogCoordinator(service, reportFailure, row, file, catalog);
-        if (preview)
-        {
-            this.Title = "Editor Bar Settings Preview";
-            this.PreviewBanner.Visibility = Visibility.Visible;
-            this.ApplyButton.Content = "_Apply to preview";
-            this._coordinator.NavigateTo(OptionsSection.Designer);
-        }
 
         this._coordinator.Changed += this.CoordinatorOnChanged;
         this._optionsControl.Attach(this._coordinator);
@@ -158,7 +149,7 @@ public partial class EditorBarOptionsDialog : DialogWindow
             }
 
             await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
-            this.StatusTextBlock.Text = this._preview ? "Applied to the preview only." : "Settings saved.";
+            this.StatusTextBlock.Text = "Settings saved.";
         }
         catch (ConfigurationValidationException)
         {

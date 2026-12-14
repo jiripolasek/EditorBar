@@ -13,10 +13,7 @@ using System.Threading;
 
 namespace JPSoftworks.EditorBar.Configuration.Persistence;
 
-/// <summary>
-/// Process-local configuration storage for isolated previews and tests.
-/// Nothing written here is visible to Visual Studio settings or the live Editor Bar configuration.
-/// </summary>
+/// <summary>Stores an isolated configuration for tests.</summary>
 internal sealed class InMemoryConfigurationStore : IConfigurationStore
 {
     private readonly SemaphoreSlim _writeLock = new(1, 1);

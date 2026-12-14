@@ -44,7 +44,6 @@
         <Grid.RowDefinitions>
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
-            <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
 
         <ContentControl
@@ -54,24 +53,7 @@
             VerticalContentAlignment="Stretch" />
 
         <Border
-            x:Name="PreviewBanner"
             Grid.Row="1"
-            Visibility="Collapsed"
-            Padding="14,10"
-            Background="{DynamicResource {x:Static platformUI:EnvironmentColors.AccentPaleBrushKey}}"
-            BorderBrush="{DynamicResource {x:Static platformUI:EnvironmentColors.AccentLightBrushKey}}"
-            BorderThickness="0,1,0,0">
-            <StackPanel>
-                <TextBlock FontWeight="SemiBold" Text="Preview mode" />
-                <TextBlock
-                    Margin="0,2,0,0"
-                    Text="Changes stay in this window. They do not update live Editor Bars, Visual Studio settings, roaming data, or migration state."
-                    TextWrapping="Wrap" />
-            </StackPanel>
-        </Border>
-
-        <Border
-            Grid.Row="2"
             Padding="14,10"
             BorderBrush="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBorderBrushKey}}"
             BorderThickness="0,1,0,0">

@@ -139,7 +139,6 @@
     <Compile Include="Configuration\Persistence\ConfigurationValidator.cs" />
     <Compile Include="Configuration\Persistence\FileConfigurationStore.cs" />
     <Compile Include="Configuration\Persistence\IConfigurationStore.cs" />
-    <Compile Include="Configuration\Persistence\InMemoryConfigurationStore.cs" />
     <Compile Include="Configuration\Persistence\LegacyStoredValueConverter.cs" />
     <Compile Include="Configuration\Persistence\LayoutElementJsonConverter.cs" />
     <Compile Include="Configuration\Persistence\PortableConfigurationDocumentMigrator.cs" />
@@ -147,7 +146,6 @@
     <Compile Include="Configuration\Persistence\StoredConfiguration.cs" />
     <Compile Include="Configuration\PortableConfiguration.cs" />
     <Compile Include="Configuration\OptionsEditingSession.cs" />
-    <Compile Include="Configuration\OptionsPreviewConfigurationFactory.cs" />
     <Compile Include="Configuration\OptionsDialogCoordinator.cs" />
     <Compile Include="Configuration\OptionsSection.cs" />
     <Compile Include="Configuration\OptionsSectionDefinition.cs" />
@@ -327,7 +325,6 @@
     <Compile Include="Commands\File\CopyRelativePathToClipboardCommand.cs" />
     <Compile Include="Commands\File\FileActionMenuContext.cs" />
     <Compile Include="Commands\General\EditorBarOptionsCommand.cs" />
-    <Compile Include="Commands\General\PreviewV5OptionsCommand.cs" />
     <Compile Include="Commands\File\OpenContainingFolderCommand.cs" />
     <Compile Include="Commands\File\OpenInDefaultEditorCommand.cs" />
     <Compile Include="Commands\File\OpenInExternalEditorCommand.cs" />

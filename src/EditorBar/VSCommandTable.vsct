@@ -276,19 +276,6 @@
 				</Strings>
 			</Button>
 
-			<!-- v5 options preview -->
-			<Button guid="EditorBarCmdSet" id="PreviewV5OptionsCommand" priority="0x0650" type="Button">
-				<Parent guid="EditorBarCmdSet" id="EditorBarViewSubMenuGroup" />
-				<Icon guid="ImageCatalogGuid" id="Settings" />
-				<CommandFlag>IconIsMoniker</CommandFlag>
-				<Strings>
-					<ButtonText>Preview v5 &amp;Options...</ButtonText>
-					<CommandName>Preview Editor Bar v5 Options...</CommandName>
-					<CanonicalName>EditorBar.PreviewV5Options</CanonicalName>
-					<LocCanonicalName>EditorBar.PreviewV5Options</LocCanonicalName>
-				</Strings>
-			</Button>
-
 			<!-- Focus Editor Bar Projects Crumb -->
 			<Button guid="EditorBarCmdSet" id="FocusEditorBarProjectsCrumbCommand" priority="0x0100" type="Button">
 				<Parent guid="EditorBarCmdSet" id="EditorBarViewFocusGroup" />
@@ -811,9 +798,6 @@
 		<CommandPlacement guid="EditorBarCmdSet" id="ShowWhatsNewCommand" priority="0x0200">
 			<Parent guid="EditorBarCmdSet" id="EditorBarSettingsMenu_OptionsGroup" />
 		</CommandPlacement>
-		<CommandPlacement guid="EditorBarCmdSet" id="PreviewV5OptionsCommand" priority="0x0150">
-			<Parent guid="EditorBarCmdSet" id="EditorBarSettingsMenu_OptionsGroup" />
-		</CommandPlacement>
 
 		<!--
 		Type Breadcrumb Menu
@@ -946,7 +930,6 @@
 			<IDSymbol name="FocusEditorBarFileCrumbCommand" value="0x0103" />
 			<IDSymbol name="FocusEditorBarInnermostTypeCrumbCommand" value="0x0104" />
 			<IDSymbol name="ShowWhatsNewCommand" value="0x0105" />
-			<IDSymbol name="PreviewV5OptionsCommand" value="0x0106" />
 
 			<IDSymbol name="EditorBarFileActionMenu" value="0x2000" />
 
