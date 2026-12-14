@@ -4,9 +4,16 @@
 
 #nullable enable
 
-using JPSoftworks.EditorBar.Dialogs.WhatsNewPages;
-
 namespace JPSoftworks.EditorBar.Dialogs;
+
+internal enum WhatsNewPage
+{
+    Breadcrumbs,
+    CompactPosition,
+    SearchResults,
+    Layouts,
+    Customization
+}
 
 [Flags]
 internal enum WhatsNewPageAudience
@@ -18,50 +25,40 @@ internal enum WhatsNewPageAudience
     All = FirstRun | Upgrade | Manual
 }
 
-internal sealed class WhatsNewPageDefinition
+internal sealed record WhatsNewPageDefinition(
+    WhatsNewPage Page,
+    Version IntroducedInVersion,
+    WhatsNewPageAudience Audiences)
 {
-    internal WhatsNewPageDefinition(
-        WhatsNewPageControl content,
-        Version introducedInVersion,
-        WhatsNewPageAudience audiences)
+    private static readonly Version OriginalContentVersion = new(4, 5, 0);
+    private static readonly Version LayoutsContentVersion = new(5, 0, 0);
+
+    private static readonly WhatsNewPageDefinition[] Pages =
+    [
+        new(WhatsNewPage.Breadcrumbs, OriginalContentVersion, WhatsNewPageAudience.FirstRun),
+        new(WhatsNewPage.CompactPosition, OriginalContentVersion, WhatsNewPageAudience.Upgrade),
+        new(WhatsNewPage.SearchResults, OriginalContentVersion, WhatsNewPageAudience.Upgrade),
+        new(WhatsNewPage.Layouts, LayoutsContentVersion, WhatsNewPageAudience.All),
+        new(WhatsNewPage.Customization, LayoutsContentVersion, WhatsNewPageAudience.All)
+    ];
+
+    internal static IEnumerable<WhatsNewPage> For(WhatsNewDisplayContext context)
     {
-        this.Content = content;
-        this.Heading = content.Heading;
-        this.Subheading = content.Subheading;
-        this.IntroducedInVersion = introducedInVersion;
-        this.Audiences = audiences;
-    }
-
-    internal WhatsNewPageControl Content { get; }
-
-    internal string Heading { get; }
-
-    internal string Subheading { get; }
-
-    internal Version IntroducedInVersion { get; }
-
-    internal WhatsNewPageAudience Audiences { get; }
-
-    internal bool ShouldShow(WhatsNewDisplayContext context)
-    {
-        if (this.IntroducedInVersion.CompareTo(context.CurrentVersion) > 0)
+        foreach (var page in Pages)
         {
-            return false;
+            if ((page.Audiences & context.Audience) == 0 || page.IntroducedInVersion > context.CurrentVersion)
+            {
+                continue;
+            }
+
+            if (context.Audience == WhatsNewPageAudience.Upgrade &&
+                context.PreviouslySeenVersion != null &&
+                page.IntroducedInVersion <= context.PreviouslySeenVersion)
+            {
+                continue;
+            }
+
+            yield return page.Page;
         }
-
-        var audience = !context.IsAutomatic
-            ? WhatsNewPageAudience.Manual
-            : context.IsFirstRun
-                ? WhatsNewPageAudience.FirstRun
-                : WhatsNewPageAudience.Upgrade;
-
-        if ((this.Audiences & audience) == 0)
-        {
-            return false;
-        }
-
-        return audience != WhatsNewPageAudience.Upgrade ||
-               context.PreviouslySeenVersion == null ||
-               this.IntroducedInVersion.CompareTo(context.PreviouslySeenVersion) > 0;
     }
 }

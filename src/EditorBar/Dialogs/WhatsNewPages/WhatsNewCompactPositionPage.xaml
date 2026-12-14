@@ -8,10 +8,10 @@
     xmlns:platformUI="clr-namespace:Microsoft.VisualStudio.PlatformUI;assembly=Microsoft.VisualStudio.Shell.15.0"
     d:DesignHeight="260"
     d:DesignWidth="700"
-    Heading="A compact new position"
-    Subheading="Place Editor Bar beside the Zoom control without adding a full-width row."
+    Heading="Keep more space for code"
+    Subheading="Place tools next to the zoom control and horizontal scrollbar."
     mc:Ignorable="d">
-    <Grid>
+    <Grid MinHeight="255">
         <Grid.ColumnDefinitions>
             <ColumnDefinition Width="*" />
             <ColumnDefinition Width="28" />
@@ -43,16 +43,15 @@
                     Height="5"
                     Margin="0,0,0,12"
                     HorizontalAlignment="Left"
-                    Background="{DynamicResource EditorBarAccentBrush}"
+                    Background="{DynamicResource {x:Static platformUI:EnvironmentColors.SystemHighlightBrushKey}}"
                     CornerRadius="2.5" />
                 <TextBlock
                     FontSize="15"
                     FontWeight="SemiBold"
-                    Text="More room for code" />
+                    Text="Choose a location" />
                 <TextBlock
                     Margin="0,6,0,0"
-                    Foreground="{DynamicResource {x:Static platformUI:EnvironmentColors.SystemGrayTextBrushKey}}"
-                    Text="No extra full-width row."
+                    Text="In Editor Bar Settings, open Editor bars and drag a tile to the Bottom controls bar."
                     TextWrapping="Wrap" />
             </StackPanel>
 
@@ -62,16 +61,15 @@
                     Height="5"
                     Margin="0,0,0,12"
                     HorizontalAlignment="Left"
-                    Background="{DynamicResource EditorBarAccentBrush}"
+                    Background="{DynamicResource {x:Static platformUI:EnvironmentColors.SystemHighlightBrushKey}}"
                     CornerRadius="2.5" />
                 <TextBlock
                     FontSize="15"
                     FontWeight="SemiBold"
-                    Text="Easy to switch" />
+                    Text="Make it compact" />
                 <TextBlock
                     Margin="0,6,0,0"
-                    Foreground="{DynamicResource {x:Static platformUI:EnvironmentColors.SystemGrayTextBrushKey}}"
-                    Text="Options → Position → Bottom (next to Zoom)."
+                    Text="Set the row size to Compact. Empty rows disappear from the editor automatically."
                     TextWrapping="Wrap" />
             </StackPanel>
         </StackPanel>

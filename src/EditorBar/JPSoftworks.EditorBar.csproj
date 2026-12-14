@@ -484,6 +484,12 @@
     <Compile Include="Dialogs\WhatsNewPages\WhatsNewCustomizationPage.xaml.cs">
       <DependentUpon>WhatsNewCustomizationPage.xaml</DependentUpon>
     </Compile>
+    <Compile Include="Dialogs\WhatsNewPages\WhatsNewEditorPreview.xaml.cs">
+      <DependentUpon>WhatsNewEditorPreview.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Dialogs\WhatsNewPages\WhatsNewLayoutsPage.xaml.cs">
+      <DependentUpon>WhatsNewLayoutsPage.xaml</DependentUpon>
+    </Compile>
     <Compile Include="Dialogs\WhatsNewPages\WhatsNewPageControl.cs" />
     <Compile Include="Dialogs\WhatsNewPages\WhatsNewSearchResultsPage.xaml.cs">
       <DependentUpon>WhatsNewSearchResultsPage.xaml</DependentUpon>
@@ -655,6 +661,14 @@
       <Generator>MSBuild:Compile</Generator>
     </Page>
     <Page Include="Dialogs\WhatsNewPages\WhatsNewCustomizationPage.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Dialogs\WhatsNewPages\WhatsNewEditorPreview.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Dialogs\WhatsNewPages\WhatsNewLayoutsPage.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>

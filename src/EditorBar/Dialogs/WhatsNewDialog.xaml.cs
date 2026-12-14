@@ -11,6 +11,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using System.Windows.Media.Imaging;
 using Community.VisualStudio.Toolkit;
+using JPSoftworks.EditorBar.Dialogs.WhatsNewPages;
 using JPSoftworks.EditorBar.Helpers.VisualStudio;
 using JPSoftworks.EditorBar.Options;
 using Microsoft.VisualStudio.PlatformUI;
@@ -24,10 +25,8 @@ public partial class WhatsNewDialog : DialogWindow
     private const string DarkHeaderArtworkFileName = "WhatsNewHeader.Dark.png";
     private const string CompactPositionArtworkFileName = "WhatsNewCompactPosition.png";
     private const string SearchResultsArtworkFileName = "WhatsNewSearchResults.png";
-    private static readonly Version OriginalContentVersion = new(4, 5, 0);
-    private static readonly Version LayoutsContentVersion = new(5, 0, 0);
 
-    private readonly WhatsNewPageDefinition[] _pages;
+    private readonly WhatsNewPageControl[] _pages;
     private readonly Border[] _pageIndicators;
     private int _pageIndex;
 
@@ -40,57 +39,62 @@ public partial class WhatsNewDialog : DialogWindow
         this.InitializeComponent();
         this.LoadEditorBarIcon();
         this.LoadHeaderArtwork();
-        this.LoadFeatureArtwork(
-            this.CompactPositionPage.ArtworkBrush,
-            this.CompactPositionPage.ArtworkBorder,
-            CompactPositionArtworkFileName);
-        this.LoadFeatureArtwork(
-            this.SearchResultsPage.ArtworkBrush,
-            this.SearchResultsPage.ArtworkBorder,
-            SearchResultsArtworkFileName);
 
-        this.Title = context.IsFirstRun ? $"Welcome to {Vsix.Name}" : $"What's New in {Vsix.Name}";
+        var product = $"{Vsix.Name} {context.CurrentVersion.ToString(2)}";
+        this.Title = context.Audience == WhatsNewPageAudience.FirstRun ? $"Welcome to {product}" : $"What's New in {product}";
         this.DialogMonikerTextBlock.Text = this.Title.ToUpperInvariant();
 
-        WhatsNewPageDefinition[] allPages =
-        [
-            new(
-                this.BreadcrumbsPage,
-                OriginalContentVersion,
-                WhatsNewPageAudience.FirstRun),
-            new(
-                this.CompactPositionPage,
-                OriginalContentVersion,
-                WhatsNewPageAudience.Upgrade | WhatsNewPageAudience.Manual),
-            new(
-                this.SearchResultsPage,
-                OriginalContentVersion,
-                WhatsNewPageAudience.Upgrade | WhatsNewPageAudience.Manual),
-            new(
-                this.CustomizationPage,
-                LayoutsContentVersion,
-                WhatsNewPageAudience.All)
-        ];
-
-        foreach (var page in allPages)
-        {
-            page.Content.Visibility = Visibility.Collapsed;
-        }
-
-        this._pages = allPages.Where(page => page.ShouldShow(context)).ToArray();
+        this._pages = WhatsNewPageDefinition.For(context).Select(page => this.CreatePage(page, context.Audience)).ToArray();
         this._pageIndicators = this.CreatePageIndicators();
-
         if (this.HasPages)
         {
             this.UpdatePage();
         }
     }
 
+    /// <inheritdoc />
     protected override void OnDialogThemeChanged()
     {
         base.OnDialogThemeChanged();
         this.LoadHeaderArtwork();
-        this.BreadcrumbsPage.UpdateDefaultColors();
+        switch (this.PageHost.Content)
+        {
+            case WhatsNewBreadcrumbsPage breadcrumbs:
+                breadcrumbs.Preview.UpdateDefaultColors();
+                break;
+            case WhatsNewLayoutsPage layouts:
+                layouts.Preview.UpdateDefaultColors();
+                break;
+        }
+    }
+
+    private WhatsNewPageControl CreatePage(WhatsNewPage page, WhatsNewPageAudience audience)
+    {
+        switch (page)
+        {
+            case WhatsNewPage.Breadcrumbs:
+                return new WhatsNewBreadcrumbsPage();
+            case WhatsNewPage.CompactPosition:
+                var position = new WhatsNewCompactPositionPage();
+                this.LoadFeatureArtwork(position.ArtworkBrush, position.ArtworkBorder, CompactPositionArtworkFileName);
+                return position;
+            case WhatsNewPage.SearchResults:
+                var search = new WhatsNewSearchResultsPage();
+                this.LoadFeatureArtwork(search.ArtworkBrush, search.ArtworkBorder, SearchResultsArtworkFileName);
+                return search;
+            case WhatsNewPage.Layouts:
+                var layouts = new WhatsNewLayoutsPage();
+                if (audience == WhatsNewPageAudience.Upgrade)
+                {
+                    layouts.Subheading = "Your bar is now the Default layout. Switch sample files to see two other layouts.";
+                }
+
+                return layouts;
+            case WhatsNewPage.Customization:
+                return new WhatsNewCustomizationPage();
+            default:
+                throw new ArgumentOutOfRangeException(nameof(page));
+        }
     }
 
     private void LoadEditorBarIcon()
@@ -192,7 +196,7 @@ public partial class WhatsNewDialog : DialogWindow
                 Margin = index == indicators.Length - 1 ? default : new Thickness(0, 0, 5, 0),
                 CornerRadius = new CornerRadius(2)
             };
-            indicator.SetResourceReference(Border.BackgroundProperty, "EditorBarAccentBrush");
+            indicator.SetResourceReference(Border.BackgroundProperty, EnvironmentColors.SystemHighlightBrushKey);
             this.PageIndicatorsPanel.Children.Add(indicator);
             indicators[index] = indicator;
         }
@@ -205,6 +209,11 @@ public partial class WhatsNewDialog : DialogWindow
         if (this._pageIndex == 0)
         {
             return;
+        }
+
+        if (this._pageIndex == 1)
+        {
+            this.NextButton.Focus();
         }
 
         this._pageIndex--;
@@ -256,18 +265,14 @@ public partial class WhatsNewDialog : DialogWindow
 
     private void UpdatePage()
     {
-        for (var index = 0; index < this._pages.Length; index++)
-        {
-            this._pages[index].Content.Visibility =
-                index == this._pageIndex ? Visibility.Visible : Visibility.Collapsed;
-        }
-
         var currentPage = this._pages[this._pageIndex];
+        this.PageHost.Content = currentPage;
+        this.PageScrollViewer.ScrollToTop();
         this.HeadingTextBlock.Text = currentPage.Heading;
         this.SubheadingTextBlock.Text = currentPage.Subheading;
         this.PageStatusTextBlock.Text = $"Page {this._pageIndex + 1} of {this._pages.Length}";
 
-        this.BackButton.Visibility = this._pageIndex == 0 ? Visibility.Hidden : Visibility.Visible;
+        this.BackButton.Visibility = this._pageIndex == 0 ? Visibility.Collapsed : Visibility.Visible;
         this.OpenOptionsButton.Visibility =
             this._pageIndex == this._pages.Length - 1 ? Visibility.Visible : Visibility.Collapsed;
         this.NextButton.Content = this._pageIndex == this._pages.Length - 1 ? "_Done" : "_Next";

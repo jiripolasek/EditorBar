@@ -2,129 +2,99 @@
     x:Class="JPSoftworks.EditorBar.Dialogs.WhatsNewPages.WhatsNewCustomizationPage"
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:catalog="clr-namespace:Microsoft.VisualStudio.Imaging;assembly=Microsoft.VisualStudio.ImageCatalog"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:imaging="clr-namespace:Microsoft.VisualStudio.Imaging;assembly=Microsoft.VisualStudio.Imaging"
     xmlns:local="clr-namespace:JPSoftworks.EditorBar.Dialogs.WhatsNewPages"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:platformUI="clr-namespace:Microsoft.VisualStudio.PlatformUI;assembly=Microsoft.VisualStudio.Shell.15.0"
-    d:DesignHeight="260"
+    d:DesignHeight="330"
     d:DesignWidth="700"
-    Heading="Design your Editor Bar"
-    Subheading="Give different file types their own rows, shortcuts, and colors."
+    Heading="Arrange your editor bars"
+    Subheading="Stack Normal or Compact rows above the editor, below it, or beside the zoom control."
     mc:Ignorable="d">
-    <Grid>
-        <Grid.RowDefinitions>
-            <RowDefinition Height="*" />
-            <RowDefinition Height="14" />
-            <RowDefinition Height="*" />
-        </Grid.RowDefinitions>
-        <Grid.ColumnDefinitions>
-            <ColumnDefinition Width="*" />
-            <ColumnDefinition Width="14" />
-            <ColumnDefinition Width="*" />
-        </Grid.ColumnDefinitions>
-
-        <Border
-            Grid.Row="0"
-            Grid.Column="0"
-            Padding="16"
-            BorderBrush="{DynamicResource {x:Static platformUI:EnvironmentColors.ControlOutlineBrushKey}}"
-            BorderThickness="1"
-            CornerRadius="5">
+    <local:WhatsNewPageControl.Resources>
+        <Style x:Key="Tile" TargetType="Border">
+            <Setter Property="CornerRadius" Value="5" />
+            <Setter Property="Padding" Value="12,8" />
+            <Setter Property="Margin" Value="0,0,6,0" />
+            <Setter Property="Background" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.CommandBarGradientBeginBrushKey}}" />
+            <Setter Property="BorderBrush" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.ControlOutlineBrushKey}}" />
+            <Setter Property="BorderThickness" Value="1" />
+        </Style>
+    </local:WhatsNewPageControl.Resources>
+    <StackPanel VerticalAlignment="Center">
+        <Border AutomationProperties.Name="Example row in the Editor bars designer" Style="{DynamicResource PreviewBorderStyle}">
             <StackPanel>
-                <Border
-                    Width="30"
-                    Height="5"
-                    Margin="0,0,0,12"
-                    HorizontalAlignment="Left"
-                    Background="{DynamicResource EditorBarAccentBrush}"
-                    CornerRadius="2.5" />
-                <TextBlock
-                    FontSize="15"
-                    FontWeight="SemiBold"
-                    Text="Layouts by file type" />
-                <TextBlock
-                    Margin="0,7,0,0"
-                    Text="Assign a layout to several extensions or editor types in File types."
-                    TextWrapping="Wrap" />
+                <DockPanel Margin="14,10">
+                    <TextBlock
+                        VerticalAlignment="Center"
+                        FontSize="14"
+                        FontWeight="SemiBold"
+                        Text="Top editor bar" />
+                    <Border Margin="12,0,0,0" Padding="10,4" DockPanel.Dock="Right" Style="{StaticResource Tile}">
+                        <TextBlock Text="+ Add row" />
+                    </Border>
+                    <TextBlock HorizontalAlignment="Right" VerticalAlignment="Center">Size    <Bold>Normal</Bold></TextBlock>
+                </DockPanel>
+                <Border Padding="12" Background="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBackgroundBrushKey}}" CornerRadius="0,0,6,6">
+                    <DockPanel>
+                        <Border Style="{StaticResource Tile}">
+                            <TextBlock Text="Location" />
+                        </Border>
+                        <Border
+                            Padding="11,7"
+                            BorderBrush="{DynamicResource {x:Static platformUI:EnvironmentColors.SystemHighlightBrushKey}}"
+                            BorderThickness="2"
+                            Style="{StaticResource Tile}">
+                            <TextBlock Text="Structure" />
+                        </Border>
+                        <Border Margin="0" DockPanel.Dock="Right" Style="{StaticResource Tile}">
+                            <imaging:CrispImage Moniker="{x:Static catalog:KnownMonikers.Settings}" />
+                        </Border>
+                        <Border DockPanel.Dock="Right" Style="{StaticResource Tile}">
+                            <imaging:CrispImage Moniker="{x:Static catalog:KnownMonikers.Console}" />
+                        </Border>
+                        <Border DockPanel.Dock="Right" Style="{StaticResource Tile}">
+                            <imaging:CrispImage Moniker="{x:Static catalog:KnownMonikers.OpenFolder}" />
+                        </Border>
+                        <Border Background="Transparent" Style="{StaticResource Tile}">
+                            <TextBlock HorizontalAlignment="Center" Text="Flexible space" />
+                        </Border>
+                    </DockPanel>
+                </Border>
             </StackPanel>
         </Border>
 
-        <Border
-            Grid.Row="0"
-            Grid.Column="2"
-            Padding="16"
-            BorderBrush="{DynamicResource {x:Static platformUI:EnvironmentColors.ControlOutlineBrushKey}}"
-            BorderThickness="1"
-            CornerRadius="5">
-            <StackPanel>
-                <Border
-                    Width="30"
-                    Height="5"
-                    Margin="0,0,0,12"
-                    HorizontalAlignment="Left"
-                    Background="{DynamicResource EditorBarAccentBrush}"
-                    CornerRadius="2.5" />
-                <TextBlock
-                    FontSize="15"
-                    FontWeight="SemiBold"
-                    Text="Multiple rows" />
-                <TextBlock
-                    Margin="0,7,0,0"
-                    Text="Stack rows above or below the editor, or beside the zoom control."
-                    TextWrapping="Wrap" />
+        <Grid Margin="0,24,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="24" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <StackPanel Grid.Column="0">
+                <DockPanel>
+                    <imaging:CrispImage Margin="0,0,8,0" Moniker="{x:Static catalog:KnownMonikers.DocumentOutline}" />
+                    <TextBlock FontSize="15" FontWeight="SemiBold" Text="Arrange tools in rows" TextWrapping="Wrap" />
+                </DockPanel>
+                <TextBlock Margin="0,8,0,0" TextWrapping="Wrap">
+                    In <Bold>Editor bars</Bold>, drag tools from the <Bold>Toolbox</Bold> onto a row. Choose <Bold>Add row</Bold> to give file actions their own space.
+                </TextBlock>
             </StackPanel>
-        </Border>
 
-        <Border
-            Grid.Row="2"
-            Grid.Column="0"
-            Padding="16"
-            BorderBrush="{DynamicResource {x:Static platformUI:EnvironmentColors.ControlOutlineBrushKey}}"
-            BorderThickness="1"
-            CornerRadius="5">
-            <StackPanel>
-                <Border
-                    Width="30"
-                    Height="5"
-                    Margin="0,0,0,12"
-                    HorizontalAlignment="Left"
-                    Background="{DynamicResource EditorBarAccentBrush}"
-                    CornerRadius="2.5" />
-                <TextBlock
-                    FontSize="15"
-                    FontWeight="SemiBold"
-                    Text="Toolbox and Properties" />
-                <TextBlock
-                    Margin="0,7,0,0"
-                    Text="Drag a tool onto a row, then select the tile to edit its settings."
-                    TextWrapping="Wrap" />
+            <StackPanel Grid.Column="2">
+                <DockPanel>
+                    <imaging:CrispImage Margin="0,0,8,0" Moniker="{x:Static catalog:KnownMonikers.Settings}" />
+                    <TextBlock FontSize="15" FontWeight="SemiBold" Text="Decide what stays visible" TextWrapping="Wrap" />
+                </DockPanel>
+                <TextBlock Margin="0,8,0,0" TextWrapping="Wrap">
+                    Select a tile to edit its <Bold>Properties</Bold>. Set <Bold>Responsive overflow</Bold> to choose which tools move into the menu first.
+                </TextBlock>
             </StackPanel>
-        </Border>
+        </Grid>
 
-        <Border
-            Grid.Row="2"
-            Grid.Column="2"
-            Padding="16"
-            BorderBrush="{DynamicResource {x:Static platformUI:EnvironmentColors.ControlOutlineBrushKey}}"
-            BorderThickness="1"
-            CornerRadius="5">
-            <StackPanel>
-                <Border
-                    Width="30"
-                    Height="5"
-                    Margin="0,0,0,12"
-                    HorizontalAlignment="Left"
-                    Background="{DynamicResource EditorBarAccentBrush}"
-                    CornerRadius="2.5" />
-                <TextBlock
-                    FontSize="15"
-                    FontWeight="SemiBold"
-                    Text="Overflow priorities" />
-                <TextBlock
-                    Margin="0,7,0,0"
-                    Text="Choose which tools stay visible and which move to the overflow menu."
-                    TextWrapping="Wrap" />
-            </StackPanel>
-        </Border>
-    </Grid>
+        <TextBlock Margin="0,24,0,0" TextWrapping="Wrap">
+            To use your layouts on another machine, export them as JSON under <Bold>Settings &gt; Advanced</Bold>.
+        </TextBlock>
+    </StackPanel>
 </local:WhatsNewPageControl>

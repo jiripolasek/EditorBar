@@ -17,22 +17,19 @@ internal static class WhatsNewService
     private static bool _isShowing;
 
     internal static bool HasPendingRelease(ApplicationState state) =>
-        !state.WelcomeCompleted ||
-        (state.LastAcknowledgedReleaseVersion != Vsix.Version &&
-        (!Version.TryParse(state.LastAcknowledgedReleaseVersion, out var previous) ||
-         !Version.TryParse(Vsix.Version, out var current) || current > previous));
+        new WhatsNewDisplayContext(state, Vsix.Version, isAutomatic: true).HasPendingRelease;
 
     internal static Task ShowAsync()
     {
-        return ShowCoreAsync(false, isAutomatic: false);
+        return ShowCoreAsync(isAutomatic: false);
     }
 
-    internal static Task ShowIfPendingAsync(bool isFirstRun)
+    internal static Task ShowIfPendingAsync()
     {
-        return ShowCoreAsync(isFirstRun, isAutomatic: true);
+        return ShowCoreAsync(isAutomatic: true);
     }
 
-    private static async Task ShowCoreAsync(bool isFirstRun, bool isAutomatic)
+    private static async Task ShowCoreAsync(bool isAutomatic)
     {
         await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
 
@@ -46,7 +43,7 @@ internal static class WhatsNewService
 
         try
         {
-            var context = new WhatsNewDisplayContext(ConfigurationHost.Current.State.LastAcknowledgedReleaseVersion, isFirstRun, isAutomatic);
+            var context = new WhatsNewDisplayContext(ConfigurationHost.Current.State, Vsix.Version, isAutomatic);
             var dialog = new WhatsNewDialog(context);
             if (dialog.HasPages)
             {
@@ -54,12 +51,9 @@ internal static class WhatsNewService
                 openOptionsRequested = dialog.OpenOptionsRequested;
             }
 
-            if (dialog.HasPages || !isFirstRun)
+            if (context.HasPendingRelease && (dialog.HasPages || context.Audience != WhatsNewPageAudience.FirstRun))
             {
-                await ConfigurationHost.Service.UpdateApplicationStateAsync(state =>
-                    HasPendingRelease(state)
-                        ? state with { WelcomeCompleted = true, LastAcknowledgedReleaseVersion = Vsix.Version }
-                        : state);
+                await ConfigurationHost.Service.UpdateApplicationStateAsync(context.Acknowledge);
             }
         }
         catch (Exception ex)
