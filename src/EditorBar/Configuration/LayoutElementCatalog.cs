@@ -82,7 +82,7 @@ internal static class LayoutElementCatalog
             BuiltInElementIds.Options,
             "Editor Bar options",
             "Options",
-            "Open Editor Bar settings.",
+            "Open the settings menu. You can also right-click empty space on the bar.",
             LayoutOverflowBehavior.KeepVisible),
     ];
 
