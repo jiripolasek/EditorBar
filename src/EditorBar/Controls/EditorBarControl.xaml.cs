@@ -171,7 +171,7 @@ internal partial class EditorBarControl : IDisposable
 
         if (element.ElementId == BuiltInElementIds.Options)
         {
-            button.Click += (_, _) => new SettingsMenuContext(this._textView, this._row).ShowMenu();
+            button.Click += (_, _) => this.ShowSettingsMenu();
         }
 
         return button;
@@ -189,6 +189,31 @@ internal partial class EditorBarControl : IDisposable
         button.SetResourceReference(StyleProperty, "NoBorderButtonStyle");
         return button;
     }
+
+    protected override void OnContextMenuOpening(ContextMenuEventArgs e)
+    {
+        base.OnContextMenuOpening(e);
+
+        // Popups can route events through the row but have their own visual tree.
+        if (e.Handled || this._disposed || e.OriginalSource is not UIElement source ||
+            (source != this && !this.IsAncestorOf(source)))
+        {
+            return;
+        }
+
+        e.Handled = true;
+        System.Drawing.Point? location = null;
+        if (e.CursorLeft == -1 && e.CursorTop == -1)
+        {
+            var point = source.PointToScreen(new Point(0, source.RenderSize.Height));
+            location = new System.Drawing.Point((int)Math.Round(point.X), (int)Math.Round(point.Y));
+        }
+
+        this.ShowSettingsMenu(location);
+    }
+
+    private void ShowSettingsMenu(System.Drawing.Point? location = null) =>
+        new SettingsMenuContext(this._textView, this._row, location).ShowMenu();
 
     private void ShowOverflow()
     {

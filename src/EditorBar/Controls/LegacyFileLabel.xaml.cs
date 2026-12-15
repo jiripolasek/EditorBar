@@ -23,7 +23,11 @@ internal partial class LegacyFileLabel
 
     private void UIElement_OnMouseRightButtonUp(object sender, MouseButtonEventArgs e)
     {
-        this.ViewModel?.ContextMenuCommand.Execute(null!);
+        if (this.ViewModel is { } viewModel)
+        {
+            e.Handled = true;
+            viewModel.ContextMenuCommand.Execute(null!);
+        }
     }
 
     private void PathLabel_OnMouseDoubleClick(object sender, MouseButtonEventArgs e)
