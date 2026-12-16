@@ -2,6 +2,38 @@
 
 ![Visual Studio 2026 with Editor Bar below the document tabs showing Find(int) in Orders.cs. Solution Explorer highlights Orders.cs in the Web project under Services.](screenshot.png)
 
+## Features
+
+- **Breadcrumb navigation**
+  - Show the solution, project, folders and file name. Outside a solution, show the parent folder.
+  - Follow the cursor to a type or member in **C#** and **VB&period;NET**, or a node in **XML**.
+  - Browse child items and use context menus on breadcrumbs, including solution folders and folders opened without a solution.
+
+- **File and member search**
+  - Filter files, types and members by name or with `*` and `?` wildcards.
+  - Choose a tree or a flat list as the default view. Right-click a result for more commands.
+  - Show the filter box immediately or when you start typing. It follows the Visual Studio theme.
+
+- **Quick actions**
+  - Copy a full or relative path, or locate the file in Solution Explorer.
+  - Open the file in your default or custom external editor, or open its folder in File Explorer or a terminal.
+  - Switch the active target framework for IntelliSense in multi-targeted projects.
+
+- **Layouts and appearance**
+  - Assign layouts by extension, file name, wildcard pattern or Visual Studio content type.
+  - Stack **Normal** or **Compact** rows above or below the editor or beside the zoom control.
+  - Arrange breadcrumbs, file labels and actions. Choose which items move to the overflow menu first.
+  - Set separate colors for light and dark editors.
+
+- **Settings sync and backup**
+  - Sync layouts, file type rules and preferences through Visual Studio or transfer them as JSON.
+  - Keep external tools and diagnostics settings separate on each device.
+
+- **Visual Studio integration**
+  - Toggle Editor Bar from the toolbar or with a keyboard shortcut. Assign shortcuts to focus specific breadcrumbs.
+  - Replay the **What's New** tour from **View > Editor Bar**.
+  - Editor Bar stays hidden in ReSharper tool windows such as the Stack Trace Explorer.
+
 ## Find a file or jump to a member
 
 ![Editor Bar showing the Web project, Services folder, Orders.cs file, Orders class and Find(int) method.](breadcrumbs.png)
