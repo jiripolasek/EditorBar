@@ -1,5 +1,5 @@
 <p align="center">
-  <img src="assets/Icon.png" width="72" height="72" alt="" />
+  <img src="assets/Icon.png" width="160" height="160" alt="" />
 </p>
 
 <h1 align="center">Editor Bar</h1>
@@ -22,7 +22,14 @@
 
 ![Visual Studio 2026 with Editor Bar below the document tabs showing Find(int) in Orders.cs. Solution Explorer highlights Orders.cs in the Web project under Services.](assets/screenshot.png)
 
+## Features
+
 Editor Bar shows which project and folder your file belongs to. As you move the cursor, the trail follows the current type and member in **C#** and **VB.NET**, or the current node in **XML**.
+
+- [Search files and members](#find-a-file-or-jump-to-a-member) by name or wildcard pattern.
+- [Use quick actions](#quick-actions) to copy paths, open a terminal or locate a file in Solution Explorer.
+- [Stack rows](#stack-rows-for-any-file-type) and [assign layouts](#choose-a-layout-by-file-name-or-content-type) by file name or content type.
+- [Sync layouts and preferences](#sync-settings-across-devices) across devices with Visual Studio.
 
 ## Find a file or jump to a member
 
