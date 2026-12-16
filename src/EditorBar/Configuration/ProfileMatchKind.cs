@@ -9,5 +9,6 @@ namespace JPSoftworks.EditorBar.Configuration;
 internal enum ProfileMatchKind
 {
     ContentType,
-    FileExtension
+    FileExtension,
+    FileNamePattern
 }

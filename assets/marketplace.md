@@ -4,7 +4,7 @@
 
 Give source files two rows for location and code structure, and keep a single compact row for other files. Open **View > Editor Bar > Options** to arrange the rows. Drag items from the **Toolbox**, then select a tile to edit its **Properties** and overflow priority.
 
-Use **File types** to assign a layout to several extensions, such as `.cs, .csx`, or to Visual Studio content types. The first matching rule wins. **All other files** supplies the default layout.
+In **File types**, choose **File name** to mix extensions, exact names and patterns, or **Content type** to match a Visual Studio editor type. For example, put `*.Designer.cs` above `.cs` to give generated files a separate layout. The first matching rule wins. **All other files** supplies the default layout.
 
 <div align="center">
 

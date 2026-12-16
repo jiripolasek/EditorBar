@@ -32,8 +32,50 @@ public sealed class ProfileResolverTests
         Assert.Same(settings.Profiles.Single(profile => profile.Id == expected), result);
     }
 
+    [Theory]
+    [InlineData(@"C:\repo\Widget.Designer.CS", "*.designer.cs", true)]
+    [InlineData("/tmp/Widget.Designer.cs.bak", "*.Designer.cs", false)]
+    [InlineData("Widget.Designer.cs", "Designer.cs", false)]
+    [InlineData("Widget.g.cs/Program.cs", "*.g.cs", false)]
+    [InlineData("src/Dockerfile", " *.g.cs; Dockerfile, *.Designer.cs ", true)]
+    [InlineData("src/Dockerfile.local", "Dockerfile", false)]
+    [InlineData(".editorconfig", ".editorconfig", true)]
+    [InlineData("appsettings.json", "appsettings*.json", true)]
+    [InlineData("appsettings.Development.json", "appsettings*.json", true)]
+    [InlineData("Page1.xaml.cs", "Page?.xaml.cs", true)]
+    [InlineData("Page.xaml.cs", "Page?.xaml.cs", false)]
+    [InlineData("Page12.xaml.cs", "Page?.xaml.cs", false)]
+    [InlineData("abaabc.def.cs", "a*ab*?.cs", true)]
+    [InlineData("readme", "**me**", true)]
+    [InlineData("a[1]+.txt", "a[1]+.*", true)]
+    [InlineData("a1.txt", "a[1].txt", false)]
+    [InlineData("file", "*", true)]
+    [InlineData("folder/", "*", false)]
+    [InlineData("", "*", false)]
+    [InlineData(null, "*", false)]
+    public void FileNamePatternsMatchTheEntireLastPathComponent(string? path, string pattern, bool matches)
+    {
+        var settings = CreateSettings(new ProfileRule("rule", ProfileMatchKind.FileNamePattern, pattern, "code"));
+        Assert.Equal(matches ? "code" : "fallback", ProfileResolver.Resolve(settings, path, _ => false).Id);
+    }
+
     [Fact]
-    public void FirstMatchingRuleWinsAcrossBothKinds()
+    public void PatternPriorityFollowsRuleOrderAndRenamesWithinAnExtension()
+    {
+        var generated = new ProfileRule("generated", ProfileMatchKind.FileNamePattern, "*.g.cs", "file");
+        var extension = new ProfileRule("source", ProfileMatchKind.FileExtension, ".cs", "code");
+        var editor = new ProfileRule("editor", ProfileMatchKind.ContentType, "CSharp", "code");
+        var settings = CreateSettings(generated, extension, editor);
+
+        Assert.Equal("file", ProfileResolver.Resolve(settings, "Test.g.cs", _ => throw new InvalidOperationException()).Id);
+        Assert.Equal("code", ProfileResolver.Resolve(settings, "Test.cs", _ => false).Id);
+        Assert.Equal("code", ProfileResolver.Resolve(settings, null, _ => true).Id);
+        Assert.Equal("code", ProfileResolver.Resolve(CreateSettings(extension, generated), "Test.g.cs", _ => false).Id);
+        Assert.Equal("code", ProfileResolver.Resolve(CreateSettings(editor, generated), "Test.g.cs", _ => true).Id);
+    }
+
+    [Fact]
+    public void FirstMatchingRuleWinsAcrossExtensionsAndContentTypes()
     {
         var editor = new ProfileRule("editor", ProfileMatchKind.ContentType, " code ", "code");
         var extension = new ProfileRule("file", ProfileMatchKind.FileExtension, ".cs", "file");

@@ -381,6 +381,19 @@ $optionsShellType = $configurationAssembly.GetType('JPSoftworks.EditorBar.Contro
 $optionsShell = [Activator]::CreateInstance($optionsShellType)
 if ($null -eq $optionsShell) { throw 'The WPF options shell constructor returned null.' }
 $layoutPadding = $optionsShell.FindName('LayoutHeader').Padding
+$assignmentKind = $optionsShell.FindName('AssignmentKind')
+$assignmentBox = $optionsShell.FindName('AssignmentPatterns')
+$matchKindType = $configurationAssembly.GetType('JPSoftworks.EditorBar.Configuration.ProfileMatchKind', $true)
+if (($assignmentKind.Items.DisplayName -join ',') -ne 'File name,Content type') { throw 'Unexpected inline matching choices.' }
+foreach ($kind in @('FileNamePattern', 'ContentType', 'FileNamePattern')) {
+    $assignmentKind.SelectedValue = [int][Enum]::Parse($matchKindType, $kind)
+    if ($assignmentBox.GetType().GetProperty('Kind', $instanceFlags).GetValue($assignmentBox, $null).ToString() -ne $kind) {
+        throw "The inline assignment editor did not select $kind."
+    }
+    if ($kind -eq 'FileNamePattern' -and !$optionsShell.FindName('AssignmentHint').Text.Contains('Ctrl+Space')) {
+        throw 'The file name completion hint is missing.'
+    }
+}
 $optionsShell.Dispose()
 $composedOptionsType = $configurationAssembly.GetType('JPSoftworks.EditorBar.Controls.EditorBarOptionsControl', $true)
 $composedOptions = [Activator]::CreateInstance($composedOptionsType)
@@ -451,6 +464,7 @@ $designerSection.Dispose()
 $matchingSectionType = $configurationAssembly.GetType('JPSoftworks.EditorBar.Controls.MatchingOptionsSectionControl', $true)
 $matchingSection = [Activator]::CreateInstance($matchingSectionType)
 if ($null -eq $matchingSection) { throw 'The WPF Matching options section constructor returned null.' }
+if (($matchingSection.MatchKinds.DisplayName -join ',') -ne 'File name,Content type') { throw 'Unexpected File types matching choices.' }
 $rulesList = $matchingSection.FindName('RulesListBox')
 $dialogColors = [Microsoft.VisualStudio.PlatformUI.ThemedDialogColors]
 $colorButton = [Activator]::CreateInstance($configurationAssembly.GetType('JPSoftworks.EditorBar.Controls.ColorButton', $true))

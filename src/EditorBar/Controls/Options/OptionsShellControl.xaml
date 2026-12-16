@@ -357,7 +357,7 @@
                         Click="AssignFileType_OnClick"
                         Content="Assign file types..."
                         Style="{StaticResource FluentButtonStyle}"
-                        ToolTip="Use this layout for more extensions or content types" />
+                        ToolTip="Use this layout for more file names or content types" />
                     <Border
                         x:Name="AssignmentPanel"
                         Grid.Row="1"
@@ -368,7 +368,7 @@
                         Visibility="Collapsed">
                         <Grid>
                             <Grid.ColumnDefinitions>
-                                <ColumnDefinition Width="140" />
+                                <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="*" />
                                 <ColumnDefinition Width="Auto" />
                                 <ColumnDefinition Width="Auto" />
@@ -379,12 +379,12 @@
                             </Grid.RowDefinitions>
                             <ComboBox
                                 x:Name="AssignmentKind"
+                                MinWidth="165"
                                 AutomationProperties.Name="Match by"
+                                DisplayMemberPath="DisplayName"
+                                SelectedValuePath="Value"
                                 SelectionChanged="AssignmentKind_OnSelectionChanged"
-                                Style="{StaticResource FluentComboBoxStyle}">
-                                <ComboBoxItem Content="Extensions" />
-                                <ComboBoxItem Content="Content types" />
-                            </ComboBox>
+                                Style="{StaticResource FluentComboBoxStyle}" />
                             <controls:FileTypePatternBox
                                 x:Name="AssignmentPatterns"
                                 Grid.Column="1"

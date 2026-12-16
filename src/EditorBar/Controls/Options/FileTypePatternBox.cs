@@ -11,11 +11,12 @@ using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using JPSoftworks.EditorBar.Configuration;
+using JPSoftworks.EditorBar.ViewModels;
 using Microsoft.VisualStudio.Shell;
 
 namespace JPSoftworks.EditorBar.Controls;
 
-/// <summary>Completes one extension or content type without replacing the other entries.</summary>
+/// <summary>Edits the alternatives in a file type rule.</summary>
 public sealed class FileTypePatternBox : TextBox
 {
     private readonly ListBox _choices = new() { MaxHeight = 170, Focusable = false };
@@ -33,9 +34,25 @@ public sealed class FileTypePatternBox : TextBox
         this.LostKeyboardFocus += this.Dismiss;
     }
 
+    internal static EnumViewModel<int>[] MatchKinds { get; } =
+    [
+        CreateChoice(ProfileMatchKind.FileNamePattern),
+        CreateChoice(ProfileMatchKind.ContentType),
+    ];
+
     internal FileTypeCatalog Catalog { get; set; } = FileTypeCatalog.Fallback;
 
-    internal ProfileMatchKind Kind { get; set; } = ProfileMatchKind.FileExtension;
+    internal ProfileMatchKind Kind { get; set; } = ProfileMatchKind.FileNamePattern;
+
+    internal string PatternHint => this.Kind switch
+    {
+        ProfileMatchKind.ContentType => "Separate content types with commas, such as CSharp, Basic. Press Ctrl+Space for suggestions.",
+        _ => "Mix extensions, names and patterns, such as .cs, Dockerfile, *.Designer.vb. " +
+            "Use * for any text and ? for one character. Press Ctrl+Space for extensions.",
+    };
+
+    private static EnumViewModel<int> CreateChoice(ProfileMatchKind kind) =>
+        new((int)kind, MatchingOptionsSectionEditor.GetKindLabel(kind));
 
     /// <inheritdoc/>
     protected override void OnTextChanged(TextChangedEventArgs e)

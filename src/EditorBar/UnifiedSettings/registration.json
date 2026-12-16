@@ -3,7 +3,7 @@
   "categories": {
     "editorBar": {
       "title": "Editor Bar",
-      "description": "Customize Editor Bar layouts by file extension or editor type.",
+      "description": "Customize Editor Bar layouts by file name or content type.",
       "canBeVisibleWhenEmpty": true,
       "additionalKeywords": [ "breadcrumbs", "file types", "layouts" ],
       "commands": [

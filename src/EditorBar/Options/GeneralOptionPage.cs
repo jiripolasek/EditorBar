@@ -87,7 +87,7 @@ public class GeneralOptionPage : UIElementDialogPage
             {
                 new TextBlock
                 {
-                    Text = "Customize Editor Bar layouts by file extension or editor type.",
+                    Text = "Customize Editor Bar layouts by file name or content type.",
                     TextWrapping = TextWrapping.Wrap,
                     Margin = new Thickness(0, 0, 0, 12),
                 },

@@ -91,7 +91,7 @@ internal static class EditorBarOptionsService
 
             var type = view.TextBuffer.ContentType;
             var path = view.GetTextDocumentFromDocumentBuffer()?.FilePath;
-            return new EditorFileContext(ProfileResolver.GetExtension(path), type.TypeName, type.IsOfType);
+            return new EditorFileContext(ProfileResolver.GetFileName(path), type.TypeName, type.IsOfType);
         }
         catch (Exception exception)
         {

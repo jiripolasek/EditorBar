@@ -27,6 +27,58 @@ internal static class ProfilePatterns
     internal static string Normalize(ProfileMatchKind kind, string value) =>
         kind == ProfileMatchKind.FileExtension && !value.StartsWith(".", StringComparison.Ordinal) ? "." + value : value;
 
+    internal static string ForEditing(ProfileRule rule)
+    {
+        if (rule.Kind == ProfileMatchKind.FileExtension)
+        {
+            return string.Join(", ", Values(rule));
+        }
+
+        if (rule.Kind == ProfileMatchKind.FileNamePattern)
+        {
+            var entries = Values(rule);
+            if (entries.Any(IsExtension))
+            {
+                // A literal dotfile in an existing pattern rule must stay an exact name.
+                return string.Join(", ", entries.Select(value => IsExtension(value) ? "\"" + value + "\"" : value));
+            }
+        }
+
+        return rule.Pattern;
+    }
+
+    internal static (ProfileMatchKind Kind, string Pattern) ParseFileNames(string text)
+    {
+        var entries = text.Split(Separators).Select(value => value.Trim()).ToArray();
+        if (entries.All(value => value.Length == 0 || IsExtension(value)))
+        {
+            return (ProfileMatchKind.FileExtension, text);
+        }
+
+        // Mixed lists use the existing whole-name matcher and portable format.
+        for (var index = 0; index < entries.Length; index++)
+        {
+            var value = entries[index];
+            if (IsExtension(value))
+            {
+                entries[index] = "*" + value;
+            }
+            else if (value.Length > 2 && value[0] == '"' && value[value.Length - 1] == '"')
+            {
+                entries[index] = value.Substring(1, value.Length - 2);
+            }
+        }
+
+        return (ProfileMatchKind.FileNamePattern, string.Join(", ", entries));
+    }
+
+    private static bool IsExtension(string value) =>
+        value.StartsWith(".", StringComparison.Ordinal) && value.IndexOf('.', 1) < 0 &&
+        value.IndexOf('*') < 0 && value.IndexOf('?') < 0 && value.IndexOf('/') < 0 && value.IndexOf('\\') < 0;
+
+    internal static string AsFileNamePattern(ProfileMatchKind kind, string value) =>
+        kind == ProfileMatchKind.FileExtension ? "*" + Normalize(kind, value) : value;
+
     internal static string? Error(ProfileMatchKind kind, string? pattern)
     {
         if (string.IsNullOrWhiteSpace(pattern))
@@ -41,6 +93,11 @@ internal static class ProfilePatterns
             if (value.Length == 0 || (kind == ProfileMatchKind.FileExtension && value == "."))
             {
                 return "Enter a file type between separators.";
+            }
+
+            if (kind == ProfileMatchKind.FileNamePattern && (value.IndexOf('/') >= 0 || value.IndexOf('\\') >= 0))
+            {
+                return "Enter file names or patterns without folders.";
             }
 
             if (!seen.Add(Normalize(kind, value)))

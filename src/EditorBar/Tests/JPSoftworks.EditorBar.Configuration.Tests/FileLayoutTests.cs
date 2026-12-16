@@ -10,7 +10,7 @@ namespace JPSoftworks.EditorBar.Configuration.Tests;
 
 public sealed class FileLayoutTests
 {
-    private static readonly EditorFileContext CSharp = new("cs", "CSharp", type => type is "CSharp" or "code");
+    private static readonly EditorFileContext CSharp = new("Example.cs", "CSharp", type => type is "CSharp" or "code");
 
     [Fact]
     public async Task CustomizeExtensionCopiesStackedRowsAndColorsAndLeavesTheFallbackIntact()
@@ -60,7 +60,11 @@ public sealed class FileLayoutTests
         var shared = dialog.ProfilesEditor.CreateProfile();
         var matches = dialog.MatchingEditor;
         var id = matches.CreateRule(shared);
-        matches.SelectedPattern = " CS ";
+        dialog.UpdateDraft(draft => draft with
+        {
+            Portable = draft.Portable with { Rules = [draft.Portable.Rules[0] with { Pattern = " CS " }] },
+        });
+        Assert.Equal(".CS", matches.SelectedPattern);
         matches.CreateRule(shared);
         matches.SelectedPattern = ".csx";
         var sibling = matches.SelectedRule;
@@ -116,7 +120,7 @@ public sealed class FileLayoutTests
         matches.SelectedMatchKind = ProfileMatchKind.ContentType;
         matches.SelectedPattern = "code";
         matches.CreateRule();
-        matches.SelectedPattern = "CS";
+        matches.SelectedPattern = ".CS";
         var before = dialog.Draft;
         Assert.False(matches.CanSeparateSelectedRule);
         Assert.Contains("priority", matches.AssignmentHint);
@@ -156,7 +160,7 @@ public sealed class FileLayoutTests
         matches.SelectedPattern = ".xaml";
         Assert.True(matches.CanSeparateSelectedRule);
         matches.CreateRule();
-        matches.SelectedPattern = "XAML";
+        matches.SelectedPattern = ".XAML";
         Assert.False(matches.CanSeparateSelectedRule);
         matches.DeleteSelectedRule();
 
