@@ -9,7 +9,6 @@ using System.Collections;
 using System.Collections.Immutable;
 using System.Windows.Controls;
 using JPSoftworks.EditorBar.Configuration;
-using JPSoftworks.EditorBar.ViewModels;
 using Microsoft.VisualStudio.Shell;
 
 namespace JPSoftworks.EditorBar.Controls;
@@ -19,12 +18,6 @@ namespace JPSoftworks.EditorBar.Controls;
 /// </summary>
 public partial class MatchingOptionsSectionControl
 {
-    private static readonly EnumViewModel<int>[] MatchKindOptions =
-    [
-        new((int)ProfileMatchKind.FileExtension, "File extension"),
-        new((int)ProfileMatchKind.ContentType, "Content type"),
-    ];
-
     private MatchingOptionsSectionEditor? _editor;
     private ImmutableArray<ProfileRule> _presentedRules;
     private ImmutableArray<EditorBarProfile> _presentedProfiles;
@@ -42,7 +35,7 @@ public partial class MatchingOptionsSectionControl
     public IEnumerable Profiles => this.Coordinator.ProfilesEditor.ProfileChoices;
 
     /// <summary>Gets the available matching dimensions.</summary>
-    public IEnumerable MatchKinds => MatchKindOptions;
+    public IEnumerable MatchKinds => FileTypePatternBox.MatchKinds;
 
     /// <summary>Gets a value indicating whether a rule is selected.</summary>
     public bool HasSelectedRule => this.Editor.HasSelectedRule;
@@ -94,14 +87,10 @@ public partial class MatchingOptionsSectionControl
     public string AssignmentHint => this.Editor.AssignmentHint;
 
     /// <summary>Gets the label for the selected rule's pattern.</summary>
-    public string PatternLabel => this.Editor.SelectedMatchKind == ProfileMatchKind.FileExtension
-        ? "_Extensions"
-        : "_Content types";
+    public string PatternLabel => this.Editor.SelectedMatchKind == ProfileMatchKind.ContentType ? "_Content types" : "_File names";
 
     /// <summary>Gets concise guidance for the selected rule's pattern.</summary>
-    public string PatternHint => this.Editor.SelectedMatchKind == ProfileMatchKind.FileExtension
-        ? "Separate extensions with commas, such as .cs, .csx. Press Ctrl+Space for suggestions."
-        : "Separate content types with commas, such as CSharp, Basic. Press Ctrl+Space for suggestions.";
+    public string PatternHint => this.PatternTextBox.PatternHint;
 
     private MatchingOptionsSectionEditor Editor =>
         this._editor ?? throw new InvalidOperationException("Attach the Matching options section before using it.");

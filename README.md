@@ -36,7 +36,9 @@ In C# and VB.NET files, follow the breadcrumb trail to the type or member at the
 3. In **Editor bars**, select **Add row** on the top editor bar. Drag **Code structure** to the new row and leave **Location breadcrumbs** on the first. Select a tile to edit its **Properties**.
 4. To share the layout with C# scripts, open **File types**, select the `.cs` rule and change its extensions to `.cs, .csx`. Choose **Apply**.
 
-**File types** checks the rules from top to bottom. The first matching extension or Visual Studio content type selects the entire layout. The permanent **All other files** rule handles everything else.
+**File types** checks rules from top to bottom. Choose **File name** to mix extensions, exact names and patterns in one rule, such as `.cs, Dockerfile, appsettings*.json`. Press Ctrl+Space for extension suggestions. Choose **Content type** to match a Visual Studio editor type. The first match wins and **All other files** handles the rest.
+
+To hide the bar in generated files, create a layout and clear its rows. Choose **Assign file types > File name** and enter `*.Designer.cs, *.g.cs`. Keep this rule above `.cs` in **File types**. Patterns match the whole file name regardless of case. Use `*` for any number of characters and `?` for one.
 
 ![Editor Bar Settings showing the Toolbox, editor rows and Properties](assets/editor-bar-settings.png)
 

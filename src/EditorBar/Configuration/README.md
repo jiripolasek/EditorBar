@@ -18,7 +18,9 @@ A profile owns shared background treatment, both color palettes, and an ordered 
 
 Element IDs describe existing functionality or the one structural Flexible space, not controls or CLR types. Entries have profile-wide unique instance IDs and functional entries have an explicit responsive overflow policy: Keep visible, Automatic, or Overflow first. Flexible space never overflows and does not make a row visible by itself. Overflow first candidates leave before Automatic candidates; Keep visible candidates leave only after both. Within one policy, functional elements nearest Flexible space leave before elements nearest an outer edge. Placement is visibility: current elements have no independent enable flag, and formerly hidden legacy commands are omitted while the relative order of retained commands is preserved. Debug and external-editor availability are runtime capability gates; device-specific paths/debug mode do not leak into the portable layout. The overflow affordance belongs to the renderer and is not another persisted catalog element.
 
-Profile rules select the first matching content type or final file extension, falling back to the default profile. Content types use the editor's IsOfType predicate, including base types. Extensions are case-insensitive, with an optional leading dot. Rules select complete profiles without inheritance or sparse property patches.
+Profile rules select the first matching file name or content type, falling back to the default profile. Content types use the editor's IsOfType predicate, including base types. File names match case-insensitively. Only `*` (zero or more characters) and `?` (one character) are wildcards. The active file name stays local to the editor and settings dialog.
+
+The File name editor keeps both portable rule formats. Existing `FileExtension` entries such as `cs` appear as `.cs` and keep their original spelling until edited. Extension-only lists still use `FileExtension`. Mixed lists use `FileNamePattern` with `.cs` expanded to `*.cs`. Exact dotfiles such as `.env` appear in quotes to preserve their meaning when editing a list.
 
 ## Migration preservation contract
 
@@ -63,7 +65,7 @@ The [full property inventory](MIGRATION-INVENTORY.md) records all 69 model prope
 - General editor for global enable and five document-eligibility switches, backed directly by `Portable.General`; profile, machine, and application-state fields are excluded.
 - Layouts have stable profile IDs. Creating a layout uses current defaults. Duplicating copies the selected layout. The built-in layout, fallback and layouts referenced by rules are protected from deletion.
 - Appearance controls row backgrounds and separate light and dark palettes for the selected layout.
-- File types checks ordered rules with multiple extensions or content types per rule. The permanent All other files entry selects the fallback layout. The active file can get its own copy of a shared layout.
+- File types checks ordered File name and Content type rules. File name rules can mix extensions, exact names and patterns. The permanent All other files entry selects the fallback layout.
 - External tools offers external-editor browsing, shared terminal presets, read-only built-in commands and a custom command.
 - Advanced editor with device-specific sync and diagnostics checkboxes. Portable import and export use the shared draft and exclude application state. Apply saves the draft and Cancel discards pending changes.
 - Editor bars supports stacked rows at three locations, independent row sizes, drag and drop from the Toolbox, Ctrl-drag copying across rows and per-item Properties. Empty rows stay hidden. At least one populated row retains a trailing Editor Bar options entry point.

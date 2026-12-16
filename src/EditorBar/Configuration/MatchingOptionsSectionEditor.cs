@@ -23,6 +23,7 @@ internal sealed class MatchingOptionsSectionEditor
     private readonly OptionsDialogCoordinator _coordinator;
     private readonly Func<string> _createRuleId;
     private string? _selectedRuleId;
+    private (string Id, ProfileMatchKind Kind, string Pattern, string Text)? _fileNameInput;
 
     internal MatchingOptionsSectionEditor(
         OptionsDialogCoordinator coordinator,
@@ -33,7 +34,7 @@ internal sealed class MatchingOptionsSectionEditor
     }
 
     internal ProfileRule? ActiveRule => this._coordinator.File is { } file
-        ? ProfileResolver.FindMatchingRule(this._coordinator.Draft.Portable, file.Extension, file.IsOfType)
+        ? ProfileResolver.FindMatchingRule(this._coordinator.Draft.Portable, file.FileName, file.IsOfType)
         : null;
 
     internal string DefaultProfileId
@@ -76,7 +77,7 @@ internal sealed class MatchingOptionsSectionEditor
                 var profile = FindProfile(portable.Profiles, rule.ProfileId);
                 builder.Add(new MatchingRuleSummary(
                     rule.Id,
-                    string.IsNullOrWhiteSpace(rule.Pattern) ? "Pattern required" : rule.Pattern,
+                    string.IsNullOrWhiteSpace(rule.Pattern) ? "Pattern required" : this.PatternText(rule),
                     GetKindLabel(rule.Kind),
                     profile?.Name ?? "Missing layout"));
             }
@@ -120,7 +121,7 @@ internal sealed class MatchingOptionsSectionEditor
 
     internal ProfileMatchKind SelectedMatchKind
     {
-        get => this.SelectedRule?.Kind ?? ProfileMatchKind.FileExtension;
+        get => this.SelectedRule?.Kind == ProfileMatchKind.ContentType ? ProfileMatchKind.ContentType : ProfileMatchKind.FileNamePattern;
         set
         {
             var selected = this.SelectedRule;
@@ -129,16 +130,16 @@ internal sealed class MatchingOptionsSectionEditor
                 return;
             }
 
-            if (selected.Kind != value)
+            if (this.SelectedMatchKind != value)
             {
-                this.UpdateRule(selected.Id, rule => rule with { Kind = value });
+                this.SetPattern(selected.Id, value, this.PatternText(selected));
             }
         }
     }
 
     internal string SelectedPattern
     {
-        get => this.SelectedRule?.Pattern ?? string.Empty;
+        get => this.SelectedRule is { } rule ? this.PatternText(rule) : string.Empty;
         set
         {
             var selected = this.SelectedRule;
@@ -148,11 +149,30 @@ internal sealed class MatchingOptionsSectionEditor
             }
 
             var pattern = value ?? string.Empty;
-            if (!string.Equals(selected.Pattern, pattern, StringComparison.Ordinal))
+            if (!string.Equals(this.PatternText(selected), pattern, StringComparison.Ordinal))
             {
-                this.UpdateRule(selected.Id, rule => rule with { Pattern = pattern });
+                this.SetPattern(selected.Id, this.SelectedMatchKind, pattern);
             }
         }
+    }
+
+    private string PatternText(ProfileRule rule) =>
+        this._fileNameInput is { } input && input.Id == rule.Id && input.Kind == rule.Kind && input.Pattern == rule.Pattern
+            ? input.Text
+            : ProfilePatterns.ForEditing(rule);
+
+    private void SetPattern(string id, ProfileMatchKind kind, string text)
+    {
+        if (kind == ProfileMatchKind.ContentType)
+        {
+            this.UpdateRule(id, rule => rule with { Kind = kind, Pattern = text });
+            return;
+        }
+
+        // Preserve the caret and separators while the user edits a mixed list.
+        var parsed = ProfilePatterns.ParseFileNames(text);
+        this._fileNameInput = (id, parsed.Kind, parsed.Pattern, text);
+        this.UpdateRule(id, rule => rule with { Kind = parsed.Kind, Pattern = parsed.Pattern });
     }
 
     internal string? SelectedProfileId
@@ -242,7 +262,7 @@ internal sealed class MatchingOptionsSectionEditor
             var id = this._coordinator.ProfilesEditor.SelectedProfileId;
             var active = this.ActiveRule;
             var current = this._coordinator.File != null && id == (active?.ProfileId ?? this.DefaultProfileId);
-            return this.DescribeUsage(id, active, current, this._coordinator.File?.Extension);
+            return this.DescribeUsage(id, active, current, this._coordinator.File);
         }
     }
 
@@ -261,7 +281,12 @@ internal sealed class MatchingOptionsSectionEditor
                 return string.Empty;
             }
 
-            var current = file.Extension == null ? file.EditorType : "." + file.Extension;
+            if (active?.Kind == ProfileMatchKind.FileNamePattern)
+            {
+                return $"Current file matches {ProfileResolver.MatchingFileNamePattern(active, file.FileName)}";
+            }
+
+            var current = file.Extension is { } extension ? "." + extension : file.EditorType;
             return active == null ? $"Current file ({current}) uses the default layout"
                 : active.Kind == ProfileMatchKind.ContentType ? $"Current file ({current}) matches the {ProfileResolver.MatchingContentType(active, file.IsOfType)} content type"
                 : $"Current file matches {current}";
@@ -283,11 +308,25 @@ internal sealed class MatchingOptionsSectionEditor
                 return false;
             }
 
-            return active?.Kind == ProfileMatchKind.FileExtension
+            if (active?.Kind == ProfileMatchKind.FileNamePattern)
+            {
+                var name = this._coordinator.File.FileName!;
+                var matches = ProfilePatterns.Values(active).Where(value => ProfileResolver.MatchesFileName(value, name));
+                if (matches.Any(value => !IsExtensionMatch(active.Kind, value, extension)))
+                {
+                    return false;
+                }
+            }
+
+            return active != null && active.Kind != ProfileMatchKind.ContentType
                 ? this.IsShared(active) || ProfilePatterns.Values(active).Length > 1
-                : !this.Rules.Any(rule => rule.Kind == ProfileMatchKind.FileExtension && ProfileResolver.MatchesExtension(rule.Pattern, extension));
+                : !this.Rules.Any(rule => rule.Kind != ProfileMatchKind.ContentType &&
+                    ProfilePatterns.Values(rule).Any(value => IsExtensionMatch(rule.Kind, value, extension)));
         }
     }
+
+    private static bool IsExtensionMatch(ProfileMatchKind kind, string value, string extension) =>
+        string.Equals(ProfilePatterns.AsFileNamePattern(kind, value), "*." + extension, StringComparison.OrdinalIgnoreCase);
 
     internal void CustomizeExtension()
     {
@@ -297,10 +336,10 @@ internal sealed class MatchingOptionsSectionEditor
         }
 
         var active = this.ActiveRule;
-        if (active?.Kind == ProfileMatchKind.FileExtension)
+        if (active != null && active.Kind != ProfileMatchKind.ContentType)
         {
             var remaining = ProfilePatterns.Values(active)
-                .Where(value => !ProfileResolver.MatchesExtension(value, extension))
+                .Where(value => !IsExtensionMatch(active.Kind, value, extension))
                 .ToArray();
             if (remaining.Length == 0)
             {
@@ -308,7 +347,7 @@ internal sealed class MatchingOptionsSectionEditor
             }
             else
             {
-                var separate = new ProfileRule(this.CreateUniqueRuleId(this.Rules), active.Kind, "." + extension, active.ProfileId);
+                var separate = new ProfileRule(this.CreateUniqueRuleId(this.Rules), ProfileMatchKind.FileExtension, "." + extension, active.ProfileId);
                 this.CopyForRule(separate, active.Id, string.Join(", ", remaining));
             }
 
@@ -326,18 +365,25 @@ internal sealed class MatchingOptionsSectionEditor
 
     internal string? AssignToSelectedLayout(ProfileMatchKind kind, string pattern)
     {
+        if (kind == ProfileMatchKind.FileNamePattern)
+        {
+            (kind, pattern) = ProfilePatterns.ParseFileNames(pattern);
+        }
+
         if (ProfilePatterns.Error(kind, pattern) is { } error)
         {
             return error;
         }
 
         var values = ProfilePatterns.Values(kind, pattern);
-        foreach (var existing in this.Rules.Where(rule => rule.Kind == kind))
+        var assigned = this.Rules.Where(rule => (rule.Kind == ProfileMatchKind.ContentType) == (kind == ProfileMatchKind.ContentType))
+            .SelectMany(rule => ProfilePatterns.Values(rule).Select(value => ProfilePatterns.AsFileNamePattern(rule.Kind, value)))
+            .ToArray();
+        foreach (var value in values)
         {
-            var duplicate = ProfilePatterns.Values(existing).Intersect(values, StringComparer.OrdinalIgnoreCase).FirstOrDefault();
-            if (duplicate != null)
+            if (assigned.Contains(ProfilePatterns.AsFileNamePattern(kind, value), StringComparer.OrdinalIgnoreCase))
             {
-                return $"{duplicate} is already assigned. Change its rule in File types.";
+                return $"{value} is already assigned. Change its rule in File types.";
             }
         }
 
@@ -359,9 +405,12 @@ internal sealed class MatchingOptionsSectionEditor
                     (current.Profiles.IsDefaultOrEmpty ? null : current.Profiles[0]?.Id) ??
                     throw new InvalidOperationException("Create a layout before adding a matching rule.");
                 var rule = new ProfileRule(ruleId, kind, pattern, targetProfileId);
-                var index = kind == ProfileMatchKind.FileExtension && pattern.Length > 0
-                    ? rules.TakeWhile(item => item.Kind == ProfileMatchKind.FileExtension).Count()
-                    : rules.Length;
+                var index = kind switch
+                {
+                    ProfileMatchKind.FileNamePattern => rules.TakeWhile(item => item.Kind == ProfileMatchKind.FileNamePattern).Count(),
+                    ProfileMatchKind.FileExtension when pattern.Length > 0 => rules.TakeWhile(item => item.Kind != ProfileMatchKind.ContentType).Count(),
+                    _ => rules.Length,
+                };
                 return current with { Rules = rules.Insert(index, rule) };
             });
         return ruleId;
@@ -457,9 +506,9 @@ internal sealed class MatchingOptionsSectionEditor
         return null;
     }
 
-    private static string GetKindLabel(ProfileMatchKind kind) => kind switch
+    internal static string GetKindLabel(ProfileMatchKind kind) => kind switch
     {
-        ProfileMatchKind.FileExtension => "File extension",
+        ProfileMatchKind.FileExtension or ProfileMatchKind.FileNamePattern => "File name",
         ProfileMatchKind.ContentType => "Content type",
         _ => "Unsupported match",
     };
@@ -472,12 +521,18 @@ internal sealed class MatchingOptionsSectionEditor
         }
     }
 
-    private string DescribeUsage(string? id, ProfileRule? excludedRule, bool includeOthers, string? extension = null)
+    private string DescribeUsage(string? id, ProfileRule? excludedRule, bool includeOthers, EditorFileContext? file = null)
     {
+        var matchedValue = excludedRule?.Kind switch
+        {
+            ProfileMatchKind.FileExtension when file?.Extension is { } extension => "." + extension,
+            ProfileMatchKind.FileNamePattern => ProfileResolver.MatchingFileNamePattern(excludedRule, file?.FileName),
+            _ => null,
+        };
         var types = this.Rules.Where(rule => rule.ProfileId == id)
             .SelectMany(rule => ProfilePatterns.Values(rule)
                 .Where(value => rule.Id != excludedRule?.Id ||
-                    (extension != null && rule.Kind == ProfileMatchKind.FileExtension && !ProfileResolver.MatchesExtension(value, extension)))
+                    (matchedValue != null && !string.Equals(value, matchedValue, StringComparison.OrdinalIgnoreCase)))
                 .Select(value => rule.Kind == ProfileMatchKind.ContentType ? value + " editors" : value));
         var list = string.Join(", ", types);
         if (id == this.DefaultProfileId && (!includeOthers || excludedRule != null))
@@ -504,20 +559,51 @@ internal sealed class MatchingOptionsSectionEditor
     private string[] ShadowedValues(ProfileRule rule)
     {
         var earlier = this.Rules.TakeWhile(other => other.Id != rule.Id)
-            .Where(other => other.Kind == rule.Kind)
-            .SelectMany(ProfilePatterns.Values)
+            .SelectMany(other => ProfilePatterns.Values(other).Select(pattern => (other.Kind, Pattern: pattern)))
             .ToArray();
         var extension = this._coordinator.File?.Extension;
         var active = this.ActiveRule;
         return ProfilePatterns.Values(rule).Where(value =>
-            earlier.Contains(value, StringComparer.OrdinalIgnoreCase) ||
-            (rule.Kind == ProfileMatchKind.FileExtension && active != null && active.Id != rule.Id &&
+            earlier.Any(other => Covers(other.Kind, other.Pattern, rule.Kind, value)) ||
+            (rule.Kind == ProfileMatchKind.FileExtension && active?.Kind == ProfileMatchKind.ContentType &&
                 ProfileResolver.MatchesExtension(value, extension))).ToArray();
+    }
+
+    private static bool Covers(ProfileMatchKind earlierKind, string earlier, ProfileMatchKind kind, string value)
+    {
+        if (earlierKind == kind && string.Equals(earlier, value, StringComparison.OrdinalIgnoreCase))
+        {
+            return true;
+        }
+
+        if (kind == ProfileMatchKind.FileNamePattern && earlierKind == ProfileMatchKind.FileExtension)
+        {
+            return ProfileResolver.MatchesExtension(earlier, ProfileResolver.GetExtension(value));
+        }
+
+        if (earlierKind != ProfileMatchKind.FileNamePattern || kind == ProfileMatchKind.ContentType)
+        {
+            return false;
+        }
+
+        // A pattern matching the current file need not cover its entire extension.
+        if (kind == ProfileMatchKind.FileExtension)
+        {
+            return earlier == "*" || string.Equals(earlier, "*" + value, StringComparison.OrdinalIgnoreCase);
+        }
+
+        if (value.IndexOf('*') < 0 && value.IndexOf('?') < 0)
+        {
+            return ProfileResolver.MatchesFileName(earlier, value);
+        }
+
+        return earlier.StartsWith("*", StringComparison.Ordinal) &&
+            value.EndsWith(earlier.Substring(1), StringComparison.OrdinalIgnoreCase);
     }
 
     private void CopyForRule(ProfileRule rule, string? beforeId = null, string? remaining = null)
     {
-        var name = string.Join(", ", ProfilePatterns.Values(rule)) + (rule.Kind == ProfileMatchKind.FileExtension ? " files" : " editors");
+        var name = string.Join(", ", ProfilePatterns.Values(rule)) + (rule.Kind == ProfileMatchKind.ContentType ? " editors" : " files");
         this._coordinator.ProfilesEditor.CopyProfile(rule.ProfileId, name, (portable, id) =>
         {
             var rules = GetRules(portable);
@@ -532,6 +618,11 @@ internal sealed class MatchingOptionsSectionEditor
             if (remaining != null)
             {
                 rules = rules.SetItem(before, rules[before] with { Pattern = remaining });
+                if (rules[before].Kind == ProfileMatchKind.FileNamePattern)
+                {
+                    // Keep narrower name matches ahead of the split extension.
+                    before++;
+                }
             }
 
             return portable with { Rules = rules.Insert(before < 0 ? rules.Length : before, assigned) };

@@ -153,7 +153,7 @@
                         <controls:FileTypePatternBox
                             x:Name="PatternTextBox"
                             Style="{StaticResource FluentTextBoxStyle}"
-                            AutomationProperties.Name="File extension or editor type"
+                            AutomationProperties.Name="File names or content types"
                             Grid.Row="2"
                             Grid.Column="1"
                             Text="{Binding SelectedPattern, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />

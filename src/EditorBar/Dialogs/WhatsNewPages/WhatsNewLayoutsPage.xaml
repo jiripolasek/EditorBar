@@ -139,7 +139,7 @@
                     <TextBlock FontSize="15" FontWeight="SemiBold" Text="Share a layout" TextWrapping="Wrap" />
                 </DockPanel>
                 <TextBlock Margin="0,8,0,0" TextWrapping="Wrap">
-                    In <Bold>File types</Bold>, group extensions like .cs and .csx or match a content type. The first matching rule wins.
+                    In <Bold>File types</Bold>, match extensions, file names like *.Designer.cs or content types. The first matching rule wins.
                 </TextBlock>
             </StackPanel>
         </Grid>

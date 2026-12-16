@@ -29,7 +29,7 @@ public sealed class V5CompatibilityTests
         var source = ProfileResolver.Resolve(settings, "script.CSX", _ => false);
         Assert.Equal("cs", source.Id);
         Assert.Same(source, ProfileResolver.Resolve(settings, "no-extension", type => type == "CSharp"));
-        Assert.Equal("sources", ProfileResolver.FindMatchingRule(settings, "cs", _ => true)?.Id);
+        Assert.Equal("sources", ProfileResolver.FindMatchingRule(settings, "script.cs", _ => true)?.Id);
         Assert.True(JToken.DeepEquals(JToken.Parse(json), JToken.Parse(transfer.Export())));
     }
 

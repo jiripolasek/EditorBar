@@ -13,7 +13,7 @@ internal static class ProfileResolver
 {
     internal static EditorBarProfile Resolve(PortableConfiguration settings, string? filePath, Func<string, bool> isOfType)
     {
-        var profileId = FindMatchingRule(settings, GetExtension(filePath), isOfType)?.ProfileId ?? settings.DefaultProfileId;
+        var profileId = FindMatchingRule(settings, GetFileName(filePath), isOfType)?.ProfileId ?? settings.DefaultProfileId;
         foreach (var profile in settings.Profiles)
         {
             if (string.Equals(profile.Id, profileId, StringComparison.Ordinal))
@@ -25,13 +25,14 @@ internal static class ProfileResolver
         throw new InvalidOperationException("The selected profile is missing from the configuration.");
     }
 
-    internal static ProfileRule? FindMatchingRule(PortableConfiguration settings, string? extension, Func<string, bool> isOfType)
+    internal static ProfileRule? FindMatchingRule(PortableConfiguration settings, string? fileName, Func<string, bool> isOfType)
     {
         if (settings.Rules.IsDefaultOrEmpty)
         {
             return null;
         }
 
+        var extension = GetExtension(fileName);
         foreach (var rule in settings.Rules)
         {
             if (rule == null || string.IsNullOrWhiteSpace(rule.Pattern))
@@ -44,6 +45,11 @@ internal static class ProfileResolver
                 return rule;
             }
 
+            if (rule.Kind == ProfileMatchKind.FileNamePattern && MatchingFileNamePattern(rule, fileName) != null)
+            {
+                return rule;
+            }
+
             if (rule.Kind == ProfileMatchKind.ContentType && MatchingContentType(rule, isOfType) != null)
             {
                 return rule;
@@ -51,6 +57,69 @@ internal static class ProfileResolver
         }
 
         return null;
+    }
+
+    internal static string? MatchingFileNamePattern(ProfileRule rule, string? fileName)
+    {
+        if (string.IsNullOrEmpty(fileName))
+        {
+            return null;
+        }
+
+        if (!ProfilePatterns.IsList(rule.Pattern))
+        {
+            var pattern = rule.Pattern.Trim();
+            return MatchesFileName(pattern, fileName!) ? pattern : null;
+        }
+
+        foreach (var pattern in ProfilePatterns.Values(rule))
+        {
+            if (MatchesFileName(pattern, fileName!))
+            {
+                return pattern;
+            }
+        }
+
+        return null;
+    }
+
+    internal static bool MatchesFileName(string pattern, string fileName)
+    {
+        var token = 0;
+        var index = 0;
+        var afterStar = -1;
+        var retry = 0;
+        while (index < fileName.Length)
+        {
+            if (token < pattern.Length && pattern[token] == '*')
+            {
+                afterStar = ++token;
+                retry = index;
+            }
+            else if (token < pattern.Length &&
+                (pattern[token] == '?' || char.ToUpperInvariant(pattern[token]) == char.ToUpperInvariant(fileName[index])))
+            {
+                token++;
+                index++;
+            }
+            else if (afterStar >= 0)
+            {
+                // Let the last star consume one more character and retry its suffix.
+                token = afterStar;
+                index = ++retry;
+            }
+            else
+            {
+                return false;
+            }
+        }
+
+        while (token < pattern.Length && pattern[token] == '*')
+        {
+            token++;
+        }
+
+        return token == pattern.Length;
     }
 
     internal static string? MatchingContentType(ProfileRule rule, Func<string, bool> isOfType)
@@ -97,7 +166,7 @@ internal static class ProfileResolver
         return false;
     }
 
-    internal static string? GetExtension(string? path)
+    internal static string? GetFileName(string? path)
     {
         if (string.IsNullOrEmpty(path))
         {
@@ -105,9 +174,13 @@ internal static class ProfileResolver
         }
 
         // Virtual editor documents need not be valid file system paths.
-        var dot = path!.LastIndexOf('.');
-        return dot >= 0 && dot < path.Length - 1 && dot > path.LastIndexOf('\\') && dot > path.LastIndexOf('/')
-            ? path.Substring(dot + 1)
-            : null;
+        var start = Math.Max(path!.LastIndexOf('\\'), path.LastIndexOf('/')) + 1;
+        return start == path.Length ? null : path.Substring(start);
+    }
+
+    internal static string? GetExtension(string? fileName)
+    {
+        var dot = fileName?.LastIndexOf('.') ?? -1;
+        return dot >= 0 && dot < fileName!.Length - 1 ? fileName.Substring(dot + 1) : null;
     }
 }

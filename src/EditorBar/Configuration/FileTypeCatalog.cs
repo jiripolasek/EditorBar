@@ -29,14 +29,27 @@ internal sealed class FileTypeCatalog
     internal string[] Suggest(ProfileMatchKind kind, string text, int caret)
     {
         var (start, end) = ProfilePatterns.TokenAt(text, caret);
-        var prefix = ProfilePatterns.Normalize(kind, text.Substring(start, caret - start).Trim());
-        var used = ProfilePatterns.Values(kind, text.Remove(start, end - start));
-        var options = kind == ProfileMatchKind.FileExtension ? this._extensions : this._contentTypes;
-        return options.Where(option => option.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
+        var prefix = text.Substring(start, caret - start).Trim();
+        var otherEntries = text.Remove(start, end - start);
+        if (kind == ProfileMatchKind.ContentType)
+        {
+            return Suggestions(this._contentTypes, prefix, ProfilePatterns.Values(kind, otherEntries));
+        }
+
+        var wildcard = prefix.StartsWith("*.", StringComparison.Ordinal);
+        var extension = ProfilePatterns.Normalize(ProfileMatchKind.FileExtension, wildcard ? prefix.Substring(1) : prefix);
+        var used = ProfilePatterns.Values(kind, otherEntries)
+            .Select(value => value.StartsWith("*.", StringComparison.Ordinal) ? value.Substring(1) : value)
+            .ToArray();
+        var choices = Suggestions(this._extensions, extension, used);
+        return wildcard ? choices.Select(value => "*" + value).ToArray() : choices;
+    }
+
+    private static string[] Suggestions(string[] options, string prefix, string[] used) =>
+        options.Where(option => option.StartsWith(prefix, StringComparison.OrdinalIgnoreCase)
                 && !used.Contains(option, StringComparer.OrdinalIgnoreCase))
             .Take(40)
             .ToArray();
-    }
 
     internal static (string Text, int Caret) Complete(string text, int caret, string value)
     {

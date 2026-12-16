@@ -14,6 +14,7 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Input;
 using System.Windows.Threading;
 using JPSoftworks.EditorBar.Configuration;
+using JPSoftworks.EditorBar.ViewModels;
 using Microsoft.VisualStudio.Shell;
 
 namespace JPSoftworks.EditorBar.Controls;
@@ -35,6 +36,7 @@ public partial class OptionsShellControl : IDisposable
     public OptionsShellControl()
     {
         this.InitializeComponent();
+        this.AssignmentKind.ItemsSource = FileTypePatternBox.MatchKinds;
         this.SectionListBox.ItemsSource = OptionsSectionDefinition.MainNavigation;
         this.SettingsListBox.ItemsSource = OptionsDialogCoordinator.SectionDefinitions.Where(item => item.IsGlobal);
     }
@@ -291,19 +293,19 @@ public partial class OptionsShellControl : IDisposable
         if (this.TryCommitPendingEdit())
         {
             this.ToggleAssignment(true);
-            this.AssignmentKind.SelectedIndex = 0;
+            this.AssignmentKind.SelectedValue = (int)ProfileMatchKind.FileNamePattern;
             this.AssignmentPatterns.Focus();
         }
     }
 
     private void AssignmentKind_OnSelectionChanged(object sender, SelectionChangedEventArgs e)
     {
-        ThreadHelper.ThrowIfNotOnUIThread();
-        var extensions = this.AssignmentKind.SelectedIndex == 0;
-        this.AssignmentPatterns.Kind = extensions ? ProfileMatchKind.FileExtension : ProfileMatchKind.ContentType;
-        this.AssignmentHint.Text = extensions
-            ? "Enter extensions such as .cs, .csx. Press Ctrl+Space for suggestions."
-            : "Enter content types such as CSharp, Basic. Press Ctrl+Space for suggestions.";
+        this.Dispatcher.VerifyAccess();
+        if (this.AssignmentKind.SelectedItem is EnumViewModel<int> choice)
+        {
+            this.AssignmentPatterns.Kind = (ProfileMatchKind)choice.Value;
+            this.AssignmentHint.Text = this.AssignmentPatterns.PatternHint;
+        }
     }
 
     private void ConfirmAssignment_OnClick(object sender, RoutedEventArgs e)

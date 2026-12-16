@@ -2,7 +2,7 @@
 
 ## 5.0.0
 
-- [x] **Choose a layout by file type.** Group extensions or Visual Studio content types in one rule with autocomplete. The first matching rule wins, with **All other files** as the permanent fallback.
+- [x] **Choose a layout by file type.** Mix extensions, names and patterns such as `.cs, Dockerfile, appsettings*.json` in a **File name** rule. Autocomplete suggests extensions and Visual Studio content types in their respective fields. The first matching rule wins, with **All other files** as the permanent fallback.
 - [x] **Stack multiple rows** above or below the editor or beside the zoom control. Set the size of each row independently.
 - [x] **Customize the active layout** in the standalone Editor Bar Settings window. Drag items from the Toolbox, edit their Properties and choose which move to the overflow menu first.
 - [x] Row menu commands now affect the current row and layout. Position changes only move a row to an empty destination.
