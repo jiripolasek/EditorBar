@@ -777,4 +777,23 @@
   <Target Name="AfterBuild">
   </Target>
   -->
+  <!-- The toolkit compiles its own AssemblyInfo.cs from outside our .editorconfig tree. -->
+  <Target Name="ConfigureToolkitHeaderRule" BeforeTargets="CoreCompile">
+    <ItemGroup>
+      <_ToolkitAssemblyInfo Include="@(Compile)"
+                            Condition="'%(Compile.DefiningProjectName)' == 'Community.VisualStudio.Toolkit.17'
+                                   and '%(Compile.Filename)%(Compile.Extension)' == 'AssemblyInfo.cs'" />
+    </ItemGroup>
+    <PropertyGroup>
+      <_ToolkitSource>@(_ToolkitAssemblyInfo->'%(FullPath)')</_ToolkitSource>
+      <_ToolkitConfig>$(IntermediateOutputPath)Toolkit.globalconfig</_ToolkitConfig>
+    </PropertyGroup>
+    <WriteLinesToFile Condition="'$(_ToolkitSource)' != ''" File="$(_ToolkitConfig)"
+                      Lines="is_global = true;[$(_ToolkitSource.Replace('\', '/'))];dotnet_diagnostic.SA1636.severity = none"
+                      Overwrite="true" WriteOnlyWhenDifferent="true" />
+    <ItemGroup Condition="'$(_ToolkitSource)' != ''">
+      <EditorConfigFiles Include="$(_ToolkitConfig)" />
+      <FileWrites Include="$(_ToolkitConfig)" />
+    </ItemGroup>
+  </Target>
 </Project>
