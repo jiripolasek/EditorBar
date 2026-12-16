@@ -13,7 +13,6 @@ internal readonly struct StopwatchStatement(string name) : IDisposable
 {
     private readonly long _timestamp = Stopwatch.GetTimestamp();
 
-    // static ctor that uses  [CallerMemberName] to get the name of the method
     public static StopwatchStatement Start([CallerMemberName] string name = "")
     {
         return new StopwatchStatement(name);
@@ -21,10 +20,6 @@ internal readonly struct StopwatchStatement(string name) : IDisposable
 
     public void Dispose()
     {
-#if DEBUG
-        var endTimestamp = Stopwatch.GetTimestamp();
-        var elapsedMilliseconds = (endTimestamp - this._timestamp) * 1000 / Stopwatch.Frequency;
-        Debug.WriteLine($"[{name}] took {elapsedMilliseconds} ms");
-#endif
+        Debug.WriteLine($"[{name}] took {(Stopwatch.GetTimestamp() - this._timestamp) * 1000 / Stopwatch.Frequency} ms");
     }
 }
