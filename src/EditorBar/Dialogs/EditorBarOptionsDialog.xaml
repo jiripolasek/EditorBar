@@ -16,7 +16,6 @@
     FontSize="{DynamicResource {x:Static shell:VsFonts.EnvironmentFontSizeKey}}"
     Foreground="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowTextBrushKey}}"
     HasDialogFrame="False"
-    Icon="/EditorBar;component/EditorBarIcon.png"
     ResizeMode="CanResizeWithGrip"
     ShowInTaskbar="False"
     SnapsToDevicePixels="True"
@@ -26,6 +25,12 @@
     d:DesignHeight="820"
     d:DesignWidth="1280"
     mc:Ignorable="d">
+    <platformUI:DialogWindow.Icon>
+        <BitmapImage
+            CacheOption="OnLoad"
+            CreateOptions="IgnoreColorProfile"
+            UriSource="pack://application:,,,/EditorBar;component/EditorBarIcon.png" />
+    </platformUI:DialogWindow.Icon>
     <windowShell:WindowChrome.WindowChrome>
         <windowShell:WindowChrome
             CaptionHeight="55"

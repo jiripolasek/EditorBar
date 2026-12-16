@@ -66,10 +66,20 @@
             </Style.Triggers>
         </Style>
 
+        <Style x:Key="ToolsScrollStyle" TargetType="{x:Type ScrollViewer}">
+            <Setter Property="HorizontalScrollBarVisibility" Value="Disabled" />
+            <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
+            <Style.Triggers>
+                <Trigger Property="ComputedVerticalScrollBarVisibility" Value="Visible">
+                    <Setter Property="Padding" Value="0,0,6,0" />
+                </Trigger>
+            </Style.Triggers>
+        </Style>
+
         <Style x:Key="PaletteTileStyle" TargetType="{x:Type Button}">
             <Setter Property="Foreground" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowTextBrushKey}}" />
             <Setter Property="MinHeight" Value="34" />
-            <Setter Property="Margin" Value="0,0,4,5" />
+            <Setter Property="Margin" Value="0,0,0,5" />
             <Setter Property="Padding" Value="8,6" />
             <Setter Property="Background" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.AccentPaleBrushKey}}" />
             <Setter Property="BorderBrush" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBorderBrushKey}}" />
@@ -378,7 +388,7 @@
                                 ToolTip="{Binding Status}" />
                         </StackPanel>
 
-                        <StackPanel Grid.Column="2" Margin="8,7,9,7" Orientation="Horizontal">
+                        <StackPanel Grid.Column="2" Margin="12,8" Orientation="Horizontal">
                             <TextBlock Margin="0,0,8,0" VerticalAlignment="Center" Text="Size" />
                             <ComboBox
                                 Width="106"
@@ -418,7 +428,7 @@
                                 <AdornerDecorator>
                                     <ItemsControl
                                         x:Name="RowItems"
-                                        Padding="7"
+                                        Padding="9,7"
                                         AllowDrop="True"
                                         AutomationProperties.Name="{Binding Title}"
                                         Background="Transparent"
@@ -449,7 +459,7 @@
                         <Setter TargetName="DropArea" Property="Grid.Column" Value="1" />
                         <Setter TargetName="DropArea" Property="Grid.ColumnSpan" Value="1" />
                         <Setter TargetName="DropArea" Property="MinHeight" Value="32" />
-                        <Setter TargetName="DropArea" Property="Margin" Value="12,5,0,5" />
+                        <Setter TargetName="DropArea" Property="Margin" Value="12,8,0,8" />
                         <Setter TargetName="DropArea" Property="BorderThickness" Value="1" />
                         <Setter TargetName="DropArea" Property="CornerRadius" Value="5" />
                         <Setter TargetName="RowItems" Property="Padding" Value="0" />
@@ -472,12 +482,12 @@
             <RowDefinition x:Name="ToolsArea" Height="0" />
         </Grid.RowDefinitions>
 
-        <DockPanel x:Name="ToolboxPane" Margin="28,12,8,22" AutomationProperties.Name="Toolbox">
+        <DockPanel x:Name="ToolboxPane" AutomationProperties.Name="Toolbox">
             <WrapPanel DockPanel.Dock="Top" Style="{StaticResource ToolsHeaderStyle}">
                 <TextBlock Margin="0,0,12,0" Style="{StaticResource DesignerHeadingStyle}" Text="Toolbox" />
                 <TextBlock Margin="0,3,0,0" VerticalAlignment="Center" Style="{StaticResource HintTextStyle}" Text="Drag to a row or click to choose one." />
             </WrapPanel>
-            <ScrollViewer x:Name="ToolboxScrollViewer" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+            <ScrollViewer x:Name="ToolboxScrollViewer" Style="{StaticResource ToolsScrollStyle}">
                 <StackPanel>
                     <TextBlock Style="{StaticResource SectionLabelStyle}" Text="CONTENT AND LAYOUT" />
                     <ItemsControl AutomationProperties.Name="Content and layout" ItemTemplate="{StaticResource PaletteElementTemplate}" ItemsSource="{Binding LayoutPaletteElements}" />
@@ -491,14 +501,13 @@
         <Border
             x:Name="RowsWorkspace"
             Grid.Column="1"
-            BorderBrush="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBorderBrushKey}}"
-            BorderThickness="1,0,1,0">
+            BorderBrush="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBorderBrushKey}}">
             <Grid>
                 <Border
                     Background="{Binding Background, RelativeSource={RelativeSource AncestorType=UserControl}, Converter={StaticResource WorkspaceShade}}"
                     IsHitTestVisible="False"
                     Opacity="0.38" />
-                <Grid x:Name="RowsPane" Margin="10,12,10,22">
+                <Grid x:Name="RowsPane">
                     <Grid.RowDefinitions>
                         <RowDefinition Height="Auto" />
                         <RowDefinition Height="12" />
@@ -507,7 +516,7 @@
                     <DockPanel>
                         <Button
                             DockPanel.Dock="Right"
-                            Margin="10,0,0,0"
+                            Margin="8,0,0,0"
                             VerticalAlignment="Center"
                             Click="ResetToDefaultButton_OnClick"
                             Content="Reset all rows"
@@ -515,8 +524,9 @@
                             ToolTip="Restore the default rows for this layout" />
                         <Border
                             DockPanel.Dock="Right"
-                            Margin="10,0,0,0"
-                            Padding="10,7"
+                            MinHeight="29"
+                            Margin="12,0,0,0"
+                            Padding="11,4"
                             VerticalAlignment="Center"
                             AllowDrop="True"
                             Background="Transparent"
@@ -526,7 +536,7 @@
                             DragLeave="RemoveDropZone_OnDragLeave"
                             DragOver="RemoveDropZone_OnDragOver"
                             Drop="RemoveDropZone_OnDrop">
-                            <TextBlock Style="{StaticResource HintTextStyle}" Text="Drop here to remove" />
+                            <TextBlock VerticalAlignment="Center" Style="{StaticResource HintTextStyle}" Text="Drop here to remove" />
                         </Border>
                         <StackPanel>
                             <TextBlock Style="{StaticResource DesignerHeadingStyle}" Text="Editor Bar rows" />
@@ -534,13 +544,23 @@
                         </StackPanel>
                     </DockPanel>
 
-                    <ScrollViewer Grid.Row="2" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
+                    <ScrollViewer x:Name="RowsScrollViewer" Grid.Row="2" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
                         <ItemsControl
                             x:Name="RowsControl"
                             MinWidth="610"
                             HorizontalContentAlignment="Stretch"
                             ItemTemplate="{StaticResource DesignerRowTemplate}"
-                            ItemsSource="{Binding Rows}" />
+                            ItemsSource="{Binding Rows}">
+                            <ItemsControl.Style>
+                                <Style TargetType="{x:Type ItemsControl}">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding ComputedVerticalScrollBarVisibility, ElementName=RowsScrollViewer}" Value="Visible">
+                                            <Setter Property="Padding" Value="0,0,6,0" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </ItemsControl.Style>
+                        </ItemsControl>
                     </ScrollViewer>
                 </Grid>
             </Grid>
@@ -577,7 +597,7 @@
             </GridSplitter.Template>
         </GridSplitter>
 
-        <DockPanel x:Name="PropertiesPane" Grid.Column="2" Margin="8,12,28,22" AutomationProperties.Name="Properties">
+        <DockPanel x:Name="PropertiesPane" Grid.Column="2" AutomationProperties.Name="Properties">
             <WrapPanel DockPanel.Dock="Top" Style="{StaticResource ToolsHeaderStyle}">
                 <TextBlock Margin="0,0,12,0" Style="{StaticResource DesignerHeadingStyle}" Text="Properties" />
                 <TextBlock Margin="0,3,0,0" VerticalAlignment="Center" Style="{StaticResource HintTextStyle}" Text="{Binding SelectedLayoutElementAlignment}" />
@@ -586,10 +606,9 @@
                 <TextBlock Style="{StaticResource EmptyPropertiesStyle}" Text="Select a tile in a row to edit its properties." />
                 <ScrollViewer
                     x:Name="PropertiesScrollViewer"
-                    HorizontalScrollBarVisibility="Disabled"
-                    VerticalScrollBarVisibility="Auto"
+                    Style="{StaticResource ToolsScrollStyle}"
                     Visibility="{Binding HasSelectedLayoutElement, Converter={StaticResource BooleanToVisibilityConverter}}">
-                    <Border Style="{StaticResource FluentSurfaceStyle}">
+                    <Border VerticalAlignment="Top" Style="{StaticResource FluentSurfaceStyle}">
                         <StackPanel>
                             <StackPanel Margin="0,0,0,12">
                                 <TextBlock

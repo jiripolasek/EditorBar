@@ -11,6 +11,7 @@ using System.Windows.Input;
 using System.Windows.Interop;
 using System.Windows.Threading;
 using JPSoftworks.EditorBar.Configuration;
+using JPSoftworks.EditorBar.Configuration.VisualStudio;
 using JPSoftworks.EditorBar.Controls;
 using Microsoft.VisualStudio.PlatformUI;
 using Microsoft.VisualStudio.Shell;
@@ -32,11 +33,16 @@ public partial class EditorBarOptionsDialog : DialogWindow
         ThreadHelper.ThrowIfNotOnUIThread();
         this.InitializeComponent();
         this._service = service;
-        this._coordinator = new OptionsDialogCoordinator(service, reportFailure, row, file, catalog);
+        this._coordinator = new OptionsDialogCoordinator(service, reportFailure, row, file, catalog, ConfigurationHost.Roaming);
 
         this._coordinator.Changed += this.CoordinatorOnChanged;
         this._optionsControl.Attach(this._coordinator);
         this.OptionsHost.Content = this._optionsControl;
+        if (this._coordinator.Roaming != null)
+        {
+            this._coordinator.Roaming.SettingsReceived += this.OnSettingsReceived;
+        }
+
         this.UpdateState();
     }
 
@@ -68,6 +74,11 @@ public partial class EditorBarOptionsDialog : DialogWindow
     {
         ThreadHelper.ThrowIfNotOnUIThread();
         this._disposed = true;
+        if (this._coordinator.Roaming != null)
+        {
+            this._coordinator.Roaming.SettingsReceived -= this.OnSettingsReceived;
+        }
+
         this._coordinator.Changed -= this.CoordinatorOnChanged;
         this.OptionsHost.Content = null;
         this._optionsControl.Dispose();
@@ -134,7 +145,7 @@ public partial class EditorBarOptionsDialog : DialogWindow
                 await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
                 if (MessageBox.Show(
                     this,
-                    "Settings changed in another window. Discard your edits and reload the saved settings?",
+                    "The saved settings changed while you were editing. Discard your edits and reload the saved settings?",
                     this.Title,
                     MessageBoxButton.YesNo,
                     MessageBoxImage.Warning,
@@ -177,6 +188,19 @@ public partial class EditorBarOptionsDialog : DialogWindow
         if (closeOnSuccess)
         {
             this.Close();
+        }
+    }
+
+    private void OnSettingsReceived(object? sender, EventArgs e) => this.ShowSyncNoticeAsync().FireAndForget();
+
+    private async Task ShowSyncNoticeAsync()
+    {
+        await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+        if (!this._disposed && !this._saving)
+        {
+            this.StatusTextBlock.Text = this._coordinator.IsDirty
+                ? "Synced settings arrived. Your edits are still open."
+                : "Synced settings arrived. Reopen this window to see them.";
         }
     }
 

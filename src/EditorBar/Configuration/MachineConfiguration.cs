@@ -9,7 +9,7 @@ using JPSoftworks.EditorBar.Options;
 namespace JPSoftworks.EditorBar.Configuration;
 
 /// <summary>
-/// Device-specific executable configuration and diagnostics; never part of portable settings.
+/// Device-specific tools, diagnostics and sync preferences.
 /// </summary>
 internal sealed record MachineConfiguration(
     int SchemaVersion,
@@ -18,4 +18,5 @@ internal sealed record MachineConfiguration(
     TerminalProfile TerminalProfile,
     string? TerminalCommand,
     string? TerminalCommandArguments,
-    bool DebugMode);
+    bool DebugMode,
+    SettingsSyncMode SettingsSync = SettingsSyncMode.Automatic);

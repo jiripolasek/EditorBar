@@ -24,7 +24,13 @@ internal sealed class OptionsDialogCoordinator : IDisposable
     private OptionsSection _selectedSection = OptionsSection.Designer;
     private bool _disposed;
 
-    internal OptionsDialogCoordinator(ConfigurationService service, Action<Exception> reportFailure, EditorBarRow? row = null, EditorFileContext? file = null, FileTypeCatalog? catalog = null)
+    internal OptionsDialogCoordinator(
+        ConfigurationService service,
+        Action<Exception> reportFailure,
+        EditorBarRow? row = null,
+        EditorFileContext? file = null,
+        FileTypeCatalog? catalog = null,
+        RoamingSettings? roaming = null)
     {
         this._reportFailure = reportFailure ?? throw new ArgumentNullException(nameof(reportFailure));
         this._session = new OptionsEditingSession(service ?? throw new ArgumentNullException(nameof(service)), reportFailure);
@@ -43,6 +49,11 @@ internal sealed class OptionsDialogCoordinator : IDisposable
         }
 
         this._session.Changed += this.OnSessionChanged;
+        this.Roaming = roaming;
+        if (roaming != null)
+        {
+            roaming.StatusChanged += this.OnSessionChanged;
+        }
     }
 
     internal event EventHandler? Changed;
@@ -50,6 +61,8 @@ internal sealed class OptionsDialogCoordinator : IDisposable
     internal static ImmutableArray<OptionsSection> Sections => OrderedSections;
 
     internal static ImmutableArray<OptionsSectionDefinition> SectionDefinitions => OptionsSectionDefinition.Ordered;
+
+    internal RoamingSettings? Roaming { get; }
 
     internal ProfilesOptionsSectionEditor ProfilesEditor { get; }
 
@@ -101,6 +114,10 @@ internal sealed class OptionsDialogCoordinator : IDisposable
     }
 
     internal bool IsPortableDirty => this._session.IsPortableDirty;
+
+    internal SettingsSyncMode SavedSettingsSync => this._session.Baseline.Configuration.Machine.SettingsSync;
+
+    internal bool IsSyncChangePending => this.Draft.Machine.SettingsSync != this.SavedSettingsSync;
 
     internal bool IsBusy
     {
@@ -208,6 +225,13 @@ internal sealed class OptionsDialogCoordinator : IDisposable
         return this._session.ReloadAndDiscardChangesAsync(cancellationToken);
     }
 
+    internal Task<ConfigurationSnapshot> ResolveRoamingAsync(RoamingStatus expected, bool useSynced)
+    {
+        this.RequireActive();
+        var roaming = this.Roaming ?? throw new InvalidOperationException("Settings sync is unavailable.");
+        return this._session.ResolveRoamingAsync(roaming, expected, useSynced);
+    }
+
     internal void ReportFailure(Exception exception)
     {
         if (exception == null)
@@ -236,6 +260,10 @@ internal sealed class OptionsDialogCoordinator : IDisposable
 
             this._disposed = true;
             this._session.Changed -= this.OnSessionChanged;
+            if (this.Roaming != null)
+            {
+                this.Roaming.StatusChanged -= this.OnSessionChanged;
+            }
         }
     }
 
@@ -256,7 +284,8 @@ internal sealed class OptionsDialogCoordinator : IDisposable
         {
             return string.IsNullOrEmpty(error.Path) ||
                 IsPathOrChild(error.Path, "SchemaVersion") ||
-                IsPathOrChild(error.Path, "DebugMode")
+                IsPathOrChild(error.Path, "DebugMode") ||
+                IsPathOrChild(error.Path, "SettingsSync")
                 ? OptionsSection.Advanced
                 : OptionsSection.Integrations;
         }

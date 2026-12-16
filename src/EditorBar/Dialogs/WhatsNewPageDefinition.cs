@@ -12,7 +12,8 @@ internal enum WhatsNewPage
     CompactPosition,
     SearchResults,
     Layouts,
-    Customization
+    Customization,
+    Sync
 }
 
 [Flags]
@@ -39,7 +40,8 @@ internal sealed record WhatsNewPageDefinition(
         new(WhatsNewPage.CompactPosition, OriginalContentVersion, WhatsNewPageAudience.Upgrade),
         new(WhatsNewPage.SearchResults, OriginalContentVersion, WhatsNewPageAudience.Upgrade),
         new(WhatsNewPage.Layouts, LayoutsContentVersion, WhatsNewPageAudience.All),
-        new(WhatsNewPage.Customization, LayoutsContentVersion, WhatsNewPageAudience.All)
+        new(WhatsNewPage.Customization, LayoutsContentVersion, WhatsNewPageAudience.All),
+        new(WhatsNewPage.Sync, LayoutsContentVersion, WhatsNewPageAudience.Upgrade | WhatsNewPageAudience.Manual)
     ];
 
     internal static IEnumerable<WhatsNewPage> For(WhatsNewDisplayContext context)

@@ -10,7 +10,7 @@ using JPSoftworks.EditorBar.Configuration.Persistence;
 namespace JPSoftworks.EditorBar.Configuration;
 
 /// <summary>
-/// Edits machine diagnostics and transfers portable settings through the shared options draft.
+/// Edits local preferences and transfers portable settings through the shared options draft.
 /// </summary>
 internal sealed class AdvancedOptionsSectionEditor
 {
@@ -19,6 +19,26 @@ internal sealed class AdvancedOptionsSectionEditor
     internal AdvancedOptionsSectionEditor(OptionsDialogCoordinator coordinator)
     {
         this._coordinator = coordinator ?? throw new ArgumentNullException(nameof(coordinator));
+    }
+
+    internal bool SyncSettings
+    {
+        get => this._coordinator.Draft.Machine.SettingsSync != SettingsSyncMode.Disabled;
+        set
+        {
+            if (value == this.SyncSettings)
+            {
+                return;
+            }
+
+            var mode = (value, this._coordinator.SavedSettingsSync) switch
+            {
+                (false, _) => SettingsSyncMode.Disabled,
+                (true, SettingsSyncMode.Automatic) => SettingsSyncMode.Automatic,
+                _ => SettingsSyncMode.Enabled,
+            };
+            this._coordinator.UpdateDraft(draft => draft with { Machine = draft.Machine with { SettingsSync = mode } });
+        }
     }
 
     internal bool DebugMode

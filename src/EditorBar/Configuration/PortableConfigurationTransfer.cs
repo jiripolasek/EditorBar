@@ -15,7 +15,7 @@ using JPSoftworks.EditorBar.Configuration.Persistence;
 namespace JPSoftworks.EditorBar.Configuration;
 
 /// <summary>
-/// One strict, portable-only payload for settings files and future roaming transport.
+/// Validates and transfers portable preferences for manual import and export.
 /// Import requires a baseline so a received document cannot silently replace concurrent local edits.
 /// </summary>
 internal sealed class PortableConfigurationTransfer

@@ -80,6 +80,7 @@ internal static class ConfigurationValidator
         {
             errors.Check(configuration!.SchemaVersion == ConfigurationSchema.Machine, "SchemaVersion", "Unsupported machine settings schema.");
             errors.CheckEnum(configuration.TerminalProfile, "TerminalProfile");
+            errors.CheckEnum(configuration.SettingsSync, "SettingsSync");
         }
 
         return errors.ToImmutable();

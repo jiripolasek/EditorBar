@@ -10,8 +10,15 @@ namespace JPSoftworks.EditorBar.Dialogs;
 
 internal sealed class WhatsNewDisplayContext
 {
-    internal WhatsNewDisplayContext(ApplicationState state, string currentVersion, bool isAutomatic)
+    private readonly SettingsSyncMode _initialSync;
+
+    internal WhatsNewDisplayContext(
+        ApplicationState state,
+        string currentVersion,
+        bool isAutomatic,
+        SettingsSyncMode settingsSync = SettingsSyncMode.Automatic)
     {
+        this._initialSync = settingsSync;
         this.CurrentVersion = Normalize(Version.Parse(currentVersion));
         this.PreviouslySeenVersion = GetPreviousVersion(state);
         this.Audience = state.WelcomeCompleted ? WhatsNewPageAudience.Upgrade : WhatsNewPageAudience.FirstRun;
@@ -31,6 +38,16 @@ internal sealed class WhatsNewDisplayContext
 
     internal bool HasPendingRelease =>
         this.Audience == WhatsNewPageAudience.FirstRun || this.PreviouslySeenVersion == null || this.CurrentVersion > this.PreviouslySeenVersion;
+
+    internal bool SyncSettings => this._initialSync != SettingsSyncMode.Disabled;
+
+    internal MachineConfiguration ApplySyncChoice(MachineConfiguration machine, bool syncSettings)
+    {
+        // Preserve a newer choice made in another Visual Studio window.
+        return machine.SettingsSync == this._initialSync
+            ? machine with { SettingsSync = syncSettings ? SettingsSyncMode.Enabled : SettingsSyncMode.Disabled }
+            : machine;
+    }
 
     internal ApplicationState Acknowledge(ApplicationState state)
     {

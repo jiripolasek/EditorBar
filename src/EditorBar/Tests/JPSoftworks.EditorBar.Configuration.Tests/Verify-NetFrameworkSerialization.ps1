@@ -380,6 +380,7 @@ foreach ($width in @(800, 115, 800)) {
 $optionsShellType = $configurationAssembly.GetType('JPSoftworks.EditorBar.Controls.OptionsShellControl', $true)
 $optionsShell = [Activator]::CreateInstance($optionsShellType)
 if ($null -eq $optionsShell) { throw 'The WPF options shell constructor returned null.' }
+$layoutPadding = $optionsShell.FindName('LayoutHeader').Padding
 $optionsShell.Dispose()
 $composedOptionsType = $configurationAssembly.GetType('JPSoftworks.EditorBar.Controls.EditorBarOptionsControl', $true)
 $composedOptions = [Activator]::CreateInstance($composedOptionsType)
@@ -404,8 +405,9 @@ $designerSection = [Activator]::CreateInstance($designerSectionType)
 if ($null -eq $designerSection) { throw 'The WPF Designer options section constructor returned null.' }
 $toolboxPane = $designerSection.FindName('ToolboxPane')
 $rowsPane = $designerSection.FindName('RowsPane')
+$workspace = $designerSection.FindName('RowsWorkspace')
 $propertiesPane = $designerSection.FindName('PropertiesPane')
-foreach ($width in @(1222, 722, 1222)) {
+foreach ($width in @(1278, 1222, 722, 1222)) {
     $stacked = $width -eq 722
     $height = if ($stacked) { 348 } else { 608 }
     $designerSection.Measure([Windows.Size]::new($width, $height))
@@ -423,10 +425,26 @@ foreach ($width in @(1222, 722, 1222)) {
     if ($rowsPane.ActualWidth -lt 610 -or $toolbox.Y -ne $properties.Y -or $toolbox.X + $toolboxPane.ActualWidth -gt $properties.X) {
         throw 'The row canvas is too narrow or the toolbox overlaps the properties.'
     }
+    if ($toolbox.X -ne $layoutPadding.Left -or $width - $properties.X - $propertiesPane.ActualWidth -ne $layoutPadding.Right) {
+        throw 'The toolbox and properties must align with the layout toolbar.'
+    }
     if ($stacked) {
         if ($toolbox.Y -lt $rows.Y + $rowsPane.ActualHeight) { throw 'Tools must sit below the rows in narrow windows.' }
-    } elseif ($rows.X -lt $toolbox.X + $toolboxPane.ActualWidth -or $properties.X -lt $rows.X + $rowsPane.ActualWidth) {
-        throw 'The toolbox, rows and properties must fit side by side in wide windows.'
+        if ($rows.X -ne $toolbox.X -or $rows.X + $rowsPane.ActualWidth -ne $properties.X + $propertiesPane.ActualWidth) {
+            throw 'Stacked rows must align with the outside edges of the tools.'
+        }
+    } else {
+        $left = $workspace.TranslatePoint($origin, $designerSection).X
+        $right = $left + $workspace.ActualWidth
+        $gaps = @(
+            $left - $toolbox.X - $toolboxPane.ActualWidth
+            $rows.X - $left - $workspace.BorderThickness.Left
+            $right - $workspace.BorderThickness.Right - $rows.X - $rowsPane.ActualWidth
+            $properties.X - $right
+        )
+        if ($rows.Y -ne $toolbox.Y -or $gaps[0] -le 0 -or @($gaps | Select-Object -Unique).Count -ne 1) {
+            throw 'Wide designer panes must line up with equal space on both sides of each divider.'
+        }
     }
 }
 $designerSection.Dispose()

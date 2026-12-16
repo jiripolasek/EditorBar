@@ -9,6 +9,7 @@ using System.Threading;
 using System.Windows.Threading;
 using Community.VisualStudio.Toolkit;
 using JPSoftworks.EditorBar.Commands.Abstractions;
+using JPSoftworks.EditorBar.Configuration;
 using JPSoftworks.EditorBar.Configuration.Migration;
 using JPSoftworks.EditorBar.Configuration.VisualStudio;
 using JPSoftworks.EditorBar.Options;
@@ -40,6 +41,8 @@ namespace JPSoftworks.EditorBar;
 [PackageRegistration(UseManagedResourcesOnly = true, AllowsBackgroundLoading = true)]
 [Guid(PackageGuids.EditorBarString)]
 [ProvideSettingsManifest(PackageRelativeManifestFile = @"UnifiedSettings\registration.json")]
+[ProvideSetting(RoamingSettings.PortableKey, SettingScope.RoamedNotShared, SettingStorage.Disk)]
+[ProvideSetting(RoamingSettings.BaselineKey, SettingScope.Private, SettingStorage.Registry)]
 [ProvideOptionPage(typeof(GeneralOptionPage), "Editor Bar", "General", 1000, 1001, true, IsInUnifiedSettings = true)]
 [ProvideProfile(typeof(GeneralOptionPage), "Editor Bar", "Settings", 1000, 1002, true, DescriptionResourceID = 1003)]
 [ProvideMenuResource("Menus.ctmenu", 1)]

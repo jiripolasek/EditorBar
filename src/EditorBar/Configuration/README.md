@@ -4,15 +4,15 @@ The package initializes one configuration service per Visual Studio instance. Th
 
 ## Ownership contract
 
-`ConfigurationService` publishes immutable, revisioned snapshots and owns all new-format writes. `OptionsEditingSession` owns one shared preference draft and Apply/Cancel lifecycle for all six sections; pages do not own persistence. `PortableConfigurationTransfer` defines the only eligible Import/Export/roaming payload. The registered page supports Visual Studio XML transfer. Online roaming remains unverified.
+`ConfigurationService` publishes immutable, revisioned snapshots and owns all new-format writes. `OptionsEditingSession` owns one shared preference draft and Apply/Cancel lifecycle for all six sections. The registered page supports Visual Studio XML transfer through `PortableConfigurationTransfer`. [Settings sync](SERVICE.md#settings-sync) uses the same validated portable preferences and keeps the startup switch local.
 
 | Document | Contents | Options surface |
 | --- | --- | --- |
 | Portable | Global visibility, named layouts, appearance, per-item behavior and ordered file type rules | Editor bars, Appearance, File types, Settings > General |
-| Machine | External editor, terminal configuration and diagnostics | Settings > External tools and Settings > Advanced |
+| Machine | External editor, terminal configuration, diagnostics and the sync preference | Settings > External tools and Settings > Advanced |
 | Application state | Welcome completion, last acknowledged release, rating count, last-used member-tree view | Not normal preferences |
 
-The master `Enabled` value remains portable to preserve existing Import/Export behavior. Its early-queryable scalar at `JPSoftworks.EditorBar.Options.GeneralPage\Enabled` is a service-owned bootstrap projection, not another authority. That query must keep working before package initialization.
+Manual import and export include `Enabled` for compatibility. Automatic sync preserves the setting on each device. The service projects it to `JPSoftworks.EditorBar.Options.GeneralPage\Enabled` so Visual Studio can check it before loading the package.
 
 A profile owns shared background treatment, both color palettes, and an ordered list of rows at each of Top, Bottom, and BottomControl. Each row has a stable ID, Normal or Compact density, and its own ordered element sequence. A structural Flexible space element consumes the remaining width, so its position in that same sequence defines which functional elements appear at the trailing edge without a second hidden alignment model. Each Location, File label, or Code structure entry owns its own typed content/behavior settings, so configuring an element on one row does not silently change an instance on another. Each margin stacks its visible rows from top to bottom. Empty and spacer-only rows take no space in the editor. Whenever any functional element is placed, at least one row must end with Editor Bar options so the configuration remains reachable. Legacy migration copies the old density to every row, populates only the formerly selected row, omits formerly hidden elements, and leaves the other two rows empty; globally disabling Editor Bar does not forget that layout.
 
@@ -65,7 +65,7 @@ The [full property inventory](MIGRATION-INVENTORY.md) records all 69 model prope
 - Appearance controls row backgrounds and separate light and dark palettes for the selected layout.
 - File types checks ordered rules with multiple extensions or content types per rule. The permanent All other files entry selects the fallback layout. The active file can get its own copy of a shared layout.
 - External tools offers external-editor browsing, shared terminal presets, read-only built-in commands and a custom command.
-- Advanced editor with machine-local diagnostics and strict portable-draft import/export that participates in the dialog's single Apply/Cancel transaction and excludes application state.
+- Advanced editor with device-specific sync and diagnostics checkboxes. Portable import and export use the shared draft and exclude application state. Apply saves the draft and Cancel discards pending changes.
 - Editor bars supports stacked rows at three locations, independent row sizes, drag and drop from the Toolbox, Ctrl-drag copying across rows and per-item Properties. Empty rows stay hidden. At least one populated row retains a trailing Editor Bar options entry point.
 - Portable schema v6 with upgrades from versions 1 through 5. The chain adds catalog-derived overflow behavior, moves active profile-global element behavior into each instance, moves profile-global density to each physical row while removing redundant row enablement, and merges enabled leading/trailing entries into one ordered sequence separated by a deterministic collision-safe Flexible space. The last step wraps each former row in an array and assigns a stable ID. Disabled prior-schema entries are omitted, and a missing required Options entry point is restored. Hybrid, malformed, and unknown future documents remain rejected.
 - Fresh-install defaults are independent of legacy migration defaults. Reset rows replaces only the selected layout's rows.
