@@ -382,6 +382,8 @@ internal class EditorBarMargin : IWpfTextViewMargin
         {
 #if DEBUG
             await ex.LogAsync("Failed to determine readonly status of the document.");
+#else
+            _ = ex;
 #endif
             return new DocumentStatus(string.Empty, false);
         }
@@ -468,6 +470,8 @@ internal class EditorBarMargin : IWpfTextViewMargin
         {
 #if DEBUG
             ex.LogAsync("Failed to check readonly status of the document in DTE.").FireAndForget();
+#else
+            _ = ex;
 #endif
         }
 

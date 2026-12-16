@@ -36,6 +36,7 @@
     <RootNamespace>JPSoftworks.EditorBar</RootNamespace>
     <AssemblyName>EditorBar</AssemblyName>
     <TargetFrameworkVersion>v4.8</TargetFrameworkVersion>
+    <NoWarn>$(NoWarn);CS1591</NoWarn>
     <GeneratePkgDefFile>true</GeneratePkgDefFile>
     <UseCodebase>true</UseCodebase>
     <IncludeAssemblyInVSIXContainer>true</IncludeAssemblyInVSIXContainer>
@@ -60,7 +61,6 @@
     <CopyVsixExtensionFiles>False</CopyVsixExtensionFiles>
     <Nullable>enable</Nullable>
     <DocumentationFile>bin\Debug\EditorBar.xml</DocumentationFile>
-    <NoWarn>CS1591</NoWarn>
   </PropertyGroup>
   <PropertyGroup Condition=" '$(Configuration)|$(Platform)' == 'Release|AnyCPU' ">
     <DebugType>embedded</DebugType>
