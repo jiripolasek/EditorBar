@@ -1,10 +1,14 @@
-<div align="center">
-
-<p>
-	<img alt="Editor Bar Icon" src="assets/Icon.png" />
+<p align="center">
+  <img src="assets/Icon.png" width="72" height="72" alt="" />
 </p>
 
-<h1>Editor Bar<br /><span style="font-weight: 300; opacity: 0.5">for Visual Studio</span></h1>
+<h1 align="center">Editor Bar</h1>
+
+<p align="center">
+  File and code breadcrumbs for <strong>Visual Studio 2022 and 2026</strong>
+</p>
+
+<div align="center">
 
 [![Static Badge](https://img.shields.io/badge/vs%20marketplace-Editor%20Bar-brightgreen?style=for-the-badge)](https://marketplace.visualstudio.com/items?itemName=jiripolasek.EditorBar)
 [![Static Badge](https://img.shields.io/badge/Rating-★★★★★-brightgreen?style=for-the-badge)](https://marketplace.visualstudio.com/items?itemName=jiripolasek.EditorBar)
@@ -12,86 +16,101 @@
 
 </div>
 
-## Introduction
+<p align="center">
+  <a href="https://marketplace.visualstudio.com/items?itemName=jiripolasek.EditorBar"><strong>Install from Visual Studio Marketplace</strong></a>
+</p>
 
-**Editor Bar** is a Visual Studio 2022 and Visual Studio 2026 extension designed to simplify your coding workflow by providing clear and intuitive breadcrumbs for effortless navigation.
+![Visual Studio 2026 with Editor Bar below the document tabs showing Find(int) in Orders.cs. Solution Explorer highlights Orders.cs in the Web project under Services.](assets/screenshot.png)
 
-The extension displays the current file path and project name, enabling quick identification of files with similar or identical names (like `launchSettings.json` in every project or `/Pages/Users/Edit.razor` vs `/Pages/Roles/Edit.razor`).
+Editor Bar shows which project and folder your file belongs to. As you move the cursor, the trail follows the current type and member in **C#** and **VB.NET**, or the current node in **XML**.
 
-In C# and VB.NET files, follow the breadcrumb trail to the type or member at the cursor. In XML, follow it to the current node. You can give each file type its own layout.
+## Find a file or jump to a member
 
-<div align="center">
+![Editor Bar showing the path through the Web project and Services folder to Orders.cs, the Orders class and its Find(int) method. File actions sit on the right.](assets/breadcrumbs.png)
 
-![Drop-down menu](assets/dropdown.png)
+Click a breadcrumb on the bar and start typing to filter the drop-down list.
 
+- Click the **project** (`Web`) and type `Edit.razor` to tell the copy in `Roles` from the one in `Users`. Click a **folder** to narrow the search.
+- Click the **file name** (`Orders.cs`) to browse the types declared in the file.
+- Click the **class** (`Orders`) and type `FindBy`. Use the arrow keys to select `FindByDate` and press <kbd>Enter</kbd> to jump to its definition.
 
-![Breadcrumbs](assets/breadcrumbs.png)
+<p>
+  <picture>
+    <source media="(max-width: 600px)" srcset="assets/search-compact.png" />
+    <img src="assets/dropdown.png" alt="On Editor Bar, the Web project breadcrumb opens a file search showing Edit.razor under Roles and Users. The Orders class breadcrumb opens a member search with FindByDate selected." />
+  </picture>
+</p>
 
-</div>
+Use `*` to match any number of characters or `?` to match one. When browsing files, open **More options** to switch between **Tree results** and **List results**.
 
-## Set up a layout for C# files
+Editor Bar also recognizes C# 15 unions and extension indexers in compatible versions of Visual Studio 2026.
 
-1. Open a `.cs` file and choose **View > Editor Bar > Options**. You can also use **Tools > Options > Editor Bar > Open Editor Bar Settings**.
-2. Choose **Customize .cs files** if the current layout is shared. This gives C# files a copy you can edit independently.
-3. In **Editor bars**, select **Add row** on the top editor bar. Drag **Code structure** to the new row and leave **Location breadcrumbs** on the first. Select a tile to edit its **Properties**.
-4. To share the layout with C# scripts, open **File types**, select the `.cs` rule and change its extensions to `.cs, .csx`. Choose **Apply**.
+## Quick actions
 
-**File types** checks rules from top to bottom. Choose **File name** to mix extensions, exact names and patterns in one rule, such as `.cs, Dockerfile, appsettings*.json`. Press Ctrl+Space for extension suggestions. Choose **Content type** to match a Visual Studio editor type. The first match wins and **All other files** handles the rest.
+Right-click the file name to copy its full or relative path. Use the buttons on the right to locate the file in Solution Explorer, open it in another editor, or open its folder in File Explorer or a terminal.
 
-To hide the bar in generated files, create a layout and clear its rows. Choose **Assign file types > File name** and enter `*.Designer.cs, *.g.cs`. Keep this rule above `.cs` in **File types**. Patterns match the whole file name regardless of case. Use `*` for any number of characters and `?` for one.
+If your project targets multiple frameworks, use the project breadcrumb to switch the active framework for IntelliSense.
 
-![Editor Bar Settings showing the Toolbox, editor rows and Properties](assets/editor-bar-settings.png)
+Right-click empty space on any row to open the **Options** menu. Position and display changes apply to the row you clicked.
 
-## Features
+## Stack rows for any file type
 
-- **Breadcrumb Navigation**
-  - Highlights key elements of the file location and for supported files a breadcrumb trail of the current file node or symbol up to the cursor position:
-      - Solution and solution folders
-      - Project
-      - Project folders
-      - Parent folder name
-      - File name
-      - File structure (types, members, nodes, ...)
-        - C# (including C# 15 unions and extension indexers in compatible versions of Visual Studio 2026)
-        - VB.NET
-        - XML
+In **Editor Bar 5.0**, you can choose how many rows to show in each layout and set their sizes independently.
 
-- **Quick Actions**
-   - Copy full or relative file path to Clipboard.
-   - Open the current file in a custom or default external editor.
-   - Open file location in Windows Explorer.
-   - Open the current location in Terminal.
-   - Locate the item in Solution Explorer.
-   - Switch active target framework for IntelliSense (in multi-targeting projects).
-   - Use context menus and child popups directly from breadcrumbs, including solution folders and non-solution roots.
+In this C# example, the first row shows the file path and quick actions. A compact second row shows the current type and member.
 
-- **Member search**
-   - Quickly find and navigate to any member in the current file using a searchable dropdown.
-   - Supports glob-style wildcard filtering with `*` and `?`.
-   - Switch filtered member tree results between hierarchical tree and flat list views, with a configurable default mode.
-   - Open relevant breadcrumb commands directly from member result context menus.
-   - Optionally show or hide the filter box in the member list.
-   - Match the filter box background to the active Visual Studio theme.
+![Two rows in Orders.cs. The first shows the project path and file actions. The compact second row shows Orders and Find(int).](assets/stacked-rows.png)
 
-- **Layouts and appearance**
-   - Stack rows above or below the editor or beside the zoom control. Choose Normal or Compact for each row.
-   - Arrange breadcrumbs, a file label and actions. Use Flexible space to push items to the other end of the row.
-   - Choose which items move to the overflow menu first as the editor narrows.
-   - Configure separate colors for light and dark editors.
-   - Import or export layouts and preferences as JSON in **Settings > Advanced**. External tools, diagnostics and local state stay on the machine.
+1. Open a `.cs` file and choose **View > Editor Bar > Options**.
+2. If the layout is shared, select **Customize .cs files** to make an independent copy.
+3. In **Editor bars**, select **Add row** on the top editor bar. Set the new row's **Size** to **Compact** and drag the **Structure** tile onto it. Leave **Location** on the first row.
+4. To use the same layout for C# scripts, open **File types** and change the `.cs` rule to `.cs, .csx`.
+5. Select **Apply**.
 
-- **Seamless Control**:
-   - Toggle the Editor Bar on and off using a toolbar icon or a keyboard shortcut.
-   - Review guided feature highlights on first run and after upgrades, or reopen **What's New** from **View > Editor Bar**.
-   - Stay out of tool windows where the bar does not belong, including ReSharper windows.
+![Editor Bar Settings with the C# layout shared by .cs and .csx files, Location on the first row and Structure on the second.](assets/editor-bar-settings.png)
 
-- **Additional Features:**
-   - See [complete changelog](CHANGELOG.md) for more details.
+## Choose a layout by file name or content type
 
-## Screenshots
+In **File types**, Editor Bar checks rules from top to bottom. The first match selects the layout. **All other files** handles the rest.
 
-![Extension Screenshot](assets/screenshot-dropdowns.png)
-![Extension Screenshot](assets/screenshot.png)
+- **File name** lets you mix extensions, exact names and wildcard patterns in one rule, such as `.cs, Dockerfile, appsettings*.json`. Patterns match the whole file name regardless of case. Use `*` for zero or more characters and `?` for one.
+- **Content type** matches a Visual Studio editor type, such as `CSharp`.
+
+Press <kbd>Ctrl</kbd>+<kbd>Space</kbd> for extension or content type suggestions.
+
+To **hide the bar in generated C# files**, choose **Layout actions > New layout** and use **Clear row** on each populated row. Choose **Assign file types > File name**, enter `*.Designer.cs, *.g.cs` and select **Assign**. In **File types**, keep this rule above any general `.cs` or `CSharp` rule and select **Apply**.
+
+<details>
+<summary>More layout and appearance options</summary>
+
+- Place rows above the editor, below it, or beside the zoom control.
+- Drag items from the **Toolbox** to a row. Use **Flexible space** to push actions to the right.
+- Select a tile and set **Responsive overflow** in **Properties** to choose which items move into the overflow menu first.
+- Select **Structure** to choose a default view for filtered results or show the search box before typing.
+- Set separate colors for light and dark editors in **Appearance**.
+
+</details>
+
+## Sync settings across devices
+
+On each device, sign in to Visual Studio with the same account and enable Visual Studio settings sync. In Editor Bar Settings, open **Settings > Advanced**, select **Sync my Editor Bar settings across devices** and choose **Apply**.
+
+Visual Studio syncs layouts, file type rules, colors and display preferences. Each device keeps its own external tools and diagnostics settings. You can turn Editor Bar and sync on or off separately on each device.
+
+You can also import or export a JSON backup in **Settings > Advanced**.
+
+## Keyboard shortcuts
+
+Open **Tools > Options**, find **Keyboard** and search for `EditorBar.` to assign shortcuts. Press <kbd>Down</kbd> after focusing a breadcrumb to open its list.
+
+- `EditorBar.FocusProjectCrumb` focuses the project.
+- `EditorBar.FocusOutermostStructureCrumb` focuses the outermost structure breadcrumb.
+- `EditorBar.FocusInnermostCrumb` focuses the innermost breadcrumb with a list.
+- `EditorBar.ToggleEditorBar` shows or hides the bar.
+
+The **View > Editor Bar** menu lets you toggle the bar, open **Options** or replay the **What's New** tour to compare C# and JSON layouts.
+
+Read the [complete changelog](CHANGELOG.md).
 
 ## Licence
 
