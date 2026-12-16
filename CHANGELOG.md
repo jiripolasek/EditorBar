@@ -1,13 +1,20 @@
 # Change Log
 
 ## 5.0.0
-
-- [x] **Choose a layout by file type.** Mix extensions, names and patterns such as `.cs, Dockerfile, appsettings*.json` in a **File name** rule. Autocomplete suggests extensions and Visual Studio content types in their respective fields. The first matching rule wins, with **All other files** as the permanent fallback.
-- [x] **Stack multiple rows** above or below the editor or beside the zoom control. Set the size of each row independently.
-- [x] **Customize the active layout** in the standalone Editor Bar Settings window. Drag items from the Toolbox, edit their Properties and choose which move to the overflow menu first.
-- [x] Row menu commands now affect the current row and layout. Position changes only move a row to an empty destination.
-- [x] Import and export portable preferences as JSON. External tools, diagnostics and application state stay local.
-- [x] Migrate existing preferences on first use and retain a backup of the original settings.
+- [x] **Added: Separate Editor Bar layouts for different file types.**
+- [x] **Added: Support for stacking rows above or below the editor or next to the zoom control. Each row can have its own size.**
+- [x] **Added: A standalone Editor Bar Settings window for customizing the active layout.**
+- [x] Added: File name rules can combine extensions, exact names and wildcard patterns, such as `.cs, Dockerfile, appsettings*.json`. The first matching rule selects the layout. "All other files" is the fallback.
+- [x] Added: Autocomplete for file extensions and Visual Studio content types. Press Ctrl+Space to see suggestions.
+- [x] Added: Items can be dragged from the Toolbox onto a row. The Properties pane lets you edit each item and choose which items move to the overflow menu first.
+- [x] Added: Right-clicking empty space on any row opens its Options menu.
+- [x] Added: Optional settings sync through Visual Studio for layouts, file type rules, appearance and display preferences.
+- [x] Added: JSON import and export for portable settings. External tools, diagnostics and application state stay on the local machine.
+- [x] Added: Support for C# 15 unions and extension indexers in compatible versions of Visual Studio 2026.
+- [x] Changed: The What's New tour now previews C# and JSON layouts and shows how to customize rows.
+- [x] Changed: Row menu commands now apply to the current row in the active layout. Rows can only be moved to an empty position.
+- [x] Changed: Editor Bar now backs up and migrates existing settings on first use.
+- [x] Fixed: Location breadcrumbs now skip solution folders that disappear during a refresh.
 
 ## 4.5.0
 - [x] **Added: Editor Bar can now be placed next to the zoom control and horizontal scrollbar.**
