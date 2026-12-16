@@ -757,19 +757,23 @@ public partial class DesignerOptionsSectionControl
             return;
         }
 
-        const double toolboxWidth = 274;
-        const double propertiesWidth = 298;
-        const double workspaceInsets = 22;
+        const double pageInset = 28;
+        const double paneInset = 16;
+        const double divider = 1;
+        const double toolboxWidth = 224 + pageInset + paneInset;
+        const double propertiesWidth = 248 + pageInset + paneInset;
+        const double workspaceInsets = 2 * (paneInset + divider);
         var stacked = e.NewSize.Width < toolboxWidth + propertiesWidth + workspaceInsets + this.RowsControl.MinWidth + SystemParameters.VerticalScrollBarWidth;
         var star = new GridLength(1, GridUnitType.Star);
-        this.ToolboxColumn.Width = stacked ? star : new GridLength(toolboxWidth);
-        this.RowsColumn.Width = stacked ? new GridLength(0) : star;
-        this.PropertiesColumn.Width = stacked ? star : new GridLength(propertiesWidth);
-        if (stacked == this.ToolsArea.Height.IsStar)
+        var toolboxColumnWidth = stacked ? star : new GridLength(toolboxWidth);
+        if (this.ToolboxColumn.Width == toolboxColumnWidth)
         {
             return;
         }
 
+        this.ToolboxColumn.Width = toolboxColumnWidth;
+        this.RowsColumn.Width = stacked ? new GridLength(0) : star;
+        this.PropertiesColumn.Width = stacked ? star : new GridLength(propertiesWidth);
         this.RowsArea.Height = star;
         this.ToolsArea.Height = stacked ? star : new GridLength(0);
         this.ToolsArea.MinHeight = stacked ? 134 : 0;
@@ -777,8 +781,14 @@ public partial class DesignerOptionsSectionControl
         this.ElementDescription.Visibility = stacked ? Visibility.Collapsed : Visibility.Visible;
         Grid.SetColumn(this.RowsWorkspace, stacked ? 0 : 1);
         Grid.SetColumnSpan(this.RowsWorkspace, stacked ? 3 : 1);
-        this.RowsWorkspace.BorderThickness = stacked ? new Thickness(0, 0, 0, 1) : new Thickness(1, 0, 1, 0);
-        this.RowsPane.Margin = stacked ? new Thickness(28, 12, 28, 8) : new Thickness(10, 12, 10, 22);
+        this.RowsWorkspace.BorderThickness = stacked ? new Thickness(0, 0, 0, divider) : new Thickness(divider, 0, divider, 0);
+        this.RowsPane.Margin = stacked ? new Thickness(pageInset, 12, pageInset, 8) : new Thickness(paneInset);
+
+        // Stacked tools share the gap and sit directly below the splitter.
+        var inner = stacked ? paneInset / 2 : paneInset;
+        var top = stacked ? 0 : paneInset;
+        this.ToolboxPane.Margin = new Thickness(pageInset, top, inner, paneInset);
+        this.PropertiesPane.Margin = new Thickness(inner, top, pageInset, paneInset);
         Grid.SetRow(this.ToolboxPane, stacked ? 2 : 0);
         Grid.SetRow(this.PropertiesPane, stacked ? 2 : 0);
     }

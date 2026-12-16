@@ -143,6 +143,7 @@
     <Compile Include="Configuration\Persistence\LegacyStoredValueConverter.cs" />
     <Compile Include="Configuration\Persistence\LayoutElementJsonConverter.cs" />
     <Compile Include="Configuration\Persistence\PortableConfigurationDocumentMigrator.cs" />
+    <Compile Include="Configuration\Persistence\RoamingDocument.cs" />
     <Compile Include="Configuration\Persistence\StrictJson.cs" />
     <Compile Include="Configuration\Persistence\StoredConfiguration.cs" />
     <Compile Include="Configuration\PortableConfiguration.cs" />
@@ -161,9 +162,13 @@
     <Compile Include="Configuration\ProfileResolver.cs" />
     <Compile Include="Configuration\ProfilePatterns.cs" />
     <Compile Include="Configuration\ProfileRule.cs" />
+    <Compile Include="Configuration\RoamingSettings.cs" />
+    <Compile Include="Configuration\RoamingState.cs" />
+    <Compile Include="Configuration\RoamingStatus.cs" />
     <Compile Include="Configuration\RowLayout.cs" />
     <Compile Include="Configuration\ProfileLayoutsOptionsEditor.cs" />
     <Compile Include="Configuration\ProfilesOptionsSectionEditor.cs" />
+    <Compile Include="Configuration\SettingsSyncMode.cs" />
     <Compile Include="Configuration\SurfaceLayout.cs" />
     <Compile Include="Configuration\StructureBreadcrumbElementSettings.cs" />
     <Compile Include="Configuration\TerminalPresetCatalog.cs" />
@@ -494,6 +499,9 @@
     <Compile Include="Dialogs\WhatsNewPages\WhatsNewSearchResultsPage.xaml.cs">
       <DependentUpon>WhatsNewSearchResultsPage.xaml</DependentUpon>
     </Compile>
+    <Compile Include="Dialogs\WhatsNewPages\WhatsNewSyncPage.xaml.cs">
+      <DependentUpon>WhatsNewSyncPage.xaml</DependentUpon>
+    </Compile>
     <Compile Include="Options\GeneralOptionsModel.cs" />
     <Compile Include="Presentation\InvertedBooleanToVisibilityConverter.cs" />
     <Compile Include="Properties\AssemblyInfo.cs" />
@@ -673,6 +681,10 @@
       <Generator>MSBuild:Compile</Generator>
     </Page>
     <Page Include="Dialogs\WhatsNewPages\WhatsNewSearchResultsPage.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Dialogs\WhatsNewPages\WhatsNewSyncPage.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>

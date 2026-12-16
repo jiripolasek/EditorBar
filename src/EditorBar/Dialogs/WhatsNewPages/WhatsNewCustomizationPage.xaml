@@ -94,7 +94,7 @@
         </Grid>
 
         <TextBlock Margin="0,24,0,0" TextWrapping="Wrap">
-            To use your layouts on another machine, export them as JSON under <Bold>Settings &gt; Advanced</Bold>.
+            In <Bold>Settings &gt; Advanced</Bold>, you can sync your layouts across devices or export a JSON backup.
         </TextBlock>
     </StackPanel>
 </local:WhatsNewPageControl>

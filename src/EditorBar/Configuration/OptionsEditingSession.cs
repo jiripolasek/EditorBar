@@ -210,11 +210,22 @@ internal sealed class OptionsEditingSession
         }
     }
 
-    private async Task<ConfigurationSnapshot> ReadLatestAsync(bool discardChanges, CancellationToken cancellationToken)
+    internal Task<ConfigurationSnapshot> ResolveRoamingAsync(RoamingSettings roaming, RoamingStatus expected, bool useSynced) =>
+        this.ReadLatestAsync(true, CancellationToken.None, () => roaming.ResolveAsync(expected, useSynced));
+
+    private async Task<ConfigurationSnapshot> ReadLatestAsync(
+        bool discardChanges,
+        CancellationToken cancellationToken,
+        Func<Task>? resolve = null)
     {
         lock (this._gate)
         {
             this.RequireIdle();
+            if (resolve != null && this.IsDirty)
+            {
+                throw new InvalidOperationException("Apply or discard your edits before resolving a sync conflict.");
+            }
+
             cancellationToken.ThrowIfCancellationRequested();
             this._isBusy = true;
         }
@@ -222,6 +233,11 @@ internal sealed class OptionsEditingSession
         this.RaiseChanged();
         try
         {
+            if (resolve != null)
+            {
+                await resolve().ConfigureAwait(false);
+            }
+
             var latest = await this._service.RefreshAsync(cancellationToken).ConfigureAwait(false);
             if (discardChanges)
             {

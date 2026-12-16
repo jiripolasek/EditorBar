@@ -30,6 +30,28 @@
 
     <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
         <StackPanel>
+            <GroupBox Header="Settings sync">
+                <StackPanel>
+                    <CheckBox
+                        x:Name="SyncSettingsCheckBox"
+                        Content="_Sync my Editor Bar settings across devices"
+                        IsChecked="{Binding SyncSettings, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                    <TextBlock
+                        Margin="22,6,0,0"
+                        Style="{StaticResource HintTextStyle}"
+                        Text="Visual Studio syncs layouts, file type rules, appearance and display preferences for the same account. External tools, diagnostics and the Editor Bar on/off switch stay on this device." />
+                    <TextBlock
+                        x:Name="SyncStatus"
+                        Margin="0,10,0,0"
+                        AutomationProperties.LiveSetting="Polite"
+                        TextWrapping="Wrap" />
+                    <WrapPanel x:Name="SyncActions" Margin="0,8,0,0" Visibility="Collapsed">
+                        <Button x:Name="KeepLocalButton" Margin="0,4,8,0" Click="KeepLocalButton_OnClick" Content="_Keep this PC's settings" />
+                        <Button x:Name="UseSyncedButton" Margin="0,4,0,0" Click="UseSyncedButton_OnClick" Content="_Use synced settings" />
+                    </WrapPanel>
+                </StackPanel>
+            </GroupBox>
+
             <GroupBox Header="Portable settings">
                 <StackPanel>
                     <TextBlock

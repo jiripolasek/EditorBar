@@ -76,7 +76,28 @@ public sealed class V5CompatibilityTests
         Assert.Equal(@"C:\Example\Shell.exe", machine.TerminalCommand);
         Assert.Equal("--dir \"$(WorkingDirectory)\"", machine.TerminalCommandArguments);
         Assert.True(machine.DebugMode);
-        Assert.True(JToken.DeepEquals(JToken.Parse(json), JToken.Parse(ConfigurationJsonSerializer.SerializeMachine(machine))));
+        Assert.Equal(SettingsSyncMode.Automatic, machine.SettingsSync);
+        var expected = JObject.Parse(json);
+        expected["schemaVersion"] = 2;
+        expected.Add("settingsSync", "Automatic");
+        Assert.True(JToken.DeepEquals(expected, JToken.Parse(ConfigurationJsonSerializer.SerializeMachine(machine))));
+    }
+
+    [Theory]
+    [InlineData(1, "Enabled")]
+    [InlineData(2, null)]
+    [InlineData(2, "Unexpected")]
+    [InlineData(3, "Enabled")]
+    public void InvalidMachineSyncPreferencesAreRejected(int version, string? sync)
+    {
+        var document = JObject.Parse(ReadFixture("machine.json"));
+        document["schemaVersion"] = version;
+        if (sync != null)
+        {
+            document.Add("settingsSync", sync);
+        }
+
+        Assert.Throws<InvalidDataException>(() => ConfigurationJsonSerializer.DeserializeMachine(document.ToString()));
     }
 
     [Fact]

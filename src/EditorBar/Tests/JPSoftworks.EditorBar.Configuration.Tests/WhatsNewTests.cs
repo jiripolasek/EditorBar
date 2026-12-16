@@ -36,7 +36,7 @@ public sealed class WhatsNewTests
         Assert.True(context.HasPendingRelease);
         Assert.Equal(WhatsNewPageAudience.Upgrade, context.Audience);
         Assert.Equal(
-            [WhatsNewPage.CompactPosition, WhatsNewPage.SearchResults, WhatsNewPage.Layouts, WhatsNewPage.Customization],
+            [WhatsNewPage.CompactPosition, WhatsNewPage.SearchResults, WhatsNewPage.Layouts, WhatsNewPage.Customization, WhatsNewPage.Sync],
             WhatsNewPageDefinition.For(context));
     }
 
@@ -50,7 +50,7 @@ public sealed class WhatsNewTests
         var context = CreateContext(previous);
 
         Assert.True(context.HasPendingRelease);
-        Assert.Equal([WhatsNewPage.Layouts, WhatsNewPage.Customization], WhatsNewPageDefinition.For(context));
+        Assert.Equal([WhatsNewPage.Layouts, WhatsNewPage.Customization, WhatsNewPage.Sync], WhatsNewPageDefinition.For(context));
     }
 
     [Theory]
@@ -97,7 +97,33 @@ public sealed class WhatsNewTests
         var context = CreateContext(previous, isAutomatic: false, current: current);
 
         Assert.Equal(WhatsNewPageAudience.Manual, context.Audience);
-        Assert.Equal([WhatsNewPage.Layouts, WhatsNewPage.Customization], WhatsNewPageDefinition.For(context));
+        Assert.Equal([WhatsNewPage.Layouts, WhatsNewPage.Customization, WhatsNewPage.Sync], WhatsNewPageDefinition.For(context));
+    }
+
+    [Fact]
+    public void TheUpgradeOffersSyncAndTheManualTourRespectsThisDevicesChoice()
+    {
+        var upgrade = CreateContext("4.5.0");
+        var machine = ConfigurationDefaults.CreateMachine();
+        Assert.True(upgrade.SyncSettings);
+        var disabled = upgrade.ApplySyncChoice(machine, false);
+        Assert.Equal(machine with { SettingsSync = SettingsSyncMode.Disabled }, disabled);
+
+        var state = new ApplicationState(ConfigurationSchema.ApplicationState, true, "5.0.0", 0, false);
+        var manual = new WhatsNewDisplayContext(state, "5.0.0", false, disabled.SettingsSync);
+        Assert.False(manual.SyncSettings);
+        Assert.Equal(disabled, manual.ApplySyncChoice(disabled, false));
+        Assert.Equal(SettingsSyncMode.Enabled, manual.ApplySyncChoice(disabled, true).SettingsSync);
+    }
+
+    [Fact]
+    public void FinishingTheTourPreservesNewerMachinePreferences()
+    {
+        var context = CreateContext("4.5.0");
+        var machine = ConfigurationDefaults.CreateMachine() with { DebugMode = true };
+        Assert.Equal(machine with { SettingsSync = SettingsSyncMode.Enabled }, context.ApplySyncChoice(machine, true));
+        var disabledElsewhere = machine with { SettingsSync = SettingsSyncMode.Disabled };
+        Assert.Equal(disabledElsewhere, context.ApplySyncChoice(disabledElsewhere, true));
     }
 
     [Fact]

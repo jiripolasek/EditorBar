@@ -52,7 +52,16 @@ internal static class ConfigurationJsonSerializer
     }
 
     internal static MachineConfiguration DeserializeMachine(string json) =>
-        Deserialize<MachineConfiguration>(json, ConfigurationSchema.Machine, ConfigurationValidator.Validate);
+        Deserialize<MachineConfiguration>(json, ConfigurationSchema.Machine, ConfigurationValidator.Validate, UpgradeMachine);
+
+    private static void UpgradeMachine(JObject document)
+    {
+        if (StrictJson.Int32(document["schemaVersion"]) == 1)
+        {
+            document.Add("settingsSync", nameof(SettingsSyncMode.Automatic));
+            document["schemaVersion"] = 2;
+        }
+    }
 
     internal static string SerializeState(ApplicationState value)
     {
@@ -108,7 +117,7 @@ internal static class ConfigurationJsonSerializer
         return textWriter.ToString();
     }
 
-    private static T Deserialize<T>(string json, int schemaVersion, Action<T> validate)
+    private static T Deserialize<T>(string json, int schemaVersion, Action<T> validate, Action<JObject>? upgrade = null)
         where T : class
     {
         if (json == null)
@@ -118,7 +127,9 @@ internal static class ConfigurationJsonSerializer
 
         try
         {
-            return DeserializeDocument(StrictJson.Parse(json), schemaVersion, validate);
+            var document = StrictJson.Parse(json);
+            upgrade?.Invoke(document);
+            return DeserializeDocument(document, schemaVersion, validate);
         }
         catch (Exception exception) when (IsDocumentFormatException(exception))
         {
@@ -179,7 +190,7 @@ internal static class ConfigurationJsonSerializer
         ValidateNames(commit.UnknownProfileKeys);
     }
 
-    private static void ValidateHash(string hash)
+    internal static void ValidateHash(string hash)
     {
         var valid = hash != null && hash.Length == 64 && hash.All(character =>
             (character >= '0' && character <= '9') || (character >= 'A' && character <= 'F'));

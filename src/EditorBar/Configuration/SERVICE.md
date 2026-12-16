@@ -51,7 +51,7 @@ Post-commit projection failures are diagnostic/repair failures, not failed prefe
 
 ## Visual Studio boundary
 
-`VisualStudioConfigurationFactory.Create` sets up file storage and the startup projection. Only the migration callback requests the legacy Options page and shared settings service. Startup with committed settings skips both, even if a legacy service is unavailable.
+`VisualStudioConfigurationFactory.Create` sets up file storage and the startup projection. Only migration needs the legacy Options page. Once the service has a committed snapshot, `ConfigurationHost` connects to the Visual Studio settings manager for automatic sync. If the manager is unavailable, the host keeps local settings usable and retries when the user opens Editor Bar Settings.
 
 - Local files: `Path.Combine(package.UserLocalDataPath, "JPSoftworks.EditorBar", "Configuration")`, respecting the active VS instance/root.
 - Local legacy source: read-only `SettingsScope.UserSettings`, frozen toolkit collection.
@@ -61,7 +61,23 @@ Post-commit projection failures are diagnostic/repair failures, not failed prefe
 
 The SDK service marker is in `Microsoft.Internal.VisualStudio.Shell.Interop`; no guessed registry hive or settings path is used. The exact current SDK storage behavior and backup compatibility are documented in [persistence](PERSISTENCE.md).
 
-The registered page retains its category and GUID. Its XML adapter exports the portable document. Visual Studio returns `E_FAIL` for the missing modern payload in a 4.5 export. The legacy fallback requires every portable field shared by 4.0 and 4.5. Only `MemberTreeSearchResultViewDefault`, introduced in 4.5, may be absent. A partial set cannot reset layouts to defaults. A present modern payload must parse successfully. Both paths preserve machine and application state. Online roaming remains unverified.
+The registered page retains its category and GUID. Its XML adapter exports the portable document. Visual Studio returns `E_FAIL` for the missing modern payload in a 4.5 export. The legacy fallback requires every portable field shared by 4.0 and 4.5. Only `MemberTreeSearchResultViewDefault`, introduced in 4.5, may be absent. A partial set cannot reset layouts to defaults. A present modern payload must parse successfully. Both paths preserve machine and application state.
+
+## Settings sync
+
+With [Visual Studio settings sync](https://learn.microsoft.com/en-us/visualstudio/ide/synchronized-settings-in-visual-studio) enabled, sign in with the same account on both devices. Use regular Visual Studio instances of the same major version for testing. The experimental instance can have sync disabled. Visual Studio controls account eligibility, offline storage, upload timing and delivery.
+
+- Editor Bar registers `JPSoftworks.EditorBar.PortableConfiguration` with `RoamedNotShared` scope and disk storage. It writes the string with `isMachineLocal: false`. A successful write confirms only the local Visual Studio copy. The private `JPSoftworks.EditorBar.RoamingBaseline` records a content hash and whether the first sync is still pending.
+- At startup, when opening Settings and after local commits or Visual Studio notifications, `RoamingSettings` compares the latest saved preferences, the Visual Studio copy and the baseline. Explicitly disabling Visual Studio sync pauses both directions. The extension leaves the Visual Studio preference alone.
+- The v5 upgrade and manual What's New tours offer **Sync my Editor Bar settings across devices** on their final page. Done and Open Settings save the choice for this device. Closing the window leaves the preference unchanged. A fresh installation keeps the shorter welcome tour.
+- The checkbox starts checked in `Automatic` mode. Editor Bar accepts incoming preferences on a new installation and waits for a saved change before sharing existing customizations. An empty Visual Studio store can mean the first download is still pending.
+- Confirming the checked box in What's New or re-enabling it under **Settings > Advanced** selects `Enabled`. Editor Bar can then share existing customizations if the first synced copy is missing. It never uploads untouched defaults just because sync was enabled.
+- Clearing the checkbox selects `Disabled` on this device. Local edits and incoming sync updates stay separate. Advanced uses the same Apply and Cancel transaction as the other options. Neither choice changes Visual Studio's own sync preference.
+- When the copies conflict, **Settings > Advanced** offers a choice of which one to keep. Export a copy first to keep both versions.
+- The compact roaming document contains the portable settings except `general.enabled`, plus up to 32 previous content hashes. The hashes identify skipped changes and distinguish competing offline edits after the SDK accepts a local write. When the common history is too old to establish continuity, sync pauses for a choice. The payload is capped at 512 KiB to leave room for SDK serialization. Machine settings, application state, backups and local revision IDs stay on the device.
+- An incoming document must pass the portable version, schema and content checks. An invalid document leaves the local settings and baseline intact. A valid update uses a normal `ConfigurationEdit` against the observed snapshot, preserving the local startup switch. Open drafts keep their original baseline. Only saved changes can travel.
+
+To verify delivery, save a named layout and a matching rule on one device. On the other, check the selected layout and the rule, edit its appearance, then verify the return trip. Confirm that external tool paths and the startup switch remain independent. Check automatic delivery separately from Visual Studio's manual Sync button.
 
 ## Host refresh and validation
 

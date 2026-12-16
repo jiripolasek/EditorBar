@@ -32,6 +32,8 @@ public partial class WhatsNewDialog : DialogWindow
 
     internal bool OpenOptionsRequested { get; private set; }
 
+    internal bool? SyncSettingsChoice { get; private set; }
+
     internal bool HasPages => this._pages.Length > 0;
 
     internal WhatsNewDialog(WhatsNewDisplayContext context)
@@ -44,7 +46,7 @@ public partial class WhatsNewDialog : DialogWindow
         this.Title = context.Audience == WhatsNewPageAudience.FirstRun ? $"Welcome to {product}" : $"What's New in {product}";
         this.DialogMonikerTextBlock.Text = this.Title.ToUpperInvariant();
 
-        this._pages = WhatsNewPageDefinition.For(context).Select(page => this.CreatePage(page, context.Audience)).ToArray();
+        this._pages = WhatsNewPageDefinition.For(context).Select(page => this.CreatePage(page, context)).ToArray();
         this._pageIndicators = this.CreatePageIndicators();
         if (this.HasPages)
         {
@@ -68,7 +70,7 @@ public partial class WhatsNewDialog : DialogWindow
         }
     }
 
-    private WhatsNewPageControl CreatePage(WhatsNewPage page, WhatsNewPageAudience audience)
+    private WhatsNewPageControl CreatePage(WhatsNewPage page, WhatsNewDisplayContext context)
     {
         switch (page)
         {
@@ -84,7 +86,7 @@ public partial class WhatsNewDialog : DialogWindow
                 return search;
             case WhatsNewPage.Layouts:
                 var layouts = new WhatsNewLayoutsPage();
-                if (audience == WhatsNewPageAudience.Upgrade)
+                if (context.Audience == WhatsNewPageAudience.Upgrade)
                 {
                     layouts.Subheading = "Your bar is now the Default layout. Switch sample files to see two other layouts.";
                 }
@@ -92,6 +94,8 @@ public partial class WhatsNewDialog : DialogWindow
                 return layouts;
             case WhatsNewPage.Customization:
                 return new WhatsNewCustomizationPage();
+            case WhatsNewPage.Sync:
+                return new WhatsNewSyncPage { SyncSettings = context.SyncSettings };
             default:
                 throw new ArgumentOutOfRangeException(nameof(page));
         }
@@ -237,7 +241,7 @@ public partial class WhatsNewDialog : DialogWindow
     {
         if (this._pageIndex == this._pages.Length - 1)
         {
-            this.Close();
+            this.Finish();
             return;
         }
 
@@ -248,6 +252,16 @@ public partial class WhatsNewDialog : DialogWindow
     private void OpenOptionsButton_OnClick(object sender, RoutedEventArgs e)
     {
         this.OpenOptionsRequested = true;
+        this.Finish();
+    }
+
+    private void Finish()
+    {
+        if (this.PageHost.Content is WhatsNewSyncPage page)
+        {
+            this.SyncSettingsChoice = page.SyncSettings;
+        }
+
         this.Close();
     }
 

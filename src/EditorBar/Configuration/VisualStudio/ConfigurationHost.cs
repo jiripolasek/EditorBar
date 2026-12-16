@@ -11,6 +11,7 @@ using System.Threading.Tasks;
 using Community.VisualStudio.Toolkit;
 using JPSoftworks.EditorBar.Configuration.Migration;
 using JPSoftworks.EditorBar.Services.LocationProviders;
+using Microsoft.Internal.VisualStudio.Shell.Interop;
 using Microsoft.VisualStudio.Settings;
 using Microsoft.VisualStudio.Shell;
 using Microsoft.VisualStudio.Shell.Settings;
@@ -27,6 +28,8 @@ internal static class ConfigurationHost
     private static int _refreshVersion;
 
     internal static event EventHandler? SettingsChanged;
+
+    internal static RoamingSettings? Roaming { get; private set; }
 
     internal static bool IsReady => _service is { RequiresRefresh: false };
 
@@ -83,7 +86,9 @@ internal static class ConfigurationHost
     {
         if (_service != null)
         {
-            await _service.RefreshAsync(token);
+            var current = _service;
+            await current.RefreshAsync(token);
+            await RefreshRoamingAsync(package, current);
             return;
         }
 
@@ -120,12 +125,20 @@ internal static class ConfigurationHost
             VS.StatusBar.ShowMessageAsync("Editor Bar could not watch settings. Reopen Options to refresh changes from other windows.").FireAndForget();
         }
 
+        await RefreshRoamingAsync(package, service);
         SettingsChanged?.Invoke(service, EventArgs.Empty);
     }
 
     internal static void Shutdown()
     {
         _package = null;
+        if (Roaming != null)
+        {
+            Roaming.StatusChanged -= OnRoamingStatusChanged;
+            Roaming.Dispose();
+            Roaming = null;
+        }
+
         _watcher?.Dispose();
         _watcher = null;
         Interlocked.Increment(ref _refreshVersion);
@@ -158,6 +171,41 @@ internal static class ConfigurationHost
         if (_service?.BootstrapRepairRequired == true)
         {
             WarnAboutBootstrap();
+        }
+    }
+
+    private static async Task RefreshRoamingAsync(AsyncPackage package, ConfigurationService service)
+    {
+        try
+        {
+            if (Roaming == null)
+            {
+                var manager = await package.GetServiceAsync(typeof(SVsSettingsPersistenceManager)) as ISettingsManager;
+                await package.JoinableTaskFactory.SwitchToMainThreadAsync();
+                if (manager != null && Roaming == null && ReferenceEquals(service, _service))
+                {
+                    Roaming = new RoamingSettings(service, manager);
+                    Roaming.StatusChanged += OnRoamingStatusChanged;
+                }
+            }
+
+            if (Roaming is { } roaming)
+            {
+                await roaming.RefreshAsync();
+            }
+        }
+        catch (Exception exception)
+        {
+            // Local preferences remain usable if the optional service is unavailable.
+            await exception.LogAsync();
+        }
+    }
+
+    private static void OnRoamingStatusChanged(object sender, EventArgs args)
+    {
+        if (Roaming?.Status.State == RoamingState.Conflict)
+        {
+            VS.StatusBar.ShowMessageAsync("Editor Bar settings differ. Choose which copy to keep in Editor Bar Settings > Advanced.").FireAndForget();
         }
     }
 

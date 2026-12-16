@@ -43,17 +43,23 @@ internal static class WhatsNewService
 
         try
         {
-            var context = new WhatsNewDisplayContext(ConfigurationHost.Current.State, Vsix.Version, isAutomatic);
+            var service = ConfigurationHost.Service;
+            var configuration = service.Current.Configuration;
+            var context = new WhatsNewDisplayContext(configuration.State, Vsix.Version, isAutomatic, configuration.Machine.SettingsSync);
             var dialog = new WhatsNewDialog(context);
             if (dialog.HasPages)
             {
                 dialog.ShowModal();
                 openOptionsRequested = dialog.OpenOptionsRequested;
+                if (dialog.SyncSettingsChoice is bool syncSettings)
+                {
+                    await service.UpdateMachineAsync(machine => context.ApplySyncChoice(machine, syncSettings));
+                }
             }
 
             if (context.HasPendingRelease && (dialog.HasPages || context.Audience != WhatsNewPageAudience.FirstRun))
             {
-                await ConfigurationHost.Service.UpdateApplicationStateAsync(context.Acknowledge);
+                await service.UpdateApplicationStateAsync(context.Acknowledge);
             }
         }
         catch (Exception ex)

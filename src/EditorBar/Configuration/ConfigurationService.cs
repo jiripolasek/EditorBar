@@ -112,6 +112,22 @@ internal sealed class ConfigurationService
         return this.SaveAsync(_ => edit, cancellationToken);
     }
 
+    internal Task<ConfigurationSnapshot> ApplyRoamedSettingsAsync(
+        ConfigurationSnapshot baseline,
+        PortableConfiguration settings,
+        CancellationToken cancellationToken)
+    {
+        var general = settings.General with { Enabled = baseline.Configuration.Portable.General.Enabled };
+        var edit = new ConfigurationEdit(baseline, Portable: settings with { General = general });
+
+        // Another window may have turned sync off while this download was queued.
+        return this.SaveAsync(
+            current => current.Configuration.Machine.SettingsSync == SettingsSyncMode.Disabled
+                ? new ConfigurationEdit(current)
+                : edit,
+            cancellationToken);
+    }
+
     internal Task<ConfigurationSnapshot> UpdatePortableAsync(
         Func<PortableConfiguration, PortableConfiguration> update,
         CancellationToken cancellationToken = default)
