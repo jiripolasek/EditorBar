@@ -25,6 +25,37 @@
             </ResourceDictionary.MergedDictionaries>
 
             <platofrmUIUtilities:BrushToColorConverter x:Key="BrushToColorConverter" />
+            <BooleanToVisibilityConverter x:Key="HasChildrenVisibility" />
+
+            <DataTemplate x:Key="BreadcrumbItemTemplate" DataType="{x:Type viewModels:BreadcrumbModel}">
+                <Grid>
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="18" />
+                        <ColumnDefinition Width="8" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="18" />
+                    </Grid.ColumnDefinitions>
+                    <controls:IconDisplay VerticalAlignment="Center" ImageMoniker="{Binding MenuImageMoniker}" />
+                    <TextBlock
+                        x:Name="MenuLabel"
+                        Grid.Column="2"
+                        VerticalAlignment="Center"
+                        Text="{Binding Text}"
+                        TextTrimming="CharacterEllipsis" />
+                    <Path
+                        x:Name="SubmenuIndicator"
+                        Grid.Column="3"
+                        HorizontalAlignment="Right"
+                        VerticalAlignment="Center"
+                        Data="M0,0 L4,4 0,8 Z"
+                        Fill="{Binding Foreground}"
+                        Visibility="{Binding CanHaveChildren, Converter={StaticResource HasChildrenVisibility}}" />
+                </Grid>
+            </DataTemplate>
+
+            <DataTemplate DataType="{x:Type viewModels:LegacyLabelViewModel}">
+                <controls:LegacyFileLabel Margin="26,0,0,0" ToolTip="{Binding Label}" />
+            </DataTemplate>
 
             <DataTemplate x:Key="DataTemplate" DataType="{x:Type viewModels:MemberListItemViewModel}">
                 <Grid>
@@ -97,7 +128,7 @@
                         <ControlTemplate TargetType="ListBoxItem">
                             <Border
                                 x:Name="ItemBorder"
-                                Background="{TemplateBinding Background}"
+                                Background="Transparent"
                                 BorderBrush="{TemplateBinding BorderBrush}"
                                 BorderThickness="{TemplateBinding BorderThickness}"
                                 CornerRadius="6"
@@ -107,6 +138,11 @@
                                         <ColumnDefinition Width="10" />
                                         <ColumnDefinition Width="*" />
                                     </Grid.ColumnDefinitions>
+                                    <Border
+                                        x:Name="RowFill"
+                                        Grid.ColumnSpan="2"
+                                        Background="{TemplateBinding Background}"
+                                        CornerRadius="5" />
                                     <Border
                                         x:Name="SelectionIndicator"
                                         Grid.Column="0"
@@ -125,13 +161,24 @@
                             </Border>
                             <ControlTemplate.Triggers>
                                 <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="RowFill" Property="Opacity" Value="0.8" />
                                     <Setter TargetName="ItemBorder" Property="Background" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.AccentLightBrushKey}}" />
                                 </Trigger>
                                 <Trigger Property="IsSelected" Value="True">
+                                    <Setter TargetName="RowFill" Property="Opacity" Value="0.6" />
                                     <Setter TargetName="ItemBorder" Property="Background" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.AccentPaleBrushKey}}" />
+                                    <Setter TargetName="ItemBorder" Property="BorderBrush" Value="{Binding Foreground, RelativeSource={RelativeSource TemplatedParent}}" />
+                                    <Setter TargetName="SelectionIndicator" Property="Background" Value="{Binding Foreground, RelativeSource={RelativeSource TemplatedParent}}" />
+                                </Trigger>
+                                <!-- Transparent rows use the standard member list accents. -->
+                                <MultiDataTrigger>
+                                    <MultiDataTrigger.Conditions>
+                                        <Condition Binding="{Binding IsSelected, RelativeSource={RelativeSource Self}}" Value="True" />
+                                        <Condition Binding="{Binding Background.Color.A, RelativeSource={RelativeSource Self}}" Value="0" />
+                                    </MultiDataTrigger.Conditions>
                                     <Setter TargetName="ItemBorder" Property="BorderBrush" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.AccentLightBrushKey}}" />
                                     <Setter TargetName="SelectionIndicator" Property="Background" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.SystemHighlightBrushKey}}" />
-                                </Trigger>
+                                </MultiDataTrigger>
                             </ControlTemplate.Triggers>
                         </ControlTemplate>
                     </Setter.Value>
@@ -139,12 +186,27 @@
                 <EventSetter Event="PreviewMouseRightButtonUp" Handler="ListBoxItem_OnPreviewMouseRightButtonUp" />
             </Style>
 
+            <Style x:Key="BreadcrumbItemStyle" BasedOn="{StaticResource NormalItemContainerStyle}" TargetType="ListBoxItem">
+                <Setter Property="AutomationProperties.Name" Value="{Binding Text}" />
+                <Setter Property="ToolTip" Value="{Binding Text}" />
+                <Setter Property="Background" Value="{Binding Background}" />
+                <Setter Property="Foreground" Value="{Binding Foreground}" />
+                <Setter Property="Padding" Value="8,5,24,5" />
+                <Style.Triggers>
+                    <Trigger Property="IsMouseOver" Value="True">
+                        <Setter Property="BorderBrush" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.AccentLightBrushKey}}" />
+                    </Trigger>
+                </Style.Triggers>
+            </Style>
+
             <presentation:SymbolDateTemplateSelector
                 x:Key="SymbolDateTemplateSelector"
+                BreadcrumbTemplate="{StaticResource BreadcrumbItemTemplate}"
                 SeparatorTemplate="{StaticResource SeparatorTemplate}"
                 SymbolTemplate="{StaticResource DataTemplate}" />
             <presentation:MyItemContainerStyleSelector
                 x:Key="MyItemContainerStyleSelector"
+                BreadcrumbItemStyle="{StaticResource BreadcrumbItemStyle}"
                 NormalItemStyle="{StaticResource NormalItemContainerStyle}"
                 SeparatorItemStyle="{StaticResource SeparatorItemContainerStyle}" />
 
@@ -215,7 +277,7 @@
                 ItemTemplateSelector="{StaticResource SymbolDateTemplateSelector}"
                 KeyboardNavigation.ControlTabNavigation="Cycle"
                 KeyboardNavigation.DirectionalNavigation="Cycle"
-                MouseLeftButtonUp="ListBox_OnMouseLeftButtonDown"
+                MouseLeftButtonUp="ListBox_OnMouseLeftButtonUp"
                 PreviewKeyDown="ListBox_OnPreviewKeyDown"
                 PreviewTextInput="ListBox_OnPreviewTextInput"
                 TabIndex="0"

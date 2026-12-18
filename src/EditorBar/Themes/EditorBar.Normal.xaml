@@ -29,12 +29,6 @@
         <Setter Property="Background" Value="Transparent" />
     </Style>
 
-    <Style x:Key="NoBorderButtonStyle" TargetType="Button">
-        <Setter Property="MinWidth" Value="32" />
-        <Setter Property="BorderBrush" Value="Transparent" />
-        <Setter Property="Background" Value="Transparent" />
-    </Style>
-
     <Style
         x:Key="LabelWithoutAccelerator"
         BasedOn="{StaticResource {x:Type Label}}"

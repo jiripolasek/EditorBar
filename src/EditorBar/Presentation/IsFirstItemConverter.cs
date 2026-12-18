@@ -14,7 +14,8 @@ internal class IsFirstItemConverter : IMultiValueConverter
 {
     public object Convert(object[] values, Type targetType, object parameter, CultureInfo culture)
     {
-        return values[2] is not true && ReferenceEquals(values[0], values[1])
+        // The panel assigns the trail index to both crumbs and the inline ellipsis.
+        return values[0] is 0 && values[1] is not true
             ? Visibility.Collapsed
             : Visibility.Visible;
     }

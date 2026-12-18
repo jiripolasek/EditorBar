@@ -6,6 +6,8 @@
 
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Input;
+using System.Windows.Interop;
 using JPSoftworks.EditorBar.Configuration;
 
 namespace JPSoftworks.EditorBar.Controls;
@@ -14,42 +16,62 @@ internal sealed class EditorBarRowPanel : Panel
 {
     private readonly RowLayout _layout;
     private readonly double[] _widths;
+    private readonly BreadcrumbLayout?[] _trails;
     private readonly bool[] _overflow;
+    private readonly List<BreadcrumbScrollBar> _scrollBars = [];
+    private HwndSource? _mouseSource;
 
-    internal EditorBarRowPanel(RowLayout layout, Func<LayoutElement, FrameworkElement> createElement, Button more)
+    internal EditorBarRowPanel(RowLayout layout, Func<RowItem, FrameworkElement> createElement, Button more)
     {
         this._layout = layout;
-        this._widths = new double[layout.Elements.Length];
-        this._overflow = new bool[layout.Elements.Length];
-        foreach (var element in layout.Elements)
+        this._widths = new double[layout.Items.Length];
+        this._trails = new BreadcrumbLayout?[layout.Items.Length];
+        this._overflow = new bool[layout.Items.Length];
+        foreach (var item in layout.Items)
         {
-            this.Children.Add(createElement(element));
+            var child = createElement(item);
+            if (child is EditorBarBreadcrumbs crumbs)
+            {
+                crumbs.ScrollBar = new BreadcrumbScrollBar { DataContext = crumbs };
+                this._scrollBars.Add(crumbs.ScrollBar);
+            }
+
+            this.Children.Add(child);
         }
 
         this.Children.Add(more);
+        foreach (var overlay in this._scrollBars)
+        {
+            this.Children.Add(overlay);
+        }
+
+        this.Unloaded += (_, _) => this.DetachMouseSource();
     }
 
-    internal IEnumerable<LayoutElement> OverflowElements =>
-        this._layout.Elements.Where((_, index) => this._overflow[index]);
-
-    internal bool IsOverflowed(string elementId) =>
-        this.OverflowElements.Any(element => element.ElementId == elementId);
+    internal IEnumerable<RowItem> OverflowItems =>
+        this._layout.Items.Where((_, index) => this._overflow[index]);
 
     protected override Size MeasureOverride(Size availableSize)
     {
         var desired = new Size(double.PositiveInfinity, availableSize.Height);
         var height = 0d;
         var width = 0d;
-        for (var index = 0; index < this.InternalChildren.Count; index++)
+        for (var index = 0; index <= this._widths.Length; index++)
         {
             var child = this.InternalChildren[index];
             child.Measure(desired);
             height = Math.Max(height, child.DesiredSize.Height);
             if (index < this._widths.Length)
             {
-                this._widths[index] = child.DesiredSize.Width;
+                this._trails[index] = (child as EditorBarBreadcrumbs)?.Trail;
+                this._widths[index] = this._trails[index]?.FullWidth ?? child.DesiredSize.Width;
                 width += this._widths[index];
             }
+        }
+
+        foreach (var overlay in this._scrollBars)
+        {
+            overlay.Measure(desired);
         }
 
         return new Size(Math.Min(width, availableSize.Width), height);
@@ -58,7 +80,7 @@ internal sealed class EditorBarRowPanel : Panel
     protected override Size ArrangeOverride(Size finalSize)
     {
         var more = this.InternalChildren[this._widths.Length];
-        var used = this._layout.Measure(finalSize.Width, this._widths, more.DesiredSize.Width, this._overflow);
+        var used = this._layout.Measure(finalSize.Width, this._widths, more.DesiredSize.Width, this._overflow, this._trails);
         var x = 0d;
         var hasOverflow = false;
         var followsBreadcrumbs = false;
@@ -74,13 +96,30 @@ internal sealed class EditorBarRowPanel : Panel
             {
                 hasOverflow = true;
                 child.Visibility = Visibility.Hidden;
+                if (child is EditorBarBreadcrumbs { ScrollBar: { } hiddenBar })
+                {
+                    hiddenBar.Visibility = Visibility.Hidden;
+                    hiddenBar.FollowCurrent();
+                }
+
                 continue;
             }
 
             followsBreadcrumbs = child is EditorBarBreadcrumbs && this._widths[index] > 0;
             var width = index == this._layout.SpacerIndex ? Math.Max(0, finalSize.Width - used) : this._widths[index];
-            child.Visibility = Visibility.Visible;
-            child.Arrange(new Rect(x, 0, width, finalSize.Height));
+            child.Visibility = index != this._layout.SpacerIndex || this._layout.ShowSeparator
+                ? Visibility.Visible
+                : Visibility.Hidden;
+            var slot = new Rect(x, 0, width, finalSize.Height);
+            if (child is EditorBarBreadcrumbs { ScrollBar: { } overlay } section)
+            {
+                overlay.ArrangeTrail(section, slot);
+            }
+            else
+            {
+                child.Arrange(slot);
+            }
+
             x += width;
         }
 
@@ -91,5 +130,71 @@ internal sealed class EditorBarRowPanel : Panel
         }
 
         return finalSize;
+    }
+
+    protected override void OnPreviewMouseWheel(MouseWheelEventArgs e)
+    {
+        base.OnPreviewMouseWheel(e);
+        if (!e.Handled)
+        {
+            e.Handled = this.TryScrollBreadcrumbs(e.GetPosition(this), e.Delta, Keyboard.Modifiers);
+        }
+    }
+
+    protected override void OnMouseEnter(MouseEventArgs e)
+    {
+        base.OnMouseEnter(e);
+        if (this._scrollBars.Count > 0 && this._mouseSource == null)
+        {
+            this._mouseSource = PresentationSource.FromVisual(this) as HwndSource;
+            this._mouseSource?.AddHook(this.OnHorizontalMouseWheel);
+        }
+    }
+
+    protected override void OnMouseLeave(MouseEventArgs e)
+    {
+        base.OnMouseLeave(e);
+        this.DetachMouseSource();
+    }
+
+    private void DetachMouseSource()
+    {
+        if (this._mouseSource is { IsDisposed: false } source)
+        {
+            source.RemoveHook(this.OnHorizontalMouseWheel);
+        }
+
+        this._mouseSource = null;
+    }
+
+    private IntPtr OnHorizontalMouseWheel(IntPtr hwnd, int message, IntPtr wParam, IntPtr lParam, ref bool handled)
+    {
+        const int WmMouseHWheel = 0x020E;
+        if (message == WmMouseHWheel && !handled && this.IsMouseOver)
+        {
+            // A positive horizontal wheel delta points right.
+            var delta = unchecked((short)(wParam.ToInt64() >> 16));
+            handled = this.TryScrollBreadcrumbs(Mouse.GetPosition(this), -delta, Keyboard.Modifiers);
+        }
+
+        return IntPtr.Zero;
+    }
+
+    private bool TryScrollBreadcrumbs(Point point, int wheelDelta, ModifierKeys modifiers)
+    {
+        if (modifiers is not (ModifierKeys.None or ModifierKeys.Shift) || point.Y < 0 || point.Y >= this.ActualHeight)
+        {
+            return false;
+        }
+
+        foreach (var overlay in this._scrollBars)
+        {
+            if (overlay.Contains(point.X))
+            {
+                return overlay.Pan(-wheelDelta * overlay.SmallChange / Mouse.MouseWheelDeltaForOneLine);
+            }
+        }
+
+        return false;
     }
 }

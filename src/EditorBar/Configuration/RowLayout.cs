@@ -13,78 +13,145 @@ namespace JPSoftworks.EditorBar.Configuration;
 /// <summary>Resolves available elements once and measures their overflow as the editor resizes.</summary>
 internal sealed class RowLayout
 {
+    private const double MinimumSpacerWidth = 9;
     private readonly int[] _overflowOrder;
 
     internal RowLayout(SurfaceLayout surface, MachineConfiguration machine)
     {
-        this.Elements = surface.Elements.Where(element => element.ElementId switch
+        var elements = surface.Elements.Where(element => element.ElementId switch
         {
             BuiltInElementIds.DebugInformation => machine.DebugMode,
             BuiltInElementIds.OpenExternalEditor => !string.IsNullOrWhiteSpace(machine.ExternalEditorCommand),
             _ => LayoutElementCatalog.Find(element.ElementId) != null,
-        }).ToImmutableArray();
+        }).ToArray();
 
+        var items = ImmutableArray.CreateBuilder<RowItem>(elements.Length);
         this.SpacerIndex = -1;
-        for (var index = 0; index < this.Elements.Length; index++)
+        for (var index = 0; index < elements.Length; index++)
         {
-            if (this.Elements[index].ElementId == BuiltInElementIds.FlexibleSpace)
+            var element = elements[index];
+            if (element.ElementId == BuiltInElementIds.FlexibleSpace)
             {
-                this.SpacerIndex = index;
-                break;
+                this.SpacerIndex = items.Count;
             }
+
+            var joined = RowItem.IsBreadcrumb(element) && index + 1 < elements.Length && RowItem.IsBreadcrumb(elements[index + 1]);
+            items.Add(new RowItem(element, joined ? elements[++index] : null));
         }
 
-        var center = this.SpacerIndex < 0 ? (this.Elements.Length - 1) / 2.0 : this.SpacerIndex;
-        this._overflowOrder = Enumerable.Range(0, this.Elements.Length)
+        this.Items = items.ToImmutable();
+        var center = this.SpacerIndex < 0 ? (this.Items.Length - 1) / 2.0 : this.SpacerIndex;
+        this._overflowOrder = Enumerable.Range(0, this.Items.Length)
             .Where(i => i != this.SpacerIndex)
-            .OrderBy(i => Priority(this.Elements[i].OverflowBehavior))
+            .OrderBy(i => this.Items[i].OverflowPriority)
             .ThenBy(i => Math.Abs(i - center))
             .ToArray();
     }
 
-    internal ImmutableArray<LayoutElement> Elements { get; }
+    internal ImmutableArray<RowItem> Items { get; }
 
     internal int SpacerIndex { get; }
 
+    internal bool ShowSeparator { get; private set; }
+
     internal bool IsDisplayed => this._overflowOrder.Length != 0;
 
-    internal double Measure(double availableWidth, double[] widths, double buttonWidth, bool[] overflow)
+    internal double Measure(
+        double availableWidth,
+        double[] widths,
+        double buttonWidth,
+        bool[] overflow,
+        BreadcrumbLayout?[]? breadcrumbs = null)
     {
         var width = 0d;
         foreach (var index in this._overflowOrder)
         {
+            if (breadcrumbs?[index] is { } trail)
+            {
+                widths[index] = trail.MinimumWidth;
+            }
+
             width += widths[index];
         }
 
         Array.Clear(overflow, 0, overflow.Length);
-        if (width <= availableWidth)
+        if (width > availableWidth)
         {
-            return width;
-        }
-
-        width += buttonWidth;
-        foreach (var index in this._overflowOrder)
-        {
-            if (width <= availableWidth)
+            width += buttonWidth;
+            foreach (var index in this._overflowOrder)
             {
-                break;
-            }
+                if (width <= availableWidth)
+                {
+                    break;
+                }
 
-            if (widths[index] > 0)
-            {
-                overflow[index] = true;
-                width -= widths[index];
+                if (widths[index] > 0)
+                {
+                    overflow[index] = true;
+                    width -= widths[index];
+                }
             }
         }
 
+        // The divider alone should never send an item into More.
+        var spacer = this.HasItemsAroundSpacer(widths, overflow)
+            ? Math.Min(MinimumSpacerWidth, Math.Max(0, availableWidth - width))
+            : 0;
+        var budget = availableWidth - spacer;
+        for (var i = this._overflowOrder.Length - 1; i >= 0 && width < budget; i--)
+        {
+            var index = this._overflowOrder[i];
+            if (!overflow[index] && breadcrumbs?[index] is { } trail)
+            {
+                var extra = Math.Min(trail.FullWidth - widths[index], budget - width);
+                width += extra;
+                widths[index] += extra;
+            }
+        }
+
+        this.ShowSeparator = spacer >= 1 && width >= budget;
         return width;
     }
 
-    private static int Priority(LayoutOverflowBehavior behavior) => behavior switch
+    private bool HasItemsAroundSpacer(double[] widths, bool[] overflow)
+    {
+        if (this.SpacerIndex <= 0)
+        {
+            return false;
+        }
+
+        var before = false;
+        var after = false;
+        foreach (var index in this._overflowOrder)
+        {
+            if (!overflow[index] && widths[index] > 0)
+            {
+                before |= index < this.SpacerIndex;
+                after |= index > this.SpacerIndex;
+            }
+        }
+
+        return before && after;
+    }
+}
+
+/// <summary>One rendered item, including both sources of a continuous breadcrumb trail.</summary>
+internal readonly record struct RowItem(LayoutElement Element, LayoutElement? Continuation = null)
+{
+    internal int OverflowPriority => this.Continuation is { } next
+        ? Math.Max(Priority(this.Element), Priority(next))
+        : Priority(this.Element);
+
+    internal bool Contains(string elementId) => this.Element.ElementId == elementId || this.Continuation?.ElementId == elementId;
+
+    internal static bool IsBreadcrumb(LayoutElement element) =>
+        element.ElementId is BuiltInElementIds.LocationBreadcrumbs or BuiltInElementIds.StructureBreadcrumbs;
+
+    private static int Priority(LayoutElement element) => element.OverflowBehavior switch
     {
         LayoutOverflowBehavior.OverflowFirst => 0,
-        LayoutOverflowBehavior.Automatic => 1,
-        LayoutOverflowBehavior.KeepVisible => 2,
-        _ => throw new ArgumentOutOfRangeException(nameof(behavior)),
+        LayoutOverflowBehavior.Automatic => IsBreadcrumb(element) ? 2 : 1,
+        LayoutOverflowBehavior.KeepVisible => 3,
+        _ => throw new ArgumentOutOfRangeException(nameof(element)),
     };
 }

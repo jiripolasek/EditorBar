@@ -414,10 +414,10 @@ $layout = $layoutType.GetConstructors($instanceFlags)[0].Invoke([object[]]@($por
 $panelConstructor = $panelType.GetConstructors($instanceFlags)[0]
 $factoryType = $panelConstructor.GetParameters()[1].ParameterType
 $factory = [Management.Automation.LanguagePrimitives]::ConvertTo({
-    param($element)
+    param($item)
     $child = New-Object Windows.Controls.Border
     $child.Height = 20
-    if ($element.ElementId -ne 'flexible-space') { $child.Width = 40 }
+    if ($item.Element.ElementId -ne 'flexible-space') { $child.Width = 40 }
     return $child
 }, $factoryType)
 $more = New-Object Windows.Controls.Button
@@ -426,12 +426,12 @@ $panel = $panelConstructor.Invoke([object[]]@($layout.PSObject.BaseObject, $fact
 foreach ($width in @(800, 115, 800)) {
     $panel.Measure([Windows.Size]::new($width, 24))
     $panel.Arrange([Windows.Rect]::new(0, 0, $width, 24))
-    $overflow = @($panelType.GetProperty('OverflowElements', $instanceFlags).GetValue($panel, $null))
+    $overflow = @($panelType.GetProperty('OverflowItems', $instanceFlags).GetValue($panel, $null))
     if ($width -eq 115) {
         if ($overflow.Count -eq 0 -or $more.Visibility -ne 'Visible' -or $more.ActualWidth -ne 24) {
             throw 'The narrow row did not reserve the More button.'
         }
-    } elseif ($overflow.Count -ne 0 -or $more.Visibility -ne 'Hidden' -or $panel.Children[2].ActualWidth -le 0) {
+    } elseif ($overflow.Count -ne 0 -or $more.Visibility -ne 'Hidden' -or $panel.Children[1].ActualWidth -le 0) {
         throw 'The wide row did not restore its items and flexible space.'
     }
 }
@@ -569,17 +569,58 @@ $advancedSection = [Activator]::CreateInstance($advancedSectionType)
 if ($null -eq $advancedSection) { throw 'The WPF Advanced options section constructor returned null.' }
 $advancedSection.Dispose()
 
-# Load the actual chevron template. The closed popup only needs a placeholder VS theme dictionary.
+# Load the actual toolbar styles. The closed popup only needs a placeholder VS theme dictionary.
 [void][Reflection.Assembly]::LoadFrom((Join-Path $assemblyDirectory 'Community.VisualStudio.Toolkit.dll'))
 $app = [Windows.Application]::new()
 $app.Resources.Add('ThemedDialogDefaultStylesKey', [Windows.ResourceDictionary]::new())
-$theme = [Uri]::new('/EditorBar;component/Themes/Generic.ChevronButton.xaml', [UriKind]::Relative)
+$theme = [Uri]::new('/EditorBar;component/Themes/Generic.xaml', [UriKind]::Relative)
 $app.Resources.MergedDictionaries.Add([Windows.Application]::LoadComponent($theme))
+
+# Exercise WPF's read-only input states without moving the desktop pointer.
+$hoverKey = [Windows.UIElement].GetField('IsMouseOverPropertyKey', $staticFlags).GetValue($null)
+$pressKey = [Windows.Controls.Primitives.ButtonBase].GetField('IsPressedPropertyKey', $staticFlags).GetValue($null)
+$createButton = $configurationAssembly.GetType('JPSoftworks.EditorBar.Controls.EditorBarControl').GetMethod('CreateButton', $staticFlags)
+$settingsIcon = [Microsoft.VisualStudio.Imaging.KnownMonikers]::Settings
+$settingsButton = $createButton.Invoke($null, [object[]]@('Settings', $settingsIcon.PSObject.BaseObject, $null))
+$settingsButton.Measure([Windows.Size]::new(32, 26))
+$frame = [Windows.Media.VisualTreeHelper]::GetChild($settingsButton, 0)
+$settingsButton.SetValue($hoverKey, $true)
+foreach ($dark in $true, $false) {
+    $hover = if ($dark) { [Windows.Media.Brushes]::DimGray } else { [Windows.Media.Brushes]::LightGray }
+    $pressed = if ($dark) { [Windows.Media.Brushes]::DarkSlateGray } else { [Windows.Media.Brushes]::LightBlue }
+    $settingsButton.Resources[$environmentColors::CommandBarMouseOverBackgroundGradientBrushKey] = $hover
+    $settingsButton.Resources[$environmentColors::CommandBarMouseOverBackgroundBeginColorKey] = $hover.Color
+    $settingsButton.Resources[$environmentColors::CommandBarMouseDownBackgroundGradientBrushKey] = $pressed
+    $settingsButton.Resources[$environmentColors::CommandBarMouseDownBackgroundBeginColorKey] = $pressed.Color
+    if ($frame.Background -ne $hover -or [Microsoft.VisualStudio.PlatformUI.ImageThemingUtilities]::GetImageBackgroundColor($settingsButton.Content) -ne $hover.Color) {
+        throw 'Editor Bar hover and icon colors must follow the Visual Studio command bar.'
+    }
+
+    $settingsButton.SetValue($pressKey, $true)
+    if ($frame.Background -ne $pressed -or [Microsoft.VisualStudio.PlatformUI.ImageThemingUtilities]::GetImageBackgroundColor($settingsButton.Content) -ne $pressed.Color) {
+        throw 'The pressed command bar colors must override hover.'
+    }
+
+    $settingsButton.SetValue($pressKey, $false)
+}
+$settingsButton.SetValue($hoverKey, $false)
+if ($frame.Background.Color.A -ne 0) { throw 'The toolbar must return to a transparent background after hover.' }
+
+$location = [Collections.ObjectModel.ObservableCollection[object]]::new()
+$structure = [Collections.ObjectModel.ObservableCollection[object]]::new()
 $crumbFactory = [Management.Automation.LanguagePrimitives]::ConvertTo({
-    param($element)
-    if ($element.ElementId -in @('location-breadcrumbs', 'structure-breadcrumbs')) {
+    param($item)
+    if ($item.Element.ElementId -eq 'location-breadcrumbs') {
+        if ($item.Continuation.ElementId -ne 'structure-breadcrumbs') { throw 'Expected a combined breadcrumb item.' }
         $section = [JPSoftworks.EditorBar.Controls.EditorBarBreadcrumbs]::new()
         $section.Background = [Windows.Media.Brushes]::White
+        $sources = [Windows.Data.CompositeCollection]::new()
+        foreach ($source in $location, $structure) {
+            $container = [Windows.Data.CollectionContainer]::new()
+            $container.Collection = $source
+            [void]$sources.Add($container)
+        }
+        $section.FindName('BreadcrumbsItemsControl').ItemsSource = $sources
         return $section
     }
 
@@ -591,8 +632,13 @@ $row = $panelConstructor.Invoke([object[]]@($layout.PSObject.BaseObject, $crumbF
 $row.Background = [Windows.Media.Brushes]::White
 $row.SnapsToDevicePixels = $true
 $row.UseLayoutRounding = $true
-$location = $row.Children[0].FindName('BreadcrumbsItemsControl')
-$structure = $row.Children[1].FindName('BreadcrumbsItemsControl')
+$trail = $row.Children[0].FindName('BreadcrumbsItemsControl')
+$ellipsis = $row.Children[0].FindName('EllipsisButton')
+$moreIcon = [Microsoft.VisualStudio.Imaging.KnownMonikers]::Ellipsis
+if ($ellipsis.Content -isnot [Microsoft.VisualStudio.Imaging.CrispImage] -or
+    $ellipsis.Content.Moniker.Guid -ne $moreIcon.Guid -or $ellipsis.Content.Moniker.Id -ne $moreIcon.Id) {
+    throw 'The breadcrumb overflow button must use the same Visual Studio ellipsis icon as More.'
+}
 $file = [JPSoftworks.EditorBar.ViewModels.BreadcrumbModel]::new('Sample.cs', [Windows.Media.Brushes]::Teal, [Windows.Media.Brushes]::White)
 $symbol = [JPSoftworks.EditorBar.ViewModels.BreadcrumbModel]::new('Sample', [Windows.Media.Brushes]::Navy, [Windows.Media.Brushes]::White)
 
@@ -607,22 +653,282 @@ function Get-BreadcrumbRowPixels([int]$width = 400) {
     return [Convert]::ToBase64String($pixels)
 }
 
-[void]$location.Items.Add($file)
-[void]$location.Items.Add($symbol)
+$location.Add($file)
+$location.Add($symbol)
 $continuous = Get-BreadcrumbRowPixels
-$location.Items.Remove($symbol)
-[void]$structure.Items.Add($symbol)
-if ((Get-BreadcrumbRowPixels) -cne $continuous -or $location.ActualWidth -le 0 -or $structure.ActualWidth -le $more.Width) {
+[void]$location.Remove($symbol)
+$structure.Add($symbol)
+if ((Get-BreadcrumbRowPixels) -cne $continuous -or $trail.Items.Count -ne 2) {
     throw 'Adjacent location and structure sections must look like one breadcrumb trail.'
 }
-[void](Get-BreadcrumbRowPixels ([Math]::Ceiling($location.ActualWidth + $more.Width)))
-if ($row.Children[1].Visibility -ne 'Hidden' -or $row.Children[1].IsContinuation) {
-    throw 'The structure section must overflow independently and lose its join.'
+$filePresenter = $trail.ItemContainerGenerator.ContainerFromIndex(0)
+$symbolPresenter = $trail.ItemContainerGenerator.ContainerFromIndex(1)
+[void](Get-BreadcrumbRowPixels ([Math]::Ceiling($symbolPresenter.DesiredSize.Width + $ellipsis.Width)))
+if ($filePresenter.Visibility -ne 'Hidden' -or $symbolPresenter.Visibility -ne 'Visible' -or
+    $ellipsis.Visibility -ne 'Visible' -or $more.Visibility -ne 'Hidden') {
+    throw 'The current symbol must stay on the bar when the file fits only behind the ellipsis.'
 }
 if ((Get-BreadcrumbRowPixels) -cne $continuous) { throw 'The breadcrumb join was not restored after overflow.' }
-$location.Items.Clear()
+$location.Clear()
 [void](Get-BreadcrumbRowPixels)
-if ($row.Children[1].IsContinuation) { throw 'An empty location must leave a flat edge on the first symbol.' }
+if ($trail.Items.Count -ne 1 -or $trail.Items[0] -ne $symbol -or $ellipsis.Visibility -ne 'Hidden') {
+    throw 'An empty location must leave a standalone symbol.'
+}
+
+# Use the measured chevrons so the cutoffs follow the current font and DPI.
+$structure.Clear()
+$rootCrumb = [JPSoftworks.EditorBar.ViewModels.BreadcrumbModel]::new('Solution', [Windows.Media.Brushes]::Teal, [Windows.Media.Brushes]::White)
+$folderCrumb = [JPSoftworks.EditorBar.ViewModels.BreadcrumbModel]::new('LongFolderName', [Windows.Media.Brushes]::Navy, [Windows.Media.Brushes]::White)
+foreach ($crumb in $rootCrumb, $folderCrumb, $file) { $location.Add($crumb) }
+$expanded = Get-BreadcrumbRowPixels 700
+$overlays = @($row.Children | Where-Object { $_ -is [Windows.Controls.Primitives.ScrollBar] })
+if ($overlays.Count -ne 1 -or $overlays[0].Visibility -ne 'Hidden') {
+    throw 'Adjacent breadcrumb sections must share one overlay that hides when everything fits.'
+}
+$overlay = $overlays[0]
+$first = $trail.ItemContainerGenerator.ContainerFromIndex(0)
+$middle = $trail.ItemContainerGenerator.ContainerFromIndex(1)
+$last = $trail.ItemContainerGenerator.ContainerFromIndex(2)
+$minimum = $last.DesiredSize.Width + $ellipsis.Width
+[void](Get-BreadcrumbRowPixels ([Math]::Ceiling($first.DesiredSize.Width + $minimum)))
+if ($ellipsis.Visibility -ne 'Visible' -or $first.Visibility -ne 'Visible' -or $middle.Visibility -ne 'Hidden' -or
+    $last.Visibility -ne 'Visible' -or $more.Visibility -ne 'Hidden' -or
+    [Windows.Controls.Canvas]::GetLeft($ellipsis) -ne $first.DesiredSize.Width) {
+    throw 'The middle ellipsis must keep the root and file on the bar.'
+}
+$rootChevron = [Windows.Media.VisualTreeHelper]::GetChild($first, 0)
+$rootButton = $rootChevron.Template.FindName('PART_Button', $rootChevron)
+$join = $ellipsis.Template.FindName('LeadingEdge', $ellipsis)
+if ($ellipsis.Template -ne $rootButton.Template -or $join.Visibility -ne 'Visible' -or
+    $rootButton.Template.FindName('LeadingEdge', $rootButton).Visibility -ne 'Collapsed') {
+    throw 'The inline ellipsis must share the breadcrumb shape and join the preceding tip.'
+}
+$body = $ellipsis.Template.FindName('PART_CenterRectangle', $ellipsis)
+$idleFill = $body.Fill
+$ellipsis.SetValue($hoverKey, $true)
+$row.UpdateLayout()
+if ($body.Fill -eq $idleFill -or $ellipsis.Template.FindName('PART_StartTriangle', $ellipsis).Fill -ne $body.Fill -or
+    $ellipsis.Template.FindName('PART_EndTriangle', $ellipsis).Fill -ne $body.Fill) {
+    throw 'Hover must highlight the whole overflow chevron.'
+}
+$ellipsis.SetValue($hoverKey, $false)
+[void](Get-BreadcrumbRowPixels ([Math]::Ceiling($minimum)))
+if ($join.Visibility -ne 'Collapsed' -or $body.Fill -ne $idleFill) {
+    throw 'A leading ellipsis must have a flat left edge and restore its resting color after hover.'
+}
+if ($ellipsis.Visibility -ne 'Visible' -or [Windows.Controls.Canvas]::GetLeft($ellipsis) -ne 0 -or
+    $first.Visibility -ne 'Hidden' -or $middle.Visibility -ne 'Hidden' -or $last.Visibility -ne 'Visible' -or
+    $more.Visibility -ne 'Hidden') {
+    throw 'The leading ellipsis must keep the file visible.'
+}
+if ($overlay.Visibility -ne 'Visible' -or $overlay.ActualHeight -ne 8 -or $overlay.Value -ne $overlay.Maximum -or
+    $overlay.ViewportSize -ne [Math]::Ceiling($minimum) -or $overlay.Maximum -le 0) {
+    throw 'The compact overlay must start at the current file and stay inside the row.'
+}
+$thumb = $overlay.Template.FindName('PART_Track', $overlay).Thumb
+$indicator = $thumb.Template.FindName('Indicator', $thumb)
+if ($indicator.ActualHeight -ne 2 -or (![Windows.SystemParameters]::HighContrast -and $indicator.Opacity -gt 0.2)) {
+    throw 'The resting scrollbar thumb must stay thin and subtle inside its hit area.'
+}
+$wheel = $panelType.GetMethod('TryScrollBreadcrumbs', $instanceFlags)
+$point = [Windows.Point]::new(4, 12)
+$plain = [Windows.Input.ModifierKeys]::None
+if ($wheel.Invoke($row, @($point, -120, $plain)) -or
+    $wheel.Invoke($row, @($point, 120, [Windows.Input.ModifierKeys]::Control)) -or
+    $wheel.Invoke($row, @([Windows.Point]::new($minimum + 1, 12), 120, $plain))) {
+    throw 'The row must ignore wheel input past the end, with Ctrl, or outside the breadcrumbs.'
+}
+if (!$wheel.Invoke($row, @($point, 120, $plain)) -or $overlay.Value -ne ($overlay.Maximum - $overlay.SmallChange)) {
+    throw 'A normal wheel notch up must scroll toward the root.'
+}
+[void](Get-BreadcrumbRowPixels ([Math]::Ceiling($minimum)))
+if ($ellipsis.Visibility -ne 'Hidden' -or !$wheel.Invoke($row, @($point, -120, $plain)) -or $overlay.Value -ne $overlay.Maximum) {
+    throw 'Wheel down must return the expanded path to the current file.'
+}
+$overlay.Value = 0
+[void](Get-BreadcrumbRowPixels ([Math]::Ceiling($minimum)))
+if ($wheel.Invoke($row, @($point, 120, $plain)) -or $ellipsis.Visibility -ne 'Hidden' -or
+    $first.Visibility -ne 'Visible' -or $middle.Visibility -ne 'Visible' -or
+    $row.Children[0].Clip.Rect.Width -ne $overlay.ViewportSize -or $more.Visibility -ne 'Hidden') {
+    throw 'Scrolling to the start must reveal the ancestors inside the same viewport.'
+}
+$overlay.Value = $overlay.Maximum
+[void](Get-BreadcrumbRowPixels ([Math]::Ceiling($minimum)))
+if ($ellipsis.Visibility -ne 'Visible' -or $first.Visibility -ne 'Hidden' -or $null -ne $row.Children[0].Clip) {
+    throw 'Scrolling back to the file must restore the compact path.'
+}
+[void](Get-BreadcrumbRowPixels ([Math]::Floor($minimum - 1)))
+if ($row.Children[0].Visibility -ne 'Hidden' -or $more.Visibility -ne 'Visible' -or $overlay.Visibility -ne 'Hidden') {
+    throw 'A trail that cannot fit its ellipsis and file must go into row overflow.'
+}
+if ((Get-BreadcrumbRowPixels 700) -cne $expanded -or $ellipsis.Visibility -ne 'Hidden') {
+    throw 'The original trail must return intact when space is available.'
+}
+
+$structure.Add($symbol)
+$member = [JPSoftworks.EditorBar.ViewModels.BreadcrumbModel]::new('_overflow', [Windows.Media.Brushes]::Navy, [Windows.Media.Brushes]::White)
+$structure.Add($member)
+[void](Get-BreadcrumbRowPixels 700)
+$leaf = $trail.ItemContainerGenerator.ContainerFromIndex(4)
+$compactWidth = [Math]::Ceiling($first.DesiredSize.Width + $ellipsis.Width + $leaf.DesiredSize.Width)
+[void](Get-BreadcrumbRowPixels $compactWidth)
+if ($first.Visibility -ne 'Visible' -or $leaf.Visibility -ne 'Visible' -or $ellipsis.Visibility -ne 'Visible' -or
+    $trail.ItemContainerGenerator.ContainerFromIndex(2).Visibility -ne 'Hidden' -or
+    $trail.ItemContainerGenerator.ContainerFromIndex(3).Visibility -ne 'Hidden' -or $more.Visibility -ne 'Hidden') {
+    throw 'A single middle ellipsis must span the file and type while preserving the root and member.'
+}
+$overlay.Value = 0
+[void](Get-BreadcrumbRowPixels $compactWidth)
+$structure.Clear()
+[void](Get-BreadcrumbRowPixels $compactWidth)
+if ($overlay.Value -ne $overlay.Maximum -or $trail.Items.Count -ne 3 -or
+    $trail.ItemContainerGenerator.ContainerFromIndex(2).Visibility -ne 'Visible') {
+    throw 'Leaving code scope must return the scrolled trail to the file.'
+}
+
+$signature = 'EditorBarRowPanel(RowLayout layout, Func<RowItem, FrameworkElement> createElement, Button more)'
+$structure.Add([JPSoftworks.EditorBar.ViewModels.BreadcrumbModel]::new($signature, [Windows.Media.Brushes]::Teal, [Windows.Media.Brushes]::White))
+$action = $row.Children[2]
+$action.Width = 32
+$spacer = $row.Children[1]
+[void](Get-BreadcrumbRowPixels 360)
+$constructor = $trail.ItemContainerGenerator.ContainerFromIndex(3)
+$label = [Windows.Media.VisualTreeHelper]::GetChild($constructor, 0).Content.Children[-1]
+$memberOffset = $overlay.Value
+if ($more.Visibility -ne 'Hidden' -or $constructor.Visibility -ne 'Visible' -or $constructor.ToolTip -ne $signature -or
+    $label.TextTrimming -ne 'CharacterEllipsis' -or $memberOffset -le 0 -or $memberOffset -ge $overlay.Maximum) {
+    throw 'A long signature must keep its name on the row with the full text available.'
+}
+if ($overlay.ViewportSize -ne 319 -or $spacer.Visibility -ne 'Visible' -or
+    [Windows.Controls.Primitives.LayoutInformation]::GetLayoutSlot($spacer).Width -ne 9) {
+    throw 'The scrollable viewport must use all space up to the narrow divider and action.'
+}
+if (!$wheel.Invoke($row, @($point, -120, $plain)) -or $overlay.Value -le $memberOffset) {
+    throw 'Scrolling right from the member name must reveal its parameters.'
+}
+[void](Get-BreadcrumbRowPixels 360)
+if ($ellipsis.Visibility -ne 'Hidden' -or $label.TextTrimming -ne 'None' -or
+    $row.Children[0].Clip.Rect.Width -ne 319 -or $action.TranslatePoint([Windows.Point]::new(0, 0), $row).X -ne 328) {
+    throw 'The untrimmed signature must pan inside the same viewport without moving the action.'
+}
+[void](Get-BreadcrumbRowPixels 1800)
+if ($overlay.Visibility -ne 'Hidden' -or $spacer.Visibility -ne 'Hidden' -or $null -ne $constructor.ToolTip -or
+    $label.TextTrimming -ne 'None' -or $label.Text -ne $signature) {
+    throw 'A wide bar must restore the full label and flexible space.'
+}
+$location.Clear()
+[void](Get-BreadcrumbRowPixels 240)
+if ($overlay.Value -ne 0 -or $ellipsis.Visibility -ne 'Hidden' -or $more.Visibility -ne 'Hidden' -or
+    $trail.ItemContainerGenerator.ContainerFromIndex(0).ToolTip -ne $signature) {
+    throw 'A standalone long name must start at its leading edge without a hidden-ancestor button.'
+}
+
+# Measure the exact space for the file, type and compact constructor with the current font.
+$structure.Clear()
+$location.Add($file)
+$structure.Add($symbol)
+$signature = 'EditorBarRowPanel(RowLayout, Func<RowItem, FrameworkElement>, Button)'
+$compact = 'EditorBarRowPanel(' + [char]0x2026 + ')'
+$structure.Add([JPSoftworks.EditorBar.ViewModels.BreadcrumbModel]::new($compact, [Drawing.Color]::Teal, [Drawing.Color]::White))
+[void](Get-BreadcrumbRowPixels 1800)
+$methodWidth = [Math]::Ceiling($trail.ActualWidth + $action.Width + 9)
+$anchor = [JPSoftworks.EditorBar.Services.StructureProviders.AnchorPoint]::new('Sample.cs')
+$icon = [JPSoftworks.EditorBar.Helpers.StackedImageMoniker]::Empty
+$functionModel = [JPSoftworks.EditorBar.Services.StructureProviders.FunctionModel]::new($signature, $icon, $anchor)
+$functionModel.GetType().GetProperty('CompactDisplayName', $instanceFlags).SetValue($functionModel, $compact, $null)
+$methodModel = [JPSoftworks.EditorBar.ViewModels.StructureBreadcrumbViewModel]::new($functionModel, $signature, [Drawing.Color]::Teal, [Drawing.Color]::White)
+$structure[1] = $methodModel
+[void](Get-BreadcrumbRowPixels $methodWidth)
+$methodPresenter = $trail.ItemContainerGenerator.ContainerFromIndex(2)
+$methodContent = [Windows.Media.VisualTreeHelper]::GetChild($methodPresenter, 0).Content
+$methodLabel = $methodContent.Children[-1]
+if ($ellipsis.Visibility -ne 'Hidden' -or $more.Visibility -ne 'Hidden' -or $overlay.Value -ne 0 -or
+    $trail.ItemContainerGenerator.ContainerFromIndex(0).Visibility -ne 'Visible' -or
+    $trail.ItemContainerGenerator.ContainerFromIndex(1).Visibility -ne 'Visible' -or
+    $methodLabel.Text -ne $compact -or $methodPresenter.ToolTip -ne $signature -or $methodModel.Text -ne $signature) {
+    throw 'Method parameters must collapse before hiding the file or type, preserving the original signature.'
+}
+if (!$wheel.Invoke($row, @($point, -120, $plain))) { throw 'The compact signature must allow horizontal scrolling.' }
+[void](Get-BreadcrumbRowPixels $methodWidth)
+if ($methodLabel.Text -ne $signature -or $null -ne $methodPresenter.ToolTip) {
+    throw 'Scrolling must reveal the full parameter list.'
+}
+$overlay.Value = 0
+[void](Get-BreadcrumbRowPixels $methodWidth)
+if ($methodLabel.Text -ne $compact) { throw 'Returning to the compact trail must shorten the parameters again.' }
+[void](Get-BreadcrumbRowPixels ($methodWidth + 80))
+if ($ellipsis.Visibility -ne 'Hidden' -or $methodContent.Children[-2].Visibility -ne 'Visible' -or
+    $methodLabel.TextTrimming -ne 'CharacterEllipsis' -or $methodPresenter.ToolTip -ne $signature) {
+    throw 'Spare space should reveal more parameters and keep the closing parenthesis.'
+}
+[void](Get-BreadcrumbRowPixels 1800)
+if ($methodLabel.Text -ne $signature -or $null -ne $methodPresenter.ToolTip -or $overlay.Visibility -ne 'Hidden' -or
+    $methodContent.Children[-2].Visibility -ne 'Collapsed') {
+    throw 'The full signature must return when the row widens.'
+}
+
+# Both overflow popups use the member list, including mixed commands and breadcrumbs.
+if ($row.Children[0].FindName('HiddenPopup') -isnot [JPSoftworks.EditorBar.Controls.MemberListPopup]) {
+    throw 'The breadcrumb ellipsis must use the member list popup.'
+}
+$folder = [JPSoftworks.EditorBar.ViewModels.BreadcrumbModel]::new('Controls', [Drawing.Color]::Teal, [Drawing.Color]::White)
+$folder.TreeItemsProvider = { throw 'Opening the overflow menu must not load a folder tree.' }
+$actionItem = [JPSoftworks.EditorBar.ViewModels.MemberListItemViewModel]::new()
+$actionItem.PrimaryName = 'Open terminal'
+$actionItem.SearchText = $actionItem.PrimaryName
+$entries = [object[]]@($actionItem, $folder, $file, $symbol, $methodModel)
+$listConstructor = [JPSoftworks.EditorBar.Controls.MemberList].GetConstructors($instanceFlags) | Where-Object {
+    $_.GetParameters().Length -eq 3
+}
+$memberList = $listConstructor.Invoke([object[]]@($entries, $null, 'Filter Editor Bar items'))
+$listBox = $memberList.FindName('ListBox')
+$listBox.SelectedIndex = 1
+$memberList.Measure([Windows.Size]::new(280, 360))
+$memberList.Arrange([Windows.Rect]::new(0, 0, 280, $memberList.DesiredSize.Height))
+$memberList.UpdateLayout()
+if ($listBox.Items.Count -ne $entries.Length -or $listBox.Items[0] -ne $actionItem) {
+    throw 'More must retain commands and breadcrumbs in layout order.'
+}
+for ($i = 1; $i -lt $entries.Length; $i++) {
+    $item = $listBox.ItemContainerGenerator.ContainerFromIndex($i)
+    if ($item.DataContext -ne $entries[$i] -or $item.Background -ne $entries[$i].Background -or
+        $item.Foreground -ne $entries[$i].Foreground -or $item.ActualWidth -ne $listBox.ItemContainerGenerator.ContainerFromIndex(0).ActualWidth) {
+        throw 'Each breadcrumb must keep its colors and fill the same width as the command rows.'
+    }
+
+    $border = $item.Template.FindName('ItemBorder', $item)
+    $presenter = $border.Child.Children | Where-Object { $_ -is [Windows.Controls.ContentPresenter] }
+    $template = $presenter.ContentTemplateSelector.SelectTemplate($entries[$i], $presenter)
+    $caption = $template.FindName('MenuLabel', $presenter)
+    $indicator = $template.FindName('SubmenuIndicator', $presenter)
+    $labelX = $caption.TranslatePoint([Windows.Point]::new(0, 0), $memberList).X
+    if ($i -eq 1) { $firstLabelX = $labelX }
+    if ($caption.Text -cne $entries[$i].Text -or $caption.TextTrimming -ne 'CharacterEllipsis' -or
+        $labelX -ne $firstLabelX -or ($indicator.Visibility -eq 'Visible') -ne $entries[$i].CanHaveChildren) {
+        throw 'Breadcrumbs must align, preserve the full label and only show arrows for submenus.'
+    }
+}
+$selected = $listBox.ItemContainerGenerator.ContainerFromIndex(1)
+$stripe = $selected.Template.FindName('SelectionIndicator', $selected)
+$outline = $selected.Template.FindName('ItemBorder', $selected)
+$fill = $selected.Template.FindName('RowFill', $selected)
+if ($stripe.Background -ne $folder.Foreground -or $outline.BorderBrush -ne $folder.Foreground -or
+    $fill.Opacity -ge 1 -or $fill.Opacity -le 0) {
+    throw 'Colored rows must show a contrasting selection stripe and outline over a tinted fill.'
+}
+$listBox.SelectedIndex = 0
+$memberList.UpdateLayout()
+if ($stripe.Background -eq $folder.Foreground -or $outline.BorderBrush -eq $folder.Foreground -or $fill.Opacity -ne 1) {
+    throw 'Changing selection must restore the original breadcrumb fill.'
+}
+$memberList.FindName('FilterTextBox').Text = 'Controls'
+if ($listBox.Items.Count -ne 1 -or $listBox.Items[0] -ne $folder) {
+    throw 'Filtering hidden breadcrumbs must keep the original matching folder.'
+}
+$memberList.FindName('FilterTextBox').Text = 'terminal'
+if ($listBox.Items.Count -ne 1 -or $listBox.Items[0] -ne $actionItem) {
+    throw 'Filtering More must include editor commands.'
+}
 
 [AppDomain]::CurrentDomain.remove_AssemblyResolve($dependencyResolver)
 Write-Output 'PASS: built VSIX assembly on .NET Framework; codec/color identity, legacy decoding, portable v1 upgrade, fresh-install defaults, aggregate validation, preference-only draft, atomic save/reload, bounded head history, WPF row resize/overflow, wide and narrow designer panes, dark/light rules and color picker themes, and composed WPF options-shell/General/Profiles/Designer/Matching/Integrations/Advanced construction.'

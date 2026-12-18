@@ -186,50 +186,14 @@ public class SymbolChevronButton : ChevronButton, IDisposable
         }
     }
 
-    private async Task ShowPopupAsync()
+    private Task ShowPopupAsync()
     {
-        if (this.TreeModelsAccessor != null)
+        if (this._popup == null)
         {
-            var treeItems = await this.TreeModelsAccessor.Invoke();
-            if (treeItems.Count == 0)
-            {
-                return;
-            }
-
-            var treePopup = this.EnsureTreePopupIsCreated(treeItems);
-            if (treePopup != null)
-            {
-                treePopup.IsOpen = true;
-            }
-
-            return;
+            return Task.CompletedTask;
         }
 
-        var members = await this.EvalMembersAsync();
-        if (members.Count == 0)
-        {
-            return;
-        }
-
-        var popup = this.EnsurePopupIsCreated(members);
-        if (popup == null)
-        {
-            return;
-        }
-
-        popup.IsOpen = true;
-    }
-
-    private async Task<IList<MemberListItemViewModel>> EvalMembersAsync()
-    {
-        IList<MemberListItemViewModel> members = null!;
-        if (this.ModelsAccessor != null)
-        {
-            members = await this.ModelsAccessor.Invoke();
-        }
-
-        members ??= [];
-        return members;
+        return this._popup.ShowItemsAsync(this.ModelsAccessor, this.TreeModelsAccessor, this.GetPreferences());
     }
 
     private MemberListPreferences? GetPreferences()
@@ -243,61 +207,6 @@ public class SymbolChevronButton : ChevronButton, IDisposable
         }
 
         return null;
-    }
-
-    private Popup? EnsurePopupIsCreated(IEnumerable<MemberListItemViewModel> members)
-    {
-        var memberList = new MemberList(members, this.GetPreferences());
-        memberList.PopupHost = this._popup;
-        memberList.ItemSelected += OnMemberListOnItemSelected;
-
-        if (this._popup == null)
-        {
-            return null;
-        }
-
-        this._popup.Content = memberList;
-        return this._popup;
-
-        void OnMemberListOnItemSelected(object sender, EventArgs eventArgs)
-        {
-            var senderMemberList = (MemberList)sender;
-            if (senderMemberList.ListBox!.SelectedItem is MemberListItemViewModel selectedItem)
-            {
-                if (this._popup is not null)
-                {
-                    this._popup.IsOpen = false;
-                }
-
-                selectedItem.Command?.Execute(selectedItem.CommandParameter!);
-            }
-        }
-    }
-
-    private Popup? EnsureTreePopupIsCreated(IEnumerable<MemberTreeItemViewModel> items)
-    {
-        var memberTree = new MemberTree(items, this.GetPreferences());
-        memberTree.PopupHost = this._popup;
-        memberTree.ItemInvoked += OnMemberTreeOnItemInvoked;
-
-        if (this._popup == null)
-        {
-            return null;
-        }
-
-        this._popup.Content = memberTree;
-        return this._popup;
-
-        void OnMemberTreeOnItemInvoked(object? sender, EventArgs eventArgs)
-        {
-            if (memberTree.SelectedItem is not MemberTreeItemViewModel selectedItem)
-            {
-                return;
-            }
-
-            this._popup!.IsOpen = false;
-            selectedItem.Command?.Execute(selectedItem.CommandParameter);
-        }
     }
 
     protected override void OnPreviewKeyDown(KeyEventArgs e)
