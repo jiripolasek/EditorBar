@@ -31,7 +31,8 @@ internal sealed class VisualStudioLegacySettingsStore : ILegacySettingsStore
 
     public LegacyStoredValue ReadValue(string collectionPath, string propertyName)
     {
-        switch (this._store.GetPropertyType(collectionPath, propertyName))
+        var type = this._store.GetPropertyType(collectionPath, propertyName);
+        switch (type)
         {
             case SettingsType.Int32:
                 return LegacyStoredValue.FromInt32(unchecked((int)this._store.GetUInt32(collectionPath, propertyName)));
@@ -39,8 +40,6 @@ internal sealed class VisualStudioLegacySettingsStore : ILegacySettingsStore
                 return LegacyStoredValue.FromInt64(unchecked((long)this._store.GetUInt64(collectionPath, propertyName)));
             case SettingsType.String:
                 return LegacyStoredValue.FromString(this._store.GetString(collectionPath, propertyName));
-            case SettingsType.MultiString:
-                return LegacyStoredValue.FromStrings(this._store.GetStrings(collectionPath, propertyName));
             case SettingsType.Binary:
                 using (var stream = this._store.GetMemoryStream(collectionPath, propertyName))
                 {
@@ -48,6 +47,14 @@ internal sealed class VisualStudioLegacySettingsStore : ILegacySettingsStore
                 }
 
             default:
+                // MultiString is available only in newer versions of the shell.
+                if (type.ToString() == "MultiString" &&
+                    typeof(SettingsStore).GetMethod("GetStrings", [typeof(string), typeof(string)])
+                        ?.Invoke(this._store, [collectionPath, propertyName]) is IEnumerable<string> values)
+                {
+                    return LegacyStoredValue.FromStrings(values);
+                }
+
                 throw new InvalidDataException("Unsupported legacy storage type. Original settings must be retained.");
         }
     }

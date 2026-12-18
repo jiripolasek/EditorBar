@@ -15,8 +15,7 @@ namespace JPSoftworks.EditorBar.Configuration;
 /// </summary>
 internal static class LayoutElementCatalog
 {
-    private static readonly ImmutableArray<LayoutElementDefinition> Definitions =
-    [
+    private static readonly ImmutableArray<LayoutElementDefinition> Definitions = ImmutableArray.Create<LayoutElementDefinition>(
         new(
             BuiltInElementIds.FlexibleSpace,
             "Flexible space",
@@ -83,8 +82,7 @@ internal static class LayoutElementCatalog
             "Editor Bar options",
             "Options",
             "Open the settings menu. You can also right-click empty space on the bar.",
-            LayoutOverflowBehavior.KeepVisible),
-    ];
+            LayoutOverflowBehavior.KeepVisible));
 
     internal static ImmutableArray<LayoutElementDefinition> All => Definitions;
 

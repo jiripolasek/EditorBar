@@ -26,7 +26,10 @@ internal static class ConfigurationDefaults
             BuiltInProfileId,
             "Default",
             new AppearanceConfiguration(VisualStyle.FullRowTransparent, CreateDarkColors(), CreateLightColors()),
-            new EditorBarLayouts([CreateLayout("top", true)], [CreateLayout("bottom", false)], [CreateLayout("bottom-control", false)]))),
+            new EditorBarLayouts(
+                ImmutableArray.Create(CreateLayout("top", true)),
+                ImmutableArray.Create(CreateLayout("bottom", false)),
+                ImmutableArray.Create(CreateLayout("bottom-control", false))))),
         ImmutableArray<ProfileRule>.Empty);
 
     internal static MachineConfiguration CreateMachine() => new(

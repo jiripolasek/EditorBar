@@ -837,7 +837,7 @@ internal sealed class ProfileLayoutsOptionsEditor
         if (!profile.Layouts.WithRow(row, defaults).HasRequiredOptionsAccess &&
             FindElementByType(current, BuiltInElementIds.Options) is { } options)
         {
-            defaults = defaults with { Elements = [options] };
+            defaults = defaults with { Elements = ImmutableArray.Create(options) };
         }
 
         return defaults;

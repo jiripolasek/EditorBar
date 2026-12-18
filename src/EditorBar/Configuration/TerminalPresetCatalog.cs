@@ -18,8 +18,7 @@ internal static class TerminalPresetCatalog
     internal const string DefaultTerminalCommand = "wt.exe";
     internal const string DefaultTerminalArguments = "-d \"$(WorkingDirectory)\"";
 
-    private static readonly ImmutableArray<TerminalPresetDefinition> SupportedPresets =
-    [
+    private static readonly ImmutableArray<TerminalPresetDefinition> SupportedPresets = ImmutableArray.Create<TerminalPresetDefinition>(
         new(
             TerminalProfile.WindowsTerminal,
             "Windows Terminal",
@@ -61,8 +60,7 @@ internal static class TerminalPresetCatalog
             string.Empty,
             string.Empty,
             "Use a custom executable and arguments. $(WorkingDirectory) and $(ItemPath) placeholders are supported.",
-            true),
-    ];
+            true));
 
     internal static ImmutableArray<TerminalPresetDefinition> Supported => SupportedPresets;
 
