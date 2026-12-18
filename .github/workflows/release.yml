@@ -1,0 +1,14 @@
+name: Release current version
+
+on:
+  workflow_dispatch:
+
+jobs:
+  release:
+    if: github.repository == 'jiripolasek/EditorBar' && github.ref == 'refs/heads/master'
+    uses: ./.github/workflows/build.yml
+    permissions:
+      contents: write
+      id-token: write
+    with:
+      create_tag: true

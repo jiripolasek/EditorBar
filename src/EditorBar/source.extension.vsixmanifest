@@ -8,7 +8,7 @@
     <License>Resources\LICENSE.txt</License>
     <Icon>Resources\Icon.png</Icon>
     <PreviewImage>Resources\Icon.png</PreviewImage>
-    <Tags>editor bar,path,file,breadcrumbs,location,project,directory,folder,structure,</Tags>
+    <Tags>breadcrumbs;external editor;open folder;parent folder;path;project;structure;text editor</Tags>
   </Metadata>
   <Installation>
     <InstallationTarget Id="Microsoft.VisualStudio.Community" Version="[17.0, 19.0)">
