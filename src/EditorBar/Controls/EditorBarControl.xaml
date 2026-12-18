@@ -3,6 +3,7 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:local="clr-namespace:JPSoftworks.EditorBar.Controls"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:puiImaging="clr-namespace:Microsoft.VisualStudio.PlatformUI;assembly=Microsoft.VisualStudio.Imaging"
     xmlns:puiShell="clr-namespace:Microsoft.VisualStudio.PlatformUI;assembly=Microsoft.VisualStudio.Shell.15.0"
@@ -24,25 +25,7 @@
     <Border x:Name="EditorBarBorder" Style="{DynamicResource EditorBarBorderStyle}">
         <Grid>
             <ContentControl x:Name="RowHost" HorizontalContentAlignment="Stretch" Focusable="False" />
-            <Popup
-                x:Name="OverflowPopup"
-                Closed="OverflowPopup_OnClosed"
-                Opened="OverflowPopup_OnOpened"
-                StaysOpen="False">
-                <Border
-                    Padding="4"
-                    Background="{DynamicResource {x:Static puiShell:EnvironmentColors.ToolWindowBackgroundBrushKey}}"
-                    BorderBrush="{DynamicResource {x:Static puiShell:EnvironmentColors.ControlOutlineBrushKey}}"
-                    BorderThickness="1">
-                    <ScrollViewer
-                        MaxWidth="720"
-                        MaxHeight="360"
-                        HorizontalScrollBarVisibility="Auto"
-                        VerticalScrollBarVisibility="Auto">
-                        <StackPanel x:Name="OverflowItems" KeyboardNavigation.TabNavigation="Cycle" />
-                    </ScrollViewer>
-                </Border>
-            </Popup>
+            <local:MemberListPopup x:Name="OverflowPopup" MaxWidth="500" />
         </Grid>
     </Border>
 </UserControl>

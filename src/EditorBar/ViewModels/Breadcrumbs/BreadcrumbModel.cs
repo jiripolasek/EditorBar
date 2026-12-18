@@ -9,6 +9,7 @@ using System.Windows.Input;
 using System.Windows.Media;
 using JPSoftworks.EditorBar.Helpers;
 using JPSoftworks.EditorBar.Helpers.Presentation;
+using Microsoft.VisualStudio.Imaging;
 using DrawingColor = System.Drawing.Color;
 
 namespace JPSoftworks.EditorBar.ViewModels;
@@ -42,6 +43,14 @@ public class BreadcrumbModel
     public UIElement? Icon { get; set; }
 
     public StackedImageMoniker ImageMoniker { get; set; }
+
+    public StackedImageMoniker MenuImageMoniker => !this.ImageMoniker.IsEmpty ? this.ImageMoniker : this switch
+    {
+        ProjectContainerBreadcrumbModel => KnownMonikers.SolutionExplorerViews,
+        PhysicalDirectoryBreadcrumbModel { Model.SolutionExplorerPath: not null } => KnownMonikers.Solution,
+        { TreeItemsProvider: not null } => KnownMonikers.FolderClosed,
+        _ => StackedImageMoniker.Empty,
+    };
 
     public Func<Task<IList<MemberListItemViewModel>>>? ItemsProvider { get; init; }
 

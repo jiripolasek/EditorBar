@@ -562,12 +562,19 @@ internal static class FileStructureHelper
         {
             case IMethodSymbol methodSymbol:
                 {
+                    var topLevel = methodSymbol.Name == TopLevelStatementMainMethodName;
+                    var name = topLevel
+                        ? Strings.TopLevelStatements!
+                        : methodSymbol.ToDisplayString(SymbolFileStructureElementModel.MethodDisplayFormat);
                     return new FunctionModel(
-                        methodSymbol.Name == TopLevelStatementMainMethodName
-                            ? Strings.TopLevelStatements!
-                            : methodSymbol.ToDisplayString(SymbolFileStructureElementModel.MethodDisplayFormat),
+                        name,
                         VsImageHelper.GetImageMonikers(anchorPoint.Symbol.GetImageId()),
-                        anchorPoint);
+                        anchorPoint)
+                    {
+                        CompactDisplayName = topLevel || methodSymbol.Parameters.IsEmpty
+                            ? null
+                            : methodSymbol.ToDisplayString(SymbolFileStructureElementModel.SymbolDisplayFormat) + "(\u2026)",
+                    };
                 }
 
             case IPropertySymbol { IsIndexer: true }:

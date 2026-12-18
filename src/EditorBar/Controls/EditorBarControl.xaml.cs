@@ -4,6 +4,7 @@
 
 #nullable enable
 
+using System.Collections.Specialized;
 using System.Reactive.Disposables;
 using System.Windows;
 using System.Windows.Automation;
@@ -42,6 +43,7 @@ internal partial class EditorBarControl : IDisposable
     private readonly EditorBarViewModel _viewModel;
     private readonly EditorBarRowPanel _panel;
     private readonly Button _moreButton;
+    private readonly MemberListPreferences? _preferences;
     private readonly Dictionary<string, EditorBarBreadcrumbs> _crumbs = new();
     private bool _visible;
     private bool _disposed;
@@ -62,11 +64,27 @@ internal partial class EditorBarControl : IDisposable
         this._row = new EditorBarRow(viewModel.Profile.Id, key);
         this.DataContext = this._viewModel = viewModel;
         this.InitializeComponent();
+        var owner = viewModel.Profile.Layouts.GetRow(key).Elements
+            .FirstOrDefault(candidate => candidate.Settings is StructureBreadcrumbElementSettings);
+        if (owner?.Settings is StructureBreadcrumbElementSettings settings)
+        {
+            this._preferences = new MemberListPreferences(this._row, owner.InstanceId, settings);
+        }
+
         this._moreButton = CreateButton("More Editor Bar items", KnownMonikers.Ellipsis, null);
         this._moreButton.Click += (_, _) => this.ShowOverflow();
+        this._moreButton.KeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Down)
+            {
+                this.ShowOverflow();
+                e.Handled = true;
+            }
+        };
         this.OverflowPopup.PlacementTarget = this._moreButton;
         this.OverflowPopup.Placement = this.PopupPlacement;
-        this._panel = new EditorBarRowPanel(layout, element => this.CreateElement(element, false), this._moreButton);
+        this._panel = new EditorBarRowPanel(layout, this.CreateElement, this._moreButton);
+        this._panel.SizeChanged += (_, _) => this.OverflowPopup.IsOpen = false;
         this.RowHost.Content = this._panel;
         this._delayedSettingsApplicator = new SingleActionGatedExecutor(this.ApplySettings);
         this._delayedSettingsApplicator.RequestExecution();
@@ -93,44 +111,54 @@ internal partial class EditorBarControl : IDisposable
         }
     }
 
-    private FrameworkElement CreateElement(LayoutElement element, bool overflow)
+    private FrameworkElement CreateElement(RowItem item)
     {
+        var element = item.Element;
         switch (element.ElementId)
         {
             case BuiltInElementIds.FlexibleSpace:
-                return new Border();
+                var separator = new Border
+                {
+                    Width = 1,
+                    Height = 14,
+                    HorizontalAlignment = HorizontalAlignment.Center,
+                    VerticalAlignment = VerticalAlignment.Center,
+                    Opacity = 0.3,
+                    IsHitTestVisible = false,
+                };
+                separator.SetResourceReference(Border.BackgroundProperty, Microsoft.VisualStudio.PlatformUI.EnvironmentColors.ToolWindowTextBrushKey);
+                return separator;
             case BuiltInElementIds.LocationBreadcrumbs:
             case BuiltInElementIds.StructureBreadcrumbs:
-                var crumbs = new EditorBarBreadcrumbs { MemberPopupPlacement = this.PopupPlacement };
-                crumbs.SetBinding(BackgroundProperty, new Binding(nameof(this.Background)) { Source = this });
-                var items = new CompositeCollection();
-                var structure = this._viewModel.StructuralBreadcrumbs;
-                if (element.Settings is LocationBreadcrumbElementSettings location)
+                var crumbs = new EditorBarBreadcrumbs { MemberPopupPlacement = this.PopupPlacement, Preferences = this._preferences };
+                if (item.Continuation == null)
                 {
-                    items.Add(new CollectionContainer { Collection = this._viewModel.LocationBreadcrumbs.GetLocation(element.InstanceId) });
-                    if (location.ShowFileName && structure != null)
-                    {
-                        items.Add(new CollectionContainer { Collection = structure.FileBreadcrumbs });
-                    }
+                    crumbs.EllipsisButton.ToolTip = element.ElementId == BuiltInElementIds.LocationBreadcrumbs
+                        ? "Show hidden location breadcrumbs"
+                        : "Show hidden code breadcrumbs";
                 }
-                else if (structure != null)
+
+                var items = new CompositeCollection();
+                this.AddBreadcrumbSource(element, items);
+                if (item.Continuation is { } continuation)
                 {
-                    items.Add(new CollectionContainer { Collection = structure.StructuralBreadcrumbs });
+                    this.AddBreadcrumbSource(continuation, items);
                 }
 
                 crumbs.BreadcrumbsItemsControl.ItemsSource = items;
 
-                // Both the location tree and the symbol list use this row's member preferences.
-                var owner = this._viewModel.Profile.Layouts.GetRow(this._row.Key).Elements
-                    .FirstOrDefault(candidate => candidate.Settings is StructureBreadcrumbElementSettings);
-                if (owner?.Settings is StructureBreadcrumbElementSettings settings)
+                crumbs.SetBinding(BackgroundProperty, new Binding(nameof(this.Background)) { Source = this });
+                ((INotifyCollectionChanged)crumbs.BreadcrumbsItemsControl.Items).CollectionChanged += (_, _) =>
                 {
-                    crumbs.Preferences = new MemberListPreferences(this._row, owner.InstanceId, settings);
-                }
-
-                if (!overflow)
+                    if (this.OverflowPopup.IsOpen && this._panel.OverflowItems.Contains(item))
+                    {
+                        this.OverflowPopup.IsOpen = false;
+                    }
+                };
+                this._crumbs.Add(element.ElementId, crumbs);
+                if (item.Continuation != null)
                 {
-                    this._crumbs.Add(element.ElementId, crumbs);
+                    this._crumbs.Add(item.Continuation.ElementId, crumbs);
                 }
 
                 return crumbs;
@@ -138,13 +166,30 @@ internal partial class EditorBarControl : IDisposable
             case BuiltInElementIds.FileLabel:
                 return new LegacyFileLabel { DataContext = this._viewModel.LocationBreadcrumbs.GetLabel(element.InstanceId) };
             default:
-                return this.CreateAction(element, overflow);
+                return this.CreateAction(element);
         }
     }
 
-    private Button CreateAction(LayoutElement element, bool overflow)
+    private void AddBreadcrumbSource(LayoutElement element, CompositeCollection items)
     {
-        (ImageMoniker Icon, ICommand? Command) action = element.ElementId switch
+        var structure = this._viewModel.StructuralBreadcrumbs;
+        if (element.Settings is LocationBreadcrumbElementSettings location)
+        {
+            items.Add(new CollectionContainer { Collection = this._viewModel.LocationBreadcrumbs.GetLocation(element.InstanceId) });
+            if (location.ShowFileName && structure != null)
+            {
+                items.Add(new CollectionContainer { Collection = structure.FileBreadcrumbs });
+            }
+        }
+        else if (structure != null)
+        {
+            items.Add(new CollectionContainer { Collection = structure.StructuralBreadcrumbs });
+        }
+    }
+
+    private (string Title, ImageMoniker Icon, ICommand Command) GetAction(LayoutElement element)
+    {
+        (ImageMoniker Icon, ICommand Command) action = element.ElementId switch
         {
             BuiltInElementIds.LocateInSolutionExplorer => (KnownMonikers.SwitchSourceOrTarget, this._viewModel.LocateInSolutionExplorerCommand),
             BuiltInElementIds.DebugInformation => (KnownMonikers.StatusInformation, this._viewModel.ShowDebugInformationCommand),
@@ -152,26 +197,20 @@ internal partial class EditorBarControl : IDisposable
             BuiltInElementIds.OpenExternalEditor => (KnownMonikers.OpenFileDialog, this._viewModel.OpenExternalEditorCommand),
             BuiltInElementIds.OpenContainingFolder => (KnownMonikers.OpenFolder, this._viewModel.OpenContainingFolderCommand),
             BuiltInElementIds.OpenTerminal => (KnownMonikers.Console, this._viewModel.OpenTerminalCommand),
-            BuiltInElementIds.Options => (KnownMonikers.Settings, null),
+            BuiltInElementIds.Options => (KnownMonikers.Settings, new DispatchedDelegateCommand(_ => this.ShowSettingsMenu())),
             _ => throw new InvalidOperationException("Unsupported Editor Bar element."),
         };
         var title = LayoutElementCatalog.Find(element.ElementId)!.DisplayName;
-        var button = CreateButton(title, action.Icon, action.Command);
-        if (overflow)
-        {
-            button.Content = title;
-            button.HorizontalContentAlignment = HorizontalAlignment.Left;
-            button.Padding = new Thickness(8, 4, 8, 4);
-            button.Click += (_, _) => this.OverflowPopup.IsOpen = false;
-        }
-        else if (element.ElementId is BuiltInElementIds.LocateInSolutionExplorer or BuiltInElementIds.DebugInformation or BuiltInElementIds.OpenDefaultEditor)
+        return (title, action.Icon, action.Command);
+    }
+
+    private Button CreateAction(LayoutElement element)
+    {
+        var action = this.GetAction(element);
+        var button = CreateButton(action.Title, action.Icon, action.Command);
+        if (element.ElementId is BuiltInElementIds.LocateInSolutionExplorer or BuiltInElementIds.DebugInformation or BuiltInElementIds.OpenDefaultEditor)
         {
             button.PreviewGotKeyboardFocus += this.UIElement_OnPreviewGotKeyboardFocus;
-        }
-
-        if (element.ElementId == BuiltInElementIds.Options)
-        {
-            button.Click += (_, _) => this.ShowSettingsMenu();
         }
 
         return button;
@@ -215,21 +254,41 @@ internal partial class EditorBarControl : IDisposable
     private void ShowSettingsMenu(System.Drawing.Point? location = null) =>
         new SettingsMenuContext(this._textView, this._row, location).ShowMenu();
 
-    private void ShowOverflow()
+    private void ShowOverflow(BreadcrumbModel? target = null)
     {
-        this.OverflowItems.Children.Clear();
-        foreach (var element in this._panel.OverflowElements)
-        {
-            this.OverflowItems.Children.Add(this.CreateElement(element, true));
-        }
-
-        this.OverflowPopup.IsOpen = this.OverflowItems.Children.Count > 0;
+        var items = this.GetOverflowItems().ToArray();
+        var index = target == null ? 0 : Array.IndexOf(items, target);
+        this.OverflowPopup.ShowOverflow(items, this._preferences, "Filter Editor Bar items", index);
     }
 
-    private void OverflowPopup_OnOpened(object sender, EventArgs e) =>
-        this.OverflowItems.MoveFocus(new TraversalRequest(FocusNavigationDirection.First));
-
-    private void OverflowPopup_OnClosed(object sender, EventArgs e) => this.OverflowItems.Children.Clear();
+    private IEnumerable<object> GetOverflowItems()
+    {
+        foreach (var item in this._panel.OverflowItems)
+        {
+            if (this._crumbs.TryGetValue(item.Element.ElementId, out var crumbs))
+            {
+                foreach (BreadcrumbModel crumb in crumbs.BreadcrumbsItemsControl.Items)
+                {
+                    yield return crumb;
+                }
+            }
+            else if (item.Element.ElementId == BuiltInElementIds.FileLabel)
+            {
+                yield return this._viewModel.LocationBreadcrumbs.GetLabel(item.Element.InstanceId);
+            }
+            else
+            {
+                var action = this.GetAction(item.Element);
+                yield return new MemberListItemViewModel
+                {
+                    PrimaryName = action.Title,
+                    SearchText = action.Title,
+                    ImageMoniker = action.Icon,
+                    Command = action.Command,
+                };
+            }
+        }
+    }
 
     private void ReapplySettings()
     {
@@ -305,6 +364,7 @@ internal partial class EditorBarControl : IDisposable
         }
         else
         {
+            this.OverflowPopup.IsOpen = false;
             this._visible = false;
             this._viewModel.SetRowVisible(false);
             this._delayedSettingsApplicator.CloseGate();
@@ -341,32 +401,25 @@ internal partial class EditorBarControl : IDisposable
     private bool FocusCrumb<T>(string elementId, bool last = false)
         where T : BreadcrumbModel
     {
-        if (!this._crumbs.TryGetValue(elementId, out var crumbs) ||
-            !crumbs.BreadcrumbsItemsControl.Items.OfType<T>().Any(crumb => crumb.CanHaveChildren))
+        if (!this._crumbs.TryGetValue(elementId, out var crumbs))
         {
             return false;
         }
 
-        if (this._panel.IsOverflowed(elementId))
+        var matches = crumbs.BreadcrumbsItemsControl.Items.OfType<T>().Where(crumb => crumb.CanHaveChildren);
+        var target = last ? matches.LastOrDefault() : matches.FirstOrDefault();
+        if (target == null)
         {
-            this.ShowOverflow();
-            var index = this._panel.OverflowElements.ToList().FindIndex(element => element.ElementId == elementId);
-            if (index < 0 || this.OverflowItems.Children[index] is not EditorBarBreadcrumbs overflow)
-            {
-                return false;
-            }
-
-            crumbs = overflow;
-            crumbs.UpdateLayout();
+            return false;
         }
 
-        if (last)
+        if (this._panel.OverflowItems.Any(item => item.Contains(elementId)))
         {
-            crumbs.FocusLastBreadcrumbOfType<T>(crumb => crumb.CanHaveChildren);
+            this.ShowOverflow(target);
         }
         else
         {
-            crumbs.FocusFirstBreadcrumbOfType<T>(crumb => crumb.CanHaveChildren);
+            crumbs.FocusBreadcrumb(target);
         }
 
         return true;

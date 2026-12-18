@@ -41,6 +41,18 @@ public partial class MemberList : UserControl
     }
 
     internal MemberList(IEnumerable<MemberListItemViewModel> members, MemberListPreferences? preferences)
+        : this((IEnumerable)members, preferences)
+    {
+    }
+
+    internal MemberList(object[] overflowItems, MemberListPreferences? preferences, string filterHint)
+        : this((IEnumerable)overflowItems, preferences)
+    {
+        this.ListBox.IsTextSearchEnabled = false;
+        this.FilterTextBox.Tag = filterHint;
+    }
+
+    private MemberList(IEnumerable members, MemberListPreferences? preferences)
     {
         this.InitializeComponent();
         this._preferences = preferences;
@@ -65,7 +77,7 @@ public partial class MemberList : UserControl
         {
             e.Handled = true;
         }
-        else if (e.Key is Key.Enter or Key.Space)
+        else if (e.Key is Key.Enter or Key.Space || (e.Key == Key.Right && this.ListBox.SelectedItem is BreadcrumbModel { CanHaveChildren: true }))
         {
             this.OnItemSelected();
             e.Handled = true;
@@ -131,9 +143,10 @@ public partial class MemberList : UserControl
         this.ItemSelected?.Invoke(this, EventArgs.Empty!);
     }
 
-    private void ListBox_OnMouseLeftButtonDown(object sender, MouseButtonEventArgs e)
+    private void ListBox_OnMouseLeftButtonUp(object sender, MouseButtonEventArgs e)
     {
-        if (this.ListBox!.SelectedItem != null)
+        if (e.OriginalSource is DependencyObject source &&
+            ItemsControl.ContainerFromElement(this.ListBox, source) is ListBoxItem { IsSelected: true, DataContext: not LegacyLabelViewModel })
         {
             this.OnItemSelected();
         }
@@ -141,8 +154,7 @@ public partial class MemberList : UserControl
 
     private void ListBoxItem_OnPreviewMouseRightButtonUp(object sender, MouseButtonEventArgs e)
     {
-        if (sender is not ListBoxItem { DataContext: MemberListItemViewModel item } container ||
-            !this.OpenContextMenu(item, container))
+        if (sender is not ListBoxItem container || !this.OpenContextMenu(container))
         {
             return;
         }
@@ -152,18 +164,26 @@ public partial class MemberList : UserControl
 
     private bool OpenContextMenuForSelectedItem()
     {
-        if (this.ListBox?.SelectedItem is not MemberListItemViewModel item ||
+        if (this.ListBox?.SelectedItem is not { } item ||
             this.ListBox.ItemContainerGenerator.ContainerFromItem(item) is not ListBoxItem container)
         {
             return false;
         }
 
-        return this.OpenContextMenu(item, container);
+        return this.OpenContextMenu(container);
     }
 
-    private bool OpenContextMenu(MemberListItemViewModel item, ListBoxItem container)
+    private bool OpenContextMenu(ListBoxItem container)
     {
-        if (item.ContextCommand == null || !item.ContextCommand.CanExecute(null))
+        var command = container.DataContext switch
+        {
+            MemberListItemViewModel member => member.ContextCommand,
+            BreadcrumbModel crumb => crumb.ContextCommand,
+            LegacyLabelViewModel label => label.ContextMenuCommand,
+            _ => null,
+        };
+        var parameter = container.DataContext is BreadcrumbModel ? container : null;
+        if (command == null || !command.CanExecute(parameter))
         {
             return false;
         }
@@ -172,7 +192,7 @@ public partial class MemberList : UserControl
         using var popupMenuScope = this.PopupHost != null
             ? MemberListPopup.EnterMenuInteraction(this.PopupHost)
             : null;
-        item.ContextCommand.Execute(null);
+        command.Execute(parameter);
         return true;
     }
 
@@ -435,6 +455,16 @@ public partial class MemberList : UserControl
         if (obj is SeparatorListItemViewModel)
         {
             return false;
+        }
+
+        if (obj is BreadcrumbModel crumb)
+        {
+            return this._filterMatcher.IsMatch(crumb.Text);
+        }
+
+        if (obj is LegacyLabelViewModel label)
+        {
+            return this._filterMatcher.IsMatch(label.Label);
         }
 
         if (obj is MemberListItemViewModel model)

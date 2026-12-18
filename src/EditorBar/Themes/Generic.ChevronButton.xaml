@@ -12,28 +12,29 @@
     <presentation:LeftBorderThicknessConverter x:Key="LeftBorderThicknessConverter" />
     <presentation:SeparatorStrokeConverter x:Key="SeparatorStrokeConverter" />
     <presentation:IsFirstItemConverter x:Key="IsFirstItemConverter" />
+    <presentation:BreadcrumbSeparatorColorConverter x:Key="BreadcrumbSeparatorColorConverter" />
     <presentation:BrightnessConverter x:Key="BrightnessConverter" Factor="0.9" />
     <presentation:ContrastForegroundBrushConverter x:Key="ContrastForegroundBrushConverter" />
 
-    <Style x:Key="ButtonInChevron" TargetType="Button">
+    <Style x:Key="ChevronButtonStyle" TargetType="Button">
         <Setter Property="VerticalContentAlignment" Value="Center" />
         <Setter Property="HorizontalContentAlignment" Value="Center" />
-        <Setter Property="Background"
-                Value="{Binding CustomBackground, RelativeSource={RelativeSource TemplatedParent}}" />
-        <Setter Property="Foreground"
-                Value="{Binding CustomForeground, RelativeSource={RelativeSource TemplatedParent}}" />
+        <Setter Property="Padding" Value="6,0" />
         <Setter Property="Template">
             <Setter.Value>
                 <ControlTemplate TargetType="Button">
-                    <StackPanel Orientation="Horizontal">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto" />
+                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" />
+                        </Grid.ColumnDefinitions>
                         <!-- Overlap the preceding tip without changing the measured width. -->
-                        <Grid Margin="-5,0,0,0" VerticalAlignment="Stretch">
+                        <Grid x:Name="LeadingEdge" Margin="-5,0,0,0" VerticalAlignment="Stretch">
                             <Grid.Visibility>
                                 <MultiBinding Converter="{StaticResource IsFirstItemConverter}">
-                                    <Binding />
-                                    <Binding Path="Items[0]" RelativeSource="{RelativeSource AncestorType={x:Type ItemsControl}}" />
-                                    <Binding Path="IsContinuation"
-                                             RelativeSource="{RelativeSource AncestorType={x:Type controls:EditorBarBreadcrumbs}}" />
+                                    <Binding Path="TabIndex" RelativeSource="{RelativeSource TemplatedParent}" />
+                                    <Binding Path="IsContinuation" RelativeSource="{RelativeSource AncestorType=controls:EditorBarBreadcrumbs}" />
                                 </MultiBinding>
                             </Grid.Visibility>
                             <Path
@@ -43,12 +44,11 @@
                                 Stretch="Fill" />
                         </Grid>
                         <!--  body  -->
-                        <Grid>
+                        <Grid Grid.Column="1">
                             <Rectangle x:Name="PART_CenterRectangle" Fill="{TemplateBinding Background}" />
-                            <Border Padding="6,0,6,0">
+                            <Border Padding="{TemplateBinding Padding}">
                                 <ContentPresenter
                                     x:Name="contentPresenter"
-                                    Margin="{TemplateBinding Padding}"
                                     HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
                                     VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
                                     Content="{TemplateBinding Content}"
@@ -61,7 +61,7 @@
                             </Border>
                         </Grid>
                         <!--  end triangle  -->
-                        <Grid>
+                        <Grid Grid.Column="2">
                             <Path
                                 x:Name="PART_EndTriangle"
                                 VerticalAlignment="Stretch"
@@ -75,18 +75,29 @@
                                 Data="M0,0 5,15 0,30"
                                 Fill="Transparent"
                                 Stretch="Fill"
-                                Stroke="{Binding RightBorderBrush, RelativeSource={RelativeSource FindAncestor, AncestorType=controls:SymbolChevronButton}}"
+                                Stroke="{TemplateBinding BorderBrush}"
                                 StrokeDashCap="Round"
                                 StrokeEndLineCap="Round"
                                 StrokeStartLineCap="Round"
                                 StrokeThickness="1"
-                                Visibility="{Binding ShowRightBorder, RelativeSource={RelativeSource FindAncestor, AncestorType=controls:SymbolChevronButton}, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                Visibility="{Binding BorderBrush, RelativeSource={RelativeSource TemplatedParent}, Converter={StaticResource NullToCollapsedConverter}}" />
                         </Grid>
-                    </StackPanel>
+                    </Grid>
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
+    </Style>
+
+    <Style x:Key="ButtonInChevron" BasedOn="{StaticResource ChevronButtonStyle}" TargetType="Button">
+        <Setter Property="Background"
+                Value="{Binding CustomBackground, RelativeSource={RelativeSource TemplatedParent}}" />
+        <Setter Property="Foreground"
+                Value="{Binding CustomForeground, RelativeSource={RelativeSource TemplatedParent}}" />
+        <Setter Property="BorderBrush" Value="{Binding RightBorderBrush, RelativeSource={RelativeSource TemplatedParent}}" />
         <Style.Triggers>
+            <DataTrigger Binding="{Binding ShowRightBorder, RelativeSource={RelativeSource TemplatedParent}}" Value="False">
+                <Setter Property="BorderBrush" Value="{x:Null}" />
+            </DataTrigger>
             <MultiDataTrigger>
                 <MultiDataTrigger.Conditions>
                     <Condition Binding="{Binding Path=IsMouseOver, RelativeSource={RelativeSource Self}}" Value="True" />
@@ -98,6 +109,24 @@
         </Style.Triggers>
     </Style>
 
+    <Style x:Key="OverflowChevronStyle" BasedOn="{StaticResource ChevronButtonStyle}" TargetType="Button">
+        <Setter Property="Padding" Value="4,0" />
+        <Setter Property="Background" Value="{Binding Background, RelativeSource={RelativeSource AncestorType=controls:EditorBarBreadcrumbs}}" />
+        <Setter Property="BorderBrush">
+            <Setter.Value>
+                <MultiBinding Converter="{StaticResource BreadcrumbSeparatorColorConverter}">
+                    <Binding Path="Background" RelativeSource="{RelativeSource AncestorType=controls:EditorBarBreadcrumbs}" />
+                    <Binding Source="{x:Static Brushes.Transparent}" />
+                    <Binding Source="{x:Static Brushes.Transparent}" />
+                </MultiBinding>
+            </Setter.Value>
+        </Setter>
+        <Style.Triggers>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter Property="Background" Value="{Binding Background, RelativeSource={RelativeSource AncestorType=controls:EditorBarBreadcrumbs}, Converter={StaticResource BrightnessConverter}}" />
+            </Trigger>
+        </Style.Triggers>
+    </Style>
 
     <ControlTemplate x:Key="SymbolChevronButtonControlTemplate" TargetType="controls:SymbolChevronButton">
         <Grid Focusable="False">
@@ -106,6 +135,7 @@
                 Height="{TemplateBinding Height}"
                 Content="{TemplateBinding Content}"
                 Style="{StaticResource ButtonInChevron}"
+                TabIndex="{Binding (KeyboardNavigation.TabIndex), RelativeSource={RelativeSource AncestorType=ContentPresenter}}"
                 Tag="{Binding RelativeSource={RelativeSource TemplatedParent}}" />
             <controls:MemberListPopup x:Name="PART_Popup" />
         </Grid>

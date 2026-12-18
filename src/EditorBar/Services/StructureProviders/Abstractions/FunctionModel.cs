@@ -10,6 +10,8 @@ namespace JPSoftworks.EditorBar.Services.StructureProviders;
 
 public class FunctionModel : TypeMemberModel
 {
+    internal string? CompactDisplayName { get; init; }
+
     public FunctionModel(string displayName, StackedImageMoniker imageMoniker, AnchorPoint anchorPoint)
         : base(displayName, imageMoniker, anchorPoint)
     {

@@ -4,6 +4,7 @@
     xmlns:catalog="clr-namespace:Microsoft.VisualStudio.Imaging;assembly=Microsoft.VisualStudio.ImageCatalog"
     xmlns:imaging="clr-namespace:Microsoft.VisualStudio.Imaging;assembly=Microsoft.VisualStudio.Imaging"
     xmlns:platformUI="clr-namespace:Microsoft.VisualStudio.PlatformUI;assembly=Microsoft.VisualStudio.Utilities"
+    xmlns:platformUIImaging="clr-namespace:Microsoft.VisualStudio.PlatformUI;assembly=Microsoft.VisualStudio.Imaging"
     xmlns:platformUIShell="clr-namespace:Microsoft.VisualStudio.PlatformUI;assembly=Microsoft.VisualStudio.Shell.15.0"
     xmlns:presentation="clr-namespace:JPSoftworks.EditorBar.Presentation"
     xmlns:shell="clr-namespace:Microsoft.VisualStudio.Shell;assembly=Microsoft.VisualStudio.Shell.15.0"
@@ -56,6 +57,49 @@
                         </ControlTemplate>
                     </Setter.Value>
                 </Setter>
+            </Style>
+
+            <Style x:Key="NoBorderButtonStyle" TargetType="Button">
+                <Setter Property="MinWidth" Value="32" />
+                <Setter Property="BorderThickness" Value="1" />
+                <Setter Property="BorderBrush" Value="Transparent" />
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="Foreground" Value="{DynamicResource {x:Static platformUIShell:EnvironmentColors.CommandBarTextActiveBrushKey}}" />
+                <Setter Property="FocusVisualStyle" Value="{x:Null}" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="Button">
+                            <Border
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="{TemplateBinding BorderThickness}"
+                                CornerRadius="4"
+                                SnapsToDevicePixels="True">
+                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+                <Style.Triggers>
+                    <Trigger Property="IsKeyboardFocused" Value="True">
+                        <Setter Property="BorderBrush" Value="{DynamicResource {x:Static platformUIShell:EnvironmentColors.SystemHighlightBrushKey}}" />
+                    </Trigger>
+                    <Trigger Property="IsMouseOver" Value="True">
+                        <Setter Property="Background" Value="{DynamicResource {x:Static platformUIShell:EnvironmentColors.CommandBarMouseOverBackgroundGradientBrushKey}}" />
+                        <Setter Property="BorderBrush" Value="{DynamicResource {x:Static platformUIShell:EnvironmentColors.CommandBarHoverBrushKey}}" />
+                        <Setter Property="Foreground" Value="{DynamicResource {x:Static platformUIShell:EnvironmentColors.CommandBarTextHoverBrushKey}}" />
+                        <Setter Property="platformUIImaging:ImageThemingUtilities.ImageBackgroundColor" Value="{DynamicResource {x:Static platformUIShell:EnvironmentColors.CommandBarMouseOverBackgroundBeginColorKey}}" />
+                    </Trigger>
+                    <Trigger Property="IsPressed" Value="True">
+                        <Setter Property="Background" Value="{DynamicResource {x:Static platformUIShell:EnvironmentColors.CommandBarMouseDownBackgroundGradientBrushKey}}" />
+                        <Setter Property="BorderBrush" Value="{DynamicResource {x:Static platformUIShell:EnvironmentColors.CommandBarMouseDownBorderBrushKey}}" />
+                        <Setter Property="Foreground" Value="{DynamicResource {x:Static platformUIShell:EnvironmentColors.CommandBarTextMouseDownBrushKey}}" />
+                        <Setter Property="platformUIImaging:ImageThemingUtilities.ImageBackgroundColor" Value="{DynamicResource {x:Static platformUIShell:EnvironmentColors.CommandBarMouseDownBackgroundBeginColorKey}}" />
+                    </Trigger>
+                    <Trigger Property="IsEnabled" Value="False">
+                        <Setter Property="Opacity" Value="0.5" />
+                    </Trigger>
+                </Style.Triggers>
             </Style>
 
             <!--  control button on the right  -->

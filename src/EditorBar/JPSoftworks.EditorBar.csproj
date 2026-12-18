@@ -78,6 +78,7 @@
     <Compile Include="Configuration\AdvancedOptionsSectionEditor.cs" />
     <Compile Include="Configuration\AppearanceConfiguration.cs" />
     <Compile Include="Configuration\ApplicationState.cs" />
+    <Compile Include="Configuration\BreadcrumbLayout.cs" />
     <Compile Include="Configuration\BuiltInElementIds.cs" />
     <Compile Include="Configuration\ConfigurationChangedEventArgs.cs" />
     <Compile Include="Configuration\ConfigurationConflictException.cs" />
@@ -254,6 +255,10 @@
     <Compile Include="Services\StructureProviders\Xml\XmlStructureProviderFactory.cs" />
     <Compile Include="ViewModels\EditorBarViewModel.cs" />
     <Compile Include="Services\EditorBarViewSession.cs" />
+    <Compile Include="Controls\BreadcrumbPanel.cs" />
+    <Compile Include="Controls\BreadcrumbScrollBar.xaml.cs">
+      <DependentUpon>BreadcrumbScrollBar.xaml</DependentUpon>
+    </Compile>
     <Compile Include="Controls\EditorBarRowPanel.cs" />
     <Compile Include="ViewModels\EnumViewModel`1.cs" />
     <Compile Include="ViewModels\LegacyLabelViewModel.cs" />
@@ -615,6 +620,10 @@
       <Generator>MSBuild:Compile</Generator>
     </Page>
     <Page Include="Controls\ColorSelector.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Controls\BreadcrumbScrollBar.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>
