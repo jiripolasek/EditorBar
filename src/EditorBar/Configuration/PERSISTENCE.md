@@ -25,7 +25,7 @@ Decoding is separate from capture:
 - Each enum string must name one declared member. Comma-separated combinations are rejected before conversion.
 - A bad known value is an error, not a missing property. Converter/JSON exception text is not retained when it could expose private values.
 
-The toolkit's historical ARGB storage already discarded named/empty color identity and converted null strings to empty strings. Migration preserves what is actually stored; it cannot reconstruct information already discarded by the old format. Profile color strings can still retain named/system/empty identity. The conflict list compares that identity as well as color values. A known color such as `WhiteSmoke` and its ARGB equivalent can appear there even when both render identically. The profile value wins and the backup keeps both representations.
+The toolkit stored local colors as ARGB integers and converted null strings to empty strings. Migration compares colors by their full ARGB value, including alpha, when checking for conflicts between the two legacy stores. For example, `WhiteSmoke` and its equivalent ARGB integer agree. The profile value wins and retains any named, system, or empty color identity. The backup keeps both original representations.
 
 ## New document format
 

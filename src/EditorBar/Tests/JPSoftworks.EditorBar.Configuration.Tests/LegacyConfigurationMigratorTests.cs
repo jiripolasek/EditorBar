@@ -139,6 +139,50 @@ public sealed class LegacyConfigurationMigratorTests
     }
 
     [Fact]
+    public void EquivalentLegacyColorsKeepProfileIdentityWithoutConflicts()
+    {
+        var backup = PersistenceTestData.Backup(
+            new Dictionary<string, LegacyStoredValue>
+            {
+                ["Version"] = LegacyStoredValue.FromInt32(9),
+                ["SolutionForeground"] = PersistenceTestData.LocalValue(Color.WhiteSmoke),
+                ["LightSolutionForeground"] = PersistenceTestData.LocalValue(SystemColors.ControlText),
+                ["FileBreadcrumbBackground"] = PersistenceTestData.LocalValue(Color.Transparent),
+                ["LightFileBreadcrumbBackground"] = PersistenceTestData.LocalValue(Color.Empty),
+            },
+            new Dictionary<string, LegacyStoredValue>
+            {
+                ["DarkSolutionForeground"] = LegacyStoredValue.FromString("245, 245, 245"),
+                ["LightSolutionForeground"] = LegacyStoredValue.FromString("ControlText"),
+                ["DarkFileBreadcrumbBackground"] = LegacyStoredValue.FromString("Transparent"),
+                ["LightFileBreadcrumbBackground"] = LegacyStoredValue.FromString(string.Empty),
+            });
+
+        var result = LegacyConfigurationMigrator.Migrate(LegacySettingsDecoder.Decode(backup));
+        var appearance = result.Configuration.Portable.Profiles.Single().Appearance;
+
+        Assert.Empty(result.Conflicts);
+        Assert.Equal(Color.WhiteSmoke, appearance.DarkColors.SolutionForeground);
+        Assert.Equal(SystemColors.ControlText, appearance.LightColors.SolutionForeground);
+        Assert.Equal(Color.Transparent, appearance.DarkColors.FileBreadcrumbBackground);
+        Assert.Equal(Color.Empty, appearance.LightColors.FileBreadcrumbBackground);
+        Assert.Equal(Color.FromArgb(Color.WhiteSmoke.ToArgb()), result.Source.LocalValues["SolutionForeground"]);
+    }
+
+    [Fact]
+    public void DifferentLegacyColorAlphaStillReportsAConflict()
+    {
+        var local = MigrationTestData.LocalV9();
+        local["SolutionBackground"] = Color.FromArgb(128, 255, 255, 255);
+        var profile = new Dictionary<string, object?> { ["DarkSolutionBackground"] = Color.White };
+
+        var result = MigrationTestData.Migrate(local, profile);
+
+        Assert.Equal("SolutionBackground", Assert.Single(result.Conflicts).Name);
+        Assert.Equal(Color.White, result.Configuration.Portable.Profiles.Single().Appearance.DarkColors.SolutionBackground);
+    }
+
+    [Fact]
     public void NamedAndSystemColorsKeepTheirIdentityNotJustArgb()
     {
         var local = MigrationTestData.LocalV9();

@@ -56,7 +56,7 @@ internal static class LegacyConfigurationMigrator
             }
 
             ValidateValue(setting, profileValue, "profile");
-            if (source.LocalValues.TryGetValue(setting.Name, out var localValue) && !Equals(localValue, profileValue))
+            if (source.LocalValues.TryGetValue(setting.Name, out var localValue) && !LegacyValuesMatch(localValue, profileValue))
             {
                 conflicts.Add(new LegacySettingConflict(setting.Name, localValue, profileValue));
             }
@@ -73,6 +73,12 @@ internal static class LegacyConfigurationMigrator
             source.LocalValues.Keys.Where(key => !LegacySettingsCatalog.ByName.ContainsKey(key)).OrderBy(key => key, StringComparer.Ordinal).ToImmutableArray(),
             source.ProfileValues.Keys.Where(key => !profileNames.Contains(key)).OrderBy(key => key, StringComparer.Ordinal).ToImmutableArray());
     }
+
+    // The local store only recorded ARGB. Keep the profile color's identity when applying it.
+    private static bool LegacyValuesMatch(object? local, object? profile) =>
+        local is Color localColor && profile is Color profileColor
+            ? localColor.ToArgb() == profileColor.ToArgb()
+            : Equals(local, profile);
 
     private static Dictionary<string, object?> ReadLocalValues(LegacySettingsSnapshot source)
     {
