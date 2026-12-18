@@ -63,7 +63,7 @@ jobs:
       - name: Test Roslyn compatibility
         run: dotnet test src/EditorBar/Tests/JPSoftworks.EditorBar.Roslyn.Tests --configuration Release --no-build
 
-      - name: Verify the VSIX on .NET Framework
+      - name: Verify the VSIX and Marketplace tags on .NET Framework
         shell: powershell
         run: >-
           .\src\EditorBar\Tests\JPSoftworks.EditorBar.Configuration.Tests\Verify-NetFrameworkSerialization.ps1

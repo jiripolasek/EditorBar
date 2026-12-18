@@ -56,6 +56,16 @@ if ($VerifyPackage -or $ReleaseTag) {
             throw "VSIX version $packageVersion does not match the assembly file version $fileVersion."
         }
 
+        $tags = $manifest.PackageManifest.Metadata.Tags -split ';'
+        foreach ($tag in $tags) {
+            if ([string]::IsNullOrWhiteSpace($tag) -or $tag -match '[,|\t\r\n]') {
+                throw 'Use semicolons to separate non-empty tags in source.extension.vsixmanifest.'
+            }
+            if ($tag.Length -gt 50) {
+                throw "VSIX tag '$tag' is $($tag.Length) characters long. The Marketplace limit is 50 characters per tag."
+            }
+        }
+
         $stream = $package.GetEntry([IO.Path]::GetFileName($resolvedAssembly)).Open()
         try { $packagedHash = (Get-FileHash -InputStream $stream).Hash } finally { $stream.Dispose() }
         if ($packagedHash -ne (Get-FileHash -LiteralPath $resolvedAssembly).Hash) {
@@ -101,7 +111,7 @@ if ($VerifyPackage -or $ReleaseTag) {
             throw 'Missing Unified Settings registration or duplicate legacy Options link.'
         }
 
-        Write-Output "Verified VSIX version $packageVersion, packaged assembly and Unified Settings command."
+        Write-Output "Verified VSIX version $packageVersion, $($tags.Count) Marketplace tags, packaged assembly and Unified Settings command."
     } finally {
         $package.Dispose()
     }
