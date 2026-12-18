@@ -33,6 +33,7 @@ jobs:
       contents: read
     outputs:
       release_tag: ${{ steps.release.outputs.tag }}
+      release_notes: ${{ steps.notes.outputs.notes }}
 
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -89,6 +90,36 @@ jobs:
           }
           "tag=v$version" >> $env:GITHUB_OUTPUT
 
+      - name: Prepare GitHub release notes
+        id: notes
+        if: inputs.create_tag || (github.event_name == 'push' && github.ref_type == 'tag' && github.event.created)
+        env:
+          TAG: ${{ steps.release.outputs.tag }}
+        run: |
+          $version = $env:TAG.Substring(1)
+          $inSection = $false
+          $lines = foreach ($line in Get-Content -LiteralPath CHANGELOG.md) {
+            if ($line -match '^## (.+)$') {
+              if ($inSection) { break }
+              $inSection = $Matches[1].Trim() -eq $version
+            } elseif ($inSection -and $line -notmatch '^- \[ \] ') {
+              $line -replace '^- \[x\] ', '- '
+            }
+          }
+          $body = ($lines -join "`n").Trim()
+          if (!$body) { throw "Missing or empty '## $version' section in CHANGELOG.md." }
+
+          $delimiter = [guid]::NewGuid()
+          @(
+            "notes<<$delimiter"
+            "## What's Changed"
+            ""
+            $body
+            ""
+            "[Visual Studio Marketplace](https://marketplace.visualstudio.com/items?itemName=jiripolasek.EditorBar)"
+            "$delimiter"
+          ) >> $env:GITHUB_OUTPUT
+
       - name: Upload EditorBar.vsix
         uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
@@ -113,6 +144,48 @@ jobs:
         run: |
           gh api --method POST "repos/$GITHUB_REPOSITORY/git/refs" \
             -f ref="refs/tags/$TAG" -f sha="$GITHUB_SHA"
+
+  draft:
+    name: Draft GitHub release
+    needs: [build, tag]
+    if: >-
+      needs.build.result == 'success' && !cancelled() && needs.build.outputs.release_tag != '' &&
+      github.repository == 'jiripolasek/EditorBar' &&
+      (needs.tag.result == 'success' ||
+       (github.event_name == 'push' && github.ref_type == 'tag' && github.event.created && !github.event.deleted))
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333 # v8.0.2
+        with:
+          name: EditorBar.vsix
+          skip-decompress: true
+
+      - name: Attach the tested VSIX to an unpublished release
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          TAG: ${{ needs.build.outputs.release_tag }}
+          NOTES: ${{ needs.build.outputs.release_notes }}
+        run: |
+          if (!$env:NOTES) { throw "Missing release notes for $env:TAG." }
+
+          # Include drafts so retries preserve edits and never replace an existing asset.
+          $pages = gh api --paginate --slurp "repos/$env:GH_REPO/releases?per_page=100" | ConvertFrom-Json -NoEnumerate
+          if ($LASTEXITCODE) { exit $LASTEXITCODE }
+          $existing = foreach ($page in $pages) {
+            $page | Where-Object tag_name -CEQ $env:TAG
+          }
+          if ($existing.Count -gt 1) { throw "Multiple releases found for $env:TAG." }
+          if (!$existing) {
+            gh release create $env:TAG EditorBar.vsix --draft --verify-tag --title $env:TAG --notes $env:NOTES
+          } elseif ($existing.draft -and 'EditorBar.vsix' -notin $existing.assets.name) {
+            gh release upload $env:TAG EditorBar.vsix
+          } else {
+            Write-Output "Leaving the existing release for $env:TAG unchanged."
+          }
 
   publish:
     name: Publish to Visual Studio Marketplace
