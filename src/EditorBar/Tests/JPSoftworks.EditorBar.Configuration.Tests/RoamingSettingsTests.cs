@@ -411,27 +411,33 @@ public sealed class RoamingSettingsTests
         var manager = new Manager { Payload = Shared("Initial") };
         using var roaming = new RoamingSettings(service, manager);
         await roaming.RefreshAsync();
-        var next = RoamingDocument.Read(manager.Payload);
-        for (var i = 0; i < 3; i++)
-        {
-            manager.Payload = Shared("Edit " + i, next);
-            next = RoamingDocument.Read(manager.Payload);
-        }
 
+        // Queued refreshes must only see the final edit in each offline batch.
+        manager.Payload = EditOffline(manager.Payload, "Edit", 3);
         await roaming.RefreshAsync();
         Assert.Equal("Edit 2", Name(service));
-        var last = PortableHash(service);
-        for (var i = 0; i < 33; i++)
-        {
-            manager.Payload = Shared("Later " + i, next);
-            next = RoamingDocument.Read(manager.Payload);
-        }
+        var baseline = PortableHash(service);
+        Assert.Equal(baseline, manager.Baseline);
 
-        Assert.False(next.Follows(last));
+        var atLimit = RoamingDocument.Read(EditOffline(manager.Payload, "Later", 32));
+        Assert.True(atLimit.Follows(baseline));
+        manager.Payload = Shared("One more edit", atLimit);
+        Assert.False(RoamingDocument.Read(manager.Payload).Follows(baseline));
         await roaming.RefreshAsync();
         Assert.Equal(RoamingState.Conflict, roaming.Status.State);
         Assert.Equal("Edit 2", Name(service));
+        Assert.Equal(baseline, manager.Baseline);
         Assert.Empty(manager.Uploads);
+
+        static string EditOffline(string payload, string prefix, int count)
+        {
+            for (var i = 0; i < count; i++)
+            {
+                payload = Shared($"{prefix} {i}", RoamingDocument.Read(payload));
+            }
+
+            return payload;
+        }
     }
 
     private static WhatsNewDisplayContext UpgradeTour() =>
