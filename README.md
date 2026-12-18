@@ -28,6 +28,7 @@
   - Show the solution, project, folders and file name. Outside a solution, show the parent folder.
   - Follow the cursor to a type or member in **C#** and **VB.NET**, or a node in **XML**.
   - Browse child items and use context menus on breadcrumbs, including solution folders and folders opened without a solution.
+  - In narrow editors, scroll the path with the mouse wheel or click the ellipsis to search hidden breadcrumbs.
 
 - **[File and member search](#find-a-file-or-jump-to-a-member)**
   - Filter files, types and members by name or with `*` and `?` wildcards.
