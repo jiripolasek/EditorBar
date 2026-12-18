@@ -14,7 +14,7 @@ namespace JPSoftworks.EditorBar
         public const string Language = "en-US";
         public const string Version = "5.0.0";
         public const string Author = "Jiří Polášek";
-        public const string Tags = "editor bar,path,file,breadcrumbs,location,project,directory,folder,structure,";
+        public const string Tags = "breadcrumbs;external editor;open folder;parent folder;path;project;structure;text editor";
         public const bool IsPreview = false;
     }
 }

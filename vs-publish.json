@@ -1,0 +1,18 @@
+{
+  "$schema": "https://json.schemastore.org/vsix-publish.json",
+  "publisher": "jiripolasek",
+  "private": false,
+  "identity": {
+    "internalName": "EditorBar"
+  },
+  "categories": ["coding"],
+  "repo": "https://github.com/jiripolasek/EditorBar",
+  "overview": "assets/marketplace.md",
+  "assetFiles": [
+    { "pathOnDisk": "assets/screenshot.png", "targetPath": "screenshot.png" },
+    { "pathOnDisk": "assets/breadcrumbs.png", "targetPath": "breadcrumbs.png" },
+    { "pathOnDisk": "assets/dropdown.png", "targetPath": "dropdown.png" },
+    { "pathOnDisk": "assets/stacked-rows.png", "targetPath": "stacked-rows.png" },
+    { "pathOnDisk": "assets/editor-bar-settings.png", "targetPath": "editor-bar-settings.png" }
+  ]
+}

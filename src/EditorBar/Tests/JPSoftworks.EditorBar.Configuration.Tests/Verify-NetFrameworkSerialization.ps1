@@ -4,7 +4,8 @@
 param(
     [Parameter(Mandatory = $true)]
     [string] $AssemblyPath,
-    [switch] $VerifyPackage
+    [switch] $VerifyPackage,
+    [string] $ReleaseTag
 )
 
 $ErrorActionPreference = 'Stop'
@@ -37,7 +38,7 @@ Add-Type -AssemblyName System.Drawing
 [void][Reflection.Assembly]::LoadFrom((Join-Path $assemblyDirectory 'System.Collections.Immutable.dll'))
 $configurationAssembly = [Reflection.Assembly]::LoadFrom($resolvedAssembly)
 
-if ($VerifyPackage) {
+if ($VerifyPackage -or $ReleaseTag) {
     Add-Type -AssemblyName System.IO.Compression.FileSystem
     $package = [IO.Compression.ZipFile]::OpenRead([IO.Path]::ChangeExtension($resolvedAssembly, '.vsix'))
     try {
@@ -46,9 +47,23 @@ if ($VerifyPackage) {
         try { $manifest.Load($stream) } finally { $stream.Dispose() }
 
         $packageVersion = $manifest.PackageManifest.Metadata.Identity.Version
+        if ($ReleaseTag -and $ReleaseTag -cne "v$packageVersion") {
+            throw "Release tag $ReleaseTag does not match the packaged VSIX version $packageVersion."
+        }
+
         $fileVersion = [Diagnostics.FileVersionInfo]::GetVersionInfo($resolvedAssembly).FileVersion
         if ($packageVersion -ne $fileVersion) {
             throw "VSIX version $packageVersion does not match the assembly file version $fileVersion."
+        }
+
+        $tags = $manifest.PackageManifest.Metadata.Tags -split ';'
+        foreach ($tag in $tags) {
+            if ([string]::IsNullOrWhiteSpace($tag) -or $tag -match '[,|\t\r\n]') {
+                throw 'Use semicolons to separate non-empty tags in source.extension.vsixmanifest.'
+            }
+            if ($tag.Length -gt 50) {
+                throw "VSIX tag '$tag' is $($tag.Length) characters long. The Marketplace limit is 50 characters per tag."
+            }
         }
 
         $stream = $package.GetEntry([IO.Path]::GetFileName($resolvedAssembly)).Open()
@@ -96,7 +111,7 @@ if ($VerifyPackage) {
             throw 'Missing Unified Settings registration or duplicate legacy Options link.'
         }
 
-        Write-Output "Verified VSIX version $packageVersion, packaged assembly and Unified Settings command."
+        Write-Output "Verified VSIX version $packageVersion, $($tags.Count) Marketplace tags, packaged assembly and Unified Settings command."
     } finally {
         $package.Dispose()
     }
