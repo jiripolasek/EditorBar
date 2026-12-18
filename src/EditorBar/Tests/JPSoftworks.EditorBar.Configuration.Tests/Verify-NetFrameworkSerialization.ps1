@@ -66,15 +66,53 @@ if ($VerifyPackage -or $ReleaseTag) {
             }
         }
 
-        $stream = $package.GetEntry([IO.Path]::GetFileName($resolvedAssembly)).Open()
-        try { $packagedHash = (Get-FileHash -InputStream $stream).Hash } finally { $stream.Dispose() }
-        if ($packagedHash -ne (Get-FileHash -LiteralPath $resolvedAssembly).Hash) {
-            throw 'The packaged assembly differs from the assembly under test.'
+        $expectedDlls = @(
+            'Community.VisualStudio.Toolkit.dll'
+            [IO.Path]::GetFileName($resolvedAssembly)
+            'Microsoft.Bcl.HashCode.dll'
+            'Microsoft.IO.Redist.dll'
+            'System.Reactive.dll'
+        )
+        $packagedDlls = @($package.Entries | Where-Object { $_.FullName -like '*.dll' } | ForEach-Object { $_.FullName })
+        if (Compare-Object $expectedDlls $packagedDlls) {
+            throw "Expected VSIX DLLs $($expectedDlls -join ', '). Found $($packagedDlls -join ', ')."
+        }
+
+        # Revisit the exclusions if a shipped assembly starts using one directly.
+        $project = [xml]::new()
+        $project.Load((Join-Path $PSScriptRoot '..\..\JPSoftworks.EditorBar.csproj'))
+        $suppressedDlls = $project.Project.ItemGroup.SuppressFromVsix.Include
+        foreach ($dll in $packagedDlls) {
+            $path = Join-Path $assemblyDirectory $dll
+            $stream = $package.GetEntry($dll).Open()
+            try { $packagedHash = (Get-FileHash -InputStream $stream).Hash } finally { $stream.Dispose() }
+            if ($packagedHash -ne (Get-FileHash -LiteralPath $path).Hash) {
+                throw "Packaged $dll differs from the assembly under test."
+            }
+
+            $references = [Reflection.Assembly]::ReflectionOnlyLoadFrom($path).GetReferencedAssemblies()
+            foreach ($reference in $references) {
+                if (($reference.Name + '.dll') -in $suppressedDlls) {
+                    throw "$dll directly references $($reference.Name).dll, which is excluded from the VSIX."
+                }
+            }
         }
         $reader = [IO.StreamReader]::new($package.GetEntry('UnifiedSettings/registration.json').Open())
         try { $settings = $reader.ReadToEnd() | ConvertFrom-Json } finally { $reader.Dispose() }
         $reader = [IO.StreamReader]::new($package.GetEntry('EditorBar.pkgdef').Open())
         try { $registration = $reader.ReadToEnd() } finally { $reader.Dispose() }
+
+        # The 17.4 SDK and the Unified Settings attribute write separate sections for the same Options page.
+        function Get-RegistrationValues([string] $Key) {
+            $inSection = $false
+            foreach ($line in $registration -split '\r?\n') {
+                if ($line.StartsWith('[')) {
+                    $inSection = $line -eq $Key
+                } elseif ($inSection) {
+                    $line
+                }
+            }
+        }
 
         if (!$registration.Contains('"editorBarEnabled"="UserSettingsStoreQuery:JPSoftworks.EditorBar.Options.GeneralPage\Enabled"')) {
             throw 'The packaged autoload query must use the historical Enabled key.'
@@ -83,14 +121,20 @@ if ($VerifyPackage -or $ReleaseTag) {
         $fixture = [xml]::new()
         $fixture.Load((Join-Path $PSScriptRoot 'Fixtures\v5\disabled.vssettings'))
         $category = $fixture.UserSettings.Category
-        $profileKey = '[$RootKey$\UserSettings\' + $category.name + ']'
+        $profileRegistration = Get-RegistrationValues ('[$RootKey$\UserSettings\' + $category.name + ']')
         $adapter = $configurationAssembly.GetType('JPSoftworks.EditorBar.Configuration.VisualStudio.VisualStudioPortableSettings', $true)
         $settingName = $adapter.GetField('SettingName', [Reflection.BindingFlags]'NonPublic,Static').GetRawConstantValue()
-        if (!$registration.Contains($profileKey) -or
-            !$registration.Contains('"Category"="' + $category.Category + '"') -or
-            !$registration.Contains('"Package"="' + $category.Package + '"') -or
+        if ($profileRegistration -notcontains ('"Category"="' + $category.Category + '"') -or
+            $profileRegistration -notcontains ('"Package"="' + $category.Package + '"') -or
             $settingName -cne $category.PropertyValue.name) {
             throw 'The VSIX must still recognize the v5 Editor Bar settings export.'
+        }
+
+        $optionsPage = Get-RegistrationValues '[$RootKey$\ToolsOptionsPages\Editor Bar\General]'
+        if ($optionsPage -notcontains ('"Package"="' + $category.Package + '"') -or
+            $optionsPage -notcontains ('"Page"="' + $category.Category + '"') -or
+            $optionsPage -notcontains '"IsInUnifiedSettings"=dword:00000001') {
+            throw 'The classic Editor Bar Options page must be registered and marked for Unified Settings.'
         }
 
         $guids = $configurationAssembly.GetType('JPSoftworks.EditorBar.PackageGuids', $true)
@@ -104,14 +148,14 @@ if ($VerifyPackage -or $ReleaseTag) {
             throw 'Unified Settings must open the existing Editor Bar Options command directly.'
         }
 
-        $manifestKey = '[$RootKey$\SettingsManifests\{' + $packageId + '}]'
-        if ($registration.IndexOf($manifestKey, [StringComparison]::OrdinalIgnoreCase) -lt 0 -or
-            !$registration.Contains('"ManifestPath"="$PackageFolder$\UnifiedSettings\registration.json"') -or
-            !$registration.Contains('"IsInUnifiedSettings"=dword:00000001')) {
-            throw 'Missing Unified Settings registration or duplicate legacy Options link.'
+        $manifestValues = Get-RegistrationValues ('[$RootKey$\SettingsManifests\{' + $packageId + '}]')
+        if ($manifestValues -notcontains '@="JPSoftworks.EditorBar.EditorBarPackage"' -or
+            $manifestValues -notcontains '"ManifestPath"="$PackageFolder$\UnifiedSettings\registration.json"' -or
+            !($manifestValues -match '^"CacheTag"=qword:[0-9a-f]+$')) {
+            throw 'Missing Editor Bar Unified Settings manifest registration.'
         }
 
-        Write-Output "Verified VSIX version $packageVersion, $($tags.Count) Marketplace tags, packaged assembly and Unified Settings command."
+        Write-Output "Verified VSIX version $packageVersion, $($tags.Count) Marketplace tags, $($packagedDlls.Count) DLLs, packaged assembly and Unified Settings command."
     } finally {
         $package.Dispose()
     }

@@ -18,7 +18,7 @@ internal sealed record EditorBarLayouts(
     ImmutableArray<SurfaceLayout> BottomControl)
 {
     internal static readonly ImmutableArray<EditorBarSurface> Locations =
-        [EditorBarSurface.Top, EditorBarSurface.Bottom, EditorBarSurface.BottomControl];
+        ImmutableArray.Create(EditorBarSurface.Top, EditorBarSurface.Bottom, EditorBarSurface.BottomControl);
 
     internal IEnumerable<SurfaceLayout> AllRows => this.Top.Concat(this.Bottom).Concat(this.BottomControl);
 

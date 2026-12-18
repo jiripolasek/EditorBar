@@ -202,9 +202,9 @@ internal static class LegacyConfigurationMigrator
                 ReadColors(values, string.Empty),
                 ReadColors(values, "Light")),
             new EditorBarLayouts(
-                [CreateLayout("top", selectedPosition == BarPosition.Top, density, values)],
-                [CreateLayout("bottom", selectedPosition == BarPosition.Bottom, density, values)],
-                [CreateLayout("bottom-control", selectedPosition == BarPosition.BottomControl, density, values)]));
+                ImmutableArray.Create(CreateLayout("top", selectedPosition == BarPosition.Top, density, values)),
+                ImmutableArray.Create(CreateLayout("bottom", selectedPosition == BarPosition.Bottom, density, values)),
+                ImmutableArray.Create(CreateLayout("bottom-control", selectedPosition == BarPosition.BottomControl, density, values))));
 
         return new EditorBarConfiguration(
             new PortableConfiguration(

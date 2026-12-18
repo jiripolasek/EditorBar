@@ -62,13 +62,11 @@ internal sealed class OptionsSectionDefinition
     /// </summary>
     public string Description { get; }
 
-    internal static ImmutableArray<OptionsSectionDefinition> MainNavigation { get; } =
-    [
+    internal static ImmutableArray<OptionsSectionDefinition> MainNavigation { get; } = ImmutableArray.Create<OptionsSectionDefinition>(
         Get(OptionsSection.Designer),
         Get(OptionsSection.Profiles),
         Get(OptionsSection.Matching),
-        new OptionsSectionDefinition(OptionsSection.General, "Settings", "General settings, external tools, and advanced options."),
-    ];
+        new OptionsSectionDefinition(OptionsSection.General, "Settings", "General settings, external tools, and advanced options."));
 
     internal bool IsGlobal => this.Section is OptionsSection.General or OptionsSection.Integrations or OptionsSection.Advanced;
 
