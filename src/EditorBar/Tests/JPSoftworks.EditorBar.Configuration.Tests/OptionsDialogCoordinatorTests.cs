@@ -12,6 +12,42 @@ namespace JPSoftworks.EditorBar.Configuration.Tests;
 public sealed class OptionsDialogCoordinatorTests
 {
     [Fact]
+    public async Task ToolboxExpansionSurvivesCancelAndRestartWithoutSavingLayoutEdits()
+    {
+        var context = await ServiceTestContext.CreateAsync();
+        using var dialog = new OptionsDialogCoordinator(context.Service, context.Reports.Enqueue);
+        await dialog.SetToolboxGroupsExpandedAsync([ToolboxCategory.Navigation], false);
+        Assert.False(dialog.IsDirty);
+        var unsaved = dialog.ProfilesEditor.CreateProfile();
+        await dialog.SetToolboxGroupsExpandedAsync([ToolboxCategory.Git], false);
+        await dialog.SetToolboxGroupsExpandedAsync([ToolboxCategory.Navigation], true);
+        dialog.Cancel();
+
+        var service = context.CreateService();
+        await service.InitializeAsync();
+        using var reopened = new OptionsDialogCoordinator(service, context.Reports.Enqueue);
+        Assert.Equal(ToolboxCategory.Git, Assert.Single(reopened.CollapsedToolboxGroups));
+        Assert.DoesNotContain(reopened.Draft.Portable.Profiles, profile => profile.Id == unsaved);
+        Assert.Empty(context.Reports);
+    }
+
+    [Fact]
+    public async Task ToolboxBulkChangesCommitOnceWithoutChangingTheLayoutDraft()
+    {
+        var context = await ServiceTestContext.CreateAsync();
+        using var dialog = new OptionsDialogCoordinator(context.Service, context.Reports.Enqueue);
+        var categories = Enum.GetValues<ToolboxCategory>();
+        await dialog.SetToolboxGroupsExpandedAsync([.. categories], false);
+        Assert.True(dialog.CollapsedToolboxGroups.SetEquals(categories));
+        Assert.Single(context.Changes);
+        await dialog.SetToolboxGroupsExpandedAsync([.. categories], true);
+        Assert.Empty(dialog.CollapsedToolboxGroups);
+        Assert.Equal(2, context.Changes.Count);
+        Assert.False(dialog.IsDirty);
+        Assert.Empty(context.Reports);
+    }
+
+    [Fact]
     public async Task OpeningFromARowSelectsItsProfileAndDesignerWithoutEditingSettings()
     {
         var context = await ServiceTestContext.CreateAsync();

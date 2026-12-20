@@ -70,7 +70,16 @@ internal static class ConfigurationJsonSerializer
     }
 
     internal static ApplicationState DeserializeState(string json) =>
-        Deserialize<ApplicationState>(json, ConfigurationSchema.ApplicationState, ConfigurationValidator.Validate);
+        Deserialize<ApplicationState>(json, ConfigurationSchema.ApplicationState, ConfigurationValidator.Validate, UpgradeState);
+
+    private static void UpgradeState(JObject document)
+    {
+        if (StrictJson.Int32(document["schemaVersion"]) == 1)
+        {
+            document.Add("collapsedToolboxGroups", new JArray());
+            document["schemaVersion"] = 2;
+        }
+    }
 
     internal static string SerializeBackup(LegacySettingsBackup value)
     {

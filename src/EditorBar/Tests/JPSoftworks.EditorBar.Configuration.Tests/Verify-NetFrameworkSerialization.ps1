@@ -937,11 +937,67 @@ $profilesSection.Dispose()
 $designerSectionType = $configurationAssembly.GetType('JPSoftworks.EditorBar.Controls.DesignerOptionsSectionControl', $true)
 $designerSection = [Activator]::CreateInstance($designerSectionType)
 if ($null -eq $designerSection) { throw 'The WPF Designer options section constructor returned null.' }
+if (($designerSection.AgentStatusDisplays.DisplayName -join ',') -ne 'Icon and text,Icon only' -or
+    ($designerSection.AgentStatusDisplays.Value -join ',') -ne 'True,False') {
+    throw 'The Designer must offer both Agent status display modes.'
+}
+$primaryAction = $designerSection.FindName('FileLabelDoubleClickLabel')
+$secondaryAction = $designerSection.FindName('FileLabelControlDoubleClickLabel')
+if (!$primaryAction.Parent -or $primaryAction.Parent -ne $secondaryAction.Parent -or
+    $designerSection.FindName('AdvancedSettings').IsAncestorOf($secondaryAction)) {
+    throw 'Both file label actions must be together outside Advanced.'
+}
 $toolboxPane = $designerSection.FindName('ToolboxPane')
+$toolboxSearch = $designerSection.FindName('ToolboxSearch')
+$toolboxGroups = $designerSection.FindName('ToolboxGroups')
+$toolboxActions = $designerSection.FindName('ToolboxActionsButton')
+$clearSearch = $designerSection.FindName('ClearToolboxSearch')
+$toolboxSearch.Text = 'layout divider'
+if ($toolboxGroups.Items.Count -ne 1 -or $toolboxGroups.Items[0].Title -ne 'LAYOUT' -or
+    @($toolboxGroups.Items[0].Elements)[0].ElementId -ne 'separator') {
+    throw 'Toolbox search must find the separator by category and alias.'
+}
+$toolboxSearch.Text = 'missing-tool'
+if ($toolboxGroups.Items.Count -ne 0 -or $toolboxActions.IsEnabled -or $designerSection.FindName('NoToolboxResults').Visibility -ne 'Visible') {
+    throw 'An empty Toolbox search must show the no-results message.'
+}
+$designerSection.FindName('ClearToolboxSearch').RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
+if ($toolboxSearch.Text -or $toolboxGroups.Items.Count -ne 5) { throw 'Clearing the search must restore all Toolbox groups.' }
 $rowsPane = $designerSection.FindName('RowsPane')
 $workspace = $designerSection.FindName('RowsWorkspace')
 $propertiesPane = $designerSection.FindName('PropertiesPane')
-foreach ($width in @(1278, 1222, 722, 1222)) {
+$propertiesHeader = $designerSection.FindName('PropertiesHeader')
+$rowsHeader = $designerSection.FindName('RowsHeader')
+$rowsScroll = $designerSection.FindName('RowsScrollViewer')
+$toolboxScroll = $designerSection.FindName('ToolboxScrollViewer')
+$propertiesScroll = $designerSection.FindName('PropertiesScrollViewer')
+$designerRows = $designerSection.FindName('RowsControl')
+$controlsHeading = $designerSection.FindName('BottomControlsHeading')
+$controlsHint = $designerSection.FindName('BottomControlsHint')
+$leftRows = $designerSection.FindName('LeftControls')
+$rightRows = $designerSection.FindName('RightControls')
+$summaryCtor = $configurationAssembly.GetType('JPSoftworks.EditorBar.Configuration.LayoutElementSummary', $true).GetConstructors()[0]
+$overflow = $portable.Profiles[0].Layouts.Top[0].Elements[0].OverflowBehavior
+$spacer = $summaryCtor.Invoke(@('space', 'flexible-space', 'Space', '', $overflow, $true, $false, $true, $false))
+$button = $summaryCtor.Invoke(@('options', 'options', 'Options', '', $overflow, $true, $false, $false, $true))
+$leftRows.ItemsSource = @([pscustomobject]@{
+    Title = 'Bottom controls bar (left) 1'; CanvasTitle = 'Left 1'; IsControlsRow = $true
+    PlacementHint = 'Between zoom and the horizontal scrollbar'
+    ZoomVisibility = 'Visible'; ScrollbarVisibility = 'Visible'; ScrollbarColumn = 2; AddPrompt = '+  Add segment'
+    Density = 'Normal'; Elements = @(); CanReorder = $true
+})
+$rightRows.ItemsSource = @([pscustomobject]@{
+    Title = 'Bottom controls bar (right)'; CanvasTitle = 'Right'; IsControlsRow = $true
+    PlacementHint = 'To the right of the horizontal scrollbar'
+    ZoomVisibility = 'Collapsed'; ScrollbarVisibility = 'Visible'; ScrollbarColumn = 0; AddPrompt = '+  Add segment'
+    Density = 'Compact'; Elements = @($spacer) + @($button) * 24; CanReorder = $false
+})
+if ($designerSection.FindName('AdvancedSettings').IsExpanded -or $designerSection.FindName('RemoveDropZone').Visibility -ne 'Collapsed') {
+    throw 'Advanced settings and the drag-to-remove target must start out of the way.'
+}
+$propertiesScroll.Visibility = 'Visible'
+$propertiesScroll.VerticalScrollBarVisibility = 'Visible'
+foreach ($width in @(1278, 1222, 1000, 722, 1222)) {
     $stacked = $width -eq 722
     $height = if ($stacked) { 348 } else { 608 }
     $designerSection.Measure([Windows.Size]::new($width, $height))
@@ -954,33 +1010,176 @@ foreach ($width in @(1278, 1222, 722, 1222)) {
     }
     $origin = [Windows.Point]::new(0, 0)
     $toolbox = $toolboxPane.TranslatePoint($origin, $designerSection)
-    $rows = $rowsPane.TranslatePoint($origin, $designerSection)
+    $rows = $rowsHeader.TranslatePoint($origin, $designerSection)
     $properties = $propertiesPane.TranslatePoint($origin, $designerSection)
-    if ($rowsPane.ActualWidth -lt 610 -or $toolbox.Y -ne $properties.Y -or $toolbox.X + $toolboxPane.ActualWidth -gt $properties.X) {
+    $minimumWidth = if ($width -eq 1000) { 400 } else { 610 }
+    if ($rowsPane.ActualWidth -lt $minimumWidth -or $toolbox.Y -ne $properties.Y -or $toolbox.X + $toolboxPane.ActualWidth -gt $properties.X) {
         throw 'The row canvas is too narrow or the toolbox overlaps the properties.'
     }
-    if ($toolbox.X -ne $layoutPadding.Left -or $width - $properties.X - $propertiesPane.ActualWidth -ne $layoutPadding.Right) {
+    if ($toolbox.X -ne $layoutPadding.Left -or $width - $properties.X - $propertiesHeader.ActualWidth -ne $layoutPadding.Right) {
         throw 'The toolbox and properties must align with the layout toolbar.'
     }
+    $searchTop = $toolboxSearch.TranslatePoint($origin, $designerSection).Y
+    $propertiesTop = $propertiesScroll.TranslatePoint($origin, $designerSection).Y
+    if ($searchTop -ne $propertiesTop) {
+        throw "Sidebar content starts at different heights at width $width."
+    }
+    $rowPresenter = $leftRows.ItemContainerGenerator.ContainerFromIndex(0)
+    $rowItems = $leftRows.ItemTemplate.FindName('RowItems', $rowPresenter)
+    $zoom = $leftRows.ItemTemplate.FindName('ZoomPreview', $rowPresenter)
+    if ($zoom.IsHitTestVisible -or $zoom.Visibility -ne 'Visible' -or $zoom.ActualWidth -le 0 -or
+        $zoom.TranslatePoint([Windows.Point]::new($zoom.ActualWidth, 0), $rowPresenter).X -ge $rowItems.TranslatePoint($origin, $rowPresenter).X) {
+        throw 'Expected a non-interactive zoom preview before the left controls.'
+    }
+    $leftBottom = $leftRows.TranslatePoint([Windows.Point]::new(0, $leftRows.ActualHeight), $designerRows).Y
+    if ($leftRows.ActualWidth -ne $designerRows.ActualWidth -or $rightRows.ActualWidth -ne $designerRows.ActualWidth -or
+        $rightRows.TranslatePoint($origin, $designerRows).Y -lt $leftBottom) {
+        throw "Bottom controls must occupy separate full-width rows at width $width."
+    }
+    $leftTrack = $leftRows.ItemTemplate.FindName('ScrollbarPreview', $rowPresenter)
+    if ($controlsHeading.Text -ne 'Bottom controls bar' -or $controlsHeading.ActualHeight -le 0 -or
+        $controlsHeading.TranslatePoint($origin, $designerRows).Y + $controlsHeading.ActualHeight -gt $leftRows.TranslatePoint($origin, $designerRows).Y) {
+        throw 'The bottom controls heading must appear above both rows.'
+    }
+    $hintEdge = $controlsHint.TranslatePoint([Windows.Point]::new($controlsHint.ActualWidth, $controlsHint.ActualHeight), $designerRows)
+    if ($controlsHint.Text -notlike '*horizontal scrollbar*' -or $controlsHint.Visibility -ne 'Visible' -or
+        $controlsHint.ActualHeight -le 0 -or $hintEdge.X -gt $designerRows.ActualWidth -or $hintEdge.Y -gt $leftRows.TranslatePoint($origin, $designerRows).Y) {
+        throw "The shared placement hint must fit above the bottom controls at width $width."
+    }
+    foreach ($sideRows in @($leftRows, $rightRows)) {
+        $presenter = $sideRows.ItemContainerGenerator.ContainerFromIndex(0)
+        $title = $sideRows.ItemTemplate.FindName('RowTitle', $presenter)
+        $hint = $sideRows.ItemTemplate.FindName('PlacementHint', $presenter)
+        if ($title.Text -ne $sideRows.Items[0].CanvasTitle -or $hint.Visibility -ne 'Collapsed' -or
+            [Windows.Automation.AutomationProperties]::GetName($title) -ne $sideRows.Items[0].Title -or
+            [Windows.Automation.AutomationProperties]::GetHelpText($title) -ne $sideRows.Items[0].PlacementHint) {
+            throw 'Show just the side and optional row number while retaining full accessible names and placement hints.'
+        }
+    }
+    $leftArea = $leftRows.ItemTemplate.FindName('DropArea', $rowPresenter)
+    $leftEdge = $leftArea.TranslatePoint([Windows.Point]::new($leftArea.ActualWidth, 0), $designerRows)
+    if ($leftTrack.Visibility -ne 'Visible' -or $leftTrack.IsHitTestVisible -or $leftTrack.ActualWidth -le 0 -or
+        $leftTrack.TranslatePoint($origin, $designerRows).X -lt $leftEdge.X) {
+        throw 'Expected a non-interactive scrollbar preview after the left controls.'
+    }
+    if ($rowItems.Template.FindName('DropHint', $rowItems).Visibility -ne 'Visible') {
+        throw 'Empty bars must offer a segment picker.'
+    }
+    $rowPresenter = $rightRows.ItemContainerGenerator.ContainerFromIndex(0)
+    $rowItems = $rightRows.ItemTemplate.FindName('RowItems', $rowPresenter)
+    if ($rightRows.ItemTemplate.FindName('ZoomPreview', $rowPresenter).Visibility -ne 'Collapsed') {
+        throw 'Right controls must not reserve space for zoom.'
+    }
+    $rightTrack = $rightRows.ItemTemplate.FindName('ScrollbarPreview', $rowPresenter)
+    foreach ($preview in @($zoom, $leftTrack, $rightTrack)) {
+        if ($preview.Opacity -le 0 -or ($preview.Opacity -eq 1) -ne [Windows.SystemParameters]::HighContrast) {
+            throw 'Zoom and scrollbar previews should be faded except in high contrast.'
+        }
+    }
+    $rightEdge = $rightRows.ItemTemplate.FindName('DropArea', $rowPresenter).TranslatePoint($origin, $designerRows)
+    if ($rightTrack.Visibility -ne 'Visible' -or $rightTrack.IsHitTestVisible -or $rightTrack.ActualWidth -le 0 -or
+        $rightTrack.TranslatePoint([Windows.Point]::new($rightTrack.ActualWidth, 0), $designerRows).X -gt $rightEdge.X) {
+        throw 'Expected a non-interactive scrollbar preview before the right controls.'
+    }
+    $rowScroll = $rightRows.ItemTemplate.FindName('DropArea', $rowPresenter).Child
+    $lastTile = $rowItems.ItemContainerGenerator.ContainerFromIndex($rowItems.Items.Count - 1)
+    $lastEdge = $lastTile.TranslatePoint([Windows.Point]::new($lastTile.ActualWidth, 0), $rowItems).X
+    if ($lastEdge -gt $rowItems.ActualWidth) { throw 'Flexible space clips the last tile.' }
+    if ($rowsScroll.ScrollableWidth -gt 0 -or $rowScroll.ScrollableWidth -le 0 -or $rowScroll.ActualWidth -gt $rowsPane.ActualWidth) {
+        throw 'Wide bars must scroll independently of their headers and other rows.'
+    }
+    foreach ($pair in @(@($toolboxScroll, $toolboxPane), @($propertiesScroll, $propertiesPane), @($rowScroll, $rowScroll))) {
+        $viewer, $pane = $pair
+        $horizontal = $viewer -eq $rowScroll
+        $part = if ($horizontal) { 'PART_HorizontalScrollBar' } else { 'PART_VerticalScrollBar' }
+        $bar = $viewer.Template.FindName($part, $viewer)
+        $edge = $bar.TranslatePoint([Windows.Point]::new($bar.ActualWidth, $bar.ActualHeight), $pane)
+        if ($bar.Visibility -ne 'Visible' -or [Math]::Abs($edge.X - $pane.ActualWidth) -gt 1 -or
+            [Math]::Abs($edge.Y - $pane.ActualHeight) -gt 1) {
+            throw "$($viewer.Name) scrollbar is inset at width $width, corner $edge in $($pane.RenderSize)."
+        }
+    }
     if ($stacked) {
-        if ($toolbox.Y -lt $rows.Y + $rowsPane.ActualHeight) { throw 'Tools must sit below the rows in narrow windows.' }
-        if ($rows.X -ne $toolbox.X -or $rows.X + $rowsPane.ActualWidth -ne $properties.X + $propertiesPane.ActualWidth) {
+        if ($toolbox.Y -lt $rowsPane.ActualHeight) { throw 'Tools must sit below the rows in narrow windows.' }
+        if ($rows.X -ne $toolbox.X -or $rows.X + $rowsHeader.ActualWidth -ne $properties.X + $propertiesHeader.ActualWidth) {
             throw 'Stacked rows must align with the outside edges of the tools.'
         }
     } else {
         $left = $workspace.TranslatePoint($origin, $designerSection).X
         $right = $left + $workspace.ActualWidth
         $gaps = @(
-            $left - $toolbox.X - $toolboxPane.ActualWidth
+            $layoutPadding.Left
+            $layoutPadding.Right
+            $left - $toolbox.X - $toolboxSearch.ActualWidth
             $rows.X - $left - $workspace.BorderThickness.Left
-            $right - $workspace.BorderThickness.Right - $rows.X - $rowsPane.ActualWidth
+            $right - $workspace.BorderThickness.Right - $rows.X - $rowsHeader.ActualWidth
             $properties.X - $right
         )
         if ($rows.Y -ne $toolbox.Y -or $gaps[0] -le 0 -or @($gaps | Select-Object -Unique).Count -ne 1) {
-            throw 'Wide designer panes must line up with equal space on both sides of each divider.'
+            throw 'Wide designer panes must have the same inset at the window edges and dividers.'
         }
     }
 }
+$kindIcons = @{}
+for ($i = 0; $i -lt $toolboxGroups.Items.Count; $i++) {
+    $group = [Windows.Media.VisualTreeHelper]::GetChild($toolboxGroups.ItemContainerGenerator.ContainerFromIndex($i), 0)
+    $tools = $group.Content
+    foreach ($tool in $tools.Items) {
+        $presenter = $tools.ItemContainerGenerator.ContainerFromItem($tool)
+        $button = $tools.ItemTemplate.FindName('ToolButton', $presenter)
+        $icon = $tools.ItemTemplate.FindName('KindIcon', $presenter)
+        if ([Windows.Automation.AutomationProperties]::GetItemType($button) -ne $tool.ToolboxKind -or $icon.IsHitTestVisible) {
+            throw "Toolbox type indicators must be accessible and leave the entire tile clickable."
+        }
+        if ($tool.ToolboxKind -eq 'Layout') { continue }
+        if (!$icon.Data -or $icon.ActualWidth -le 0) { throw "Missing type icon for $($tool.DisplayName)." }
+        $kindIcons[$tool.ToolboxKind] = $icon.Data.ToString()
+    }
+}
+if (@($kindIcons.Values | Sort-Object -Unique).Count -ne 3) { throw 'Labels, buttons and dropdowns need distinct icons.' }
+$category = [Windows.Media.VisualTreeHelper]::GetChild($toolboxGroups.ItemContainerGenerator.ContainerFromIndex(0), 0)
+$header = $category.Template.FindName('HeaderSite', $category)
+$tiles = $category.Template.FindName('ExpandSite', $category)
+if (!$header.IsChecked -or $tiles.Visibility -ne 'Visible') { throw 'Toolbox groups must initially be open.' }
+$header.SetCurrentValue([Windows.Controls.Primitives.ToggleButton]::IsCheckedProperty, $false)
+$designerSection.UpdateLayout()
+if ($toolboxGroups.Items[0].IsExpanded -or $tiles.Visibility -ne 'Collapsed') { throw 'The category header must hide its tiles.' }
+$toolboxSearch.Text = 'divider'
+if (!$toolboxGroups.Items[0].IsExpanded) { throw 'Searching must reveal hidden matches.' }
+$toolboxSearch.Clear()
+if ($toolboxGroups.Items[0].IsExpanded -or !$toolboxGroups.Items[1].IsExpanded) {
+    throw 'Clearing search must restore each Toolbox category independently.'
+}
+function Invoke-ToolboxGroupMenu($index, $action, $expanded) {
+    $designerSection.UpdateLayout()
+    if ($index -eq 'heading') {
+        $menu = $toolboxActions.ContextMenu
+    } else {
+        $group = [Windows.Media.VisualTreeHelper]::GetChild($toolboxGroups.ItemContainerGenerator.ContainerFromIndex($index), 0)
+        $menu = $group.Template.FindName('HeaderSite', $group).ContextMenu
+    }
+    $menu.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.ContextMenu]::OpenedEvent))
+    $item = $menu.Items | Where-Object Header -eq $action
+    if (!$item.IsEnabled) { throw "Missing or disabled Toolbox action: $action" }
+    $item.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.MenuItem]::ClickEvent))
+    $designerSection.UpdateLayout()
+    for ($i = 0; $i -lt $toolboxGroups.Items.Count; $i++) {
+        $category = [Windows.Media.VisualTreeHelper]::GetChild($toolboxGroups.ItemContainerGenerator.ContainerFromIndex($i), 0)
+        if ($category.IsExpanded -ne $expanded) { throw "$action did not update category $i." }
+    }
+    $menu.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.ContextMenu]::OpenedEvent))
+    if ($item.IsEnabled) { throw "$action should be disabled when all categories already match." }
+}
+Invoke-ToolboxGroupMenu 2 'Collapse all' $false
+$toolboxSearch.Text = 'open'
+Invoke-ToolboxGroupMenu 'heading' 'Collapse all' $false
+foreach ($button in @($toolboxActions, $clearSearch)) {
+    if ($button.ActualWidth -ne 24 -or $button.ActualHeight -ne 24) { throw "Toolbox button must be compact: $($button.Name)" }
+}
+Invoke-ToolboxGroupMenu 0 'Expand all' $true
+$toolboxSearch.Clear()
+if ($toolboxGroups.Items.IsExpanded -contains $true) { throw 'Filtered bulk actions changed the saved categories.' }
+Invoke-ToolboxGroupMenu 'heading' 'Expand all' $true
 $designerSection.Dispose()
 $matchingSectionType = $configurationAssembly.GetType('JPSoftworks.EditorBar.Controls.MatchingOptionsSectionControl', $true)
 $matchingSection = [Activator]::CreateInstance($matchingSectionType)
@@ -1599,4 +1798,4 @@ if ($listBox.Items.Count -ne 1 -or $listBox.Items[0] -ne $actionItem) {
 }
 
 [AppDomain]::CurrentDomain.remove_AssemblyResolve($dependencyResolver)
-Write-Output 'PASS: built VSIX assembly on .NET Framework; codec/color identity, legacy decoding, portable v1 upgrade, fresh-install defaults, aggregate validation, preference-only draft, atomic save/reload, bounded head history, WPF row resize/overflow, wide and narrow designer panes, dark/light rules and color picker themes, and composed WPF options-shell/General/Profiles/Designer/Matching/Integrations/Advanced construction.'
+Write-Output 'PASS: built VSIX assembly on .NET Framework; codec/color identity, legacy decoding, portable v1 upgrade, fresh-install defaults, aggregate validation, preference-only draft, atomic save/reload, bounded head history, WPF row resize/overflow, grouped bottom controls, wide and narrow designer panes, dark/light rules and color picker themes, and composed WPF options-shell/General/Profiles/Designer/Matching/Integrations/Advanced construction.'

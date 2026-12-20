@@ -479,6 +479,41 @@ public sealed class ProfileLayoutsOptionsEditorTests
     }
 
     [Fact]
+    public void ToolboxGroupsCoverTheCatalogAndFilterAcrossWords()
+    {
+        var groups = LayoutElementCatalog.GetToolboxGroups("  ").ToArray();
+        Assert.Equal(["LAYOUT", "NAVIGATION", "FILE ACTIONS", "GIT", "TOOLS"], groups.Select(group => group.First().ToolboxTitle));
+        Assert.Equal([ToolboxCategory.FileActions, ToolboxCategory.Git], LayoutElementCatalog.GetToolboxGroups("open").Select(group => group.Key));
+        var tools = groups.SelectMany(group => group).ToArray();
+        Assert.Equal(LayoutElementCatalog.All.Select(item => item.ElementId).Order(), tools.Select(item => item.ElementId).Distinct().Order());
+        Assert.Equal(LayoutElementCatalog.All.Where(item => item.ElementId != BuiltInElementIds.FileLabel).OrderBy(item => item.ElementId),
+            tools.Where(item => item.ElementId != BuiltInElementIds.FileLabel).OrderBy(item => item.ElementId));
+        Assert.Equal(BuiltInElementIds.Separator, Assert.Single(Assert.Single(LayoutElementCatalog.GetToolboxGroups("Layout DIVIDER"))).ElementId);
+        Assert.Equal(BuiltInElementIds.OpenGitRepositoryTerminal, Assert.Single(Assert.Single(LayoutElementCatalog.GetToolboxGroups("terminal  Git"))).ElementId);
+        Assert.Empty(LayoutElementCatalog.GetToolboxGroups("missing-tool"));
+    }
+
+    [Fact]
+    public void ToolboxSearchDistinguishesLabelsButtonsAndDropdowns()
+    {
+        var labels = LayoutElementCatalog.GetToolboxGroups("label").SelectMany(group => group);
+        Assert.Equal(
+            [BuiltInElementIds.FileLabel,
+                BuiltInElementIds.SolutionLabel, BuiltInElementIds.GitBranchLabel,
+                BuiltInElementIds.GitRepositoryLabel, BuiltInElementIds.AgentStatus],
+            labels.Select(item => item.ElementId));
+        var dropdowns = Assert.Single(LayoutElementCatalog.GetToolboxGroups("dropdown"));
+        Assert.Equal([BuiltInElementIds.LocationBreadcrumbs, BuiltInElementIds.StructureBreadcrumbs], dropdowns.Select(item => item.ElementId));
+        Assert.Equal(dropdowns.ToArray(), Assert.Single(LayoutElementCatalog.GetToolboxGroups("breadcrumbs")).ToArray());
+        var commands = LayoutElementCatalog.GetToolboxGroups("button").SelectMany(group => group);
+        Assert.Equal(LayoutElementCatalog.All.Where(item => item.IsIconButton).OrderBy(item => item.ElementId),
+            commands.OrderBy(item => item.ElementId));
+        var branch = Assert.Single(Assert.Single(LayoutElementCatalog.GetToolboxGroups("branch label")));
+        Assert.Equal(BuiltInElementIds.GitBranchLabel, branch.ElementId);
+        Assert.Equal("Button", Assert.Single(Assert.Single(LayoutElementCatalog.GetToolboxGroups("copy branch button"))).ToolboxKind);
+    }
+
+    [Fact]
     public async Task RepeatedFileLabelsKeepIndependentSettingsAndOverflowAfterSaving()
     {
         var context = await ServiceTestContext.CreateAsync();

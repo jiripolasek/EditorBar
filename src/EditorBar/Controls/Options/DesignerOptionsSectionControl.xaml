@@ -13,6 +13,7 @@
     xmlns:shell="clr-namespace:Microsoft.VisualStudio.Shell;assembly=Microsoft.VisualStudio.Shell.15.0"
     imagingUI:ImageThemingUtilities.ImageBackgroundColor="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBackgroundColorKey}}"
     AutomationProperties.Name="Editor Bar rows"
+    KeyDown="Designer_OnKeyDown"
     SizeChanged="Designer_OnSizeChanged"
     Background="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBackgroundBrushKey}}"
     FontFamily="{DynamicResource {x:Static shell:VsFonts.EnvironmentFontFamilyKey}}"
@@ -25,6 +26,7 @@
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
                 <ResourceDictionary Source="OptionsFluentStyles.xaml" />
+                <ResourceDictionary Source="/EditorBar;component/Themes/AgentStatus.xaml" />
             </ResourceDictionary.MergedDictionaries>
 
             <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
@@ -41,6 +43,62 @@
             <Setter Property="Foreground" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.SystemGrayTextBrushKey}}" />
         </Style>
 
+        <ControlTemplate x:Key="ToolboxHeader" TargetType="ToggleButton">
+            <Border x:Name="Surface" Padding="4,4" Background="Transparent" CornerRadius="3">
+                <DockPanel>
+                    <Path
+                        x:Name="Chevron"
+                        Margin="0,0,8,0"
+                        VerticalAlignment="Center"
+                        Data="M0,0 L4,4 8,0"
+                        RenderTransformOrigin="0.5,0.5"
+                        Stroke="{TemplateBinding Foreground}"
+                        StrokeThickness="1.25" />
+                    <TextBlock Margin="0" Foreground="{TemplateBinding Foreground}" Style="{StaticResource SectionLabelStyle}" Text="{TemplateBinding Content}" />
+                </DockPanel>
+            </Border>
+            <ControlTemplate.Triggers>
+                <Trigger Property="IsChecked" Value="False">
+                    <Setter TargetName="Chevron" Property="RenderTransform">
+                        <Setter.Value>
+                            <RotateTransform Angle="-90" />
+                        </Setter.Value>
+                    </Setter>
+                </Trigger>
+                <Trigger Property="IsMouseOver" Value="True">
+                    <Setter TargetName="Surface" Property="Background" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.CommandBarMouseOverBackgroundBeginBrushKey}}" />
+                </Trigger>
+                <Trigger Property="IsKeyboardFocused" Value="True">
+                    <Setter TargetName="Surface" Property="Background" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.CommandBarMouseOverBackgroundBeginBrushKey}}" />
+                </Trigger>
+            </ControlTemplate.Triggers>
+        </ControlTemplate>
+
+        <ContextMenu x:Key="ToolboxGroupMenu" x:Shared="False" Opened="ToolboxGroupMenu_OnOpened">
+            <MenuItem Click="ExpandAllToolboxGroups_OnClick" Header="Expand all" />
+            <MenuItem Click="CollapseAllToolboxGroups_OnClick" Header="Collapse all" />
+        </ContextMenu>
+
+        <ControlTemplate x:Key="ToolboxCategoryTemplate" TargetType="Expander">
+            <StackPanel>
+                <ToggleButton
+                    x:Name="HeaderSite"
+                    AutomationProperties.Name="{Binding Header, RelativeSource={RelativeSource TemplatedParent}}"
+                    Content="{TemplateBinding Header}"
+                    ContextMenu="{TemplateBinding ContextMenu}"
+                    Cursor="Hand"
+                    Foreground="{DynamicResource {x:Static platformUI:EnvironmentColors.SystemGrayTextBrushKey}}"
+                    IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"
+                    Template="{StaticResource ToolboxHeader}" />
+                <ContentPresenter x:Name="ExpandSite" Margin="0,4,0,0" Visibility="Collapsed" />
+            </StackPanel>
+            <ControlTemplate.Triggers>
+                <Trigger Property="IsExpanded" Value="True">
+                    <Setter TargetName="ExpandSite" Property="Visibility" Value="Visible" />
+                </Trigger>
+            </ControlTemplate.Triggers>
+        </ControlTemplate>
+
         <Style x:Key="QuietButtonStyle" BasedOn="{StaticResource FluentButtonStyle}" TargetType="{x:Type Button}">
             <Setter Property="Background" Value="Transparent" />
             <Setter Property="Foreground" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowTextBrushKey}}" />
@@ -48,43 +106,61 @@
             <Setter Property="BorderThickness" Value="1" />
         </Style>
 
-        <Style x:Key="IconButtonStyle" BasedOn="{StaticResource FluentIconButtonStyle}" TargetType="{x:Type Button}" />
-
-        <Style x:Key="DesignerHeadingStyle" TargetType="{x:Type TextBlock}">
-            <Setter Property="FontSize" Value="18" />
-            <Setter Property="FontWeight" Value="SemiBold" />
+        <Style x:Key="TextButtonStyle" BasedOn="{StaticResource QuietButtonStyle}" TargetType="Button">
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="MinHeight" Value="26" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="Padding" Value="8,3" />
         </Style>
 
-        <Style x:Key="ToolsHeaderStyle" TargetType="{x:Type WrapPanel}">
-            <Setter Property="Margin" Value="0,0,0,12" />
-            <Setter Property="Orientation" Value="Vertical" />
+        <Style x:Key="ToolboxButtonStyle" BasedOn="{StaticResource QuietButtonStyle}" TargetType="Button">
+            <Setter Property="Width" Value="24" />
+            <Setter Property="Height" Value="24" />
+            <Setter Property="MinWidth" Value="0" />
+            <Setter Property="MinHeight" Value="0" />
+            <Setter Property="Padding" Value="0" />
+            <Setter Property="BorderThickness" Value="0" />
+            <Setter Property="HorizontalContentAlignment" Value="Center" />
+            <Setter Property="VerticalAlignment" Value="Center" />
+        </Style>
+
+        <Style x:Key="IconButtonStyle" BasedOn="{StaticResource ToolboxButtonStyle}" TargetType="Button">
+            <Setter Property="FontFamily" Value="Segoe Fluent Icons, Segoe MDL2 Assets" />
+            <Setter Property="Width" Value="30" />
+            <Setter Property="Height" Value="28" />
+            <Setter Property="Margin" Value="2,0" />
             <Style.Triggers>
-                <DataTrigger Binding="{Binding Visibility, ElementName=ToolsSplitter}" Value="Visible">
-                    <Setter Property="Orientation" Value="Horizontal" />
-                    <Setter Property="Margin" Value="0,0,0,8" />
-                </DataTrigger>
+                <Trigger Property="IsEnabled" Value="False">
+                    <Setter Property="Opacity" Value="0.5" />
+                    <Setter Property="Template">
+                        <Setter.Value>
+                            <ControlTemplate TargetType="Button">
+                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </ControlTemplate>
+                        </Setter.Value>
+                    </Setter>
+                </Trigger>
             </Style.Triggers>
+        </Style>
+
+        <Style x:Key="DesignerHeadingStyle" TargetType="{x:Type TextBlock}">
+            <Setter Property="FontSize" Value="16" />
+            <Setter Property="FontWeight" Value="SemiBold" />
         </Style>
 
         <Style x:Key="ToolsScrollStyle" TargetType="{x:Type ScrollViewer}">
             <Setter Property="HorizontalScrollBarVisibility" Value="Disabled" />
             <Setter Property="VerticalScrollBarVisibility" Value="Auto" />
-            <Style.Triggers>
-                <Trigger Property="ComputedVerticalScrollBarVisibility" Value="Visible">
-                    <Setter Property="Padding" Value="0,0,6,0" />
-                </Trigger>
-            </Style.Triggers>
         </Style>
 
         <Style x:Key="PaletteTileStyle" TargetType="{x:Type Button}">
             <Setter Property="Foreground" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowTextBrushKey}}" />
-            <Setter Property="MinHeight" Value="34" />
-            <Setter Property="Margin" Value="0,0,0,5" />
-            <Setter Property="Padding" Value="8,6" />
-            <Setter Property="Background" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.AccentPaleBrushKey}}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBorderBrushKey}}" />
+            <Setter Property="MinHeight" Value="32" />
+            <Setter Property="Padding" Value="19,4,4,4" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
             <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="Cursor" Value="SizeAll" />
+            <Setter Property="Cursor" Value="Hand" />
             <Setter Property="Template">
                 <Setter.Value>
                     <ControlTemplate TargetType="{x:Type Button}">
@@ -107,7 +183,7 @@
                 <Trigger Property="IsKeyboardFocused" Value="True">
                     <Setter Property="BorderBrush" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.SystemHighlightBrushKey}}" />
                     <Setter Property="BorderThickness" Value="2" />
-                    <Setter Property="Padding" Value="7,5" />
+                    <Setter Property="Padding" Value="18,3,3,3" />
                 </Trigger>
             </Style.Triggers>
         </Style>
@@ -124,8 +200,8 @@
             <Setter Property="Focusable" Value="True" />
             <Setter Property="MinHeight" Value="34" />
             <Setter Property="MaxWidth" Value="180" />
-            <Setter Property="Margin" Value="3" />
-            <Setter Property="Padding" Value="10,5" />
+            <Setter Property="Margin" Value="2" />
+            <Setter Property="Padding" Value="7,3" />
             <Setter Property="HorizontalAlignment" Value="Stretch" />
             <Setter Property="VerticalAlignment" Value="Center" />
             <Setter Property="Background" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.AccentPaleBrushKey}}" />
@@ -137,17 +213,24 @@
                 <DataTrigger Binding="{Binding IsIconButton}" Value="True">
                     <Setter Property="MinWidth" Value="36" />
                     <Setter Property="MaxWidth" Value="36" />
-                    <Setter Property="Padding" Value="9,5" />
+                    <Setter Property="Padding" Value="7,3" />
                 </DataTrigger>
-                <DataTrigger Binding="{Binding IsStructural}" Value="True">
+                <DataTrigger Binding="{Binding ElementId}" Value="separator">
+                    <Setter Property="Width" Value="26" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding ElementId}" Value="flexible-space">
                     <Setter Property="MaxWidth" Value="Infinity" />
                     <Setter Property="Background" Value="Transparent" />
                     <Setter Property="BorderBrush" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBorderBrushKey}}" />
                 </DataTrigger>
+                <DataTrigger Binding="{Binding DataContext.Density, RelativeSource={RelativeSource AncestorType=ItemsControl}}" Value="Compact">
+                    <Setter Property="MinHeight" Value="27" />
+                </DataTrigger>
                 <DataTrigger Binding="{Binding IsSelected}" Value="True">
+                    <Setter Property="Background" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.AccentLightBrushKey}}" />
                     <Setter Property="BorderBrush" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.SystemHighlightBrushKey}}" />
                     <Setter Property="BorderThickness" Value="2" />
-                    <Setter Property="Padding" Value="9,4" />
+                    <Setter Property="Padding" Value="6,2" />
                 </DataTrigger>
                 <Trigger Property="IsKeyboardFocused" Value="True">
                     <Setter Property="BorderBrush" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.SystemHighlightBrushKey}}" />
@@ -156,12 +239,23 @@
             </Style.Triggers>
         </Style>
 
-        <Style x:Key="RowCardStyle" TargetType="{x:Type Border}">
-            <Setter Property="Margin" Value="0,0,0,12" />
+        <Style x:Key="EditorControlPreviewStyle" TargetType="Border">
             <Setter Property="Background" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBackgroundBrushKey}}" />
-            <Setter Property="BorderBrush" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBorderBrushKey}}" />
+            <Setter Property="IsHitTestVisible" Value="False" />
+            <Setter Property="Opacity" Value="0.55" />
+            <Style.Triggers>
+                <DataTrigger Binding="{Binding Source={x:Static SystemParameters.HighContrast}}" Value="True">
+                    <Setter Property="Opacity" Value="1" />
+                </DataTrigger>
+            </Style.Triggers>
+        </Style>
+
+        <Style x:Key="RowCardStyle" TargetType="Border">
+            <Setter Property="Margin" Value="0,0,0,14" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="BorderBrush" Value="Transparent" />
             <Setter Property="BorderThickness" Value="1" />
-            <Setter Property="CornerRadius" Value="7" />
+            <Setter Property="CornerRadius" Value="5" />
         </Style>
 
         <DataTemplate x:Key="LocateIconTemplate">
@@ -182,6 +276,39 @@
         <DataTemplate x:Key="TerminalIconTemplate">
             <imaging:CrispImage Moniker="{x:Static catalog:KnownMonikers.Console}" />
         </DataTemplate>
+        <DataTemplate x:Key="BranchIconTemplate">
+            <imaging:CrispImage Moniker="{x:Static catalog:KnownMonikers.Branch}" />
+        </DataTemplate>
+        <DataTemplate x:Key="RepositoryIconTemplate">
+            <imaging:CrispImage Moniker="{x:Static catalog:KnownMonikers.Repository}" />
+        </DataTemplate>
+        <DataTemplate x:Key="CopyIconTemplate">
+            <imaging:CrispImage Moniker="{x:Static catalog:KnownMonikers.Copy}" />
+        </DataTemplate>
+        <DataTemplate x:Key="TeamProjectRepositoryFolderIconTemplate">
+            <imaging:CrispImage Moniker="{x:Static catalog:KnownMonikers.TeamProjectRepositoryFolder}" />
+        </DataTemplate>
+        <DataTemplate x:Key="WorktreesIconTemplate">
+            <imaging:CrispImage Moniker="{x:Static catalog:KnownMonikers.BranchGroup}" />
+        </DataTemplate>
+        <DataTemplate x:Key="SeparatorIconTemplate">
+            <Border Width="1" Height="16" Background="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowTextBrushKey}}" />
+        </DataTemplate>
+        <DataTemplate x:Key="AgentIconTemplate">
+            <imaging:CrispImage Moniker="{x:Static catalog:KnownMonikers.Comment}" />
+        </DataTemplate>
+        <DataTemplate x:Key="AgentIconOnlyPreviewTemplate">
+            <Grid>
+                <imaging:CrispImage Moniker="{x:Static catalog:KnownMonikers.Comment}" />
+                <Ellipse DataContext="{Binding PreviewName}" Stroke="{DynamicResource {x:Static platformUI:EnvironmentColors.AccentPaleBrushKey}}" Style="{StaticResource AgentActivityBadge}" />
+            </Grid>
+        </DataTemplate>
+        <DataTemplate x:Key="AgentPreviewTemplate">
+            <StackPanel Orientation="Horizontal">
+                <imaging:CrispImage Margin="0,0,3,0" Moniker="{x:Static catalog:KnownMonikers.Comment}" />
+                <Ellipse DataContext="{Binding PreviewName}" Style="{StaticResource AgentActivityDot}" />
+            </StackPanel>
+        </DataTemplate>
         <DataTemplate x:Key="OptionsIconTemplate">
             <imaging:CrispImage Moniker="{x:Static catalog:KnownMonikers.Settings}" />
         </DataTemplate>
@@ -197,6 +324,10 @@
             <Setter Property="IsHitTestVisible" Value="False" />
             <Setter Property="Visibility" Value="Collapsed" />
             <Style.Triggers>
+                <DataTrigger Binding="{Binding ElementId}" Value="separator">
+                    <Setter Property="ContentTemplate" Value="{StaticResource SeparatorIconTemplate}" />
+                    <Setter Property="Visibility" Value="Visible" />
+                </DataTrigger>
                 <DataTrigger Binding="{Binding ElementId}" Value="locate-in-solution-explorer">
                     <Setter Property="ContentTemplate" Value="{StaticResource LocateIconTemplate}" />
                     <Setter Property="Visibility" Value="Visible" />
@@ -219,6 +350,34 @@
                 </DataTrigger>
                 <DataTrigger Binding="{Binding ElementId}" Value="open-terminal">
                     <Setter Property="ContentTemplate" Value="{StaticResource TerminalIconTemplate}" />
+                    <Setter Property="Visibility" Value="Visible" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding ElementId}" Value="copy-git-branch-name">
+                    <Setter Property="ContentTemplate" Value="{StaticResource BranchIconTemplate}" />
+                    <Setter Property="Visibility" Value="Visible" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding ElementId}" Value="copy-git-repository-path">
+                    <Setter Property="ContentTemplate" Value="{StaticResource RepositoryIconTemplate}" />
+                    <Setter Property="Visibility" Value="Visible" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding ElementId}" Value="copy-git-relative-path">
+                    <Setter Property="ContentTemplate" Value="{StaticResource CopyIconTemplate}" />
+                    <Setter Property="Visibility" Value="Visible" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding ElementId}" Value="open-git-repository-folder">
+                    <Setter Property="ContentTemplate" Value="{StaticResource TeamProjectRepositoryFolderIconTemplate}" />
+                    <Setter Property="Visibility" Value="Visible" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding ElementId}" Value="open-git-repository-terminal">
+                    <Setter Property="ContentTemplate" Value="{StaticResource TerminalIconTemplate}" />
+                    <Setter Property="Visibility" Value="Visible" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding ElementId}" Value="show-git-worktrees">
+                    <Setter Property="ContentTemplate" Value="{StaticResource WorktreesIconTemplate}" />
+                    <Setter Property="Visibility" Value="Visible" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding ElementId}" Value="agent-status">
+                    <Setter Property="ContentTemplate" Value="{StaticResource AgentIconTemplate}" />
                     <Setter Property="Visibility" Value="Visible" />
                 </DataTrigger>
                 <DataTrigger Binding="{Binding ElementId}" Value="options">
@@ -263,34 +422,74 @@
                 <DataTrigger Binding="{Binding ElementId}" Value="file-label">
                     <Setter Property="ContentTemplate" Value="{StaticResource FileLabelIconTemplate}" />
                 </DataTrigger>
+                <DataTrigger Binding="{Binding ElementId}" Value="git-branch-label">
+                    <Setter Property="ContentTemplate" Value="{StaticResource BranchIconTemplate}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding ElementId}" Value="git-repository-label">
+                    <Setter Property="ContentTemplate" Value="{StaticResource RepositoryIconTemplate}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding ElementId}" Value="solution-label">
+                    <Setter Property="ContentTemplate" Value="{StaticResource LocationIconTemplate}" />
+                </DataTrigger>
             </Style.Triggers>
         </Style>
 
         <DataTemplate x:Key="PaletteElementTemplate">
             <Button
+                x:Name="ToolButton"
                 AutomationProperties.HelpText="Drag to a row. Click or press Enter to choose a row."
+                AutomationProperties.ItemType="{Binding ToolboxKind}"
                 AutomationProperties.Name="{Binding DisplayName}"
                 Click="ToolboxTile_OnClick"
                 PreviewMouseMove="LayoutElementTile_OnMouseMove"
                 PreviewKeyDown="LayoutElementTile_OnPreviewKeyDown"
                 PreviewMouseLeftButtonDown="LayoutElementTile_OnPreviewMouseLeftButtonDown"
                 PreviewMouseRightButtonDown="LayoutElementTile_OnPreviewMouseRightButtonDown"
-                Style="{StaticResource PaletteTileStyle}"
-                ToolTip="{Binding Description}">
+                Style="{StaticResource PaletteTileStyle}">
+                <Button.ToolTip>
+                    <ToolTip DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+                        <StackPanel MaxWidth="280">
+                            <TextBlock FontWeight="SemiBold" Text="{Binding ToolboxKind}" />
+                            <TextBlock Margin="0,3,0,0" Text="{Binding Description}" TextWrapping="Wrap" />
+                        </StackPanel>
+                    </ToolTip>
+                </Button.ToolTip>
                 <DockPanel VerticalAlignment="Center">
-                    <TextBlock
-                        Margin="0,0,9,0"
+                    <ContentControl Margin="0,0,9,0" Content="{Binding}" Style="{StaticResource PaletteIconStyle}" />
+                    <Path
+                        x:Name="KindIcon"
+                        Width="16"
+                        Height="16"
+                        Margin="6,0,1,0"
                         VerticalAlignment="Center"
-                        FontSize="14"
-                        Foreground="{DynamicResource {x:Static platformUI:EnvironmentColors.SystemGrayTextBrushKey}}"
-                        Text="&#x283F;" />
-                    <ContentControl
-                        Margin="0,0,9,0"
-                        Content="{Binding}"
-                        Style="{StaticResource PaletteIconStyle}" />
+                        DockPanel.Dock="Right"
+                        IsHitTestVisible="False"
+                        Stroke="{DynamicResource {x:Static platformUI:EnvironmentColors.SystemGrayTextBrushKey}}"
+                        StrokeEndLineCap="Round"
+                        StrokeLineJoin="Round"
+                        StrokeStartLineCap="Round" />
                     <TextBlock VerticalAlignment="Center" Text="{Binding DisplayName}" TextWrapping="Wrap" />
                 </DockPanel>
             </Button>
+            <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding ToolboxKind}" Value="Label">
+                    <Setter TargetName="KindIcon" Property="Data" Value="M3.5,5 V3.5 H12.5 V5 M8,3.5 V12.5 M6,12.5 H10" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding ToolboxKind}" Value="Button">
+                    <Setter TargetName="KindIcon" Property="Data" Value="M3.5,3.5 H12.5 Q14.5,3.5 14.5,5.5 V10.5 Q14.5,12.5 12.5,12.5 H3.5 Q1.5,12.5 1.5,10.5 V5.5 Q1.5,3.5 3.5,3.5 Z M5.5,8 H10.5" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding ToolboxKind}" Value="Dropdown">
+                    <Setter TargetName="KindIcon" Property="Data" Value="M2.5,3.5 H13.5 Q14.5,3.5 14.5,4.5 V11.5 Q14.5,12.5 13.5,12.5 H2.5 Q1.5,12.5 1.5,11.5 V4.5 Q1.5,3.5 2.5,3.5 Z M5.5,7 L8,9.5 10.5,7" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding Source={x:Static SystemParameters.HighContrast}}" Value="False">
+                    <Setter TargetName="KindIcon" Property="Opacity" Value="0.65" />
+                </DataTrigger>
+                <Trigger SourceName="ToolButton" Property="IsMouseOver" Value="True">
+                    <Setter TargetName="KindIcon" Property="Data" Value="M3,8 H13 M8,3 V13" />
+                    <Setter TargetName="KindIcon" Property="StrokeThickness" Value="1.5" />
+                    <Setter TargetName="KindIcon" Property="Opacity" Value="1" />
+                </Trigger>
+            </DataTemplate.Triggers>
         </DataTemplate>
 
         <DataTemplate x:Key="PlacedElementTemplate">
@@ -304,35 +503,40 @@
                 PreviewMouseRightButtonDown="LayoutElementTile_OnPreviewMouseRightButtonDown"
                 Style="{StaticResource PlacedTileStyle}"
                 ToolTip="{Binding DisplayName}">
-                <Grid>
+                <DockPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                    <ContentControl x:Name="TileIcon" Content="{Binding}" Style="{StaticResource PaletteIconStyle}" />
                     <TextBlock
                         x:Name="TileText"
-                        HorizontalAlignment="Center"
+                        Margin="5,0,0,0"
                         VerticalAlignment="Center"
-                        Text="{Binding PreviewName}">
-                        <TextBlock.Style>
-                            <Style TargetType="{x:Type TextBlock}">
-                                <Setter Property="MaxWidth" Value="150" />
-                                <Setter Property="TextTrimming" Value="CharacterEllipsis" />
-                                <Style.Triggers>
-                                    <DataTrigger Binding="{Binding IsStructural}" Value="True">
-                                        <Setter Property="MaxWidth" Value="Infinity" />
-                                        <Setter Property="TextTrimming" Value="None" />
-                                    </DataTrigger>
-                                    <DataTrigger Binding="{Binding IsIconButton}" Value="True">
-                                        <Setter Property="Visibility" Value="Collapsed" />
-                                    </DataTrigger>
-                                </Style.Triggers>
-                            </Style>
-                        </TextBlock.Style>
-                    </TextBlock>
-                    <ContentControl Content="{Binding}" Style="{StaticResource ElementIconPresenterStyle}" />
-                </Grid>
+                        Text="{Binding PreviewName}"
+                        TextTrimming="CharacterEllipsis" />
+                </DockPanel>
             </Border>
             <DataTemplate.Triggers>
-                <DataTrigger Binding="{Binding IsStructural}" Value="True">
-                    <Setter TargetName="TileText" Property="Text" Value="&#x2190;  Flexible space  &#x2192;" />
-                    <Setter TargetName="TileText" Property="Foreground" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.SystemGrayTextBrushKey}}" />
+                <DataTrigger Binding="{Binding ElementId}" Value="agent-status">
+                    <Setter TargetName="TileIcon" Property="ContentTemplate" Value="{StaticResource AgentPreviewTemplate}" />
+                    <Setter TargetName="TileIcon" Property="Width" Value="26" />
+                    <Setter TargetName="TileIcon" Property="HorizontalAlignment" Value="Left" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsIconButton}" Value="True">
+                    <Setter TargetName="TileText" Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
+                <MultiDataTrigger>
+                    <MultiDataTrigger.Conditions>
+                        <Condition Binding="{Binding ElementId}" Value="agent-status" />
+                        <Condition Binding="{Binding IsIconButton}" Value="True" />
+                    </MultiDataTrigger.Conditions>
+                    <Setter TargetName="TileIcon" Property="ContentTemplate" Value="{StaticResource AgentIconOnlyPreviewTemplate}" />
+                    <Setter TargetName="TileIcon" Property="Width" Value="16" />
+                    <Setter TargetName="TileIcon" Property="HorizontalAlignment" Value="Center" />
+                </MultiDataTrigger>
+                <DataTrigger Binding="{Binding ElementId}" Value="separator">
+                    <Setter TargetName="TileText" Property="Visibility" Value="Collapsed" />
+                    <Setter TargetName="Tile" Property="Padding" Value="3,4" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding ElementId}" Value="flexible-space">
+                    <Setter TargetName="TileText" Property="Visibility" Value="Collapsed" />
                 </DataTrigger>
             </DataTemplate.Triggers>
         </DataTemplate>
@@ -361,13 +565,25 @@
                             <RowDefinition Height="Auto" />
                         </Grid.RowDefinitions>
 
-                        <Border
-                            Grid.ColumnSpan="3"
-                            Background="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowTextBrushKey}}"
-                            CornerRadius="6,6,0,0"
-                            IsHitTestVisible="False"
-                            Opacity="0.09" />
-                        <StackPanel Margin="12,8,0,8" Orientation="Horizontal">
+                        <DockPanel Grid.ColumnSpan="3" Margin="0,0,0,7">
+                            <StackPanel Margin="6,0,0,0" DockPanel.Dock="Right" Orientation="Horizontal">
+                                <Button
+                                    AutomationProperties.Name="{Binding SizeLabel}"
+                                    Click="Density_OnClick"
+                                    Style="{StaticResource TextButtonStyle}"
+                                    ToolTip="{Binding SizeLabel}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Text="{Binding Density}" />
+                                        <Path Margin="7,0,0,0" VerticalAlignment="Center" Data="M0,0 L4,4 8,0" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                                    </StackPanel>
+                                </Button>
+                                <Button
+                                    AutomationProperties.Name="{Binding ActionsLabel}"
+                                    Click="RowActionsButton_OnClick"
+                                    Content="&#xE712;"
+                                    Style="{StaticResource IconButtonStyle}"
+                                    ToolTip="{Binding ActionsLabel}" />
+                            </StackPanel>
                             <TextBlock
                                 Margin="0,0,8,0"
                                 Padding="4,6"
@@ -380,55 +596,78 @@
                                 Text="&#x283F;"
                                 ToolTip="Drag to reorder rows at this location"
                                 Visibility="{Binding CanReorder, Converter={StaticResource BooleanToVisibilityConverter}}" />
-                            <TextBlock
-                                VerticalAlignment="Center"
-                                FontSize="14"
-                                FontWeight="SemiBold"
-                                Text="{Binding Title}"
-                                ToolTip="{Binding Status}" />
-                        </StackPanel>
+                            <WrapPanel VerticalAlignment="Center">
+                                <TextBlock
+                                    x:Name="RowTitle"
+                                    Margin="0,0,8,0"
+                                    VerticalAlignment="Center"
+                                    AutomationProperties.HelpText="{Binding PlacementHint}"
+                                    AutomationProperties.Name="{Binding Title}"
+                                    FontSize="14"
+                                    FontWeight="SemiBold"
+                                    Text="{Binding CanvasTitle}"
+                                    TextWrapping="Wrap"
+                                    ToolTip="{Binding Status}" />
+                                <TextBlock
+                                    x:Name="PlacementHint"
+                                    VerticalAlignment="Center"
+                                    Style="{StaticResource HintTextStyle}"
+                                    Text="{Binding PlacementHint}" />
+                            </WrapPanel>
+                        </DockPanel>
 
-                        <StackPanel Grid.Column="2" Margin="12,8" Orientation="Horizontal">
-                            <TextBlock Margin="0,0,8,0" VerticalAlignment="Center" Text="Size" />
-                            <ComboBox
-                                Width="106"
-                                MinHeight="28"
-                                AutomationProperties.Name="{Binding Title, StringFormat={}{0} size}"
-                                DisplayMemberPath="DisplayName"
-                                ItemsSource="{Binding Densities}"
-                                    SelectedValue="{Binding Density, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
-                                SelectedValuePath="Value" />
-                            <Button
-                                Margin="8,0,0,0"
-                                AutomationProperties.Name="{Binding AddLabel}"
-                                Click="AddRowButton_OnClick"
-                                Content="+ Add row"
-                                Style="{StaticResource QuietButtonStyle}"
-                                ToolTip="{Binding AddLabel}"
-                                Visibility="{Binding IsLast, Converter={StaticResource BooleanToVisibilityConverter}}" />
-                            <Button
-                                Margin="8,0,0,0"
-                                AutomationProperties.Name="{Binding ActionsLabel}"
-                                Click="RowActionsButton_OnClick"
-                                Content="&#xE712;"
-                                Style="{StaticResource IconButtonStyle}"
-                                ToolTip="{Binding ActionsLabel}" />
-                        </StackPanel>
-
+                        <Border
+                            x:Name="ZoomPreview"
+                            Grid.Row="1"
+                            Margin="0,0,8,0"
+                            Padding="8,5"
+                            VerticalAlignment="Center"
+                            AutomationProperties.Name="Visual Studio zoom control preview"
+                            CornerRadius="4"
+                            Style="{StaticResource EditorControlPreviewStyle}"
+                            Visibility="{Binding ZoomVisibility}">
+                            <StackPanel Orientation="Horizontal">
+                                <TextBlock Style="{StaticResource HintTextStyle}" Text="100%" />
+                                <Path Margin="8,0,0,0" VerticalAlignment="Center" Data="M0,0 L4,4 8,0" Stroke="{DynamicResource {x:Static platformUI:EnvironmentColors.SystemGrayTextBrushKey}}" />
+                            </StackPanel>
+                        </Border>
+                        <Border
+                            x:Name="ScrollbarPreview"
+                            Grid.Row="1"
+                            Grid.Column="{Binding ScrollbarColumn}"
+                            Width="76"
+                            Height="16"
+                            Margin="8,0"
+                            VerticalAlignment="Center"
+                            AutomationProperties.Name="Horizontal scrollbar preview"
+                            CornerRadius="3"
+                            Style="{StaticResource EditorControlPreviewStyle}"
+                            Visibility="{Binding ScrollbarVisibility}">
+                            <Grid Margin="5,0">
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="10" />
+                                    <ColumnDefinition Width="3*" />
+                                    <ColumnDefinition Width="2*" />
+                                    <ColumnDefinition Width="10" />
+                                </Grid.ColumnDefinitions>
+                                <Path VerticalAlignment="Center" Data="M4,0 L0,4 4,8 Z" Fill="{DynamicResource {x:Static platformUI:EnvironmentColors.SystemGrayTextBrushKey}}" />
+                                <Border Grid.Column="1" Height="6" Background="{DynamicResource {x:Static platformUI:EnvironmentColors.SystemGrayTextBrushKey}}" CornerRadius="3" />
+                                <Path Grid.Column="3" HorizontalAlignment="Right" VerticalAlignment="Center" Data="M0,0 L4,4 0,8 Z" Fill="{DynamicResource {x:Static platformUI:EnvironmentColors.SystemGrayTextBrushKey}}" />
+                            </Grid>
+                        </Border>
                         <Border
                             x:Name="DropArea"
                             Grid.Row="1"
-                            Grid.ColumnSpan="3"
-                            MinHeight="54"
-                            Background="{DynamicResource {x:Static platformUI:ThemedDialogColors.ListBoxBrushKey}}"
-                            BorderBrush="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBorderBrushKey}}"
-                            BorderThickness="0,1,0,0"
-                            CornerRadius="0,0,7,7">
-                            <Grid>
+                            Grid.Column="1"
+                            Background="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBackgroundBrushKey}}"
+                            BorderBrush="{DynamicResource {x:Static platformUI:EnvironmentColors.ControlOutlineBrushKey}}"
+                            BorderThickness="1"
+                            CornerRadius="5">
+                            <ScrollViewer HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Disabled" Focusable="False">
                                 <AdornerDecorator>
                                     <ItemsControl
                                         x:Name="RowItems"
-                                        Padding="9,7"
+                                        Padding="6,7"
                                         AllowDrop="True"
                                         AutomationProperties.Name="{Binding Title}"
                                         Background="Transparent"
@@ -439,32 +678,57 @@
                                         ItemTemplate="{StaticResource PlacedElementTemplate}"
                                         ItemsPanel="{StaticResource DesignerItemsPanel}"
                                         ItemsSource="{Binding Elements}"
-                                        Tag="{Binding Key}" />
+                                        Tag="{Binding Key}">
+                                        <ItemsControl.Template>
+                                            <ControlTemplate TargetType="ItemsControl">
+                                                <Border Background="{TemplateBinding Background}">
+                                                    <Grid>
+                                                        <ItemsPresenter Margin="{TemplateBinding Padding}" />
+                                                        <Rectangle
+                                                            x:Name="EmptyOutline"
+                                                            IsHitTestVisible="False"
+                                                            RadiusX="5"
+                                                            RadiusY="5"
+                                                            Stroke="{DynamicResource {x:Static platformUI:EnvironmentColors.ControlOutlineBrushKey}}"
+                                                            StrokeDashArray="3,2"
+                                                            Visibility="Collapsed" />
+                                                        <Button
+                                                            x:Name="DropHint"
+                                                            AutomationProperties.Name="Choose a segment"
+                                                            Click="ChooseSegment_OnClick"
+                                                            Content="{Binding AddPrompt}"
+                                                            Foreground="{DynamicResource {x:Static platformUI:EnvironmentColors.PanelHyperlinkBrushKey}}"
+                                                            Style="{StaticResource TextButtonStyle}"
+                                                            Visibility="Collapsed" />
+                                                    </Grid>
+                                                </Border>
+                                                <ControlTemplate.Triggers>
+                                                    <Trigger Property="HasItems" Value="False">
+                                                        <Setter TargetName="EmptyOutline" Property="Visibility" Value="Visible" />
+                                                        <Setter TargetName="DropHint" Property="Visibility" Value="Visible" />
+                                                        <Setter TargetName="DropHint" Property="MinHeight" Value="52" />
+                                                    </Trigger>
+                                                </ControlTemplate.Triggers>
+                                            </ControlTemplate>
+                                        </ItemsControl.Template>
+                                    </ItemsControl>
                                 </AdornerDecorator>
-                                <TextBlock
-                                    x:Name="DropHint"
-                                    HorizontalAlignment="Center"
-                                    VerticalAlignment="Center"
-                                    IsHitTestVisible="False"
-                                    Style="{StaticResource HintTextStyle}"
-                                    Text="Drop elements here"
-                                    Visibility="Collapsed" />
-                            </Grid>
+                            </ScrollViewer>
                         </Border>
                     </Grid>
                 </Border>
                 <DataTemplate.Triggers>
+                    <DataTrigger Binding="{Binding IsControlsRow}" Value="True">
+                        <Setter TargetName="RowTitle" Property="FontSize" Value="12" />
+                        <Setter TargetName="PlacementHint" Property="Visibility" Value="Collapsed" />
+                    </DataTrigger>
                     <Trigger SourceName="RowItems" Property="HasItems" Value="False">
-                        <Setter TargetName="DropArea" Property="Grid.Row" Value="0" />
-                        <Setter TargetName="DropArea" Property="Grid.Column" Value="1" />
-                        <Setter TargetName="DropArea" Property="Grid.ColumnSpan" Value="1" />
-                        <Setter TargetName="DropArea" Property="MinHeight" Value="32" />
-                        <Setter TargetName="DropArea" Property="Margin" Value="12,8,0,8" />
-                        <Setter TargetName="DropArea" Property="BorderThickness" Value="1" />
-                        <Setter TargetName="DropArea" Property="CornerRadius" Value="5" />
-                        <Setter TargetName="RowItems" Property="Padding" Value="0" />
-                        <Setter TargetName="DropHint" Property="Visibility" Value="Visible" />
+                        <Setter TargetName="DropArea" Property="BorderBrush" Value="Transparent" />
+                        <Setter TargetName="DropArea" Property="Background" Value="Transparent" />
                     </Trigger>
+                    <DataTrigger Binding="{Binding Density}" Value="Compact">
+                        <Setter TargetName="RowItems" Property="Padding" Value="6,4" />
+                    </DataTrigger>
                 </DataTemplate.Triggers>
             </DataTemplate>
         </ResourceDictionary>
@@ -483,17 +747,73 @@
         </Grid.RowDefinitions>
 
         <DockPanel x:Name="ToolboxPane" AutomationProperties.Name="Toolbox">
-            <WrapPanel DockPanel.Dock="Top" Style="{StaticResource ToolsHeaderStyle}">
-                <TextBlock Margin="0,0,12,0" Style="{StaticResource DesignerHeadingStyle}" Text="Toolbox" />
-                <TextBlock Margin="0,3,0,0" VerticalAlignment="Center" Style="{StaticResource HintTextStyle}" Text="Drag to a row or click to choose one." />
-            </WrapPanel>
+            <DockPanel x:Name="ToolboxHeading" MinHeight="28" DockPanel.Dock="Top">
+                <Button
+                    x:Name="ToolboxActionsButton"
+                    AutomationProperties.Name="Toolbox actions"
+                    Click="ToolboxActionsButton_OnClick"
+                    Content="&#xE712;"
+                    ContextMenu="{StaticResource ToolboxGroupMenu}"
+                    DockPanel.Dock="Right"
+                    FontFamily="Segoe Fluent Icons"
+                    FontSize="14"
+                    Style="{StaticResource ToolboxButtonStyle}"
+                    ToolTip="Toolbox actions" />
+                <TextBlock VerticalAlignment="Center" Style="{StaticResource DesignerHeadingStyle}" Text="Toolbox" />
+            </DockPanel>
+            <Grid x:Name="ToolboxSearchBox" DockPanel.Dock="Top">
+                <TextBox
+                    x:Name="ToolboxSearch"
+                    Padding="28,3,26,3"
+                    VerticalContentAlignment="Center"
+                    AutomationProperties.Name="Search toolbox"
+                    PreviewKeyDown="ToolboxSearch_OnPreviewKeyDown"
+                    Style="{StaticResource FluentTextBoxStyle}"
+                    TextChanged="ToolboxSearch_OnTextChanged" />
+                <imaging:CrispImage Margin="7,0,0,0" HorizontalAlignment="Left" IsHitTestVisible="False" Moniker="{x:Static catalog:KnownMonikers.Search}" />
+                <TextBlock x:Name="ToolboxSearchHint" Margin="29,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False" Style="{StaticResource HintTextStyle}" Text="Search toolbox" />
+                <Button
+                    x:Name="ClearToolboxSearch"
+                    Margin="0,0,2,0"
+                    HorizontalAlignment="Right"
+                    AutomationProperties.Name="Clear toolbox search"
+                    Click="ClearToolboxSearch_OnClick"
+                    Content="&#x00D7;"
+                    FontSize="16"
+                    Style="{StaticResource ToolboxButtonStyle}"
+                    ToolTip="Clear search (Esc)" />
+            </Grid>
             <ScrollViewer x:Name="ToolboxScrollViewer" Style="{StaticResource ToolsScrollStyle}">
                 <StackPanel>
-                    <TextBlock Style="{StaticResource SectionLabelStyle}" Text="CONTENT AND LAYOUT" />
-                    <ItemsControl AutomationProperties.Name="Content and layout" ItemTemplate="{StaticResource PaletteElementTemplate}" ItemsSource="{Binding LayoutPaletteElements}" />
-                    <TextBlock Margin="0,10,0,8" Style="{StaticResource SectionLabelStyle}" Text="ACTIONS" />
-                    <ItemsControl AutomationProperties.Name="Actions" ItemTemplate="{StaticResource PaletteElementTemplate}" ItemsSource="{Binding FunctionPaletteElements}" />
-                    <TextBlock Margin="0,5,0,0" Style="{StaticResource HintTextStyle}" Text="Each element can appear once per row. Empty rows stay hidden in the editor." />
+                    <StackPanel.Style>
+                        <Style TargetType="StackPanel">
+                            <Setter Property="Margin" Value="0,0,20,16" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Visibility, ElementName=ToolsSplitter}" Value="Visible">
+                                    <Setter Property="Margin" Value="0,0,10,16" />
+                                </DataTrigger>
+                                <DataTrigger Binding="{Binding ComputedVerticalScrollBarVisibility, ElementName=ToolboxScrollViewer}" Value="Visible">
+                                    <Setter Property="Margin" Value="0,0,8,16" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </StackPanel.Style>
+                    <TextBlock x:Name="NoToolboxResults" AutomationProperties.LiveSetting="Polite" Style="{StaticResource HintTextStyle}" Text="No matching elements." />
+                    <ItemsControl x:Name="ToolboxGroups">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Expander
+                                    Margin="0,0,0,6"
+                                    AutomationProperties.Name="{Binding Title}"
+                                    ContextMenu="{StaticResource ToolboxGroupMenu}"
+                                    Header="{Binding Title}"
+                                    IsExpanded="{Binding IsExpanded, Mode=TwoWay}"
+                                    Template="{StaticResource ToolboxCategoryTemplate}">
+                                    <ItemsControl ItemTemplate="{StaticResource PaletteElementTemplate}" ItemsSource="{Binding Elements}" />
+                                </Expander>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
                 </StackPanel>
             </ScrollViewer>
         </DockPanel>
@@ -513,54 +833,64 @@
                         <RowDefinition Height="12" />
                         <RowDefinition Height="*" />
                     </Grid.RowDefinitions>
-                    <DockPanel>
-                        <Button
-                            DockPanel.Dock="Right"
-                            Margin="8,0,0,0"
-                            VerticalAlignment="Center"
-                            Click="ResetToDefaultButton_OnClick"
-                            Content="Reset all rows"
-                            Style="{StaticResource QuietButtonStyle}"
-                            ToolTip="Restore the default rows for this layout" />
-                        <Border
-                            DockPanel.Dock="Right"
-                            MinHeight="29"
-                            Margin="12,0,0,0"
-                            Padding="11,4"
-                            VerticalAlignment="Center"
-                            AllowDrop="True"
-                            Background="Transparent"
-                            BorderBrush="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBorderBrushKey}}"
-                            BorderThickness="1"
-                            CornerRadius="5"
-                            DragLeave="RemoveDropZone_OnDragLeave"
-                            DragOver="RemoveDropZone_OnDragOver"
-                            Drop="RemoveDropZone_OnDrop">
-                            <TextBlock VerticalAlignment="Center" Style="{StaticResource HintTextStyle}" Text="Drop here to remove" />
+                    <StackPanel x:Name="RowsHeader">
+                        <Grid>
+                            <TextBlock VerticalAlignment="Center" Style="{StaticResource DesignerHeadingStyle}" Text="Editor bars" />
+                            <StackPanel x:Name="RowsCommands" HorizontalAlignment="Right" Orientation="Horizontal">
+                                <Button AutomationProperties.Name="Undo" Click="Undo_OnClick" Content="&#xE7A7;" IsEnabled="{Binding CanUndo}" Style="{StaticResource IconButtonStyle}" ToolTip="Undo (Ctrl+Z)" />
+                                <Button AutomationProperties.Name="Redo" Click="Redo_OnClick" Content="&#xE7A6;" IsEnabled="{Binding CanRedo}" Style="{StaticResource IconButtonStyle}" ToolTip="Redo (Ctrl+Y)" />
+                            </StackPanel>
+                            <Border
+                                x:Name="RemoveDropZone"
+                                MinHeight="28"
+                                Padding="11,3"
+                                HorizontalAlignment="Right"
+                                AllowDrop="True"
+                                Background="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBackgroundBrushKey}}"
+                                BorderBrush="{DynamicResource {x:Static platformUI:EnvironmentColors.ControlOutlineBrushKey}}"
+                                BorderThickness="1"
+                                CornerRadius="4"
+                                DragLeave="RemoveDropZone_OnDragLeave"
+                                DragOver="RemoveDropZone_OnDragOver"
+                                Drop="RemoveDropZone_OnDrop"
+                                Visibility="Collapsed">
+                                <TextBlock VerticalAlignment="Center" Text="Drop here to remove" />
+                            </Border>
+                        </Grid>
+                        <Border MinHeight="28" Margin="0,10,0,0">
+                            <TextBlock VerticalAlignment="Center" Style="{StaticResource HintTextStyle}" Text="Drag a tool onto a bar or click it to choose a row. Select a segment to edit it." />
                         </Border>
-                        <StackPanel>
-                            <TextBlock Style="{StaticResource DesignerHeadingStyle}" Text="Editor Bar rows" />
-                            <TextBlock Margin="0,3,0,0" Style="{StaticResource HintTextStyle}" Text="Select a tile to edit it. Drag to move or Ctrl+drag to copy." />
-                        </StackPanel>
-                    </DockPanel>
+                    </StackPanel>
 
-                    <ScrollViewer x:Name="RowsScrollViewer" Grid.Row="2" HorizontalScrollBarVisibility="Auto" VerticalScrollBarVisibility="Auto">
-                        <ItemsControl
-                            x:Name="RowsControl"
-                            MinWidth="610"
-                            HorizontalContentAlignment="Stretch"
-                            ItemTemplate="{StaticResource DesignerRowTemplate}"
-                            ItemsSource="{Binding Rows}">
-                            <ItemsControl.Style>
-                                <Style TargetType="{x:Type ItemsControl}">
-                                    <Style.Triggers>
-                                        <DataTrigger Binding="{Binding ComputedVerticalScrollBarVisibility, ElementName=RowsScrollViewer}" Value="Visible">
-                                            <Setter Property="Padding" Value="0,0,6,0" />
-                                        </DataTrigger>
-                                    </Style.Triggers>
+                    <ScrollViewer x:Name="RowsScrollViewer" Grid.Row="2" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                        <StackPanel x:Name="RowsControl" MinWidth="360">
+                            <StackPanel.Resources>
+                                <Style x:Key="RowStack" TargetType="ItemsControl">
+                                    <Setter Property="HorizontalContentAlignment" Value="Stretch" />
+                                    <Setter Property="ItemTemplate" Value="{StaticResource DesignerRowTemplate}" />
                                 </Style>
-                            </ItemsControl.Style>
-                        </ItemsControl>
+                            </StackPanel.Resources>
+                            <ItemsControl ItemsSource="{Binding TopRows}" Style="{StaticResource RowStack}" />
+                            <StackPanel AutomationProperties.LabeledBy="{Binding ElementName=BottomControlsHeading}">
+                                <WrapPanel Margin="1,4,0,4">
+                                    <TextBlock
+                                        x:Name="BottomControlsHeading"
+                                        Margin="0,0,8,0"
+                                        VerticalAlignment="Center"
+                                        FontSize="14"
+                                        FontWeight="SemiBold"
+                                        Text="Bottom controls bar" />
+                                    <TextBlock
+                                        x:Name="BottomControlsHint"
+                                        VerticalAlignment="Center"
+                                        Style="{StaticResource HintTextStyle}"
+                                        Text="On either side of the horizontal scrollbar" />
+                                </WrapPanel>
+                                <ItemsControl x:Name="LeftControls" ItemsSource="{Binding LeftRows}" Style="{StaticResource RowStack}" />
+                                <ItemsControl x:Name="RightControls" ItemsSource="{Binding RightRows}" Style="{StaticResource RowStack}" />
+                            </StackPanel>
+                            <ItemsControl ItemsSource="{Binding BottomRows}" Style="{StaticResource RowStack}" />
+                        </StackPanel>
                     </ScrollViewer>
                 </Grid>
             </Grid>
@@ -598,25 +928,33 @@
         </GridSplitter>
 
         <DockPanel x:Name="PropertiesPane" Grid.Column="2" AutomationProperties.Name="Properties">
-            <WrapPanel DockPanel.Dock="Top" Style="{StaticResource ToolsHeaderStyle}">
-                <TextBlock Margin="0,0,12,0" Style="{StaticResource DesignerHeadingStyle}" Text="Properties" />
-                <TextBlock Margin="0,3,0,0" VerticalAlignment="Center" Style="{StaticResource HintTextStyle}" Text="{Binding SelectedLayoutElementAlignment}" />
-            </WrapPanel>
+            <Border x:Name="PropertiesHeader" MinHeight="28" DockPanel.Dock="Top">
+                <TextBlock VerticalAlignment="Center" Style="{StaticResource DesignerHeadingStyle}" Text="Properties" />
+            </Border>
             <Grid>
-                <TextBlock Style="{StaticResource EmptyPropertiesStyle}" Text="Select a tile in a row to edit its properties." />
+                <TextBlock Margin="0,0,20,16" Style="{StaticResource EmptyPropertiesStyle}" Text="Select a segment on a bar to edit its properties." />
                 <ScrollViewer
                     x:Name="PropertiesScrollViewer"
                     Style="{StaticResource ToolsScrollStyle}"
                     Visibility="{Binding HasSelectedLayoutElement, Converter={StaticResource BooleanToVisibilityConverter}}">
-                    <Border VerticalAlignment="Top" Style="{StaticResource FluentSurfaceStyle}">
+                    <Border VerticalAlignment="Top">
+                        <Border.Style>
+                            <Style TargetType="Border">
+                                <Setter Property="Margin" Value="0,0,20,16" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding ComputedVerticalScrollBarVisibility, ElementName=PropertiesScrollViewer}" Value="Visible">
+                                        <Setter Property="Margin" Value="0,0,8,16" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Border.Style>
                         <StackPanel>
-                            <StackPanel Margin="0,0,0,12">
-                                <TextBlock
-                                    FontSize="15"
-                                    FontWeight="SemiBold"
-                                    Text="{Binding SelectedLayoutElementDisplayName}"
-                                    TextWrapping="Wrap"
-                                    ToolTip="{Binding SelectedLayoutElementDescription}" />
+                            <StackPanel Margin="0,0,0,16">
+                                <DockPanel MinHeight="28">
+                                    <ContentControl Margin="0,0,8,0" DataContext="{Binding SelectedDefinition}" Content="{Binding}" Style="{StaticResource PaletteIconStyle}" />
+                                    <TextBlock VerticalAlignment="Center" FontSize="15" FontWeight="SemiBold" Text="{Binding SelectedLayoutElementDisplayName}" TextWrapping="Wrap" />
+                                </DockPanel>
+                                <TextBlock Margin="0,4,0,4" Style="{StaticResource HintTextStyle}" Text="{Binding SelectedLayoutElementAlignment}" />
                                 <TextBlock
                                     x:Name="ElementDescription"
                                     Margin="0,4,0,0"
@@ -625,33 +963,56 @@
                             </StackPanel>
 
                             <StackPanel Visibility="{Binding HasSelectedLocationBreadcrumbSettings, Converter={StaticResource BooleanToVisibilityConverter}}">
-                                <TextBlock Style="{StaticResource SectionLabelStyle}" Text="BREADCRUMB CONTENT" />
+                                <TextBlock Style="{StaticResource SectionLabelStyle}" Text="Show in breadcrumbs" />
                                 <CheckBox Margin="0,0,0,7" Content="Solution root" IsChecked="{Binding SelectedLocationShowSolutionRoot, Mode=TwoWay}" />
                                 <CheckBox Margin="0,0,0,7" Content="Solution folders" IsChecked="{Binding SelectedLocationShowSolutionFolders, Mode=TwoWay}" />
                                 <CheckBox Margin="0,0,0,7" Content="Project" IsChecked="{Binding SelectedLocationShowProject, Mode=TwoWay}" />
                                 <CheckBox Margin="0,0,0,7" Content="Project folders" IsChecked="{Binding SelectedLocationShowProjectFolders, Mode=TwoWay}" />
                                 <CheckBox Margin="0,0,0,7" Content="Parent folder outside solutions" IsChecked="{Binding SelectedLocationShowParentFolder, Mode=TwoWay}" />
                                 <CheckBox Content="File name" IsChecked="{Binding SelectedLocationShowFileName, Mode=TwoWay}" />
-                                <Border Height="1" Margin="0,16,0,14" Background="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBorderBrushKey}}" />
+                                <Border Height="1" Margin="0,16,0,12" Background="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBorderBrushKey}}" />
+                            </StackPanel>
+
+                            <StackPanel Visibility="{Binding HasSelectedContextLabel, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                <TextBlock Style="{StaticResource SectionLabelStyle}" Text="Label styles" />
+                                <TextBlock Style="{StaticResource HintTextStyle}" Text="Match names to colors, icons and emoji." />
+                                <Button
+                                    Margin="0,8,0,0"
+                                    HorizontalAlignment="Left"
+                                    Click="EditLabelStyles_OnClick"
+                                    Content="Edit styles..."
+                                    Style="{StaticResource FluentButtonStyle}" />
+                                <Border Height="1" Margin="0,16,0,12" Background="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBorderBrushKey}}" />
+                            </StackPanel>
+
+                            <StackPanel Visibility="{Binding HasSelectedAgentStatusSettings, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                <TextBlock x:Name="AgentDisplayLabel" Style="{StaticResource SectionLabelStyle}" Text="Display" />
+                                <ComboBox
+                                    MinHeight="28"
+                                    AutomationProperties.LabeledBy="{Binding ElementName=AgentDisplayLabel}"
+                                    DisplayMemberPath="DisplayName"
+                                    ItemsSource="{Binding AgentStatusDisplays}"
+                                    SelectedValue="{Binding SelectedAgentShowText, Mode=TwoWay}"
+                                    SelectedValuePath="Value" />
+                                <TextBlock Margin="0,6,0,0" Style="{StaticResource HintTextStyle}" Text="The dot shows activity in both modes. Hover for the chat title and status." />
+                                <Border Height="1" Margin="0,16,0,12" Background="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBorderBrushKey}}" />
                             </StackPanel>
 
                             <StackPanel Visibility="{Binding HasSelectedFileLabelSettings, Converter={StaticResource BooleanToVisibilityConverter}}">
-                                <TextBlock Style="{StaticResource SectionLabelStyle}" Text="CONTENT AND ACTIONS" />
-                                <TextBlock x:Name="FileLabelContentLabel" Margin="0,0,0,4" Text="Content" />
+                                <TextBlock x:Name="FileLabelContentLabel" FontWeight="SemiBold" Margin="0,0,0,4" Text="Display" />
                                 <ComboBox MinHeight="28" AutomationProperties.LabeledBy="{Binding ElementName=FileLabelContentLabel}" DisplayMemberPath="DisplayName" ItemsSource="{Binding FileLabelDisplays}" SelectedValue="{Binding SelectedFileLabelDisplay, Mode=TwoWay}" SelectedValuePath="Value" />
-                                <TextBlock x:Name="FileLabelDoubleClickLabel" Margin="0,12,0,4" Text="Double-click" />
+                                <TextBlock x:Name="FileLabelDoubleClickLabel" FontWeight="SemiBold" Margin="0,12,0,4" Text="Double-click" />
                                 <ComboBox MinHeight="28" AutomationProperties.LabeledBy="{Binding ElementName=FileLabelDoubleClickLabel}" DisplayMemberPath="DisplayName" ItemsSource="{Binding FileLabelActions}" SelectedValue="{Binding SelectedFileLabelDoubleClickAction, Mode=TwoWay}" SelectedValuePath="Value" />
-                                <TextBlock x:Name="FileLabelControlDoubleClickLabel" Margin="0,12,0,4" Text="Ctrl + double-click" />
+                                <TextBlock x:Name="FileLabelControlDoubleClickLabel" FontWeight="SemiBold" Margin="0,12,0,4" Text="Ctrl + double-click" />
                                 <ComboBox MinHeight="28" AutomationProperties.LabeledBy="{Binding ElementName=FileLabelControlDoubleClickLabel}" DisplayMemberPath="DisplayName" ItemsSource="{Binding FileLabelActions}" SelectedValue="{Binding SelectedFileLabelControlDoubleClickAction, Mode=TwoWay}" SelectedValuePath="Value" />
-                                <Border Height="1" Margin="0,16,0,14" Background="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBorderBrushKey}}" />
+                                <Border Height="1" Margin="0,16,0,12" Background="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBorderBrushKey}}" />
                             </StackPanel>
 
                             <StackPanel Visibility="{Binding HasSelectedStructureBreadcrumbSettings, Converter={StaticResource BooleanToVisibilityConverter}}">
-                                <TextBlock Style="{StaticResource SectionLabelStyle}" Text="MEMBER LIST" />
-                                <TextBlock x:Name="MemberResultViewLabel" Margin="0,0,0,4" Text="Filtered results" />
+                                <TextBlock x:Name="MemberResultViewLabel" FontWeight="SemiBold" Margin="0,0,0,4" Text="Filtered results" />
                                 <ComboBox MinHeight="28" AutomationProperties.LabeledBy="{Binding ElementName=MemberResultViewLabel}" DisplayMemberPath="DisplayName" ItemsSource="{Binding MemberResultViews}" SelectedValue="{Binding SelectedStructureSearchResultView, Mode=TwoWay}" SelectedValuePath="Value" />
                                 <CheckBox Margin="0,10,0,0" Content="Show the filter box before typing" IsChecked="{Binding SelectedStructureShowFilterBoxWhenEmpty, Mode=TwoWay}" />
-                                <Border Height="1" Margin="0,16,0,14" Background="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBorderBrushKey}}" />
+                                <Border Height="1" Margin="0,16,0,12" Background="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBorderBrushKey}}" />
                             </StackPanel>
 
                             <Border Margin="0,0,0,14" Padding="10" Background="{DynamicResource {x:Static platformUI:EnvironmentColors.AccentPaleBrushKey}}" CornerRadius="5">
@@ -659,22 +1020,35 @@
                                 <Border.Style><Style TargetType="{x:Type Border}"><Setter Property="Visibility" Value="Collapsed" /><Style.Triggers><DataTrigger Binding="{Binding SelectedLayoutElementIsStructural}" Value="True"><Setter Property="Visibility" Value="Visible" /></DataTrigger></Style.Triggers></Style></Border.Style>
                             </Border>
 
-                            <StackPanel>
-                                <StackPanel.Style><Style TargetType="{x:Type StackPanel}"><Setter Property="Visibility" Value="Visible" /><Style.Triggers><DataTrigger Binding="{Binding SelectedLayoutElementIsStructural}" Value="True"><Setter Property="Visibility" Value="Collapsed" /></DataTrigger></Style.Triggers></Style></StackPanel.Style>
-                                <TextBlock Style="{StaticResource SectionLabelStyle}" Text="RESPONSIVE LAYOUT" />
-                                <TextBlock x:Name="OverflowLabel" Margin="0,0,0,4" Text="Responsive overflow" />
-                                <ComboBox MinHeight="28" AutomationProperties.LabeledBy="{Binding ElementName=OverflowLabel}" DisplayMemberPath="DisplayName" ItemsSource="{Binding OverflowBehaviors}" SelectedValue="{Binding SelectedLayoutElementOverflowBehavior, Mode=TwoWay}" SelectedValuePath="Value" />
-                                <TextBlock Margin="0,6,0,14" Style="{StaticResource HintTextStyle}" Text="{Binding SelectedLayoutElementOverflowHelpText}" />
-                            </StackPanel>
+                            <Expander x:Name="AdvancedSettings" Header="Advanced" Template="{StaticResource ToolboxCategoryTemplate}">
+                                <Expander.Style>
+                                    <Style TargetType="Expander">
+                                        <Style.Triggers>
+                                            <DataTrigger Binding="{Binding SelectedLayoutElementIsStructural}" Value="True">
+                                                <Setter Property="Visibility" Value="Collapsed" />
+                                            </DataTrigger>
+                                        </Style.Triggers>
+                                    </Style>
+                                </Expander.Style>
+                                <StackPanel>
+                                    <TextBlock x:Name="OverflowLabel" FontWeight="SemiBold" Margin="0,4,0,4" Text="Responsive overflow" />
+                                    <ComboBox MinHeight="28" AutomationProperties.LabeledBy="{Binding ElementName=OverflowLabel}" DisplayMemberPath="DisplayName" ItemsSource="{Binding OverflowBehaviors}" SelectedValue="{Binding SelectedLayoutElementOverflowBehavior, Mode=TwoWay}" SelectedValuePath="Value" />
+                                    <TextBlock Margin="0,6,0,0" Style="{StaticResource HintTextStyle}" Text="{Binding SelectedLayoutElementOverflowHelpText}" />
+                                </StackPanel>
+                            </Expander>
 
-                            <Border Height="1" Margin="0,0,0,12" Background="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBorderBrushKey}}" />
-                            <Grid>
-                                <Grid.ColumnDefinitions><ColumnDefinition Width="*" /><ColumnDefinition Width="8" /><ColumnDefinition Width="*" /></Grid.ColumnDefinitions>
-                                <Grid.RowDefinitions><RowDefinition Height="Auto" /><RowDefinition Height="8" /><RowDefinition Height="Auto" /></Grid.RowDefinitions>
-                                <Button Click="MoveLayoutElementEarlierButton_OnClick" Content="Move earlier" IsEnabled="{Binding CanMoveLayoutElementEarlier}" Style="{StaticResource QuietButtonStyle}" />
-                                <Button Grid.Column="2" Click="MoveLayoutElementLaterButton_OnClick" Content="Move later" IsEnabled="{Binding CanMoveLayoutElementLater}" Style="{StaticResource QuietButtonStyle}" />
-                                <Button Grid.Row="2" Grid.ColumnSpan="3" Click="RemoveLayoutElementButton_OnClick" Content="Remove" IsEnabled="{Binding CanRemoveLayoutElement}" Style="{StaticResource QuietButtonStyle}" />
-                            </Grid>
+                            <Border Height="1" Margin="0,12,0,12" Background="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBorderBrushKey}}" />
+                            <DockPanel LastChildFill="False">
+                                <Button AutomationProperties.Name="Move earlier" Click="MoveLayoutElementEarlierButton_OnClick" Content="&#xE72B;" IsEnabled="{Binding CanMoveLayoutElementEarlier}" Style="{StaticResource IconButtonStyle}" ToolTip="Move earlier" />
+                                <Button AutomationProperties.Name="Move later" Click="MoveLayoutElementLaterButton_OnClick" Content="&#xE72A;" IsEnabled="{Binding CanMoveLayoutElementLater}" Style="{StaticResource IconButtonStyle}" ToolTip="Move later" />
+                                <Button AutomationProperties.Name="Duplicate" Click="Duplicate_OnClick" Content="&#xE8C8;" Style="{StaticResource IconButtonStyle}" ToolTip="Duplicate" Visibility="{Binding CanDuplicate, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                <Button AutomationProperties.Name="Remove" Click="RemoveLayoutElementButton_OnClick" DockPanel.Dock="Right" IsEnabled="{Binding CanRemoveLayoutElement}" Style="{StaticResource TextButtonStyle}">
+                                    <StackPanel Orientation="Horizontal">
+                                        <TextBlock Margin="0,0,6,0" VerticalAlignment="Center" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE74D;" />
+                                        <TextBlock Text="Remove" />
+                                    </StackPanel>
+                                </Button>
+                            </DockPanel>
                         </StackPanel>
                     </Border>
                 </ScrollViewer>

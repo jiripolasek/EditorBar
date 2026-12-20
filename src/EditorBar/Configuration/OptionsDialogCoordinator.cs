@@ -19,6 +19,7 @@ internal sealed class OptionsDialogCoordinator : IDisposable
     private static readonly ImmutableArray<OptionsSection> OrderedSections = CreateOrderedSections();
 
     private readonly OptionsEditingSession _session;
+    private readonly ConfigurationService _service;
     private readonly Action<Exception> _reportFailure;
     private readonly object _gate = new();
     private OptionsSection _selectedSection = OptionsSection.Designer;
@@ -33,7 +34,8 @@ internal sealed class OptionsDialogCoordinator : IDisposable
         RoamingSettings? roaming = null)
     {
         this._reportFailure = reportFailure ?? throw new ArgumentNullException(nameof(reportFailure));
-        this._session = new OptionsEditingSession(service ?? throw new ArgumentNullException(nameof(service)), reportFailure);
+        this._service = service ?? throw new ArgumentNullException(nameof(service));
+        this._session = new OptionsEditingSession(service, reportFailure);
         this.ProfilesEditor = new ProfilesOptionsSectionEditor(this);
         this.File = file;
         this.Catalog = catalog ?? FileTypeCatalog.Fallback;
@@ -73,6 +75,26 @@ internal sealed class OptionsDialogCoordinator : IDisposable
     internal FileTypeCatalog Catalog { get; }
 
     internal LayoutRowKey? InitialRow { get; }
+
+    internal ImmutableHashSet<ToolboxCategory> CollapsedToolboxGroups => this._service.Current.Configuration.State.CollapsedToolboxGroups;
+
+    internal async Task SetToolboxGroupsExpandedAsync(ImmutableArray<ToolboxCategory> categories, bool expanded)
+    {
+        this.RequireActive();
+        try
+        {
+            await this._service.UpdateApplicationStateAsync(state => state with
+            {
+                CollapsedToolboxGroups = expanded
+                    ? state.CollapsedToolboxGroups.Except(categories)
+                    : state.CollapsedToolboxGroups.Union(categories),
+            }).ConfigureAwait(false);
+        }
+        catch (Exception exception)
+        {
+            this.ReportFailure(exception);
+        }
+    }
 
     internal OptionsSection SelectedSection
     {

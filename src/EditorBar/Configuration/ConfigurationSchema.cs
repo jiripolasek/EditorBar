@@ -13,5 +13,5 @@ internal static class ConfigurationSchema
 {
     internal const int Portable = 7;
     internal const int Machine = 2;
-    internal const int ApplicationState = 1;
+    internal const int ApplicationState = 2;
 }
