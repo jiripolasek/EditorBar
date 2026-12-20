@@ -5,7 +5,9 @@
 #nullable enable
 
 using System.Collections.Specialized;
+using System.IO;
 using System.Reactive.Disposables;
+using System.Reactive.Linq;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
@@ -45,6 +47,7 @@ internal partial class EditorBarControl : IDisposable
     private readonly Button _moreButton;
     private readonly MemberListPreferences? _preferences;
     private readonly Dictionary<string, EditorBarBreadcrumbs> _crumbs = new();
+    private readonly Dictionary<string, ContextLabel> _contextLabels = new();
     private bool _visible;
     private bool _disposed;
 
@@ -163,10 +166,73 @@ internal partial class EditorBarControl : IDisposable
 
                 return crumbs;
 
+            case BuiltInElementIds.AgentStatus or BuiltInElementIds.GitBranchLabel or BuiltInElementIds.GitRepositoryLabel or BuiltInElementIds.SolutionLabel:
+                return this.CreateContextLabel(item);
+
             case BuiltInElementIds.FileLabel:
                 return new LegacyFileLabel { DataContext = this._viewModel.LocationBreadcrumbs.GetLabel(element.InstanceId) };
             default:
                 return this.CreateAction(element);
+        }
+    }
+
+    private ContextLabel CreateContextLabel(RowItem item)
+    {
+        var id = item.Element.ElementId;
+        var label = new ContextLabel(item.Element);
+        this._contextLabels.Add(item.Element.InstanceId, label);
+        if (id == BuiltInElementIds.AgentStatus)
+        {
+            this._viewModel.AgentChat.Subscribe(chat =>
+            {
+                var command = chat == null ? null : new DispatchedDelegateCommand(_ => GitActions.OpenAgentChat(chat));
+                if (label.UpdateAgent(chat, command))
+                {
+                    CloseOverflow();
+                }
+            }).AddTo(this._disposables);
+        }
+        else if (id == BuiltInElementIds.SolutionLabel)
+        {
+            this._viewModel.SolutionPath.Subscribe(path => Update(
+                Path.GetFileNameWithoutExtension(path),
+                path,
+                new DispatchedDelegateCommand(_ => Launcher.OpenFolder(Path.GetDirectoryName(path))))).AddTo(this._disposables);
+        }
+        else if (id == BuiltInElementIds.GitBranchLabel)
+        {
+            this._viewModel.BranchLabel.Subscribe(state =>
+            {
+                var repository = state.Repository;
+                label.LocalMark = state.Mark;
+                label.EditMarksCommand = repository == null ? null : new DispatchedDelegateCommand(
+                    _ => GitActions.EditBranchMarksAsync(repository).FireAndForget());
+                Update(repository?.Revision, repository?.Root, repository == null ? null : new DispatchedDelegateCommand(
+                    _ => new FileActionMenuContext(repository, GetMenuLocation(label)).ShowMenu()));
+            }).AddTo(this._disposables);
+        }
+        else
+        {
+            this._viewModel.Repository.Subscribe(repository => Update(
+                Path.GetFileName(repository?.Root),
+                repository?.Root,
+                this._viewModel.OpenGitRepositoryFolderCommand)).AddTo(this._disposables);
+        }
+
+        return label;
+
+        void Update(string? name, string? path, ICommand? command)
+        {
+            label.Update(name, path, command);
+            CloseOverflow();
+        }
+
+        void CloseOverflow()
+        {
+            if (this.OverflowPopup.IsOpen && this._panel.OverflowItems.Contains(item))
+            {
+                this.OverflowPopup.IsOpen = false;
+            }
         }
     }
 
@@ -197,6 +263,12 @@ internal partial class EditorBarControl : IDisposable
             BuiltInElementIds.OpenExternalEditor => (KnownMonikers.OpenFileDialog, this._viewModel.OpenExternalEditorCommand),
             BuiltInElementIds.OpenContainingFolder => (KnownMonikers.OpenFolder, this._viewModel.OpenContainingFolderCommand),
             BuiltInElementIds.OpenTerminal => (KnownMonikers.Console, this._viewModel.OpenTerminalCommand),
+            BuiltInElementIds.CopyGitBranchName => (KnownMonikers.Branch, this._viewModel.CopyGitBranchNameCommand),
+            BuiltInElementIds.CopyGitRepositoryPath => (KnownMonikers.Repository, this._viewModel.CopyGitRepositoryPathCommand),
+            BuiltInElementIds.CopyGitRelativePath => (KnownMonikers.Copy, this._viewModel.CopyGitRelativePathCommand),
+            BuiltInElementIds.OpenGitRepositoryFolder => (KnownMonikers.TeamProjectRepositoryFolder, this._viewModel.OpenGitRepositoryFolderCommand),
+            BuiltInElementIds.OpenGitRepositoryTerminal => (KnownMonikers.Console, this._viewModel.OpenGitRepositoryTerminalCommand),
+            BuiltInElementIds.ShowGitWorktrees => (KnownMonikers.BranchGroup, this._viewModel.ShowGitWorktreesCommand),
             BuiltInElementIds.Options => (KnownMonikers.Settings, new DispatchedDelegateCommand(_ => this.ShowSettingsMenu())),
             _ => throw new InvalidOperationException("Unsupported Editor Bar element."),
         };
@@ -241,14 +313,18 @@ internal partial class EditorBarControl : IDisposable
         }
 
         e.Handled = true;
-        System.Drawing.Point? location = null;
-        if (e.CursorLeft == -1 && e.CursorTop == -1)
+        this.ShowSettingsMenu(e.CursorLeft == -1 && e.CursorTop == -1 ? GetMenuLocation(source) : null);
+    }
+
+    private static System.Drawing.Point? GetMenuLocation(UIElement source)
+    {
+        if (!source.IsVisible)
         {
-            var point = source.PointToScreen(new Point(0, source.RenderSize.Height));
-            location = new System.Drawing.Point((int)Math.Round(point.X), (int)Math.Round(point.Y));
+            return null;
         }
 
-        this.ShowSettingsMenu(location);
+        var point = source.PointToScreen(new Point(0, source.RenderSize.Height));
+        return new System.Drawing.Point((int)Math.Round(point.X), (int)Math.Round(point.Y));
     }
 
     private void ShowSettingsMenu(System.Drawing.Point? location = null) =>
@@ -270,6 +346,13 @@ internal partial class EditorBarControl : IDisposable
                 foreach (BreadcrumbModel crumb in crumbs.BreadcrumbsItemsControl.Items)
                 {
                     yield return crumb;
+                }
+            }
+            else if (this._contextLabels.TryGetValue(item.Element.InstanceId, out var label))
+            {
+                if (label.OverflowItem is { } entry)
+                {
+                    yield return entry;
                 }
             }
             else if (item.Element.ElementId == BuiltInElementIds.FileLabel)

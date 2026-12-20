@@ -5,7 +5,9 @@
 #nullable enable
 
 using System.Collections.Immutable;
+using JPSoftworks.EditorBar.Configuration.Persistence;
 using JPSoftworks.EditorBar.Options;
+using Newtonsoft.Json.Linq;
 using Xunit;
 
 namespace JPSoftworks.EditorBar.Configuration.Tests;
@@ -25,12 +27,22 @@ public sealed class ProfileLayoutsOptionsEditorTests
                 BuiltInElementIds.LocationBreadcrumbs,
                 BuiltInElementIds.StructureBreadcrumbs,
                 BuiltInElementIds.FileLabel,
+                BuiltInElementIds.GitBranchLabel,
+                BuiltInElementIds.GitRepositoryLabel,
+                BuiltInElementIds.AgentStatus,
+                BuiltInElementIds.SolutionLabel,
                 BuiltInElementIds.LocateInSolutionExplorer,
                 BuiltInElementIds.DebugInformation,
                 BuiltInElementIds.OpenDefaultEditor,
                 BuiltInElementIds.OpenExternalEditor,
                 BuiltInElementIds.OpenContainingFolder,
                 BuiltInElementIds.OpenTerminal,
+                BuiltInElementIds.CopyGitBranchName,
+                BuiltInElementIds.CopyGitRepositoryPath,
+                BuiltInElementIds.CopyGitRelativePath,
+                BuiltInElementIds.OpenGitRepositoryFolder,
+                BuiltInElementIds.OpenGitRepositoryTerminal,
+                BuiltInElementIds.ShowGitWorktrees,
                 BuiltInElementIds.Options,
             ],
             LayoutElementCatalog.All.Select(definition => definition.ElementId));
@@ -42,6 +54,12 @@ public sealed class ProfileLayoutsOptionsEditorTests
                 BuiltInElementIds.OpenExternalEditor,
                 BuiltInElementIds.OpenContainingFolder,
                 BuiltInElementIds.OpenTerminal,
+                BuiltInElementIds.CopyGitBranchName,
+                BuiltInElementIds.CopyGitRepositoryPath,
+                BuiltInElementIds.CopyGitRelativePath,
+                BuiltInElementIds.OpenGitRepositoryFolder,
+                BuiltInElementIds.OpenGitRepositoryTerminal,
+                BuiltInElementIds.ShowGitWorktrees,
                 BuiltInElementIds.Options,
             ],
             LayoutElementCatalog.All.Where(definition => definition.IsIconButton).Select(definition => definition.ElementId));
@@ -57,6 +75,127 @@ public sealed class ProfileLayoutsOptionsEditorTests
         Assert.Equal(
             LayoutOverflowBehavior.Automatic,
             LayoutElementCatalog.GetDefaultOverflowBehavior("future-element"));
+    }
+
+    [Theory]
+    [InlineData(BuiltInElementIds.GitBranchLabel)]
+    [InlineData(BuiltInElementIds.GitRepositoryLabel)]
+    [InlineData(BuiltInElementIds.SolutionLabel)]
+    public async Task LabelRulesAreOptionalOrderedAndPortable(string id)
+    {
+        var context = await ServiceTestContext.CreateAsync();
+        using var dialog = new OptionsDialogCoordinator(context.Service, context.Reports.Enqueue);
+        var editor = new ProfileLayoutsOptionsEditor(dialog.ProfilesEditor);
+        Assert.DoesNotContain(editor.Elements, element => element.ElementId == id);
+        editor.AddElement(id, BottomRow, 0);
+        Assert.False(Assert.Single(editor.Elements).IsIconButton);
+        Assert.Null(Assert.IsType<ContextLabelSettings>(editor.SelectedElementSettings).Match("main"));
+
+        var exact = new LabelStyleRule("main", System.Drawing.Color.Orange, LabelIcon.Lock, char.ConvertFromUtf32(0x1F512));
+        var wildcard = new LabelStyleRule("feature/?*", System.Drawing.Color.FromArgb(22, 160, 90), LabelIcon.Flag, "");
+        var fallback = LabelStyleRule.Default with { Icon = LabelIcon.None };
+        editor.UpdateSelectedElementSettings<ContextLabelSettings>(_ => new ContextLabelSettings([exact, wildcard, fallback]));
+
+        Assert.Empty(dialog.ValidationErrors);
+        var json = ConfigurationJsonSerializer.SerializePortable(dialog.Draft.Portable);
+        var restored = ConfigurationJsonSerializer.DeserializePortable(json);
+        var element = Assert.Single(restored.Profiles[0].Layouts.Bottom[0].Elements);
+        var settings = Assert.IsType<ContextLabelSettings>(element.Settings);
+        Assert.Equal(exact, settings.Match("MAIN"));
+        Assert.Equal(wildcard, settings.Match("feature/editor/bar"));
+        Assert.Equal(fallback, settings.Match("feature/"));
+        Assert.Equal(fallback, settings.Match("domain"));
+        Assert.Equal(fallback, settings.Match("Detached HEAD (abc12345)"));
+    }
+
+    [Fact]
+    public void BranchLayoutFillsMissingMarkFieldsInOrder()
+    {
+        var color = LabelStyleRule.Default with { Pattern = "feature/*", Accent = System.Drawing.Color.Green };
+        var icon = LabelStyleRule.Default with { Pattern = "feature/special", Icon = LabelIcon.Flag };
+        var fallback = new LabelStyleRule("*", System.Drawing.Color.Red, LabelIcon.Warning, "!");
+        var settings = new ContextLabelSettings([color, icon, fallback]);
+        var mark = LabelStyleRule.Default with { Pattern = icon.Pattern, Emoji = "+" };
+
+        Assert.Equal(color with { Icon = icon.Icon, Emoji = fallback.Emoji }, settings.MatchBranch("FEATURE/special"));
+        Assert.Equal(mark with { Accent = color.Accent, Icon = icon.Icon }, settings.MatchBranch(icon.Pattern, mark));
+        Assert.Equal(color, settings.Match(icon.Pattern));
+    }
+
+    [Fact]
+    public async Task InvalidLabelStylesPreventSaving()
+    {
+        var context = await ServiceTestContext.CreateAsync();
+        using var dialog = new OptionsDialogCoordinator(context.Service, context.Reports.Enqueue);
+        var editor = new ProfileLayoutsOptionsEditor(dialog.ProfilesEditor);
+        editor.AddElement(BuiltInElementIds.GitBranchLabel, BottomRow, 0);
+        var invalid = LabelStyleRule.Default with { Pattern = " ", Icon = (LabelIcon)999, Emoji = "a\nb" };
+        editor.UpdateSelectedElementSettings<ContextLabelSettings>(_ => new ContextLabelSettings([invalid]));
+        Assert.Equal(3, dialog.ValidationErrors.Length);
+    }
+
+    [Fact]
+    public async Task AgentStatusIsAnOptionalLabelWithNoChatDataInTheProfile()
+    {
+        var context = await ServiceTestContext.CreateAsync();
+        using var dialog = new OptionsDialogCoordinator(context.Service, context.Reports.Enqueue);
+        var editor = new ProfileLayoutsOptionsEditor(dialog.ProfilesEditor);
+        Assert.DoesNotContain(editor.Elements, item => item.ElementId == BuiltInElementIds.AgentStatus);
+        editor.AddElement(BuiltInElementIds.AgentStatus, BottomRow, 0);
+        Assert.False(Assert.Single(editor.Elements).IsIconButton);
+        Assert.Empty(dialog.ValidationErrors);
+        var json = ConfigurationJsonSerializer.SerializePortable(dialog.Draft.Portable);
+        var restored = ConfigurationJsonSerializer.DeserializePortable(json);
+        var element = Assert.Single(restored.Profiles[0].Layouts.Bottom[0].Elements);
+        Assert.Equal("agent-status", element.ElementId);
+        Assert.True(Assert.IsType<AgentStatusElementSettings>(element.Settings).ShowText);
+        Assert.Equal(LayoutOverflowBehavior.Automatic, element.OverflowBehavior);
+
+        editor.UpdateSelectedElementSettings<AgentStatusElementSettings>(settings => settings with { ShowText = false });
+        Assert.True(Assert.Single(editor.Elements).IsIconButton);
+        var compact = ConfigurationJsonSerializer.SerializePortable(dialog.Draft.Portable);
+        var saved = ConfigurationJsonSerializer.DeserializePortable(compact);
+        var icon = Assert.Single(saved.Profiles[0].Layouts.Bottom[0].Elements);
+        Assert.Equal(element with { Settings = new AgentStatusElementSettings(false) }, icon);
+
+        var document = StrictJson.Parse(compact);
+        var settings = (JObject)document["profiles"]![0]!["layouts"]!["bottom"]![0]!["elements"]![0]!["settings"]!;
+        Assert.Single(settings.Properties());
+        settings["showText"] = "false";
+        Assert.Throws<InvalidDataException>(() => ConfigurationJsonSerializer.DeserializePortable(document.ToString()));
+
+        settings.Remove("showText");
+        var legacy = ConfigurationJsonSerializer.DeserializePortable(document.ToString());
+        Assert.Equal(element, Assert.Single(legacy.Profiles[0].Layouts.Bottom[0].Elements));
+    }
+
+    [Fact]
+    public async Task GitButtonsAreOptionalAndRoundTripInACustomRow()
+    {
+        var context = await ServiceTestContext.CreateAsync();
+        using var dialog = new OptionsDialogCoordinator(context.Service, context.Reports.Enqueue);
+        var editor = new ProfileLayoutsOptionsEditor(dialog.ProfilesEditor);
+        string[] actions =
+        [
+            BuiltInElementIds.CopyGitBranchName,
+            BuiltInElementIds.CopyGitRepositoryPath,
+            BuiltInElementIds.CopyGitRelativePath,
+            BuiltInElementIds.OpenGitRepositoryFolder,
+            BuiltInElementIds.OpenGitRepositoryTerminal,
+            BuiltInElementIds.ShowGitWorktrees,
+        ];
+        Assert.DoesNotContain(editor.Elements, element => actions.Contains(element.ElementId));
+        for (var index = 0; index < actions.Length; index++)
+        {
+            editor.AddElement(actions[index], BottomRow, index);
+        }
+
+        Assert.Empty(dialog.ValidationErrors);
+        var json = ConfigurationJsonSerializer.SerializePortable(dialog.Draft.Portable);
+        var restored = ConfigurationJsonSerializer.DeserializePortable(json);
+        var buttons = restored.Profiles[0].Layouts.Bottom[0].Elements;
+        Assert.Equal(actions, buttons.Select(button => button.ElementId));
+        Assert.All(buttons, button => Assert.IsType<NoLayoutElementSettings>(button.Settings));
     }
 
     [Fact]

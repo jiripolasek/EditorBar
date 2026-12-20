@@ -76,6 +76,20 @@ internal sealed class LayoutElementJsonConverter : JsonConverter
                     "showFileName");
                 return Deserialize<LocationBreadcrumbElementSettings>(settings, serializer);
 
+            case BuiltInElementIds.GitBranchLabel or BuiltInElementIds.GitRepositoryLabel or BuiltInElementIds.SolutionLabel:
+                StrictJson.RequireProperties(settings, "rules");
+                return Deserialize<ContextLabelSettings>(settings, serializer);
+
+            case BuiltInElementIds.AgentStatus:
+                if (settings.Count == 0)
+                {
+                    // Earlier layouts had no display setting.
+                    return LayoutElementCatalog.CreateDefaultSettings(elementId);
+                }
+
+                StrictJson.RequireProperties(settings, "showText");
+                return Deserialize<AgentStatusElementSettings>(settings, serializer);
+
             case BuiltInElementIds.FileLabel:
                 StrictJson.RequireProperties(
                     settings,
@@ -105,6 +119,15 @@ internal sealed class LayoutElementJsonConverter : JsonConverter
         {
             case BuiltInElementIds.LocationBreadcrumbs when element.Settings is LocationBreadcrumbElementSettings location:
                 serializer.Serialize(writer, location);
+                return;
+
+            case BuiltInElementIds.GitBranchLabel or BuiltInElementIds.GitRepositoryLabel or BuiltInElementIds.SolutionLabel
+                when element.Settings is ContextLabelSettings label:
+                serializer.Serialize(writer, label);
+                return;
+
+            case BuiltInElementIds.AgentStatus when element.Settings is AgentStatusElementSettings agent:
+                serializer.Serialize(writer, agent);
                 return;
 
             case BuiltInElementIds.FileLabel when element.Settings is FileLabelElementSettings fileLabel:

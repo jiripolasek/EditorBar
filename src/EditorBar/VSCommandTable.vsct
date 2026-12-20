@@ -555,6 +555,22 @@
 				</Strings>
 			</Button>
 
+			<Button guid="EditorBarCmdSet" id="EditorBarFileAction_EditBranchMarksCommand" priority="0x0400" type="Button">
+				<Parent guid="EditorBarCmdSet" id="EditorBarGitOpenGroup" />
+				<Icon guid="ImageCatalogGuid" id="Flag" />
+				<CommandFlag>IconIsMoniker</CommandFlag>
+				<CommandFlag>DynamicVisibility</CommandFlag>
+				<CommandFlag>DefaultInvisible</CommandFlag>
+				<CommandFlag>NoKeyCustomize</CommandFlag>
+				<CommandFlag>NoCustomize</CommandFlag>
+				<Strings>
+					<ButtonText>Solution Branch &amp;Marks...</ButtonText>
+					<CommandName>Solution Branch Marks</CommandName>
+					<CanonicalName>EditorBar.EditBranchMarks</CanonicalName>
+					<LocCanonicalName>EditorBar.EditBranchMarks</LocCanonicalName>
+				</Strings>
+			</Button>
+
 			<!-- Structure breadcrumb context menu -->
 
 			<!-- 1) Static / Navigate to the code element -->
@@ -1125,6 +1141,7 @@
 			<IDSymbol name="EditorBarFileAction_OpenGitRepositoryFolderCommand" value="0x2023" />
 			<IDSymbol name="EditorBarFileAction_OpenGitRepositoryTerminalCommand" value="0x2024" />
 			<IDSymbol name="EditorBarFileAction_ShowGitWorktreesCommand" value="0x2025" />
+			<IDSymbol name="EditorBarFileAction_EditBranchMarksCommand" value="0x2026" />
 			<IDSymbol name="EditorBarFileAction_ShowGitBranchCommand" value="0x2027" />
 
 			<!-- context menu: structure model  -->

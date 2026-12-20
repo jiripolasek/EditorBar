@@ -233,6 +233,34 @@ internal static class ConfigurationValidator
 
                 break;
 
+            case BuiltInElementIds.GitBranchLabel or BuiltInElementIds.GitRepositoryLabel or BuiltInElementIds.SolutionLabel:
+                if (element.Settings is not ContextLabelSettings label || label.Rules.IsDefault)
+                {
+                    errors.Check(false, path, "Label styles are required.");
+                    break;
+                }
+
+                for (var index = 0; index < label.Rules.Length; index++)
+                {
+                    var rule = label.Rules[index];
+                    var rulePath = IndexedPath(path + ".Rules", index);
+                    if (rule == null)
+                    {
+                        errors.Check(false, rulePath, "A label style is required.");
+                        continue;
+                    }
+
+                    errors.Check(!string.IsNullOrWhiteSpace(rule.Pattern), rulePath + ".Pattern", "Enter a name or pattern.");
+                    errors.CheckEnum(rule.Icon, rulePath + ".Icon");
+                    errors.Check(rule.Emoji != null && !rule.Emoji.Any(char.IsControl), rulePath + ".Emoji", "Use a single line of text.");
+                }
+
+                break;
+
+            case BuiltInElementIds.AgentStatus:
+                errors.Check(element.Settings is AgentStatusElementSettings, path, "Choose Agent status settings.");
+                break;
+
             case BuiltInElementIds.FileLabel:
                 if (element.Settings is FileLabelElementSettings fileLabel)
                 {

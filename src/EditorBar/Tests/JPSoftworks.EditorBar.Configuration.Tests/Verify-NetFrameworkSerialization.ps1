@@ -1013,6 +1013,212 @@ $app.Resources.Add('ThemedDialogDefaultStylesKey', [Windows.ResourceDictionary]:
 $theme = [Uri]::new('/EditorBar;component/Themes/Generic.xaml', [UriKind]::Relative)
 $app.Resources.MergedDictionaries.Add([Windows.Application]::LoadComponent($theme))
 
+# Exercise the compiled label style editor and the same presenter used by real rows.
+$styleEditorType = $configurationAssembly.GetType('JPSoftworks.EditorBar.Dialogs.LabelStylesEditor', $true)
+$labelType = $configurationAssembly.GetType('JPSoftworks.EditorBar.Controls.ContextLabel', $true)
+$elementType = $configurationAssembly.GetType('JPSoftworks.EditorBar.Configuration.LayoutElement', $true)
+$catalog = $configurationAssembly.GetType('JPSoftworks.EditorBar.Configuration.LayoutElementCatalog', $true)
+$labelId = 'git-branch-label'
+$initialStyles = Invoke-ConfigurationMethod $catalog 'CreateDefaultSettings' $labelId
+$styleEditor = $styleEditorType.GetConstructors($instanceFlags)[0].Invoke([object[]]@($labelId, $initialStyles))
+$styleEditor.Measure([Windows.Size]::new(670, 460))
+$styleEditor.Arrange([Windows.Rect]::new(0, 0, 670, 460))
+$styleEditor.UpdateLayout()
+$click = [Windows.Controls.Button]::ClickEvent
+$styleEditor.FindName('Add').RaiseEvent([Windows.RoutedEventArgs]::new($click))
+$styleEditor.UpdateLayout()
+$styleEditor.FindName('Pattern').Text = 'feature/*'
+$styleEditor.FindName('Emoji').Text = [char]::ConvertFromUtf32(0x1F680)
+$styleEditor.FindName('Icon').SelectedIndex = 1
+$styleEditor.FindName('Rules').SelectedItem.Accent = [Windows.Media.Colors]::Orange
+$styleEditor.UpdateLayout()
+$labelSettings = $styleEditorType.GetProperty('Settings', $instanceFlags).GetValue($styleEditor)
+$rule = $labelSettings.Rules[0]
+if ($rule.Pattern -cne 'feature/*' -or $rule.Emoji -cne [char]::ConvertFromUtf32(0x1F680) -or
+    $rule.Icon -ne 'None' -or $rule.Accent.ToArgb() -ne [Drawing.Color]::Orange.ToArgb()) {
+    throw "The style editor must retain the pattern, icon, emoji and color. Got $rule."
+}
+$styleEditor.FindName('Add').RaiseEvent([Windows.RoutedEventArgs]::new($click))
+$styleEditor.UpdateLayout()
+$styleEditor.FindName('Up').RaiseEvent([Windows.RoutedEventArgs]::new($click))
+$styleEditor.UpdateLayout()
+$reordered = $styleEditorType.GetProperty('Settings', $instanceFlags).GetValue($styleEditor)
+if ($reordered.Rules[0].Pattern -ne '*' -or $reordered.Rules[1].Pattern -ne 'feature/*' -or $styleEditor.FindName('Message').Text) {
+    throw 'A catch-all branch style can still inherit missing fields from later matches.'
+}
+$styleEditor.FindName('Remove').RaiseEvent([Windows.RoutedEventArgs]::new($click))
+$styleEditor.UpdateLayout()
+if ($styleEditor.FindName('Pattern').Text -cne 'feature/*' -or $styleEditor.FindName('Message').Text) {
+    throw 'Removing a style must restore the remaining selection and preview.'
+}
+$elementConstructor = $elementType.GetConstructors() | Where-Object { $_.GetParameters().Count -eq 4 }
+$overflowMode = [Enum]::Parse($elementConstructor.GetParameters()[2].ParameterType, 'Automatic')
+$labelElement = $elementConstructor.Invoke([object[]]@('sample', $labelId, $overflowMode, $labelSettings))
+$label = $labelType.GetConstructors([Reflection.BindingFlags]'Public,NonPublic,Instance')[0].Invoke([object[]]@($labelElement))
+$setLabel = $labelType.GetMethod('Update', $instanceFlags)
+$labelSize = [Windows.Size]::new([double]::PositiveInfinity, 22)
+$agentSettings = Invoke-ConfigurationMethod $catalog 'CreateDefaultSettings' 'agent-status'
+$agentElement = $elementConstructor.Invoke([object[]]@('sample-agent', 'agent-status', $overflowMode, $agentSettings))
+$agentLabel = $labelType.GetConstructors([Reflection.BindingFlags]'Public,NonPublic,Instance')[0].Invoke([object[]]@($agentElement))
+$setAgent = $labelType.GetMethod('UpdateAgent', $instanceFlags)
+$agentCommand = [TestGitCommand]::new()
+$null = $setAgent.Invoke($agentLabel, [object[]]@($chats[0], $agentCommand))
+$agentLabel.Measure($labelSize)
+$agentLabel.Arrange([Windows.Rect]::new(0, 0, $agentLabel.DesiredSize.Width, 22))
+$agentLabel.UpdateLayout()
+$agentEntry = $labelType.GetProperty('OverflowItem', $instanceFlags).GetValue($agentLabel)
+if ($agentLabel.DesiredSize.Width -le 40 -or $agentLabel.Content.ContentTemplate -ne $app.FindResource('AgentLabel') -or
+    $agentLabel.Content.Content -ne $chats[0] -or $agentLabel.Content.Command -ne $agentCommand -or
+    $agentEntry.Command -ne $agentCommand -or $agentEntry.PrimaryName -ne 'Codex' -or
+    $agentEntry.SecondaryName -ne 'Waiting for input' -or !$agentLabel.Content.ToolTip.Contains('Recent chat')) {
+    throw 'The bar and overflow must display and open the same associated agent chat.'
+}
+$onClick = [Windows.Controls.Button].GetMethod('OnClick', $instanceFlags)
+$onClick.Invoke($agentLabel.Content, @())
+$agentEntry.Command.Execute($null)
+if ($agentCommand.Calls -ne 2) { throw 'Both buttons should invoke the displayed chat command.' }
+$iconSettings = [Activator]::CreateInstance($agentSettings.GetType(), [object[]]@($false))
+$iconElement = $elementConstructor.Invoke([object[]]@('compact-agent', 'agent-status', $overflowMode, $iconSettings))
+$iconLabel = $labelType.GetConstructors([Reflection.BindingFlags]'Public,NonPublic,Instance')[0].Invoke([object[]]@($iconElement))
+$null = $setAgent.Invoke($iconLabel, [object[]]@($chats[0], $agentCommand))
+$iconLabel.Measure($labelSize)
+$iconLabel.Arrange([Windows.Rect]::new(0, 0, $iconLabel.DesiredSize.Width, 22))
+$iconLabel.UpdateLayout()
+$iconEntry = $labelType.GetProperty('OverflowItem', $instanceFlags).GetValue($iconLabel)
+if ($iconLabel.Content.ContentTemplate -ne $app.FindResource('AgentIconOnly') -or
+    $iconLabel.Content.ToolTip -ne $chats[0].Tooltip -or
+    [Windows.Automation.AutomationProperties]::GetName($iconLabel.Content) -ne $chats[0].Label -or
+    $iconEntry.Command -ne $agentCommand -or $iconEntry.SecondaryName -ne 'Waiting for input') {
+    throw 'Icon-only mode must preserve chat activity in the tooltip, accessible name and overflow.'
+}
+$onClick.Invoke($iconLabel.Content, @())
+if ($agentCommand.Calls -ne 3) { throw 'The agent icon should open the associated chat.' }
+$activityColors = @{ Working = '#FF3999E4'; Waiting = '#FFE3A328'; Finished = '#FF36A66A'; Failed = '#FFD64F49' }
+foreach ($state in 'Working', 'Waiting', 'Finished', 'Failed') {
+    $chat = $chatType.GetMethod('Snapshot', $instanceFlags).Invoke($chats[0], @())
+    $chatState.SetValue($chat, [Enum]::Parse($chatState.PropertyType, $state))
+    $null = $setAgent.Invoke($iconLabel, [object[]]@($chat, $agentCommand))
+    $iconLabel.Measure($labelSize)
+    $iconLabel.Arrange([Windows.Rect]::new(0, 0, $iconLabel.DesiredSize.Width, 22))
+    $iconLabel.UpdateLayout()
+    $frame = [Windows.Media.VisualTreeHelper]::GetChild($iconLabel.Content, 0)
+    $panel = [Windows.Media.VisualTreeHelper]::GetChild($frame.Child, 0)
+    $icon = $panel.Children[0]
+    $dot = $panel.Children[1]
+    $center = $dot.TranslatePoint([Windows.Point]::new($dot.ActualWidth / 2, $dot.ActualHeight / 2), $icon)
+    $corner = $dot.TranslatePoint([Windows.Point]::new($dot.ActualWidth, $dot.ActualHeight), $iconLabel)
+    if ($iconLabel.DesiredSize.Width -gt 32 -or $panel.Children.Count -ne 2 -or
+        $icon.GetType().Name -ne 'AgentIcon' -or $dot -isnot [Windows.Shapes.Ellipse] -or
+        $center.X -le $icon.ActualWidth / 2 -or $center.X -gt $icon.ActualWidth -or
+        $center.Y -le $icon.ActualHeight / 2 -or $center.Y -gt $icon.ActualHeight -or
+        $corner.X -gt $iconLabel.ActualWidth -or $corner.Y -gt $iconLabel.ActualHeight -or
+        $dot.ActualWidth -lt 7 -or $dot.DataContext -ne $chat.StatusText -or
+        (![Windows.SystemParameters]::HighContrast -and $dot.Fill.Color.ToString() -ne $activityColors[$state])) {
+        throw "The $state dot must overlap the bottom right of the compact agent icon without clipping."
+    }
+}
+$null = $setAgent.Invoke($agentLabel, [object[]]@($chats[1], [TestGitCommand]::new()))
+if ($agentLabel.Content.Content -ne $chats[1] -or $agentLabel.Content.Command -eq $agentCommand) {
+    throw 'Changing chats must replace the click target.'
+}
+$null = $setAgent.Invoke($agentLabel, [object[]]@($null, $null))
+$agentLabel.Measure($labelSize)
+if ($agentLabel.DesiredSize.Width -ne 0 -or $labelType.GetProperty('OverflowItem', $instanceFlags).GetValue($agentLabel)) {
+    throw 'An unmatched worktree should leave no agent button or overflow item.'
+}
+$longBranch = 'feature/' + ('abc_' * 30)
+$menuCommand = [Windows.Input.ApplicationCommands]::Open
+$marksCommand = [Windows.Input.ApplicationCommands]::Properties
+$labelType.GetProperty('EditMarksCommand', $instanceFlags).SetValue($label, $marksCommand)
+$setLabel.Invoke($label, [object[]]@($longBranch, 'C:\src\example', $menuCommand))
+$label.Measure($labelSize)
+$entry = $labelType.GetProperty('OverflowItem', $instanceFlags).GetValue($label)
+if ($label.Content.Command -ne $menuCommand -or $entry.Command -ne $menuCommand -or
+    $entry.ContextCommand -ne $marksCommand -or !$label.Content.ToolTip.Contains('Git menu')) {
+    throw 'The branch label and overflow item must expose the Git menu and solution marks.'
+}
+if ($label.DesiredSize.Width -le 0 -or $label.DesiredSize.Width -gt 300 -or !$entry.SearchText.Contains($longBranch) -or
+    !$label.Content.ToolTip.Contains($longBranch) -or $label.Content.Content.Children.Text -notcontains $rule.Emoji) {
+    throw 'The branch label must trim visually while retaining the complete branch in its tooltip and overflow.'
+}
+$marksType = $configurationAssembly.GetType('JPSoftworks.EditorBar.Configuration.Persistence.SolutionBranchMarks', $true)
+$solutionPath = [IO.Path]::Combine($smokeDirectory, 'Example.slnx')
+$local = $marksType.GetMethod('Load', $staticFlags).Invoke($null, @($solutionPath, $gitMetadata))
+$localEditor = $styleEditorType.GetMethod('ForSolution', $staticFlags).Invoke($null, @($local, 'Example.slnx', $gitRoot, $longBranch))
+$localEditor.Measure([Windows.Size]::new(670, 460))
+$localEditor.Arrange([Windows.Rect]::new(0, 0, 670, 460))
+$localEditor.UpdateLayout()
+$localRule = $styleEditorType.GetProperty('Settings', $instanceFlags).GetValue($localEditor).Rules[0]
+if ($localRule.Pattern -cne $longBranch -or $localRule.Icon -ne 'Default' -or !$localRule.Accent.IsEmpty -or [IO.Directory]::Exists($smokeDirectory)) {
+    throw 'Opening the solution editor must suggest a mark for the exact branch without writing anything.'
+}
+$localEditor.FindName('Pattern').Text = 'feature/*'
+$localEditor.FindName('Rules').SelectedItem.Accent = [Windows.Media.Colors]::Green
+if (!$localEditor.FindName('Save').IsEnabled -or $localEditor.FindName('Preview').Content.Children.Text -notcontains $longBranch) {
+    throw 'Wildcard marks should preview the matching current branch.'
+}
+$localEditor.FindName('Add').RaiseEvent([Windows.RoutedEventArgs]::new($click))
+$localEditor.UpdateLayout()
+$localEditor.FindName('Pattern').Text = 'feature/*'
+if ($localEditor.FindName('Save').IsEnabled) { throw 'Duplicate wildcard marks should be rejected.' }
+$localEditor.FindName('Pattern').Text = 'regex:('
+if ($localEditor.FindName('Save').IsEnabled -or !$localEditor.FindName('Message').Text) {
+    throw 'Invalid regular expressions should prevent saving with a visible error.'
+}
+$localEditor.FindName('Pattern').Text = 'regex:^feature/.*-cmdpal-'
+$localEditor.FindName('Emoji').Text = '!'
+if ($localEditor.FindName('Preview').Content.Children.Text -notcontains '!') {
+    throw 'An unmatched regular expression must preview its own mark instead of unrelated sample matches.'
+}
+$localEditor.FindName('Emoji').Text = ''
+if (!$localEditor.FindName('Save').IsEnabled -or $localEditor.FindName('Up').Visibility -ne 'Visible') {
+    throw 'Valid regular expressions should be accepted and the priority buttons available.'
+}
+$localEditor.FindName('Up').RaiseEvent([Windows.RoutedEventArgs]::new($click))
+$localEditor.UpdateLayout()
+$localSettings = $styleEditorType.GetProperty('Settings', $instanceFlags).GetValue($localEditor)
+try {
+    $marksType.GetMethod('Save', $instanceFlags).Invoke($local, @($localSettings))
+    $savedMarks = $marksType.GetMethod('Load', $staticFlags).Invoke($null, @($solutionPath, $gitMetadata))
+    $again = $styleEditorType.GetMethod('ForSolution', $staticFlags).Invoke($null, @($savedMarks, 'Example.slnx', $gitRoot, 'feature/12-cmdpal-test'))
+    if ($again.FindName('Rules').Items.Count -ne 2 -or $again.FindName('Rules').SelectedItem.Pattern -cne 'regex:^feature/.*-cmdpal-') {
+        throw 'Reopening marks must select the first matching pattern without adding an exact override.'
+    }
+    $again.Measure([Windows.Size]::new(670, 530))
+    $again.Arrange([Windows.Rect]::new(0, 0, 670, 530))
+    $again.UpdateLayout()
+    if ($again.FindName('AddCurrent').Visibility -ne 'Visible') { throw 'Offer an explicit override for the current branch.' }
+    $again.FindName('AddCurrent').RaiseEvent([Windows.RoutedEventArgs]::new($click))
+    $again.UpdateLayout()
+    $again.FindName('Emoji').Text = '+'
+    $again.UpdateLayout()
+    $override = $styleEditorType.GetProperty('Settings', $instanceFlags).GetValue($again).Rules[2]
+    $preview = $again.FindName('Preview').Content
+    if ($override.Pattern -cne 'feature/12-cmdpal-test' -or !$override.Accent.IsEmpty -or $override.Icon -ne 'Default' -or
+        $again.FindName('AddCurrent').Visibility -ne 'Collapsed' -or $preview.Children.Text -notcontains '+' -or
+        (![Windows.SystemParameters]::HighContrast -and $preview.Children[0].Background.Color -ne [Windows.Media.Colors]::Green)) {
+        throw 'Preview inherited color with a branch-specific emoji without copying the color into the override.'
+    }
+}
+finally {
+    if ([IO.Path]::GetDirectoryName($resolvedSmokeDirectory) -cne $smokeParent -or [IO.Path]::GetFileName($resolvedSmokeDirectory) -cne $smokeId) {
+        throw 'Refusing cleanup outside the exact temporary smoke directory.'
+    }
+    if ([IO.Directory]::Exists($resolvedSmokeDirectory)) { Remove-Item -LiteralPath $resolvedSmokeDirectory -Recurse -Force }
+}
+$markProperty = $labelType.GetProperty('LocalMark', $instanceFlags)
+$markProperty.SetValue($label, $localRule)
+$setLabel.Invoke($label, [object[]]@($longBranch, 'C:\src\example', $null))
+if ($label.Content.Content.Children.Text -notcontains $rule.Emoji) { throw 'An unset solution emoji should inherit the branch layout emoji.' }
+$markProperty.SetValue($label, $null)
+$setLabel.Invoke($label, [object[]]@($longBranch, 'C:\src\example', $null))
+if ($label.Content.Content.Children.Text -notcontains $rule.Emoji) { throw 'Removing a mark must restore the layout style.' }
+$setLabel.Invoke($label, [object[]]@($null, $null, $null))
+$label.Measure($labelSize)
+if ($label.DesiredSize.Width -ne 0 -or $null -ne $labelType.GetProperty('OverflowItem', $instanceFlags).GetValue($label)) {
+    throw 'A file outside Git must not reserve space for a branch label.'
+}
+
 # Exercise WPF's read-only input states without moving the desktop pointer.
 $hoverKey = [Windows.UIElement].GetField('IsMouseOverPropertyKey', $staticFlags).GetValue($null)
 $pressKey = [Windows.Controls.Primitives.ButtonBase].GetField('IsPressedPropertyKey', $staticFlags).GetValue($null)

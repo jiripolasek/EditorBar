@@ -72,6 +72,7 @@ namespace JPSoftworks.EditorBar
         public const int EditorBarFileAction_OpenGitRepositoryFolderCommand = 0x2023;
         public const int EditorBarFileAction_OpenGitRepositoryTerminalCommand = 0x2024;
         public const int EditorBarFileAction_ShowGitWorktreesCommand = 0x2025;
+        public const int EditorBarFileAction_EditBranchMarksCommand = 0x2026;
         public const int EditorBarFileAction_ShowGitBranchCommand = 0x2027;
         public const int EditorBarStructureBreadcrumbMenu = 0x3000;
         public const int EditorBarStructureBreadcrumbMenuStaticCommandsGroup = 0x3001;

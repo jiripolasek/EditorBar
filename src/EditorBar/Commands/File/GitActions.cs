@@ -20,6 +20,8 @@ internal static class GitActions
 {
     private static WorktreeViewSettings _unsavedView = WorktreeViewSettings.Default;
 
+    internal static event EventHandler? BranchMarksChanged;
+
     internal static void OpenAgentChat(WorktreeChat chat)
     {
         try
@@ -29,6 +31,40 @@ internal static class GitActions
         catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
         {
             VS.MessageBox.ShowWarningAsync("Agent chat", $"Could not open this chat. Check that {chat.App} is installed and handles chat links.").FireAndForget();
+        }
+    }
+
+    internal static async Task EditBranchMarksAsync(GitRepository repository)
+    {
+        try
+        {
+            var solution = (await VS.Solutions.GetCurrentSolutionAsync())?.FullPath;
+            if (SolutionBranchMarks.GetFilePath(solution) == null)
+            {
+                await VS.StatusBar.ShowMessageAsync("Open a saved solution to use local branch marks.");
+                return;
+            }
+
+            var marks = await Task.Run(() => SolutionBranchMarks.Load(solution!, repository.GetCommonDirectory()));
+            await ThreadHelper.JoinableTaskFactory!.SwitchToMainThreadAsync();
+            var editor = LabelStylesEditor.ForSolution(marks, Path.GetFileName(solution!), repository.Root, repository.BranchName);
+            if (editor.ShowModal() != true)
+            {
+                return;
+            }
+
+            var settings = editor.Settings;
+            await Task.Run(() => marks.Save(settings));
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+            BranchMarksChanged?.Invoke(null, EventArgs.Empty);
+            await VS.StatusBar.ShowMessageAsync("Solution branch marks updated for the Git branch label.");
+        }
+        catch (Exception ex)
+        {
+            await ex.LogAsync();
+            await VS.MessageBox.ShowErrorAsync(
+                "Solution Branch Marks",
+                "Could not read or save branch marks. Check the solution's .vs folder and reopen the editor to retry.");
         }
     }
 
