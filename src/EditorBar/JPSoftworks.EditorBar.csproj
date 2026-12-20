@@ -432,6 +432,8 @@
     <Compile Include="Helpers\Presentation\ColorExtensions.cs" />
     <Compile Include="Polyfill\System.Runtime.CompilerServices.IsExternalInit.cs" />
     <Compile Include="Polyfill\NullabilityPolyfills.cs" />
+    <Compile Include="Helpers\GitBranchMonitor.cs" />
+    <Compile Include="Helpers\GitRepository.cs" />
     <Compile Include="Helpers\Launcher.cs" />
     <Compile Include="Options\FileAction.cs" />
     <Compile Include="Options\MemberTreeSearchResultView.cs" />
