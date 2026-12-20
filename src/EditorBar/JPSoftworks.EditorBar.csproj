@@ -434,6 +434,11 @@
     <Compile Include="Polyfill\NullabilityPolyfills.cs" />
     <Compile Include="Helpers\GitBranchMonitor.cs" />
     <Compile Include="Helpers\GitRepository.cs" />
+    <Compile Include="Helpers\CodexThreadIndex.cs" />
+    <Compile Include="Helpers\ChatActivity.cs" />
+    <Compile Include="Helpers\WorktreeChats.cs" />
+    <Compile Include="Helpers\WorktreeChatMonitor.cs" />
+    <Compile Include="Helpers\WorktreeChat.cs" />
     <Compile Include="Helpers\Launcher.cs" />
     <Compile Include="Options\FileAction.cs" />
     <Compile Include="Options\MemberTreeSearchResultView.cs" />

@@ -13,8 +13,14 @@
     <PackageReference Include="xunit.runner.visualstudio" Version="3.1.3" PrivateAssets="all" />
     <Compile Include="../../Helpers/CodeAnalysis/RoslynCompatibilityHelper.cs" Link="RoslynCompatibilityHelper.cs" />
     <PackageReference Include="System.Reactive" Version="6.1.0" />
+    <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
     <Compile Include="../../Helpers/GitBranchMonitor.cs" Link="GitBranchMonitor.cs" />
     <Compile Include="../../Helpers/GitRepository.cs" Link="GitRepository.cs" />
+    <Compile Include="../../Helpers/CodexThreadIndex.cs" Link="CodexThreadIndex.cs" />
+    <Compile Include="../../Helpers/ChatActivity.cs" Link="ChatActivity.cs" />
+    <Compile Include="../../Helpers/WorktreeChats.cs" Link="WorktreeChats.cs" />
+    <Compile Include="../../Helpers/WorktreeChatMonitor.cs" Link="WorktreeChatMonitor.cs" />
+    <Compile Include="../../Helpers/WorktreeChat.cs" Link="WorktreeChat.cs" />
     <Compile Include="../../Helpers/SearchPatternMatcher.cs" Link="SearchPatternMatcher.cs" />
   </ItemGroup>
   <!-- Exercise the VSIX baseline and the C# 15 host separately. -->
