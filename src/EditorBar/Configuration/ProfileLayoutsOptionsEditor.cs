@@ -558,14 +558,20 @@ internal sealed class ProfileLayoutsOptionsEditor
     {
         var definition = FindDefinition(this.AvailableElements, this.ResolveSelectedAvailableElementId()) ??
             throw new InvalidOperationException("Select an available element first.");
-        return this.AddElement(definition.ElementId, this.SelectedRow, GetElements(this.Row).Length);
+        return this.AddElement(definition, this.SelectedRow, GetElements(this.Row).Length);
     }
 
     internal string AddElement(string elementId, LayoutRowKey targetRow, int insertionIndex)
     {
-        RequireRow(targetRow);
         var definition = LayoutElementCatalog.Find(elementId) ??
             throw new ArgumentException("The layout element is not in the current catalog.", nameof(elementId));
+        return this.AddElement(definition, targetRow, insertionIndex);
+    }
+
+    internal string AddElement(LayoutElementDefinition definition, LayoutRowKey targetRow, int insertionIndex)
+    {
+        RequireRow(targetRow);
+        var elementId = definition.ElementId;
         var targetElements = GetElements(this.GetRow(targetRow));
         RequireInsertionIndex(insertionIndex, targetElements.Length);
         var instanceId = this.CreateUniqueInstanceId();
@@ -596,7 +602,8 @@ internal sealed class ProfileLayoutsOptionsEditor
 
                 var elements = GetElements(current);
                 RequireInsertionIndex(insertionIndex, elements.Length);
-                var element = new LayoutElement(instanceId, definition.ElementId, definition.DefaultOverflowBehavior);
+                var settings = definition.InitialSettings ?? LayoutElementCatalog.CreateDefaultSettings(elementId);
+                var element = new LayoutElement(instanceId, elementId, definition.DefaultOverflowBehavior, settings);
                 var updated = SetRow(
                     profile,
                     targetRow,

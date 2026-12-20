@@ -16,7 +16,16 @@
         Background="Transparent"
         MouseRightButtonUp="UIElement_OnMouseRightButtonUp"
         Style="{DynamicResource DocumentPathElement}">
+        <Border.ToolTip>
+            <ToolTip DataContext="{Binding PlacementTarget.DataContext, RelativeSource={RelativeSource Self}}">
+                <StackPanel MaxWidth="480">
+                    <TextBlock Margin="0,0,0,6" FontWeight="SemiBold" Text="{Binding LocationNavModel.FilePath}" TextWrapping="Wrap" />
+                    <TextBlock Text="{Binding GestureHelp}" />
+                </StackPanel>
+            </ToolTip>
+        </Border.ToolTip>
         <Label
+            AutomationProperties.HelpText="{Binding GestureHelp}"
             VerticalAlignment="Stretch"
             VerticalContentAlignment="Center"
             Content="{Binding Label}"

@@ -5,6 +5,7 @@
 #nullable enable
 
 using System;
+using System.Collections.Generic;
 using JPSoftworks.EditorBar.Options;
 
 namespace JPSoftworks.EditorBar.Configuration;
@@ -28,4 +29,21 @@ internal sealed record FileLabelElementSettings(
         FileAction.CopyAbsolutePath => "Copy full path",
         _ => throw new ArgumentOutOfRangeException(nameof(action)),
     };
+
+    internal string GetGestureHelp()
+    {
+        var lines = new List<string>(3);
+        if (this.DoubleClickAction != FileAction.None)
+        {
+            lines.Add("Double-click  -  " + GetActionName(this.DoubleClickAction));
+        }
+
+        if (this.ControlDoubleClickAction != FileAction.None)
+        {
+            lines.Add("Ctrl + double-click  -  " + GetActionName(this.ControlDoubleClickAction));
+        }
+
+        lines.Add("Right-click  -  File actions");
+        return string.Join(Environment.NewLine, lines);
+    }
 }

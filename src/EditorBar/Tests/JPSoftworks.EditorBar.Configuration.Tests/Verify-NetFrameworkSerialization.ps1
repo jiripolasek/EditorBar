@@ -952,6 +952,12 @@ $toolboxSearch = $designerSection.FindName('ToolboxSearch')
 $toolboxGroups = $designerSection.FindName('ToolboxGroups')
 $toolboxActions = $designerSection.FindName('ToolboxActionsButton')
 $clearSearch = $designerSection.FindName('ClearToolboxSearch')
+$toolboxSearch.Text = 'file label'
+$filePresets = @($toolboxGroups.Items[0].Elements)
+if ($toolboxGroups.Items.Count -ne 1 -or ($filePresets.DisplayName -join ',') -ne 'File name,Relative path,Full path' -or
+    ($filePresets.ElementId -join ',') -ne 'file-label,file-label,file-label') {
+    throw 'The Toolbox must offer three presets of the same file label.'
+}
 $toolboxSearch.Text = 'layout divider'
 if ($toolboxGroups.Items.Count -ne 1 -or $toolboxGroups.Items[0].Title -ne 'LAYOUT' -or
     @($toolboxGroups.Items[0].Elements)[0].ElementId -ne 'separator') {

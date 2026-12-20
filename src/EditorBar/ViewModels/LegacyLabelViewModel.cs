@@ -24,6 +24,8 @@ internal class LegacyLabelViewModel : ObservableObject
     private string? _label;
     private LocationNavModel? _locationNavModel;
 
+    public string GestureHelp { get; }
+
     public DispatchedDelegateCommand PrimaryCommand { get; }
 
     public DispatchedDelegateCommand SecondaryCommand { get; }
@@ -52,6 +54,7 @@ internal class LegacyLabelViewModel : ObservableObject
     {
         Requires.NotNull(textDocument);
         this._settings = settings;
+        this.GestureHelp = settings.GetGestureHelp();
 
         this.PrimaryCommand = new DispatchedDelegateCommand(_ => this.ExecuteFileAction(false));
         this.SecondaryCommand = new DispatchedDelegateCommand(_ => this.ExecuteFileAction(true));

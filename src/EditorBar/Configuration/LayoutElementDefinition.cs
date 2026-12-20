@@ -26,6 +26,8 @@ internal sealed record LayoutElementDefinition(
     LayoutOverflowBehavior DefaultOverflowBehavior,
     bool IsStructural = false)
 {
+    internal LayoutElementSettings? InitialSettings { get; init; }
+
     /// <summary>Gets a value indicating whether the element is rendered as an icon-only command on the Editor Bar.</summary>
     public bool IsIconButton => LayoutElementCatalog.IsIconButton(this.ElementId);
 
@@ -63,7 +65,12 @@ internal sealed record LayoutElementDefinition(
         BuiltInElementIds.Separator => "divider",
         BuiltInElementIds.AgentStatus => "chat activity",
         BuiltInElementIds.StructureBreadcrumbs => "breadcrumbs members",
-        BuiltInElementIds.FileLabel => "filename path copy double-click ctrl",
+        BuiltInElementIds.FileLabel => this.InitialSettings switch
+        {
+            FileLabelElementSettings { Display: FileLabelDisplay.RelativePathInSolution } => "file filepath project solution copy double-click ctrl",
+            FileLabelElementSettings { Display: FileLabelDisplay.AbsolutePath } => "file filepath absolute copy double-click ctrl",
+            _ => "filename copy double-click ctrl",
+        },
         BuiltInElementIds.ShowGitWorktrees => "browse worktree",
         BuiltInElementIds.Options => "settings",
         _ => string.Empty,
