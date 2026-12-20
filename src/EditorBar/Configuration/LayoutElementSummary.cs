@@ -21,9 +21,12 @@ internal sealed record LayoutElementSummary(
     bool IsIconButton)
 {
     /// <summary>Gets the concise visibility and responsive status.</summary>
-    public string Status => IsStructural
-        ? "Fills available width"
-        : GetOverflowLabel(OverflowBehavior);
+    public string Status => this.ElementId switch
+    {
+        BuiltInElementIds.Separator => "Separates adjacent groups",
+        BuiltInElementIds.FlexibleSpace => "Fills available width",
+        _ => GetOverflowLabel(this.OverflowBehavior),
+    };
 
     internal static string GetOverflowLabel(LayoutOverflowBehavior behavior) => behavior switch
     {

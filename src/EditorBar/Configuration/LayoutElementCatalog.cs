@@ -24,6 +24,13 @@ internal static class LayoutElementCatalog
             LayoutOverflowBehavior.KeepVisible,
             true),
         new(
+            BuiltInElementIds.Separator,
+            "Separator",
+            "|",
+            "Draw a vertical divider between groups of elements. Add as many as you need.",
+            LayoutOverflowBehavior.KeepVisible,
+            true),
+        new(
             BuiltInElementIds.LocationBreadcrumbs,
             "Location breadcrumbs",
             "Location",
@@ -145,6 +152,10 @@ internal static class LayoutElementCatalog
             LayoutOverflowBehavior.KeepVisible));
 
     internal static ImmutableArray<LayoutElementDefinition> All => Definitions;
+
+    internal static bool CanRepeat(string elementId) =>
+        elementId is not (BuiltInElementIds.FlexibleSpace or BuiltInElementIds.LocationBreadcrumbs or BuiltInElementIds.StructureBreadcrumbs)
+        && Find(elementId) != null;
 
     internal static LayoutElementDefinition? Find(string? elementId)
     {

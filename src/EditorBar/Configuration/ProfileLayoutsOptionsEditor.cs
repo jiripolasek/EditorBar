@@ -216,15 +216,18 @@ internal sealed class ProfileLayoutsOptionsEditor
         }
     }
 
-    internal string SelectedOverflowHelpText => this.SelectedElementIsStructural
-        ? "Flexible space consumes the width left after the other elements are measured. It never moves into overflow."
-        : this.SelectedElementOverflowBehavior switch
+    internal string SelectedOverflowHelpText => this.SelectedElementId switch
+    {
+        BuiltInElementIds.Separator => "Separators only appear between visible elements. They hide when space runs out.",
+        BuiltInElementIds.FlexibleSpace => "Flexible space consumes the width left after the other elements are measured. It never moves into overflow.",
+        _ => this.SelectedElementOverflowBehavior switch
         {
             LayoutOverflowBehavior.Automatic => "Moves when space runs out; elements nearer the flexible space move before elements near an outer edge.",
             LayoutOverflowBehavior.KeepVisible => "Stays on the bar until every Automatic and Overflow first element has moved.",
             LayoutOverflowBehavior.OverflowFirst => "Moves into overflow before elements using Automatic behavior.",
             _ => "Select a supported responsive behavior.",
-        };
+        },
+    };
 
     internal DisplayStyle GetRowDensity(LayoutRowKey row)
     {
@@ -271,6 +274,11 @@ internal sealed class ProfileLayoutsOptionsEditor
 
         if (functionalCount == 0)
         {
+            if (elements.Any(element => element?.ElementId == BuiltInElementIds.Separator))
+            {
+                return "Layout only \u00b7 hidden in editor";
+            }
+
             return elements.IsEmpty ? "Empty · hidden in editor" : "Only flexible space · hidden in editor";
         }
 
@@ -402,7 +410,7 @@ internal sealed class ProfileLayoutsOptionsEditor
         var builder = ImmutableArray.CreateBuilder<LayoutElementDefinition>();
         foreach (var definition in LayoutElementCatalog.All)
         {
-            if (!existingTypes.Contains(definition.ElementId))
+            if (LayoutElementCatalog.CanRepeat(definition.ElementId) || !existingTypes.Contains(definition.ElementId))
             {
                 builder.Add(definition);
             }
@@ -419,17 +427,8 @@ internal sealed class ProfileLayoutsOptionsEditor
             return false;
         }
 
-        foreach (var element in GetElements(this.GetRow(targetRow)))
-        {
-            if (element != null &&
-                string.Equals(element.ElementId, elementId, StringComparison.Ordinal) &&
-                !string.Equals(element.InstanceId, movingInstanceId, StringComparison.Ordinal))
-            {
-                return false;
-            }
-        }
-
-        return movingInstanceId != null || LayoutElementCatalog.Find(elementId) != null;
+        return (movingInstanceId != null || LayoutElementCatalog.Find(elementId) != null) &&
+            !HasTypeConflict(this.GetRow(targetRow), elementId, movingInstanceId);
     }
 
     internal bool TrySelectRow(LayoutRowKey row)
@@ -491,7 +490,7 @@ internal sealed class ProfileLayoutsOptionsEditor
         var targetElements = GetElements(this.GetRow(targetRow));
         RequireInsertionIndex(insertionIndex, targetElements.Length);
         var instanceId = this.CreateUniqueInstanceId();
-        var safetyOptionsInstanceId = string.Equals(elementId, BuiltInElementIds.Options, StringComparison.Ordinal) ||
+        var safetyOptionsInstanceId = definition.IsStructural || string.Equals(elementId, BuiltInElementIds.Options, StringComparison.Ordinal) ||
             ContainsElementType(this.Profile.Layouts, BuiltInElementIds.Options)
                 ? null
             : this.CreateUniqueInstanceId([instanceId]);
@@ -506,7 +505,7 @@ internal sealed class ProfileLayoutsOptionsEditor
             this._profiles.UpdateSelectedProfile(profile =>
             {
                 var current = GetRow(profile, targetRow);
-                if (ContainsElementType(current, definition.ElementId))
+                if (HasTypeConflict(current, definition.ElementId))
                 {
                     throw new InvalidOperationException("That element already exists on the target row.");
                 }
@@ -546,9 +545,18 @@ internal sealed class ProfileLayoutsOptionsEditor
     internal bool CanCopyElement(string instanceId, LayoutRowKey targetRow)
     {
         RequireRow(targetRow);
-        return TryFindElement(this.Profile, instanceId, out var sourceRow, out var element, out _) &&
-            sourceRow != targetRow &&
-            !ContainsElementType(this.GetRow(targetRow), element.ElementId);
+        return TryFindElement(this.Profile, instanceId, out _, out var element, out _) &&
+            !HasTypeConflict(this.GetRow(targetRow), element.ElementId);
+    }
+
+    internal string DuplicateElement(string instanceId)
+    {
+        if (!TryFindElement(this.Profile, instanceId, out var row, out _, out var index))
+        {
+            throw new InvalidOperationException("The layout element no longer exists.");
+        }
+
+        return this.CopyElement(instanceId, row, index + 1);
     }
 
     internal string CopyElement(string instanceId, LayoutRowKey targetRow, int insertionIndex)
@@ -559,14 +567,9 @@ internal sealed class ProfileLayoutsOptionsEditor
             throw new InvalidOperationException("The layout element no longer exists.");
         }
 
-        if (sourceRow == targetRow)
-        {
-            throw new InvalidOperationException("Each element can appear only once on a row.");
-        }
-
         var targetElements = GetElements(this.GetRow(targetRow));
         RequireInsertionIndex(insertionIndex, targetElements.Length);
-        if (ContainsElementType(this.GetRow(targetRow), source.ElementId))
+        if (HasTypeConflict(this.GetRow(targetRow), source.ElementId))
         {
             throw new InvalidOperationException("That element already exists on the target row.");
         }
@@ -589,7 +592,7 @@ internal sealed class ProfileLayoutsOptionsEditor
                 }
 
                 var target = GetRow(profile, targetRow);
-                if (ContainsElementType(target, latestSource.ElementId))
+                if (HasTypeConflict(target, latestSource.ElementId))
                 {
                     throw new InvalidOperationException("That element already exists on the target row.");
                 }
@@ -628,7 +631,7 @@ internal sealed class ProfileLayoutsOptionsEditor
         // Match EnsureOptionsAccess without building a tentative layout on every drag-over.
         foreach (var row in this.Profile.Layouts.AllRows)
         {
-            if (row.Id == targetRow.Id)
+            if (row.Id == targetRow.Id && !droppingOptions)
             {
                 continue;
             }
@@ -674,6 +677,7 @@ internal sealed class ProfileLayoutsOptionsEditor
         var last = target.Elements.Length - 1;
         return (sourceIndex != last && (sourceIndex != last - 1 || insertionIndex <= last)) ||
             target.Elements[last].ElementId != BuiltInElementIds.Options ||
+            (sourceIndex == last ? target.Elements[last - 1] : element).ElementId == BuiltInElementIds.Options ||
             profile.Layouts.HasTrailingOptionsOutside(targetRow);
     }
 
@@ -1107,7 +1111,7 @@ internal sealed class ProfileLayoutsOptionsEditor
         var targetBeforeMove = GetRow(profile, targetRow);
         var targetBeforeMoveElements = GetElements(targetBeforeMove);
         RequireInsertionIndex(insertionIndex, targetBeforeMoveElements.Length);
-        if (ContainsElementTypeOtherThan(targetBeforeMove, element.ElementId, instanceId))
+        if (HasTypeConflict(targetBeforeMove, element.ElementId, instanceId))
         {
             throw new InvalidOperationException("That element already exists on the target row.");
         }
@@ -1136,11 +1140,16 @@ internal sealed class ProfileLayoutsOptionsEditor
         return SetRow(profile, secondRow, second with { Elements = first.Elements });
     }
 
-    private static bool ContainsElementTypeOtherThan(
+    private static bool HasTypeConflict(
         SurfaceLayout row,
         string elementId,
-        string exceptInstanceId)
+        string? exceptInstanceId = null)
     {
+        if (LayoutElementCatalog.CanRepeat(elementId))
+        {
+            return false;
+        }
+
         foreach (var element in GetElements(row))
         {
             if (element != null &&
@@ -1184,7 +1193,7 @@ internal sealed class ProfileLayoutsOptionsEditor
         {
             var current = GetRow(profile, row);
             var elements = GetElements(current);
-            for (var index = 0; index < elements.Length; index++)
+            for (var index = elements.Length - 1; index >= 0; index--)
             {
                 var element = elements[index];
                 if (element == null || !string.Equals(element.ElementId, BuiltInElementIds.Options, StringComparison.Ordinal))

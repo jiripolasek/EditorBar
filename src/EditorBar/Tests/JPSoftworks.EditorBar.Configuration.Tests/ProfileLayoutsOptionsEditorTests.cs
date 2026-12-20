@@ -24,6 +24,7 @@ public sealed class ProfileLayoutsOptionsEditorTests
         Assert.Equal(
             [
                 BuiltInElementIds.FlexibleSpace,
+                BuiltInElementIds.Separator,
                 BuiltInElementIds.LocationBreadcrumbs,
                 BuiltInElementIds.StructureBreadcrumbs,
                 BuiltInElementIds.FileLabel,
@@ -379,24 +380,97 @@ public sealed class ProfileLayoutsOptionsEditorTests
     }
 
     [Fact]
-    public async Task ATypeCannotBeDuplicatedWithinOneSurfaceButCanAppearOnAllThree()
+    public async Task RepeatedOptionsCanMoveWhileOneRemainsAtTheEnd()
     {
         var context = await ServiceTestContext.CreateAsync();
         using var coordinator = new OptionsDialogCoordinator(context.Service, context.Reports.Enqueue);
         var profiles = new ProfilesOptionsSectionEditor(coordinator);
-        var identities = new Queue<string>(["bottom-options", "bottom-control-options"]);
-        var editor = new ProfileLayoutsOptionsEditor(profiles, identities.Dequeue);
-
-        Assert.False(editor.CanPlaceElement(BuiltInElementIds.Options, TopRow));
-        Assert.True(editor.CanPlaceElement(BuiltInElementIds.Options, BottomRow));
-        editor.AddElement(BuiltInElementIds.Options, BottomRow, 0);
-        editor.AddElement(BuiltInElementIds.Options, BottomControlRow, 0);
-
-        Assert.False(editor.CanPlaceElement(BuiltInElementIds.Options, BottomRow));
-        Assert.Single(profiles.SelectedProfile!.Layouts.Top[0].Elements, element => element.ElementId == BuiltInElementIds.Options);
-        Assert.Single(profiles.SelectedProfile.Layouts.Bottom[0].Elements, element => element.ElementId == BuiltInElementIds.Options);
-        Assert.Single(profiles.SelectedProfile.Layouts.BottomControl[0].Elements, element => element.ElementId == BuiltInElementIds.Options);
+        var editor = new ProfileLayoutsOptionsEditor(profiles);
+        var original = editor.Elements[^1].InstanceId;
+        var copy = editor.DuplicateElement(original);
+        Assert.Equal(0, editor.GetDropInsertionIndex(TopRow, 0, BuiltInElementIds.Options, copy));
+        Assert.True(editor.CanMoveElement(copy, TopRow, 0));
+        editor.MoveElement(copy, TopRow, 0);
+        Assert.Equal(copy, editor.Elements[0].InstanceId);
+        Assert.Equal(original, editor.Elements[^1].InstanceId);
+        Assert.False(editor.CanRemoveElement(original));
+        Assert.True(editor.CanRemoveElement(copy));
         Assert.Empty(context.Store.Writes);
+    }
+
+    [Fact]
+    public async Task RepeatedFileLabelsKeepIndependentSettingsAndOverflowAfterSaving()
+    {
+        var context = await ServiceTestContext.CreateAsync();
+        using var dialog = new OptionsDialogCoordinator(context.Service, context.Reports.Enqueue);
+        var editor = new ProfileLayoutsOptionsEditor(dialog.ProfilesEditor);
+        var first = editor.AddElement(BuiltInElementIds.FileLabel, BottomRow, 0);
+        var copy = editor.DuplicateElement(first);
+        editor.UpdateSelectedElementSettings<FileLabelElementSettings>(settings => settings with { Display = FileLabelDisplay.AbsolutePath });
+        editor.SelectedElementOverflowBehavior = LayoutOverflowBehavior.KeepVisible;
+        Assert.True(editor.CanPlaceElement(BuiltInElementIds.FileLabel, BottomRow));
+        Assert.True(editor.CanCopyElement(first, BottomRow));
+        Assert.NotEqual(first, copy);
+        var saved = await dialog.ApplyAsync();
+        var row = saved.Configuration.Portable.Profiles[0].Layouts.Bottom[0].Elements;
+        Assert.Equal([first, copy], row.Select(item => item.InstanceId));
+        Assert.Equal(FileLabelDisplay.FileName, Assert.IsType<FileLabelElementSettings>(row[0].Settings).Display);
+        Assert.Equal(FileLabelDisplay.AbsolutePath, Assert.IsType<FileLabelElementSettings>(row[1].Settings).Display);
+        Assert.Equal(LayoutOverflowBehavior.OverflowFirst, row[0].OverflowBehavior);
+        Assert.Equal(LayoutOverflowBehavior.KeepVisible, row[1].OverflowBehavior);
+    }
+
+    [Fact]
+    public async Task LabelsAndCommandsCanRepeatButTheAlignmentSplitAndNavigationTargetsAreUnique()
+    {
+        var context = await ServiceTestContext.CreateAsync();
+        using var dialog = new OptionsDialogCoordinator(context.Service, context.Reports.Enqueue);
+        var editor = new ProfileLayoutsOptionsEditor(dialog.ProfilesEditor);
+        foreach (var item in LayoutElementCatalog.All)
+        {
+            var first = editor.AddElement(item.ElementId, BottomRow, 0);
+            if (item.ElementId is BuiltInElementIds.FlexibleSpace or BuiltInElementIds.LocationBreadcrumbs or BuiltInElementIds.StructureBreadcrumbs)
+            {
+                Assert.False(editor.CanCopyElement(first, BottomRow));
+                Assert.Throws<InvalidOperationException>(() => editor.DuplicateElement(first));
+                continue;
+            }
+
+            var copy = editor.DuplicateElement(first);
+            Assert.NotEqual(first, copy);
+            Assert.Equal(2, editor.Elements.Count(element => element.ElementId == item.ElementId));
+        }
+
+        Assert.Empty(dialog.ValidationErrors);
+        await dialog.ApplyAsync();
+    }
+
+    [Fact]
+    public async Task SeparatorsCanRepeatAndRetainIndependentIdentities()
+    {
+        var context = await ServiceTestContext.CreateAsync();
+        using var dialog = new OptionsDialogCoordinator(context.Service, context.Reports.Enqueue);
+        var editor = new ProfileLayoutsOptionsEditor(dialog.ProfilesEditor);
+        var first = editor.AddElement(BuiltInElementIds.Separator, BottomRow, 0);
+        Assert.True(editor.CanPlaceElement(BuiltInElementIds.Separator, BottomRow));
+        Assert.Contains(editor.AvailableElements, item => item.ElementId == BuiltInElementIds.Separator);
+        var second = editor.AddElement(BuiltInElementIds.Separator, BottomRow, 1);
+        Assert.True(editor.CanCopyElement(first, BottomRow));
+        var copy = editor.DuplicateElement(first);
+        Assert.Equal([first, copy, second], editor.Elements.Select(item => item.InstanceId));
+        Assert.Equal(3, new[] { first, second, copy }.Distinct().Count());
+        Assert.False(editor.IsRowDisplayed(BottomRow));
+        Assert.True(editor.SelectedElementIsStructural);
+        editor.SelectedElementOverflowBehavior = LayoutOverflowBehavior.OverflowFirst;
+        Assert.Equal(LayoutOverflowBehavior.KeepVisible, editor.SelectedElementOverflowBehavior);
+        editor.MoveElement(copy, BottomControlRow, 0);
+        Assert.True(editor.CanMoveElement(copy, BottomRow, 1));
+        editor.MoveElement(copy, BottomRow, 1);
+        editor.MoveElement(second, BottomRow, 0);
+        editor.RemoveElement(first);
+        Assert.Empty(dialog.ValidationErrors);
+        var restored = ConfigurationJsonSerializer.DeserializePortable(ConfigurationJsonSerializer.SerializePortable(dialog.Draft.Portable));
+        Assert.Equal([second, copy], restored.Profiles[0].Layouts.Bottom[0].Elements.Select(element => element.InstanceId));
     }
 
     [Fact]

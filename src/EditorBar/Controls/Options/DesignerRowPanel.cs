@@ -16,7 +16,7 @@ namespace JPSoftworks.EditorBar.Controls;
 /// </summary>
 internal sealed class DesignerRowPanel : Panel
 {
-    private const double MinimumFlexibleSpaceWidth = 88;
+    private const double MinimumFlexibleSpaceWidth = 44;
 
     protected override Size MeasureOverride(Size availableSize)
     {
@@ -25,7 +25,7 @@ internal sealed class DesignerRowPanel : Panel
         var desiredHeight = 0d;
         foreach (UIElement child in this.InternalChildren)
         {
-            if (child is FrameworkElement { DataContext: LayoutElementSummary { IsStructural: true } })
+            if (child is FrameworkElement { DataContext: LayoutElementSummary { ElementId: BuiltInElementIds.FlexibleSpace } })
             {
                 flexibleSpace = child;
                 continue;
@@ -42,7 +42,7 @@ internal sealed class DesignerRowPanel : Panel
                 ? MinimumFlexibleSpaceWidth
                 : Math.Max(MinimumFlexibleSpaceWidth, availableSize.Width - fixedWidth);
             flexibleSpace.Measure(new Size(flexibleWidth, availableSize.Height));
-            fixedWidth += flexibleSpace.DesiredSize.Width;
+            fixedWidth += flexibleWidth;
             desiredHeight = Math.Max(desiredHeight, flexibleSpace.DesiredSize.Height);
         }
 
@@ -55,7 +55,7 @@ internal sealed class DesignerRowPanel : Panel
         var fixedWidth = 0d;
         foreach (UIElement child in this.InternalChildren)
         {
-            if (child is FrameworkElement { DataContext: LayoutElementSummary { IsStructural: true } })
+            if (child is FrameworkElement { DataContext: LayoutElementSummary { ElementId: BuiltInElementIds.FlexibleSpace } })
             {
                 flexibleSpace = child;
             }

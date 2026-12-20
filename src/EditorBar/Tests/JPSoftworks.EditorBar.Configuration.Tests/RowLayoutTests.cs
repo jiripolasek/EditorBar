@@ -32,6 +32,35 @@ public sealed class RowLayoutTests
     }
 
     [Fact]
+    public void SeparatorsOnlyDivideVisibleGroupsAndNeverCauseOverflow()
+    {
+        var separator = Element(BuiltInElementIds.Separator, LayoutOverflowBehavior.KeepVisible);
+        Assert.False(CreateRow(separator, Element(BuiltInElementIds.FlexibleSpace)).IsDisplayed);
+        var layout = CreateRow(
+            separator,
+            Element(BuiltInElementIds.FileLabel),
+            separator,
+            Element(BuiltInElementIds.AgentStatus, LayoutOverflowBehavior.OverflowFirst),
+            separator,
+            Element(BuiltInElementIds.Options),
+            separator);
+        double[] widths = [1, 40, 1, 30, 1, 40, 1];
+        var overflow = new bool[widths.Length];
+        Assert.Equal(128, layout.Measure(200, widths, 10, overflow));
+        Assert.Equal([0, 40, 9, 30, 9, 40, 0], widths);
+        Assert.Equal(112, layout.Measure(112, widths, 10, overflow));
+        Assert.Equal([0, 40, 1, 30, 1, 40, 0], widths);
+        Assert.Equal(110, layout.Measure(110, widths, 10, overflow));
+        Assert.DoesNotContain(true, overflow);
+        Assert.Equal(99, layout.Measure(100, widths, 10, overflow));
+        Assert.Equal([false, false, false, true, false, false, false], overflow);
+        Assert.Equal(128, layout.Measure(200, widths, 10, overflow));
+        widths[3] = 0;
+        Assert.Equal(89, layout.Measure(200, widths, 10, overflow));
+        Assert.DoesNotContain(true, overflow);
+    }
+
+    [Fact]
     public void OverflowReservesButtonSpaceAndRestoresElementsAsWidthGrows()
     {
         var layout = CreateRow(
