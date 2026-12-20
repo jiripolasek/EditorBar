@@ -19,6 +19,68 @@ public sealed class ProfileLayoutsOptionsEditorTests
     private static readonly LayoutRowKey BottomControlRow = new(EditorBarSurface.BottomControl, "bottom-control");
 
     [Fact]
+    public async Task HistoryRestoresRowsAndIndependentSettingsWithoutRevertingProfileChanges()
+    {
+        var context = await ServiceTestContext.CreateAsync();
+        using var dialog = new OptionsDialogCoordinator(context.Service, context.Reports.Enqueue);
+        var profiles = dialog.ProfilesEditor;
+        var editor = new ProfileLayoutsOptionsEditor(profiles);
+        var original = profiles.SelectedProfile!.Layouts;
+        var row = editor.AddRowBelow(TopRow);
+        var id = editor.AddElement(BuiltInElementIds.FileLabel, row, 0);
+        editor.SelectedElementOverflowBehavior = LayoutOverflowBehavior.KeepVisible;
+        editor.SetRowDensity(row, DisplayStyle.Compact);
+        var changed = profiles.SelectedProfile!.Layouts;
+        profiles.UpdateSelectedProfile(profile => profile with { Name = "Renamed" });
+
+        editor.Undo();
+        Assert.Equal(DisplayStyle.Normal, editor.GetRowDensity(row));
+        editor.Undo();
+        Assert.Equal(LayoutOverflowBehavior.OverflowFirst, editor.SelectedElementOverflowBehavior);
+        editor.Undo();
+        Assert.False(editor.RowHasElements(row));
+        editor.Undo();
+        Assert.Equal(original, profiles.SelectedProfile!.Layouts);
+        Assert.False(editor.CanUndo);
+        for (var i = 0; i < 4; i++)
+        {
+            editor.Redo();
+        }
+
+        Assert.False(editor.CanRedo);
+        Assert.Equal(changed, profiles.SelectedProfile!.Layouts);
+        Assert.Equal("Renamed", profiles.SelectedProfile.Name);
+        Assert.Contains(editor.GetElements(row), element => element.InstanceId == id);
+        Assert.Empty(dialog.ValidationErrors);
+    }
+
+    [Fact]
+    public async Task HistoryRejectsStaleSnapshotsAndKeepsRedoUntilAnActualEdit()
+    {
+        var context = await ServiceTestContext.CreateAsync();
+        using var dialog = new OptionsDialogCoordinator(context.Service, context.Reports.Enqueue);
+        var profiles = dialog.ProfilesEditor;
+        var editor = new ProfileLayoutsOptionsEditor(profiles);
+        editor.AddRowBelow(TopRow);
+        var middle = editor.AddRowBelow(TopRow);
+        Assert.Equal(1, editor.IndexOf(middle));
+        editor.Undo();
+        editor.ReorderRow(TopRow, 0);
+        Assert.True(editor.CanRedo);
+        editor.AddRow(BottomRow.Surface);
+        Assert.False(editor.CanRedo);
+        Assert.True(editor.CanUndo);
+
+        var external = new ProfileLayoutsOptionsEditor(profiles);
+        external.AddRow(BottomControlRow.Surface);
+        Assert.False(editor.CanUndo);
+        profiles.CreateProfile();
+        Assert.False(external.CanUndo);
+        external.Undo();
+        Assert.Equal(1, external.RowCount(BottomControlRow.Surface));
+    }
+
+    [Fact]
     public void ElementCatalogCoversEveryBuiltInWithAnExplicitResponsiveDefault()
     {
         Assert.Equal(
