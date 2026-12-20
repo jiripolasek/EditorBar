@@ -15,7 +15,12 @@
     <PackageReference Include="System.Reactive" Version="6.1.0" />
     <PackageReference Include="Newtonsoft.Json" Version="13.0.3" />
     <Compile Include="../../Helpers/GitBranchMonitor.cs" Link="GitBranchMonitor.cs" />
+    <Compile Include="../../Helpers/GitHubPullRequestProvider.cs" Link="GitHubPullRequestProvider.cs" />
+    <Compile Include="../../Helpers/GitTool.cs" Link="GitTool.cs" />
+    <Compile Include="../../Helpers/IPullRequestProvider.cs" Link="IPullRequestProvider.cs" />
+    <Compile Include="../../Helpers/PullRequestInfo.cs" Link="PullRequestInfo.cs" />
     <Compile Include="../../Helpers/GitRepository.cs" Link="GitRepository.cs" />
+    <Compile Include="../../Helpers/GitWorktreeStatus.cs" Link="GitWorktreeStatus.cs" />
     <Compile Include="../../Helpers/CodexThreadIndex.cs" Link="CodexThreadIndex.cs" />
     <Compile Include="../../Helpers/ChatActivity.cs" Link="ChatActivity.cs" />
     <Compile Include="../../Helpers/WorktreeChats.cs" Link="WorktreeChats.cs" />
@@ -26,6 +31,7 @@
   <!-- Exercise the VSIX baseline and the C# 15 host separately. -->
   <ItemGroup Condition="'$(TargetFramework)' == 'net48'">
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="4.4.0" />
+    <Reference Include="System.Net.Http" />
     <Compile Remove="CSharp15Tests.cs" />
   </ItemGroup>
   <ItemGroup Condition="'$(TargetFramework)' == 'net8.0'">
