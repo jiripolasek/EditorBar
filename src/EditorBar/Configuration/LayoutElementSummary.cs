@@ -17,11 +17,9 @@ internal sealed record LayoutElementSummary(
     LayoutOverflowBehavior OverflowBehavior,
     bool IsAvailable,
     bool IsSelected,
-    bool IsStructural)
+    bool IsStructural,
+    bool IsIconButton)
 {
-    /// <summary>Gets a value indicating whether the element is rendered as an icon-only command on the Editor Bar.</summary>
-    public bool IsIconButton => LayoutElementCatalog.IsIconButton(this.ElementId);
-
     /// <summary>Gets the concise visibility and responsive status.</summary>
     public string Status => IsStructural
         ? "Fills available width"

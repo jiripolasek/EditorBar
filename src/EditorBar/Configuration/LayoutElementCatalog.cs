@@ -42,6 +42,30 @@ internal static class LayoutElementCatalog
             "Show the configured file name or path and its actions.",
             LayoutOverflowBehavior.OverflowFirst),
         new(
+            BuiltInElementIds.GitBranchLabel,
+            "Git branch",
+            "feature/search",
+            "Show the current branch. Click to open the Git menu. Right-click to mark a branch for this solution.",
+            LayoutOverflowBehavior.Automatic),
+        new(
+            BuiltInElementIds.GitRepositoryLabel,
+            "Git repository",
+            "Repository",
+            "Show the Git working folder name. Click to open its folder.",
+            LayoutOverflowBehavior.Automatic),
+        new(
+            BuiltInElementIds.AgentStatus,
+            "Agent status",
+            "Working",
+            "Show the agent icon with optional activity text for this file's worktree. Click to open its chat. Hidden when no chat is associated.",
+            LayoutOverflowBehavior.Automatic),
+        new(
+            BuiltInElementIds.SolutionLabel,
+            "Solution",
+            "Solution",
+            "Show the current solution name. Click to open its folder.",
+            LayoutOverflowBehavior.Automatic),
+        new(
             BuiltInElementIds.LocateInSolutionExplorer,
             "Locate in Solution Explorer",
             "Locate",
@@ -76,6 +100,42 @@ internal static class LayoutElementCatalog
             "Open terminal",
             "Terminal",
             "Open the configured terminal at the current file or project.",
+            LayoutOverflowBehavior.Automatic),
+        new(
+            BuiltInElementIds.CopyGitBranchName,
+            "Copy Git branch name",
+            "Branch",
+            "Copy the current branch name for the file.",
+            LayoutOverflowBehavior.Automatic),
+        new(
+            BuiltInElementIds.CopyGitRepositoryPath,
+            "Copy Git repository path",
+            "Repo path",
+            "Copy the full path of the Git working tree.",
+            LayoutOverflowBehavior.Automatic),
+        new(
+            BuiltInElementIds.CopyGitRelativePath,
+            "Copy file path relative to Git root",
+            "Git path",
+            "Copy the file path from the Git root using forward slashes.",
+            LayoutOverflowBehavior.Automatic),
+        new(
+            BuiltInElementIds.OpenGitRepositoryFolder,
+            "Open Git repository folder",
+            "Repo folder",
+            "Open the Git working tree in File Explorer.",
+            LayoutOverflowBehavior.Automatic),
+        new(
+            BuiltInElementIds.OpenGitRepositoryTerminal,
+            "Open Git repository in terminal",
+            "Repo terminal",
+            "Open the configured terminal at the Git root.",
+            LayoutOverflowBehavior.Automatic),
+        new(
+            BuiltInElementIds.ShowGitWorktrees,
+            "Git worktrees",
+            "Worktrees",
+            "Open or compare this file in another worktree, copy its root path, or open a folder or terminal.",
             LayoutOverflowBehavior.Automatic),
         new(
             BuiltInElementIds.Options,
@@ -117,6 +177,12 @@ internal static class LayoutElementCatalog
         BuiltInElementIds.OpenExternalEditor or
         BuiltInElementIds.OpenContainingFolder or
         BuiltInElementIds.OpenTerminal or
+        BuiltInElementIds.CopyGitBranchName or
+        BuiltInElementIds.CopyGitRepositoryPath or
+        BuiltInElementIds.CopyGitRelativePath or
+        BuiltInElementIds.OpenGitRepositoryFolder or
+        BuiltInElementIds.OpenGitRepositoryTerminal or
+        BuiltInElementIds.ShowGitWorktrees or
         BuiltInElementIds.Options => true,
         _ => false,
     };
@@ -133,6 +199,9 @@ internal static class LayoutElementCatalog
         BuiltInElementIds.StructureBreadcrumbs => new StructureBreadcrumbElementSettings(
             false,
             MemberTreeSearchResultView.Tree),
+        BuiltInElementIds.GitBranchLabel or BuiltInElementIds.GitRepositoryLabel or BuiltInElementIds.SolutionLabel =>
+            new ContextLabelSettings(ImmutableArray<LabelStyleRule>.Empty),
+        BuiltInElementIds.AgentStatus => new AgentStatusElementSettings(ShowText: true),
         BuiltInElementIds.FileLabel => new FileLabelElementSettings(
             FileLabelDisplay.FileName,
             FileAction.OpenContainingFolder,

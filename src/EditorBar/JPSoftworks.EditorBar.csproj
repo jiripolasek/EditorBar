@@ -76,6 +76,7 @@
   </PropertyGroup>
   <ItemGroup>
     <Compile Include="Configuration\AdvancedOptionsSectionEditor.cs" />
+    <Compile Include="Configuration\AgentStatusElementSettings.cs" />
     <Compile Include="Configuration\AppearanceConfiguration.cs" />
     <Compile Include="Configuration\ApplicationState.cs" />
     <Compile Include="Configuration\BreadcrumbLayout.cs" />
@@ -203,6 +204,7 @@
     <Compile Include="Commands\File\CopyGitRelativePathCommand.cs" />
     <Compile Include="Commands\File\OpenGitRepositoryFolderCommand.cs" />
     <Compile Include="Commands\File\OpenGitRepositoryTerminalCommand.cs" />
+    <Compile Include="Commands\File\EditBranchMarksCommand.cs" />
     <Compile Include="Commands\File\ShowGitWorktreesCommand.cs" />
     <Compile Include="Commands\General\BrowseGitWorktreesCommand.cs" />
     <Compile Include="Commands\File\ShowGitBranchCommand.cs" />
@@ -315,6 +317,7 @@
     <Compile Include="Helpers\CodeAnalysis\IconProviderForCodeAnalysis.cs" />
     <Compile Include="Helpers\CodeAnalysis\RoslynCompatibilityHelper.cs" />
     <Compile Include="Helpers\IconIds.cs" />
+    <Compile Include="Controls\ContextLabel.cs" />
     <Compile Include="Controls\LegacyFileLabel.xaml.cs">
       <DependentUpon>LegacyFileLabel.xaml</DependentUpon>
     </Compile>
@@ -507,6 +510,9 @@
     </Compile>
     <Compile Include="Controls\Options\ProfilesOptionsSectionControl.ProfileDetails.cs">
       <DependentUpon>ProfilesOptionsSectionControl.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Dialogs\LabelStylesEditor.xaml.cs">
+      <DependentUpon>LabelStylesEditor.xaml</DependentUpon>
     </Compile>
     <Compile Include="Dialogs\ThemedDialogWindow.cs" />
     <Compile Include="Dialogs\GitWorktreePicker.xaml.cs">
@@ -708,6 +714,10 @@
       <SubType>Designer</SubType>
     </Page>
     <Page Include="Controls\Options\ProfilesOptionsSectionControl.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Dialogs\LabelStylesEditor.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>

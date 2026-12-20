@@ -1,0 +1,99 @@
+<UserControl
+    x:Class="JPSoftworks.EditorBar.Dialogs.LabelStylesEditor"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:controls="clr-namespace:JPSoftworks.EditorBar.Controls"
+    xmlns:platformUI="clr-namespace:Microsoft.VisualStudio.PlatformUI;assembly=Microsoft.VisualStudio.Shell.15.0"
+    xmlns:shell="clr-namespace:Microsoft.VisualStudio.Shell;assembly=Microsoft.VisualStudio.Shell.15.0"
+    Background="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBackgroundBrushKey}}"
+    FontFamily="{DynamicResource {x:Static shell:VsFonts.EnvironmentFontFamilyKey}}"
+    FontSize="{DynamicResource {x:Static shell:VsFonts.EnvironmentFontSizeKey}}"
+    Foreground="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowTextBrushKey}}">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/EditorBar;component/Controls/Options/OptionsFluentStyles.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+            <Style BasedOn="{StaticResource FluentButtonStyle}" TargetType="Button">
+                <Setter Property="Padding" Value="8,3" />
+            </Style>
+        </ResourceDictionary>
+    </UserControl.Resources>
+    <Grid Margin="18">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <TextBlock x:Name="Instructions" Margin="0,0,0,14" TextWrapping="Wrap">
+            The first matching style wins. Use * for any text and ? for one character. Put * last to set a default.
+        </TextBlock>
+        <Grid Grid.Row="1">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="4*" MinWidth="235" />
+                <ColumnDefinition Width="5*" />
+            </Grid.ColumnDefinitions>
+            <DockPanel>
+                <Button
+                    x:Name="AddCurrent"
+                    Margin="0,6,0,0"
+                    Click="Add_OnClick"
+                    Content="Add _current branch"
+                    DockPanel.Dock="Bottom"
+                    Visibility="Collapsed" />
+                <WrapPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
+                    <Button x:Name="Add" Click="Add_OnClick" Content="_Add" />
+                    <Button x:Name="Remove" Margin="5,0,0,0" Click="Remove_OnClick" Content="_Remove" />
+                    <Button x:Name="Up" Margin="12,0,0,0" Click="Move_OnClick" Content="_Up" />
+                    <Button x:Name="Down" Margin="5,0,0,0" Click="Move_OnClick" Content="_Down" />
+                </WrapPanel>
+                <Grid>
+                    <ListBox
+                        x:Name="Rules"
+                        AutomationProperties.Name="Label styles in priority order"
+                        DisplayMemberPath="Pattern"
+                        SelectionChanged="Rules_OnSelectionChanged"
+                        Style="{StaticResource FluentListBoxStyle}" />
+                    <TextBlock
+                        x:Name="Empty"
+                        Margin="12"
+                        VerticalAlignment="Center"
+                        Style="{StaticResource FluentHintTextStyle}"
+                        Text="Add a style to customize the label."
+                        TextAlignment="Center" />
+                </Grid>
+            </DockPanel>
+            <ScrollViewer Grid.Column="1" Margin="20,0,0,0" VerticalScrollBarVisibility="Auto">
+                <StackPanel x:Name="Details" DataContext="{Binding SelectedItem, ElementName=Rules}">
+                    <Label x:Name="PatternLabel" Padding="0,0,0,5" Content="_Name or pattern" Target="{Binding ElementName=Pattern}" />
+                    <TextBox x:Name="Pattern" Style="{StaticResource FluentTextBoxStyle}" Text="{Binding Pattern, UpdateSourceTrigger=PropertyChanged}" />
+                    <TextBlock x:Name="Example" Margin="0,4,0,12" Style="{StaticResource FluentHintTextStyle}" />
+                    <Label Padding="0,0,0,5" Content="_Icon" Target="{Binding ElementName=Icon}" />
+                    <ComboBox x:Name="Icon" SelectedItem="{Binding Icon, Mode=TwoWay}" Style="{StaticResource FluentComboBoxStyle}" />
+                    <Label Padding="0,12,0,5" Content="_Emoji" Target="{Binding ElementName=Emoji}" />
+                    <TextBox
+                        x:Name="Emoji"
+                        FontFamily="Segoe UI Emoji"
+                        Style="{StaticResource FluentTextBoxStyle}"
+                        Text="{Binding Emoji, UpdateSourceTrigger=PropertyChanged}" />
+                    <TextBlock x:Name="EmojiHint" Margin="0,4,0,12" Style="{StaticResource FluentHintTextStyle}" Text="Press Windows + . to choose an emoji." />
+                    <StackPanel Orientation="Horizontal">
+                        <controls:ColorButton Label="Accent color" SelectedColor="{Binding Accent, Mode=TwoWay}" />
+                        <Button Margin="8,0,0,0" Click="ClearColor_OnClick" Content="Clear color" />
+                    </StackPanel>
+                    <TextBlock Margin="0,16,0,6" FontWeight="SemiBold" Text="Preview" />
+                    <Border Padding="6,8" Style="{StaticResource FluentSurfaceStyle}">
+                        <ContentPresenter x:Name="Preview" />
+                    </Border>
+                </StackPanel>
+            </ScrollViewer>
+        </Grid>
+        <DockPanel Grid.Row="2" Margin="0,18,0,0">
+            <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                <Button x:Name="Save" MinWidth="80" Click="Save_OnClick" Content="OK" IsDefault="True" />
+                <Button MinWidth="80" Margin="8,0,0,0" Content="Cancel" IsCancel="True" />
+            </StackPanel>
+            <TextBlock x:Name="Message" Margin="0,0,12,0" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" TextWrapping="Wrap" />
+        </DockPanel>
+    </Grid>
+</UserControl>

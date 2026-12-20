@@ -948,7 +948,8 @@ internal sealed class ProfileLayoutsOptionsEditor
                 element.OverflowBehavior,
                 definition != null,
                 row == this.SelectedRow && string.Equals(element.InstanceId, selectedInstanceId, StringComparison.Ordinal),
-                definition?.IsStructural == true));
+                definition?.IsStructural == true,
+                definition?.IsIconButton == true || element.Settings is AgentStatusElementSettings { ShowText: false }));
         }
 
         return builder.ToImmutable();

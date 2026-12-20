@@ -4,12 +4,16 @@
 
 #nullable enable
 
+using System.Reactive;
 using System.Reactive.Disposables;
+using System.Reactive.Linq;
 using System.Reactive.Subjects;
 using System.Text;
 using System.Windows.Input;
 using Community.VisualStudio.Toolkit;
+using JPSoftworks.EditorBar.Commands;
 using JPSoftworks.EditorBar.Configuration;
+using JPSoftworks.EditorBar.Configuration.Persistence;
 using JPSoftworks.EditorBar.Helpers;
 using JPSoftworks.EditorBar.Helpers.Events;
 using JPSoftworks.EditorBar.Services;
@@ -43,6 +47,14 @@ internal class EditorBarViewModel : ObservableObject, IDisposable
 
     internal IObservable<bool> SuspendedChanged => this._suspendedChanged;
 
+    internal IObservable<GitRepository?> Repository { get; }
+
+    internal IObservable<WorktreeChat?> AgentChat { get; }
+
+    internal IObservable<string?> SolutionPath { get; }
+
+    internal IObservable<(GitRepository? Repository, LabelStyleRule? Mark)> BranchLabel { get; }
+
     public ICommand ShowDebugInformationCommand { get; }
 
     public ICommand LocateInSolutionExplorerCommand { get; }
@@ -50,6 +62,18 @@ internal class EditorBarViewModel : ObservableObject, IDisposable
     public ICommand OpenContainingFolderCommand { get; }
 
     public ICommand OpenTerminalCommand { get; }
+
+    public ICommand CopyGitBranchNameCommand { get; }
+
+    public ICommand CopyGitRepositoryPathCommand { get; }
+
+    public ICommand CopyGitRelativePathCommand { get; }
+
+    public ICommand OpenGitRepositoryFolderCommand { get; }
+
+    public ICommand OpenGitRepositoryTerminalCommand { get; }
+
+    public ICommand ShowGitWorktreesCommand { get; }
 
     public ICommand OpenExternalEditorCommand { get; }
 
@@ -79,6 +103,65 @@ internal class EditorBarViewModel : ObservableObject, IDisposable
         Requires.NotNull(textDocument);
         Requires.NotNull(joinableTaskFactory);
         Requires.NotNull(structureProviderService);
+
+        var activation = Observable.FromEventPattern(
+                handler => textView.GotAggregateFocus += handler,
+                handler => textView.GotAggregateFocus -= handler)
+            .Select(_ => Unit.Default)
+            .StartWith(Unit.Default);
+
+        var fileRenamed = Observable.FromEventPattern<TextDocumentFileActionEventArgs>(
+                handler => textDocument.FileActionOccurred += handler,
+                handler => textDocument.FileActionOccurred -= handler)
+            .Where(change => (change.EventArgs.FileActionType & FileActionTypes.DocumentRenamed) != 0)
+            .Select(change => change.EventArgs.FilePath);
+
+        // Labels share their source across rows and release it when the view is hidden.
+        this.Repository = this.SuspendedChanged
+            .Select(suspended => suspended
+                ? Observable.Return<GitRepository?>(null)
+                : activation.Select(_ => textDocument.FilePath)
+                    .Merge(fileRenamed)
+                    .Select(path => GitBranchMonitor.Observe(path)
+                        .Catch<GitRepository?, Exception>(LabelUnavailable<GitRepository>)).Switch())
+            .Switch()
+            .ObserveOnDispatcher()
+            .DistinctUntilChanged(repository => (repository?.Root, repository?.Revision, repository?.FilePath, repository?.HasFile))
+            .Replay(1)
+            .RefCount();
+
+        this.AgentChat = this.Repository
+            .DistinctUntilChanged(repository => repository?.Root, StringComparer.OrdinalIgnoreCase)
+            .Select(repository => repository == null
+                ? Observable.Return<WorktreeChat?>(null)
+                : WorktreeChatMonitor.Observe(repository)
+                    .Catch<WorktreeChat?, Exception>(LabelUnavailable<WorktreeChat>)
+                    .StartWith((WorktreeChat?)null))
+            .Switch()
+            .ObserveOnDispatcher()
+            .DistinctUntilChanged(chat => (chat?.Link, chat?.State, chat?.Title, chat?.Updated))
+            .Replay(1)
+            .RefCount();
+
+        this.SolutionPath = this.SuspendedChanged
+            .Select(suspended => suspended ? Observable.Return<string?>(null) : ObserveSolution(activation))
+            .Switch()
+            .ObserveOnDispatcher()
+            .DistinctUntilChanged()
+            .Replay(1)
+            .RefCount();
+
+        var changes = Observable.FromEventPattern(
+                handler => GitActions.BranchMarksChanged += handler,
+                handler => GitActions.BranchMarksChanged -= handler)
+            .Select(_ => Unit.Default)
+            .StartWith(Unit.Default);
+        this.BranchLabel = this.Repository.CombineLatest(this.SolutionPath, changes, (repository, solution, _) =>
+                ObserveMark(repository, solution).Select(mark => (repository, mark)))
+            .Switch()
+            .ObserveOnDispatcher()
+            .Replay(1)
+            .RefCount();
 
         this._workspaceMonitor = new WorkspaceMonitor(this._textView);
         this._workspaceMonitor.AddTo(this._disposables);
@@ -118,10 +201,19 @@ internal class EditorBarViewModel : ObservableObject, IDisposable
             = new DispatchedDelegateCommand(_ => Launcher.OpenContaingFolder(textDocument.FilePath));
         this.OpenTerminalCommand
             = new DispatchedDelegateCommand(_ => Launcher.OpenTerminal(textDocument.FilePath));
+        this.CopyGitBranchNameCommand = CreateGitCommand(GitActions.CopyGitBranchNameAsync);
+        this.CopyGitRepositoryPathCommand = CreateGitCommand(GitActions.CopyGitRepositoryPathAsync);
+        this.CopyGitRelativePathCommand = CreateGitCommand(GitActions.CopyGitRelativePathAsync);
+        this.OpenGitRepositoryFolderCommand = CreateGitCommand(GitActions.OpenGitRepositoryFolderAsync);
+        this.OpenGitRepositoryTerminalCommand = CreateGitCommand(GitActions.OpenGitRepositoryTerminalAsync);
+        this.ShowGitWorktreesCommand = CreateGitCommand(GitActions.ShowGitWorktreesAsync);
         this.OpenExternalEditorCommand
             = new DispatchedDelegateCommand(_ => Launcher.OpenInExternalEditor(textDocument.FilePath));
         this.OpenDefaultEditorCommand
             = new DispatchedDelegateCommand(_ => Launcher.OpenInDefaultEditor(textDocument.FilePath));
+
+        ICommand CreateGitCommand(Func<GitRepository, Task> action) =>
+            new DispatchedDelegateCommand(_ => GitActions.ExecuteAsync(textDocument.FilePath, action).FireAndForget());
     }
 
     /// <inheritdoc />
@@ -145,6 +237,47 @@ internal class EditorBarViewModel : ObservableObject, IDisposable
         {
             this.IsUpdateSuspended = true;
         }
+    }
+
+    private static IObservable<LabelStyleRule?> ObserveMark(GitRepository? repository, string? solution)
+    {
+        if (repository?.BranchName == null || string.IsNullOrEmpty(solution))
+        {
+            return Observable.Return<LabelStyleRule?>(null);
+        }
+
+        return Observable.Start(() =>
+        {
+            if (SolutionBranchMarks.GetFilePath(solution) == null)
+            {
+                return null;
+            }
+
+            var marks = SolutionBranchMarks.Load(solution!, repository.GetCommonDirectory());
+            return marks.Find(repository.BranchName);
+        }).Catch<LabelStyleRule?, Exception>(LabelUnavailable<LabelStyleRule>);
+    }
+
+    private static IObservable<string?> ObserveSolution(IObservable<Unit> activation)
+    {
+        var events = VS.Events.SolutionEvents;
+        var opened = Observable.FromEvent<Solution?>(
+            handler => events.OnAfterOpenSolution += handler,
+            handler => events.OnAfterOpenSolution -= handler);
+        var closed = Observable.FromEvent(
+            handler => events.OnAfterCloseSolution += handler,
+            handler => events.OnAfterCloseSolution -= handler);
+        return activation.Merge(opened.Select(_ => Unit.Default)).Merge(closed)
+            .Select(_ => Observable.FromAsync(async () => (await VS.Solutions.GetCurrentSolutionAsync())?.FullPath)
+                .Catch<string?, Exception>(LabelUnavailable<string>))
+            .Switch();
+    }
+
+    private static IObservable<T?> LabelUnavailable<T>(Exception exception)
+        where T : class
+    {
+        exception.Log();
+        return Observable.Return<T?>(null);
     }
 
     private void ExecuteShowDebugInfo(object obj)

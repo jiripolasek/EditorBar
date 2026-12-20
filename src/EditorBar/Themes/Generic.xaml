@@ -20,6 +20,7 @@
         </ResourceDictionary>
 
         <ResourceDictionary Source="Generic.ChevronButton.xaml" />
+        <ResourceDictionary Source="AgentStatus.xaml" />
 
         <ResourceDictionary>
             <Thickness x:Key="PopupMemberItemPadding">8,5,8,5</Thickness>
