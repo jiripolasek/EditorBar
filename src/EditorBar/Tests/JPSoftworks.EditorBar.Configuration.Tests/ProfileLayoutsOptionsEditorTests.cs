@@ -498,7 +498,7 @@ public sealed class ProfileLayoutsOptionsEditorTests
     {
         var labels = LayoutElementCatalog.GetToolboxGroups("label").SelectMany(group => group);
         Assert.Equal(
-            [BuiltInElementIds.FileLabel,
+            [BuiltInElementIds.FileLabel, BuiltInElementIds.FileLabel, BuiltInElementIds.FileLabel,
                 BuiltInElementIds.SolutionLabel, BuiltInElementIds.GitBranchLabel,
                 BuiltInElementIds.GitRepositoryLabel, BuiltInElementIds.AgentStatus],
             labels.Select(item => item.ElementId));
@@ -511,6 +511,67 @@ public sealed class ProfileLayoutsOptionsEditorTests
         var branch = Assert.Single(Assert.Single(LayoutElementCatalog.GetToolboxGroups("branch label")));
         Assert.Equal(BuiltInElementIds.GitBranchLabel, branch.ElementId);
         Assert.Equal("Button", Assert.Single(Assert.Single(LayoutElementCatalog.GetToolboxGroups("copy branch button"))).ToolboxKind);
+    }
+
+    [Theory]
+    [InlineData("filename", "File name")]
+    [InlineData("project relative path", "Relative path")]
+    [InlineData("solution path", "Relative path")]
+    [InlineData("copy full path", "Full path")]
+    [InlineData("absolute path", "Full path")]
+    public void FileLabelSearchFindsTheMatchingPreset(string search, string preset)
+    {
+        var match = Assert.Single(Assert.Single(LayoutElementCatalog.GetToolboxGroups(search)));
+        Assert.Equal(BuiltInElementIds.FileLabel, match.ElementId);
+        Assert.Equal(preset, match.DisplayName);
+    }
+
+    [Fact]
+    public async Task FileLabelPresetsAddIndependentInstancesInOneUndoStepEach()
+    {
+        var presets = Assert.Single(LayoutElementCatalog.GetToolboxGroups("file label")).ToArray();
+        Assert.Equal(["File name", "Relative path", "Full path"], presets.Select(item => item.DisplayName));
+        Assert.Equal(presets, Assert.Single(LayoutElementCatalog.GetToolboxGroups("double click")).ToArray());
+        var context = await ServiceTestContext.CreateAsync();
+        using var dialog = new OptionsDialogCoordinator(context.Service, context.Reports.Enqueue);
+        var editor = new ProfileLayoutsOptionsEditor(dialog.ProfilesEditor);
+        var defaults = Assert.IsType<FileLabelElementSettings>(LayoutElementCatalog.CreateDefaultSettings(BuiltInElementIds.FileLabel));
+        FileLabelDisplay[] displays = [FileLabelDisplay.FileName, FileLabelDisplay.RelativePathInSolution, FileLabelDisplay.AbsolutePath];
+        for (var index = 0; index < presets.Length; index++)
+        {
+            var id = editor.AddElement(presets[index], BottomRow, index);
+            Assert.Equal(id, editor.SelectedElementInstanceId);
+            Assert.Equal(defaults with { Display = displays[index] }, editor.SelectedElementSettings);
+            editor.Undo();
+            Assert.Equal(index, editor.GetElements(BottomRow).Length);
+            editor.Redo();
+            Assert.Equal(id, editor.GetElements(BottomRow)[index].InstanceId);
+        }
+
+        Assert.Equal(["SampleDocument.cs", @"SampleProject\Views\SampleDocument.cs", @"C:\src\SampleProject\Views\SampleDocument.cs"],
+            editor.GetElements(BottomRow).Select(item => item.PreviewName));
+        var saved = await dialog.ApplyAsync();
+        var elements = saved.Configuration.Portable.Profiles[0].Layouts.Bottom[0].Elements;
+        Assert.Equal(3, elements.Select(item => item.InstanceId).Distinct().Count());
+        Assert.All(elements, item => Assert.Equal(BuiltInElementIds.FileLabel, item.ElementId));
+        Assert.Equal(displays, elements.Select(item => Assert.IsType<FileLabelElementSettings>(item.Settings).Display));
+    }
+
+    [Fact]
+    public void FileLabelHelpReflectsOnlyAssignedGestures()
+    {
+        var settings = new FileLabelElementSettings(FileLabelDisplay.FileName, FileAction.CopyAbsolutePath, FileAction.OpenInTerminal);
+        var help = settings.GetGestureHelp().Split(Environment.NewLine);
+        Assert.Contains("Double-click", help[0]);
+        Assert.Contains("Copy full path", help[0]);
+        Assert.Contains("Ctrl + double-click", help[1]);
+        Assert.Contains("Open in terminal", help[1]);
+        Assert.Contains("Right-click", help[2]);
+
+        var secondaryOnly = settings with { DoubleClickAction = FileAction.None };
+        Assert.Equal(help[1..], secondaryOnly.GetGestureHelp().Split(Environment.NewLine));
+        var menuOnly = secondaryOnly with { ControlDoubleClickAction = FileAction.None };
+        Assert.Equal(help[2], menuOnly.GetGestureHelp());
     }
 
     [Fact]

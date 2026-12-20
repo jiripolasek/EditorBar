@@ -44,9 +44,9 @@ internal static class LayoutElementCatalog
             LayoutOverflowBehavior.Automatic),
         new(
             BuiltInElementIds.FileLabel,
-            "File label",
+            "File name or path",
             "File",
-            "Show the configured file name or path and its actions.",
+            "Show the file name, a relative path, or the full path. Assign double-click actions to copy a path or open a folder. Right-click for more file actions.",
             LayoutOverflowBehavior.OverflowFirst),
         new(
             BuiltInElementIds.GitBranchLabel,
@@ -151,12 +151,47 @@ internal static class LayoutElementCatalog
             "Open the settings menu. You can also right-click empty space on the bar.",
             LayoutOverflowBehavior.KeepVisible));
 
+    private static readonly ImmutableArray<LayoutElementDefinition> ToolboxItems = CreateToolboxItems().ToImmutableArray();
+
     internal static ImmutableArray<LayoutElementDefinition> All => Definitions;
+
+    private static IEnumerable<LayoutElementDefinition> CreateToolboxItems()
+    {
+        foreach (var definition in Definitions)
+        {
+            if (definition.ElementId != BuiltInElementIds.FileLabel)
+            {
+                yield return definition;
+                continue;
+            }
+
+            // Only the Toolbox expands the single persisted file label into presets.
+            var defaults = (FileLabelElementSettings)CreateDefaultSettings(definition.ElementId);
+            yield return definition with
+            {
+                DisplayName = "File name",
+                Description = "Show just the file name, including its extension. Customize double-click actions in Properties.",
+                InitialSettings = defaults with { Display = FileLabelDisplay.FileName },
+            };
+            yield return definition with
+            {
+                DisplayName = "Relative path",
+                Description = "Show the path from the solution folder. Switch to the project folder in Properties.",
+                InitialSettings = defaults with { Display = FileLabelDisplay.RelativePathInSolution },
+            };
+            yield return definition with
+            {
+                DisplayName = "Full path",
+                Description = "Show the full path to the file, including its name and extension.",
+                InitialSettings = defaults with { Display = FileLabelDisplay.AbsolutePath },
+            };
+        }
+    }
 
     internal static IEnumerable<IGrouping<ToolboxCategory, LayoutElementDefinition>> GetToolboxGroups(string search)
     {
         var terms = search.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
-        return Definitions.Where(element => terms.All(element.MatchesSearch))
+        return ToolboxItems.Where(element => terms.All(element.MatchesSearch))
             .GroupBy(element => element.ToolboxGroup)
             .OrderBy(group => group.Key);
     }

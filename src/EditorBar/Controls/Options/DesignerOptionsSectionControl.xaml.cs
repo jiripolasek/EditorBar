@@ -453,7 +453,7 @@ public partial class DesignerOptionsSectionControl
         ThreadHelper.ThrowIfNotOnUIThread();
         this.ExecuteRowAction(() =>
         {
-            this.LayoutsEditor.AddElement(definition.ElementId, row, this.LayoutsEditor.GetElements(row).Length);
+            this.LayoutsEditor.AddElement(definition, row, this.LayoutsEditor.GetElements(row).Length);
             this._revealRow = row;
         });
     }
@@ -910,7 +910,7 @@ public partial class DesignerOptionsSectionControl
 
             if (drop.Payload.ToolboxItem is { } definition)
             {
-                this.LayoutsEditor.AddElement(definition.ElementId, drop.Row, drop.Index);
+                this.LayoutsEditor.AddElement(definition, drop.Row, drop.Index);
             }
             else if (drop.Payload.InstanceId is { } instanceId)
             {
