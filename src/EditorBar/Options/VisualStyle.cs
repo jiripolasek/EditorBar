@@ -11,5 +11,6 @@ public enum VisualStyle
 {
     FullRowCommandBar,
     FullRowTransparent,
-    FullRowToolWindow
+    FullRowToolWindow,
+    FullRowCustom,
 }

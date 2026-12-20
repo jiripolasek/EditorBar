@@ -7,6 +7,7 @@
 using System.Windows;
 using System.Windows.Input;
 using System.Windows.Media;
+using JPSoftworks.EditorBar.Configuration;
 using JPSoftworks.EditorBar.Helpers;
 using JPSoftworks.EditorBar.Helpers.Presentation;
 using Microsoft.VisualStudio.Imaging;
@@ -32,6 +33,8 @@ public class BreadcrumbModel
 
     public string Text { get; }
 
+    public virtual string PathText => this.Text;
+
     public ICommand? Command { get; }
 
     public ICommand? ContextCommand { get; init; }
@@ -43,6 +46,18 @@ public class BreadcrumbModel
     public UIElement? Icon { get; set; }
 
     public StackedImageMoniker ImageMoniker { get; set; }
+
+    internal BreadcrumbIconKind IconKind { get; set; }
+
+    public StackedImageMoniker InlineImageMoniker => !this.ImageMoniker.IsEmpty || this.Icon != null ? this.ImageMoniker : this.IconKind switch
+    {
+        BreadcrumbIconKind.SolutionRoot => KnownMonikers.Solution,
+        BreadcrumbIconKind.Project => KnownMonikers.SolutionExplorerViews,
+        BreadcrumbIconKind.File => KnownMonikers.Document,
+        BreadcrumbIconKind.Type => KnownMonikers.Type,
+        BreadcrumbIconKind.Member => KnownMonikers.Member,
+        _ => KnownMonikers.FolderClosed,
+    };
 
     public StackedImageMoniker MenuImageMoniker => !this.ImageMoniker.IsEmpty ? this.ImageMoniker : this switch
     {

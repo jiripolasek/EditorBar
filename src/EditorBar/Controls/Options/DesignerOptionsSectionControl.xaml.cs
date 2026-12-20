@@ -400,6 +400,22 @@ public partial class DesignerOptionsSectionControl
         }
     }
 
+    private void BreadcrumbStyle_OnClick(object sender, RoutedEventArgs e)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        var button = (Button)sender;
+        var row = (DesignerRow)button.DataContext;
+        var menu = new ContextMenu { PlacementTarget = button, Placement = PlacementMode.Bottom };
+        foreach (var style in BreadcrumbStyleChoices.ForRows)
+        {
+            var item = new MenuItem { Header = style.ToString(), IsChecked = row.BreadcrumbStyle == style };
+            item.Click += (_, _) => this.ExecuteRowAction(() => this.LayoutsEditor.SetRowBreadcrumbStyle(row.Key, style));
+            menu.Items.Add(item);
+        }
+
+        menu.IsOpen = true;
+    }
+
     private void Density_OnClick(object sender, RoutedEventArgs e)
     {
         ThreadHelper.ThrowIfNotOnUIThread();
@@ -1165,8 +1181,12 @@ public partial class DesignerOptionsSectionControl
             } : null;
             var status = editor.GetRowStatus(key);
             this.Status = this.IsControlsRow && this.PlacementHint != null ? this.PlacementHint + Environment.NewLine + status : status;
-            this.Elements = editor.GetElements(key);
+            var elements = editor.GetElements(key);
+            this.Elements = elements;
             this.Density = editor.GetRowDensity(key);
+            this.BreadcrumbStyle = editor.GetRowBreadcrumbStyle(key);
+            this.HasBreadcrumbs = elements.Any(item =>
+                item.ElementId is BuiltInElementIds.LocationBreadcrumbs or BuiltInElementIds.StructureBreadcrumbs);
         }
 
         public LayoutRowKey Key { get; }
@@ -1192,6 +1212,12 @@ public partial class DesignerOptionsSectionControl
         public string ActionsLabel => this.Title + " actions";
 
         public string SizeLabel => this.Title + " size";
+
+        public string StyleLabel => this.Title + " breadcrumb style. Inherit uses the default in Appearance.";
+
+        public bool HasBreadcrumbs { get; }
+
+        public BreadcrumbStyle BreadcrumbStyle { get; }
 
         public bool CanReorder { get; }
 

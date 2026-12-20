@@ -5,6 +5,7 @@
     xmlns:controls="clr-namespace:JPSoftworks.EditorBar.Controls"
     xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:options="clr-namespace:JPSoftworks.EditorBar.Options"
     xmlns:platformUI="clr-namespace:Microsoft.VisualStudio.PlatformUI;assembly=Microsoft.VisualStudio.Shell.15.0"
     xmlns:shell="clr-namespace:Microsoft.VisualStudio.Shell;assembly=Microsoft.VisualStudio.Shell.15.0"
     AutomationProperties.Name="Editor Bar appearance options"
@@ -20,7 +21,31 @@
             <ResourceDictionary.MergedDictionaries>
                 <ResourceDictionary Source="OptionsFluentStyles.xaml" />
             </ResourceDictionary.MergedDictionaries>
+            <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
             <Style x:Key="HintTextStyle" BasedOn="{StaticResource FluentHintTextStyle}" TargetType="{x:Type TextBlock}" />
+            <Style x:Key="DefaultLayoutLinkStyle" TargetType="{x:Type Hyperlink}">
+                <Setter Property="Foreground" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.PanelHyperlinkBrushKey}}" />
+                <Setter Property="TextDecorations" Value="{x:Null}" />
+                <Style.Triggers>
+                    <Trigger Property="IsMouseOver" Value="True">
+                        <Setter Property="TextDecorations" Value="Underline" />
+                    </Trigger>
+                    <Trigger Property="IsKeyboardFocused" Value="True">
+                        <Setter Property="TextDecorations" Value="Underline" />
+                    </Trigger>
+                    <Trigger Property="IsEnabled" Value="False">
+                        <Setter Property="Foreground" Value="{DynamicResource {x:Static platformUI:ThemedDialogColors.ListItemDisabledTextBrushKey}}" />
+                    </Trigger>
+                </Style.Triggers>
+            </Style>
+            <Style x:Key="OverrideStyle" BasedOn="{StaticResource FluentCheckBoxStyle}" TargetType="{x:Type CheckBox}">
+                <Setter Property="Content" Value="Override" />
+                <Setter Property="Margin" Value="16,0,0,0" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+                <Setter Property="FontSize" Value="{DynamicResource {x:Static shell:VsFonts.EnvironmentFontSizeKey}}" />
+                <Setter Property="FontWeight" Value="Normal" />
+                <Setter Property="Visibility" Value="{Binding InheritanceVisibility}" />
+            </Style>
             <Style BasedOn="{StaticResource FluentGroupBoxStyle}" TargetType="{x:Type GroupBox}" />
             <Style BasedOn="{StaticResource FluentButtonStyle}" TargetType="{x:Type Button}">
                 <Setter Property="MinWidth" Value="76" />
@@ -32,18 +57,149 @@
     <ScrollViewer
         HorizontalScrollBarVisibility="Disabled"
         VerticalScrollBarVisibility="Auto">
-        <StackPanel IsEnabled="{Binding HasSelectedProfile}">
-            <GroupBox Header="Row background">
-                <StackPanel>
-                    <Grid Width="520" HorizontalAlignment="Left">
+        <StackPanel>
+            <TextBlock
+                Margin="0,0,0,16"
+                Style="{StaticResource HintTextStyle}"
+                Visibility="{Binding InheritanceVisibility}">
+                Sections without an override follow the default layout (<Hyperlink
+                    AutomationProperties.Name="{Binding DefaultLayoutName}"
+                    Command="{x:Static controls:OptionsShellControl.SelectDefaultLayoutCommand}"
+                    Style="{StaticResource DefaultLayoutLinkStyle}"
+                    ToolTip="Switch to the default layout">
+                    <Run Text="{Binding DefaultLayoutName, Mode=OneWay}" />
+                </Hyperlink>).
+            </TextBlock>
+
+            <GroupBox AutomationProperties.Name="Breadcrumbs">
+                <GroupBox.Header>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock VerticalAlignment="Center" Text="Breadcrumbs" />
+                        <CheckBox
+                            x:Name="OverrideBreadcrumbsBox"
+                            AutomationProperties.Name="Override breadcrumb style, icons and separator"
+                            IsChecked="{Binding OverrideBreadcrumbs, Mode=TwoWay}"
+                            Style="{StaticResource OverrideStyle}" />
+                    </StackPanel>
+                </GroupBox.Header>
+                <StackPanel IsEnabled="{Binding OverrideBreadcrumbs}">
+                    <WrapPanel>
+                        <StackPanel Margin="0,0,12,8" Orientation="Horizontal">
+                            <Label
+                                Padding="0,3,8,3"
+                                VerticalAlignment="Center"
+                                Content="St_yle"
+                                Target="{Binding ElementName=DefaultStyleBox}" />
+                            <ComboBox
+                                x:Name="DefaultStyleBox"
+                                Width="100"
+                                AutomationProperties.Name="Default breadcrumb style"
+                                DisplayMemberPath="DisplayName"
+                                ItemsSource="{Binding BreadcrumbStyles}"
+                                SelectedValue="{Binding DefaultBreadcrumbStyle, Mode=TwoWay}"
+                                SelectedValuePath="Value" />
+                        </StackPanel>
+                        <StackPanel Margin="0,0,12,8" Orientation="Horizontal">
+                            <Label
+                                Padding="0,3,8,3"
+                                VerticalAlignment="Center"
+                                Content="_Icons"
+                                Target="{Binding ElementName=IconModeBox}" />
+                            <ComboBox
+                                x:Name="IconModeBox"
+                                Width="116"
+                                AutomationProperties.Name="Breadcrumb icons"
+                                DisplayMemberPath="DisplayName"
+                                ItemsSource="{Binding IconModes}"
+                                SelectedValue="{Binding IconMode, Mode=TwoWay}"
+                                SelectedValuePath="Value"
+                                ToolTip="{Binding IconModeHint}" />
+                            <Button
+                                x:Name="ChooseIconsButton"
+                                Margin="6,0,0,0"
+                                Padding="6,2"
+                                AutomationProperties.HelpText="{Binding SelectedIconNames}"
+                                AutomationProperties.Name="{Binding ChooseIconsLabel}"
+                                Click="ChooseIcons_OnClick"
+                                ToolTip="{Binding SelectedIconNames}"
+                                Visibility="{Binding IsCustomIconMode, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                <StackPanel Orientation="Horizontal">
+                                    <TextBlock Text="{Binding ChooseIconsLabel}" />
+                                    <Path
+                                        Margin="7,0,0,0"
+                                        VerticalAlignment="Center"
+                                        Data="M0,0 L4,4 8,0"
+                                        Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                                </StackPanel>
+                            </Button>
+                        </StackPanel>
+                        <StackPanel Margin="0,0,0,8" Orientation="Horizontal">
+                            <Label
+                                Padding="0,3,8,3"
+                                VerticalAlignment="Center"
+                                Content="Path se_parator"
+                                Target="{Binding ElementName=SeparatorBox}" />
+                            <ComboBox
+                                x:Name="SeparatorBox"
+                                Width="78"
+                                AutomationProperties.Name="Path separator"
+                                FontSize="16"
+                                IsEditable="True"
+                                ItemsSource="{Binding SeparatorSuggestions}"
+                                Text="{Binding BreadcrumbSeparator, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                                TextSearch.TextPath="Value"
+                                ToolTip="Choose or type a separator for Text and Underline">
+                                <ComboBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Width="26" Text="{Binding Value}" TextAlignment="Center" />
+                                            <TextBlock
+                                                VerticalAlignment="Center"
+                                                FontSize="{DynamicResource {x:Static shell:VsFonts.EnvironmentFontSizeKey}}"
+                                                Text="{Binding DisplayName}" />
+                                        </StackPanel>
+                                    </DataTemplate>
+                                </ComboBox.ItemTemplate>
+                            </ComboBox>
+                            <Button
+                                MinWidth="58"
+                                Margin="8,0,0,0"
+                                AutomationProperties.Name="Reset path separator"
+                                Click="ResetSeparatorButton_OnClick"
+                                Content="Reset"
+                                ToolTip="Restore the small greater-than sign (U+FE65)" />
+                        </StackPanel>
+                    </WrapPanel>
+                    <TextBlock Style="{StaticResource HintTextStyle}" Text="Rows set to Inherit use this style." />
+                </StackPanel>
+            </GroupBox>
+
+            <GroupBox AutomationProperties.Name="Row background">
+                <GroupBox.Header>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock VerticalAlignment="Center" Text="Row background" />
+                        <CheckBox
+                            x:Name="OverrideRowBackgroundBox"
+                            AutomationProperties.Name="Override row background"
+                            IsChecked="{Binding OverrideRowBackground, Mode=TwoWay}"
+                            Style="{StaticResource OverrideStyle}" />
+                    </StackPanel>
+                </GroupBox.Header>
+                <StackPanel IsEnabled="{Binding OverrideRowBackground}">
+                    <Grid HorizontalAlignment="Left">
                         <Grid.ColumnDefinitions>
-                            <ColumnDefinition Width="125" />
-                            <ColumnDefinition Width="*" />
+                            <ColumnDefinition Width="Auto" MinWidth="112" />
+                            <ColumnDefinition Width="160" />
+                            <ColumnDefinition Width="Auto" />
                         </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto" />
+                            <RowDefinition Height="Auto" />
+                        </Grid.RowDefinitions>
                         <Label
                             Padding="0,3,8,3"
                             VerticalAlignment="Center"
-                            Content="_Style"
+                            Content="_Background"
                             Target="{Binding ElementName=VisualStyleComboBox}" />
                         <ComboBox
                             x:Name="VisualStyleComboBox"
@@ -52,18 +208,83 @@
                             ItemsSource="{Binding VisualStyles}"
                             SelectedValue="{Binding VisualStyle, Mode=TwoWay}"
                             SelectedValuePath="Value" />
+                        <StackPanel Grid.Column="2" Margin="12,0,0,0" Orientation="Horizontal">
+                            <StackPanel.Style>
+                                <Style TargetType="StackPanel">
+                                    <Setter Property="Visibility" Value="Collapsed" />
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding VisualStyle}" Value="{x:Static options:VisualStyle.FullRowCustom}">
+                                            <Setter Property="Visibility" Value="Visible" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </StackPanel.Style>
+                            <controls:ColorButton
+                                AutomationProperties.Name="Dark editor row background"
+                                Label="Dark editor"
+                                SelectedColor="{Binding DarkRowBackground, Mode=TwoWay}" />
+                            <controls:ColorButton
+                                Margin="4,0,0,0"
+                                AutomationProperties.Name="Light editor row background"
+                                Label="Light editor"
+                                SelectedColor="{Binding LightRowBackground, Mode=TwoWay}" />
+                        </StackPanel>
+                        <CheckBox
+                            Grid.Row="1"
+                            Margin="0,8,12,0"
+                            VerticalAlignment="Center"
+                            Content="Show _edge"
+                            IsChecked="{Binding ShowEdge, Mode=TwoWay}" />
+                        <ComboBox
+                            Grid.Row="1"
+                            Grid.Column="1"
+                            Margin="0,8,0,0"
+                            AutomationProperties.Name="Edge color"
+                            DisplayMemberPath="DisplayName"
+                            IsEnabled="{Binding ShowEdge}"
+                            ItemsSource="{Binding EdgeColors}"
+                            SelectedValue="{Binding UseCustomEdgeColor, Mode=TwoWay}"
+                            SelectedValuePath="Value" />
+                        <StackPanel
+                            Grid.Row="1"
+                            Grid.Column="2"
+                            Margin="12,8,0,0"
+                            IsEnabled="{Binding ShowEdge}"
+                            Orientation="Horizontal"
+                            Visibility="{Binding UseCustomEdgeColor, Converter={StaticResource BooleanToVisibilityConverter}}">
+                            <controls:ColorButton
+                                AutomationProperties.Name="Dark editor edge color"
+                                Label="Dark editor"
+                                SelectedColor="{Binding DarkRowEdge, Mode=TwoWay}" />
+                            <controls:ColorButton
+                                Margin="4,0,0,0"
+                                AutomationProperties.Name="Light editor edge color"
+                                Label="Light editor"
+                                SelectedColor="{Binding LightRowEdge, Mode=TwoWay}" />
+                        </StackPanel>
                     </Grid>
                     <TextBlock
                         Margin="0,8,0,0"
                         Style="{StaticResource HintTextStyle}"
-                        Text="Applies to every row in the selected layout." />
+                        Text="Applies to all rows in the top editor bar." />
                 </StackPanel>
             </GroupBox>
 
-            <GroupBox Header="Breadcrumb colors" Margin="0">
+            <GroupBox Margin="0" AutomationProperties.Name="Breadcrumb colors">
+                <GroupBox.Header>
+                    <StackPanel Orientation="Horizontal">
+                        <TextBlock VerticalAlignment="Center" Text="Breadcrumb colors" />
+                        <CheckBox
+                            x:Name="OverrideBreadcrumbColorsBox"
+                            AutomationProperties.Name="Override dark and light breadcrumb colors"
+                            IsChecked="{Binding OverrideBreadcrumbColors, Mode=TwoWay}"
+                            Style="{StaticResource OverrideStyle}" />
+                    </StackPanel>
+                </GroupBox.Header>
                 <StackPanel>
                     <TextBlock
                         Margin="0,3,0,0"
+                        IsEnabled="{Binding OverrideBreadcrumbColors}"
                         Style="{StaticResource HintTextStyle}"
                         Text="{Binding CurrentColorPaletteText}" />
                     <StackPanel Margin="0,14,0,0">
@@ -84,7 +305,7 @@
                                         GroupName="ProfileColorMode"
                                         IsChecked="{Binding IsEditingLightColors, Mode=TwoWay}" />
                                 </StackPanel>
-                                <StackPanel Grid.Column="2" Orientation="Horizontal">
+                                <StackPanel Grid.Column="2" IsEnabled="{Binding OverrideBreadcrumbColors}" Orientation="Horizontal">
                                     <Button
                                         Margin="0,0,8,0"
                                         Click="CopyColorsButton_OnClick"
@@ -95,7 +316,7 @@
                                 </StackPanel>
                             </Grid>
 
-                            <WrapPanel Grid.IsSharedSizeScope="True" MaxWidth="1000" HorizontalAlignment="Left">
+                            <WrapPanel Grid.IsSharedSizeScope="True" MaxWidth="1000" HorizontalAlignment="Left" IsEnabled="{Binding OverrideBreadcrumbColors}">
                                 <controls:ColorSelector
                                     Margin="0,0,24,2"
                                     BackgroundColor="{Binding SolutionBackground, Mode=TwoWay}"

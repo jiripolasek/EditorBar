@@ -5,7 +5,6 @@
 #nullable enable
 
 using System;
-using System.Collections.Generic;
 using System.Drawing;
 using JPSoftworks.EditorBar.Options;
 
@@ -23,91 +22,115 @@ internal sealed class ProfileDetailsOptionsEditor
         this._profiles = profiles ?? throw new ArgumentNullException(nameof(profiles));
     }
 
-    internal VisualStyle VisualStyle
+    internal AppearanceInheritance InheritAppearance
     {
-        get => this.Profile.Appearance.VisualStyle;
-        set => this.SetValue(
-            this.Profile.Appearance.VisualStyle,
-            value,
-            profile => profile with { Appearance = profile.Appearance with { VisualStyle = value } });
+        get => this._profiles.SelectedProfile?.InheritAppearance ?? AppearanceInheritance.None;
+        set
+        {
+            if (value == this.InheritAppearance || this._profiles.SelectedProfileIsDefault)
+            {
+                return;
+            }
+
+            this.Save(value, this.Appearance);
+        }
     }
 
+    internal RowAppearance Row
+    {
+        get => this.Appearance.Row;
+        set => this.Update(this.InheritAppearance with { RowBackground = false }, appearance => appearance with { Row = value });
+    }
+
+    internal VisualStyle VisualStyle
+    {
+        get => this.Row.Background;
+        set => this.Row = this.Row with { Background = value };
+    }
+
+    internal BreadcrumbStyle DefaultBreadcrumbStyle
+    {
+        get => this.Appearance.DefaultBreadcrumbStyle;
+        set
+        {
+            if (!BreadcrumbStyleChoices.ForLayouts.Contains(value))
+            {
+                throw new ArgumentOutOfRangeException(nameof(value));
+            }
+
+            this.Update(this.InheritAppearance with { Breadcrumbs = false }, appearance => appearance with { DefaultBreadcrumbStyle = value });
+        }
+    }
+
+    internal BreadcrumbIconSettings BreadcrumbIcons
+    {
+        get => this.Appearance.BreadcrumbIcons;
+        set => this.Update(this.InheritAppearance with { Breadcrumbs = false }, appearance => appearance with { BreadcrumbIcons = value });
+    }
+
+    internal string BreadcrumbSeparator
+    {
+        get => this.Appearance.BreadcrumbSeparator;
+        set => this.Update(this.InheritAppearance with { Breadcrumbs = false }, appearance => appearance with { BreadcrumbSeparator = value });
+    }
+
+    private AppearanceConfiguration Appearance => this._profiles.SelectedAppearance;
+
     internal Color GetColor(EditorColorMode mode, ProfileColorField field) =>
-        ProfileColorPalette.Get(this.GetColors(this.Profile, mode), field);
+        ProfileColorPalette.Get(this.Appearance.GetColorSet(mode), field);
 
     internal void SetColor(EditorColorMode mode, ProfileColorField field, Color value)
     {
-        if (this.GetColor(mode, field) == value)
+        if (this.GetColor(mode, field) != value)
         {
-            return;
+            this.SetPalette(mode, ProfileColorPalette.Set(this.Appearance.GetColorSet(mode), field, value));
         }
-
-        this._profiles.UpdateSelectedProfile(
-            profile => SetColors(profile, mode, ProfileColorPalette.Set(this.GetColors(profile, mode), field, value)));
     }
 
     internal void CopyColors(EditorColorMode source, EditorColorMode destination)
     {
-        if (source == destination)
+        if (source != destination)
         {
-            return;
+            this.SetColors(destination, this.Appearance.GetColorSet(source));
         }
-
-        var sourceColors = this.GetColors(this.Profile, source);
-        var destinationColors = this.GetColors(this.Profile, destination);
-        if (ProfileColorPalette.ContentEquals(sourceColors, destinationColors))
-        {
-            return;
-        }
-
-        this._profiles.UpdateSelectedProfile(
-            profile => SetColors(profile, destination, ProfileColorPalette.Clone(this.GetColors(profile, source))));
     }
 
-    internal void ResetColors(EditorColorMode mode)
+    internal void ResetColors(EditorColorMode mode) =>
+        this.SetColors(mode, ConfigurationDefaults.CreatePortable().Profiles[0].Appearance.GetColorSet(mode));
+
+    private void SetColors(EditorColorMode mode, EditorBarColorSet colors)
     {
-        var defaults = ConfigurationDefaults.CreatePortable().Profiles[0];
-        var defaultColors = this.GetColors(defaults, mode);
-        if (ProfileColorPalette.ContentEquals(this.GetColors(this.Profile, mode), defaultColors))
+        if (ProfileColorPalette.ContentEquals(this.Appearance.GetColorSet(mode), colors))
         {
             return;
         }
 
-        this._profiles.UpdateSelectedProfile(
-            profile => SetColors(profile, mode, ProfileColorPalette.Clone(defaultColors)));
+        this.SetPalette(mode, ProfileColorPalette.Clone(colors));
     }
 
-    private EditorBarProfile Profile =>
-        this._profiles.SelectedProfile ?? throw new InvalidOperationException("Select an existing profile first.");
-
-    private static EditorBarProfile SetColors(EditorBarProfile profile, EditorColorMode mode, EditorBarColorSet colors) =>
-        mode switch
+    private void SetPalette(EditorColorMode mode, EditorBarColorSet colors) =>
+        this.Update(this.InheritAppearance with { BreadcrumbColors = false }, appearance => mode switch
         {
-            EditorColorMode.Dark => profile with
-            {
-                Appearance = profile.Appearance with { DarkColors = colors },
-            },
-            EditorColorMode.Light => profile with
-            {
-                Appearance = profile.Appearance with { LightColors = colors },
-            },
+            EditorColorMode.Dark => appearance with { DarkColors = colors },
+            EditorColorMode.Light => appearance with { LightColors = colors },
             _ => throw new ArgumentOutOfRangeException(nameof(mode)),
-        };
+        });
 
-    private EditorBarColorSet GetColors(EditorBarProfile profile, EditorColorMode mode) => mode switch
+    private void Update(AppearanceInheritance inheritance, Func<AppearanceConfiguration, AppearanceConfiguration> update)
     {
-        EditorColorMode.Dark => profile.Appearance.DarkColors,
-        EditorColorMode.Light => profile.Appearance.LightColors,
-        _ => throw new ArgumentOutOfRangeException(nameof(mode)),
-    };
-
-    private void SetValue<T>(T currentValue, T newValue, Func<EditorBarProfile, EditorBarProfile> update)
-    {
-        if (EqualityComparer<T>.Default.Equals(currentValue, newValue))
+        var current = this.Appearance;
+        var edited = update(current);
+        if (edited != current)
         {
-            return;
+            this.Save(inheritance, edited);
         }
-
-        this._profiles.UpdateSelectedProfile(update);
     }
+
+    // Keep stored values for sections that still follow the default.
+    private void Save(AppearanceInheritance inheritance, AppearanceConfiguration appearance) =>
+        this._profiles.UpdateSelectedProfile(profile => profile with
+        {
+            InheritAppearance = inheritance,
+            Appearance = appearance.WithSectionsFrom(profile.Appearance, inheritance),
+        });
 }

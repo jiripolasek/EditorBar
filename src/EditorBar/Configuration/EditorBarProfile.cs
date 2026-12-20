@@ -10,4 +10,5 @@ internal sealed record EditorBarProfile(
     string Id,
     string Name,
     AppearanceConfiguration Appearance,
-    EditorBarLayouts Layouts);
+    EditorBarLayouts Layouts,
+    AppearanceInheritance InheritAppearance = default);

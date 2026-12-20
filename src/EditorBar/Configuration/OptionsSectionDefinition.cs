@@ -22,7 +22,7 @@ internal sealed class OptionsSectionDefinition
         new OptionsSectionDefinition(
             OptionsSection.Profiles,
             "Appearance",
-            "Choose a background and colors for this layout."),
+            "Choose breadcrumb style, icons, row background and colors for this layout."),
         new OptionsSectionDefinition(
             OptionsSection.Matching,
             "File types",

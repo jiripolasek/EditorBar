@@ -4,6 +4,7 @@
 
 #nullable enable
 
+using JPSoftworks.EditorBar.Configuration;
 using JPSoftworks.EditorBar.Services.StructureProviders;
 using Color = System.Drawing.Color;
 
@@ -19,5 +20,11 @@ public class StructureBreadcrumbViewModel : BreadcrumbModel<BaseStructureModel>
         : base(
             model, text, background, foreground)
     {
+        this.IconKind = model switch
+        {
+            FileModel => BreadcrumbIconKind.File,
+            TypeModel => BreadcrumbIconKind.Type,
+            _ => BreadcrumbIconKind.Member,
+        };
     }
 }

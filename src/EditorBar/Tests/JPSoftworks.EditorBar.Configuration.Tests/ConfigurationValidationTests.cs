@@ -83,7 +83,7 @@ public sealed class ConfigurationValidationTests
             "dark-colors" => profile with { Appearance = profile.Appearance with { DarkColors = null! } },
             "light-colors" => profile with { Appearance = profile.Appearance with { LightColors = null! } },
             "display-style" => profile with { Layouts = profile.Layouts with { Top = [profile.Layouts.Top[0] with { Density = (DisplayStyle)999 }] } },
-            "visual-style" => profile with { Appearance = profile.Appearance with { VisualStyle = (VisualStyle)999 } },
+            "visual-style" => profile with { Appearance = profile.Appearance with { Row = profile.Appearance.Row with { Background = (VisualStyle)999 } } },
             "element-settings" => UpdateElement(profile, BuiltInElementIds.LocationBreadcrumbs, element => element with { Settings = null! }),
             "location-settings" => UpdateElement(profile, BuiltInElementIds.LocationBreadcrumbs, element => element with { Settings = NoLayoutElementSettings.Instance }),
             "file-display" => UpdateElement(profile, BuiltInElementIds.FileLabel, element => element with { Settings = ((FileLabelElementSettings)element.Settings) with { Display = (FileLabelDisplay)999 } }),

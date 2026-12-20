@@ -73,6 +73,18 @@ internal sealed class ProfilesOptionsSectionEditor
 
     internal bool HasSelectedProfile => this.SelectedProfile != null;
 
+    internal EditorBarProfile DefaultProfile
+    {
+        get
+        {
+            var portable = this._coordinator.Draft.Portable;
+            return portable.GetProfile(portable.DefaultProfileId);
+        }
+    }
+
+    internal AppearanceConfiguration SelectedAppearance =>
+        this._coordinator.Draft.Portable.GetAppearance(this.RequireSelectedProfile());
+
     internal bool SelectedProfileIsDefault
     {
         get
@@ -127,6 +139,7 @@ internal sealed class ProfilesOptionsSectionEditor
                 {
                     Id = profileId,
                     Name = CreateUniqueProfileName(profiles, "New layout"),
+                    InheritAppearance = AppearanceInheritance.All,
                 };
                 return portable with { Profiles = profiles.Add(profile) };
             });
@@ -159,11 +172,8 @@ internal sealed class ProfilesOptionsSectionEditor
                 {
                     Id = profileId,
                     Name = CreateUniqueProfileName(latestProfiles, name ?? sourceName + " copy"),
-                    Appearance = latestSource.Appearance with
-                    {
-                        DarkColors = ProfileColorPalette.Clone(latestSource.Appearance.DarkColors),
-                        LightColors = ProfileColorPalette.Clone(latestSource.Appearance.LightColors),
-                    },
+                    InheritAppearance = sourceId == portable.DefaultProfileId ? AppearanceInheritance.All : latestSource.InheritAppearance,
+                    Appearance = latestSource.Appearance.Copy(),
                 };
                 var result = portable with { Profiles = latestProfiles.Insert(sourceIndex + 1, duplicate) };
                 return assign == null ? result : assign(result, profileId);
@@ -204,14 +214,28 @@ internal sealed class ProfilesOptionsSectionEditor
         this._coordinator.UpdateDraft(
             draft =>
             {
-                if (FindProfileIndex(GetProfiles(draft.Portable), profileId) < 0)
+                var portable = draft.Portable;
+                var profiles = GetProfiles(portable);
+                var index = FindProfileIndex(profiles, profileId);
+                if (index < 0)
                 {
                     throw new InvalidOperationException("The selected layout no longer exists.");
                 }
 
+                var selected = profiles[index];
+                if (selected.InheritAppearance != AppearanceInheritance.None)
+                {
+                    // A promoted layout must own its current appearance before becoming the source.
+                    profiles = profiles.SetItem(index, selected with
+                    {
+                        Appearance = portable.GetAppearance(selected).Copy(),
+                        InheritAppearance = AppearanceInheritance.None,
+                    });
+                }
+
                 return draft with
                 {
-                    Portable = draft.Portable with { DefaultProfileId = profileId },
+                    Portable = portable with { DefaultProfileId = profileId, Profiles = profiles },
                 };
             });
     }

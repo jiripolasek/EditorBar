@@ -9,6 +9,7 @@ using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.Globalization;
 using System.IO;
+using System.Linq;
 
 namespace JPSoftworks.EditorBar.Configuration.Persistence;
 
@@ -42,7 +43,13 @@ internal static class ConfigurationValidator
         {
             for (var index = 0; index < configuration.Profiles.Length; index++)
             {
-                ValidateProfile(configuration.Profiles[index], IndexedPath("Profiles", index), profileIds, errors);
+                var profile = configuration.Profiles[index];
+                var path = IndexedPath("Profiles", index);
+                ValidateProfile(profile, path, profileIds, errors);
+                if (profile != null && profile.Id == configuration.DefaultProfileId && profile.InheritAppearance != AppearanceInheritance.None)
+                {
+                    errors.Check(false, path + ".InheritAppearance", "The default layout cannot inherit its own appearance.");
+                }
             }
         }
 
@@ -126,7 +133,23 @@ internal static class ConfigurationValidator
         {
             errors.Check(profile.Appearance!.DarkColors != null, path + ".Appearance.DarkColors", "The dark color palette is required.");
             errors.Check(profile.Appearance.LightColors != null, path + ".Appearance.LightColors", "The light color palette is required.");
-            errors.CheckEnum(profile.Appearance.VisualStyle, path + ".Appearance.VisualStyle");
+            errors.CheckEnum(profile.Appearance.Row.Background, path + ".Appearance.Row.Background");
+            errors.Check(
+                BreadcrumbStyleChoices.ForLayouts.Contains(profile.Appearance.DefaultBreadcrumbStyle),
+                path + ".Appearance.DefaultBreadcrumbStyle",
+                "Choose a default breadcrumb style.");
+            errors.Check(
+                profile.Appearance.BreadcrumbSeparator is { } separator &&
+                !separator.Any(c => char.IsControl(c) || c is '\u2028' or '\u2029'),
+                path + ".Appearance.BreadcrumbSeparator",
+                "Use a single line of text for the breadcrumb separator.");
+            var icons = profile.Appearance.BreadcrumbIcons;
+            errors.CheckEnum(icons.Mode, path + ".Appearance.BreadcrumbIcons.Mode");
+            errors.Check(
+                !icons.Custom.IsDefault && icons.Custom.All(kind => Enum.IsDefined(typeof(BreadcrumbIconKind), kind)) &&
+                icons.Custom.Distinct().Count() == icons.Custom.Length,
+                path + ".Appearance.BreadcrumbIcons.Custom",
+                "Choose each supported breadcrumb icon at most once.");
         }
 
         if (errors.Check(profile.Layouts != null, path + ".Layouts", "Surface layouts are required."))
@@ -156,6 +179,7 @@ internal static class ConfigurationValidator
 
                     errors.Check(!string.IsNullOrWhiteSpace(row!.Id) && rowIds.Add(row.Id), rowPath + ".Id", "Row IDs must be nonempty and unique in a layout.");
                     errors.CheckEnum(row.Density, rowPath + ".Density");
+                    errors.CheckEnum(row.BreadcrumbStyle, rowPath + ".BreadcrumbStyle");
                     ValidateElements(row.Elements, rowPath + ".Elements", instanceIds, errors);
                 }
             }

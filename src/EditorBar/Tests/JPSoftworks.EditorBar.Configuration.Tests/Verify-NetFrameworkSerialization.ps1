@@ -229,12 +229,19 @@ foreach ($scope in @('Portable', 'Machine')) {
         $versionOne = $defaultsJson | ConvertFrom-Json
         $versionOne.schemaVersion = 1
         foreach ($profile in $versionOne.profiles) {
+            $profile.PSObject.Properties.Remove('inheritAppearance')
+            $profile.appearance.PSObject.Properties.Remove('defaultBreadcrumbStyle')
+            $profile.appearance.PSObject.Properties.Remove('breadcrumbSeparator')
+            $profile.appearance.PSObject.Properties.Remove('breadcrumbIcons')
+            $profile.appearance | Add-Member -MemberType NoteProperty -Name visualStyle -Value $profile.appearance.row.background
+            $profile.appearance.PSObject.Properties.Remove('row')
             $profile.layouts.PSObject.Properties.Remove('bottomControlRight')
             $profile.appearance | Add-Member -MemberType NoteProperty -Name displayStyle -Value $profile.layouts.top[0].density
             $layoutElements = @()
             foreach ($surfaceName in @('top', 'bottom', 'bottomControl')) {
                 $surface = $profile.layouts.$surfaceName[0]
                 $surface.PSObject.Properties.Remove('id')
+                $surface.PSObject.Properties.Remove('breadcrumbStyle')
                 $profile.layouts.$surfaceName = $surface
                 $leading = @()
                 $trailing = @()
@@ -933,6 +940,22 @@ $generalSection.Dispose()
 $profilesSectionType = $configurationAssembly.GetType('JPSoftworks.EditorBar.Controls.ProfilesOptionsSectionControl', $true)
 $profilesSection = [Activator]::CreateInstance($profilesSectionType)
 if ($null -eq $profilesSection) { throw 'The WPF Profiles options section constructor returned null.' }
+$separatorBox = $profilesSection.FindName('SeparatorBox')
+$separatorBox.DataContext = [pscustomobject]@{ SeparatorSuggestions = $profilesSection.SeparatorSuggestions; BreadcrumbSeparator = '::' }
+$separatorBox.Dispatcher.Invoke([Windows.Threading.DispatcherPriority]::Loaded, [Action]{})
+$separatorBox.Measure([Windows.Size]::new(200, 32))
+if (!$separatorBox.IsEditable -or $separatorBox.Text -cne '::' -or
+    $profilesSection.BreadcrumbStyles.DisplayName -notcontains 'Tags' -or $profilesSection.BreadcrumbStyles.DisplayName -contains 'Inherit') {
+    throw 'Appearance must offer Tags and preserve a custom path separator.'
+}
+foreach ($separator in @([string][char]0xFE65, '/', '\', [string][char]0x2022, '-', '')) {
+    $choice = $separatorBox.Items | Where-Object { $_.Value -ceq $separator }
+    if ($null -eq $choice) { throw "Missing path separator suggestion '$separator'." }
+    $separatorBox.SelectedItem = $choice
+    if ($separatorBox.DataContext.BreadcrumbSeparator -cne $separator) { throw 'A preset must save only its symbol.' }
+}
+$separatorBox.Template.FindName('PART_EditableTextBox', $separatorBox).Text = '->'
+if ($separatorBox.DataContext.BreadcrumbSeparator -cne '->') { throw 'Typing must replace a suggested separator.' }
 $profilesSection.Dispose()
 $designerSectionType = $configurationAssembly.GetType('JPSoftworks.EditorBar.Controls.DesignerOptionsSectionControl', $true)
 $designerSection = [Activator]::CreateInstance($designerSectionType)
@@ -1242,6 +1265,34 @@ $app = [Windows.Application]::new()
 $app.Resources.Add('ThemedDialogDefaultStylesKey', [Windows.ResourceDictionary]::new())
 $theme = [Uri]::new('/EditorBar;component/Themes/Generic.xaml', [UriKind]::Relative)
 $app.Resources.MergedDictionaries.Add([Windows.Application]::LoadComponent($theme))
+
+# Apply the top bar settings to a lightweight control without opening an editor.
+$applyTopRow = $configurationAssembly.GetType('JPSoftworks.EditorBar.Controls.EditorBarControl', $true).GetMethod('ApplyTopRowAppearance', $staticFlags)
+$topBar = [Windows.Controls.UserControl]::new()
+$topBar.Resources[[Microsoft.VisualStudio.PlatformUI.SearchControlColors]::PopupBorderBrushKey] = [Windows.Media.Brushes]::Silver
+$mode = [JPSoftworks.EditorBar.Options.EditorColorMode]
+$defaultRow = $portable.Profiles[0].Appearance.Row
+$applyTopRow.Invoke($null, @($topBar, $defaultRow, $mode::Dark, [Windows.Media.Brushes]::Black))
+if ($topBar.Background -ne [Windows.Media.Brushes]::Black -or $topBar.BorderBrush -ne [Windows.Media.Brushes]::Silver -or
+    $topBar.BorderThickness -ne [Windows.Thickness]::new(0,0,0,1)) {
+    throw 'The default top row must retain the editor background and theme edge.'
+}
+$customRow = $defaultRow.GetType().GetConstructors()[0]
+foreach ($showEdge in $true, $false) {
+    $appearance = $customRow.Invoke(@(
+        [JPSoftworks.EditorBar.Options.VisualStyle]::FullRowCustom, [Drawing.Color]::Navy, [Drawing.Color]::Snow,
+        $showEdge, $true, [Drawing.Color]::Orange, [Drawing.Color]::Teal))
+    foreach ($editorMode in $mode::Dark, $mode::Light) {
+        $applyTopRow.Invoke($null, @($topBar, $appearance, $editorMode, [Windows.Media.Brushes]::Gray))
+        $fill = if ($editorMode -eq $mode::Dark) { 'Navy' } else { 'Snow' }
+        $edge = if ($editorMode -eq $mode::Dark) { 'Orange' } else { 'Teal' }
+        if ($topBar.Background.Color -ne [Windows.Media.Colors]::$fill -or
+            ($showEdge -and $topBar.BorderBrush.Color -ne [Windows.Media.Colors]::$edge) -or
+            $topBar.BorderThickness.Bottom -ne [int]$showEdge) {
+            throw "Unexpected top row fill or edge for $editorMode, show edge $showEdge."
+        }
+    }
+}
 
 # Exercise the compiled label style editor and the same presenter used by real rows.
 $styleEditorType = $configurationAssembly.GetType('JPSoftworks.EditorBar.Dialogs.LabelStylesEditor', $true)
@@ -1740,6 +1791,88 @@ if ($methodLabel.Text -ne $signature -or $null -ne $methodPresenter.ToolTip -or 
     throw 'The full signature must return when the row widens.'
 }
 
+# Check both the inherited separator and a custom separator on real WPF buttons.
+$pathConstructor = [JPSoftworks.EditorBar.Controls.EditorBarBreadcrumbs].GetConstructors($instanceFlags)[0]
+foreach ($styleName in 'Underline', 'Text') {
+    $pathStyle = [Enum]::Parse($portable.Profiles[0].Appearance.DefaultBreadcrumbStyle.GetType(), $styleName)
+    foreach ($separator in @($portable.Profiles[0].Appearance.BreadcrumbSeparator, '::')) {
+        $pathControl = $pathConstructor.Invoke([object[]]@($pathStyle, $separator))
+        $pathControl.Background = [Windows.Media.Brushes]::White
+        $pathControl.Foreground = [Windows.Media.Brushes]::White
+        $pathItems = $pathControl.FindName('BreadcrumbsItemsControl')
+        $pathItems.ItemsSource = @($file, $symbol)
+        $pathControl.Measure([Windows.Size]::new(500, 24))
+        $pathControl.Arrange([Windows.Rect]::new(0, 0, 500, 24))
+        $pathControl.UpdateLayout()
+        foreach ($index in 0, 1) {
+            $container = $pathItems.ItemContainerGenerator.ContainerFromIndex($index)
+            $crumb = [Windows.Media.VisualTreeHelper]::GetChild($container, 0)
+            $button = $crumb.Template.FindName('PART_Button', $crumb)
+            $divider = $button.Template.FindName('PathSeparator', $button)
+            $line = $button.Template.FindName('HitArea', $button).Child
+            if ($divider.Text -cne $separator -or ($divider.Visibility -eq 'Visible') -ne ($index -gt 0)) {
+                throw 'Both text paths must join labels with the chosen separator.'
+            }
+            if ($divider.Foreground.Color -ne [Windows.Media.Colors]::Black -or
+                $button.Content.Children[2].Foreground.Color -ne [Windows.Media.Colors]::Black) {
+                throw 'Text and separators must contrast with the actual row fill.'
+            }
+            if ($styleName -eq 'Underline') {
+                if ($line.BorderThickness.Bottom -ne 2 -or $line.BorderBrush -ne $container.Content.Background) {
+                    throw 'Each underline must use its breadcrumb background color.'
+                }
+            } elseif ($line.BorderThickness.Bottom -ne 0 -or $null -ne $line.BorderBrush) {
+                throw 'Plain text must not have a colored underline.'
+            }
+        }
+    }
+}
+
+$chevrons = [JPSoftworks.EditorBar.Controls.EditorBarBreadcrumbs]::new()
+$chevrons.Background = [Windows.Media.Brushes]::White
+$plainCrumb = [JPSoftworks.EditorBar.ViewModels.BreadcrumbModel]::new('File', [Windows.Media.Brushes]::Transparent, [Windows.Media.Brushes]::White)
+$items = $chevrons.FindName('BreadcrumbsItemsControl')
+$items.ItemsSource = @($plainCrumb)
+$chevrons.Measure([Windows.Size]::new(200, 26))
+$chevrons.Arrange([Windows.Rect]::new(0, 0, 200, 26))
+$chevrons.UpdateLayout()
+$crumb = [Windows.Media.VisualTreeHelper]::GetChild($items.ItemContainerGenerator.ContainerFromIndex(0), 0)
+if ($crumb.Content.Children[2].Foreground.Color -ne [Windows.Media.Colors]::Black) {
+    throw 'Transparent chevrons must use the row background for contrast.'
+}
+
+$tagStyle = [Enum]::Parse($portable.Profiles[0].Appearance.DefaultBreadcrumbStyle.GetType(), 'Tags')
+$tagsControl = $pathConstructor.Invoke([object[]]@($tagStyle, '::'))
+$tagsControl.Background = [Windows.Media.Brushes]::White
+$tagsControl.Foreground = [Windows.Media.Brushes]::White
+$tagItems = $tagsControl.FindName('BreadcrumbsItemsControl')
+$tagItems.Height = 22
+$tagItems.ItemsSource = @($file, $folderCrumb, $plainCrumb)
+$tagsControl.Measure([Windows.Size]::new(500, 22))
+$tagsControl.Arrange([Windows.Rect]::new(0, 0, 500, 22))
+$tagsControl.UpdateLayout()
+$tagCrumb = [Windows.Media.VisualTreeHelper]::GetChild($tagItems.ItemContainerGenerator.ContainerFromIndex(0), 0)
+$tagButton = $tagCrumb.Template.FindName('PART_Button', $tagCrumb)
+$tagBody = $tagButton.Template.FindName('TagBody', $tagButton)
+if ($tagBody.Background -ne $file.Background -or $tagBody.CornerRadius.TopLeft -le 0 -or
+    $tagBody.Margin.Right -le 0 -or $null -ne $tagButton.Template.FindName('PathSeparator', $tagButton)) {
+    throw 'Tags must have separate rounded fills in the breadcrumb colors without path separators.'
+}
+$lastTag = $tagItems.ItemContainerGenerator.ContainerFromIndex(2)
+$tagCrumb = [Windows.Media.VisualTreeHelper]::GetChild($lastTag, 0)
+if ($tagCrumb.CustomBackground -ne $tagsControl.Background -or $tagCrumb.Content.Children[2].Foreground.Color -ne [Windows.Media.Colors]::Black) {
+    throw 'Transparent tags must use the row background for contrast.'
+}
+$tagOverflow = $tagsControl.FindName('EllipsisButton')
+$tagWidth = [Math]::Ceiling($lastTag.DesiredSize.Width + $tagOverflow.Width)
+$tagsControl.Measure([Windows.Size]::new($tagWidth, 22))
+$tagsControl.Arrange([Windows.Rect]::new(0, 0, $tagWidth, 22))
+$tagsControl.UpdateLayout()
+if ($tagOverflow.Visibility -ne 'Visible' -or $tagOverflow.Template -ne $tagButton.Template -or
+    $tagOverflow.Foreground.Color -ne [Windows.Media.Colors]::Black -or $lastTag.Visibility -ne 'Visible') {
+    throw 'Overflow must keep the last tag visible and use the same rounded ellipsis.'
+}
+
 # Both overflow popups use the member list, including mixed commands and breadcrumbs.
 if ($row.Children[0].FindName('HiddenPopup') -isnot [JPSoftworks.EditorBar.Controls.MemberListPopup]) {
     throw 'The breadcrumb ellipsis must use the member list popup.'
@@ -1803,5 +1936,86 @@ if ($listBox.Items.Count -ne 1 -or $listBox.Items[0] -ne $actionItem) {
     throw 'Filtering More must include editor commands.'
 }
 
+# Shared models can have different inline icons in a file row and a combined row.
+$iconSettings = $portable.Profiles[0].Appearance.BreadcrumbIcons
+$iconConstructor = $iconSettings.GetType().GetConstructors()[0]
+$iconsProperty = [JPSoftworks.EditorBar.Controls.EditorBarBreadcrumbs].GetProperty('Icons', $instanceFlags)
+$fileModel = [JPSoftworks.EditorBar.Services.StructureProviders.FileModel].GetConstructors($instanceFlags)[0].Invoke(@('Store.cs', $icon, $anchor))
+$typeModel = [JPSoftworks.EditorBar.Services.StructureProviders.TypeModel]::new('Store', $icon, $anchor, 'Store')
+$fileItem = [JPSoftworks.EditorBar.ViewModels.StructureBreadcrumbViewModel]::new($fileModel, 'Store.cs', [Drawing.Color]::Teal, [Drawing.Color]::White)
+$typeItem = [JPSoftworks.EditorBar.ViewModels.StructureBreadcrumbViewModel]::new($typeModel, 'Store', [Drawing.Color]::Teal, [Drawing.Color]::White)
+$fileItem.ImageMoniker = [JPSoftworks.EditorBar.Helpers.StackedImageMoniker]::new([Microsoft.VisualStudio.Imaging.KnownMonikers]::Document)
+$typeItem.ImageMoniker = [JPSoftworks.EditorBar.Helpers.StackedImageMoniker]::new([Microsoft.VisualStudio.Imaging.KnownMonikers]::Class)
+$memberItem = [JPSoftworks.EditorBar.ViewModels.StructureBreadcrumbViewModel]::new($functionModel, 'Run', [Drawing.Color]::Teal, [Drawing.Color]::White)
+$memberItem.ImageMoniker = [JPSoftworks.EditorBar.Helpers.StackedImageMoniker]::new([Microsoft.VisualStudio.Imaging.KnownMonikers]::Method)
+function New-IconTrail([string]$styleName, [string]$modeName) {
+    $style = [Enum]::Parse($portable.Profiles[0].Appearance.DefaultBreadcrumbStyle.GetType(), $styleName)
+    $mode = [Enum]::Parse($iconSettings.Mode.GetType(), $modeName)
+    $settings = $iconConstructor.Invoke([object[]]@($mode, $iconSettings.Custom.PSObject.BaseObject))
+    $control = $pathConstructor.Invoke([object[]]@($style, '/'))
+    $iconsProperty.SetValue($control, $settings, $null)
+    $control.Background = [Windows.Media.Brushes]::White
+    $control.FindName('BreadcrumbsItemsControl').Height = 22
+    return $control
+}
+function Assert-TrailIcons($control, [string]$expected) {
+    $control.Measure([Windows.Size]::new(1800, 22))
+    $control.Arrange([Windows.Rect]::new(0, 0, 1800, 22))
+    $control.UpdateLayout()
+    $items = $control.FindName('BreadcrumbsItemsControl')
+    $visibleIcons = @()
+    for ($i = 0; $i -lt $items.Items.Count; $i++) {
+        $element = $items.ItemContainerGenerator.ContainerFromIndex($i)
+        $display = [Windows.Media.VisualTreeHelper]::GetChild($element, 0).Content.Children[0]
+        if ($display.Visibility -eq 'Visible') {
+            if ($display.ImageMoniker.IsEmpty) { throw 'A visible breadcrumb icon must have an image.' }
+            $visibleIcons += $element.Content.Text
+        } else {
+            if ($display.DesiredSize.Width -ne 0) { throw 'A hidden breadcrumb icon must not reserve space.' }
+        }
+    }
+    $actual = $visibleIcons -join ','
+    if ($actual -cne $expected) { throw "Expected icons $expected, found $actual." }
+}
+$iconItems = [Collections.ObjectModel.ObservableCollection[object]]::new()
+foreach ($item in $rootCrumb, $fileItem, $typeItem, $memberItem) { $iconItems.Add($item) }
+foreach ($case in @(
+    @('Chevrons', 'StyleDefault', 'Store.cs,Store,Run'),
+    @('Tags', 'StyleDefault', 'Store.cs,Store,Run'),
+    @('Underline', 'StyleDefault', ''),
+    @('Text', 'StyleDefault', ''),
+    @('Tags', 'None', ''),
+    @('Text', 'All', 'Solution,Store.cs,Store,Run'),
+    @('Underline', 'Location', 'Solution,Store.cs'),
+    @('Chevrons', 'Custom', 'Store.cs,Store,Run')
+)) {
+    $iconTrail = New-IconTrail $case[0] $case[1]
+    $iconTrail.FindName('BreadcrumbsItemsControl').ItemsSource = $iconItems
+    Assert-TrailIcons $iconTrail $case[2]
+}
+$lastTrail = New-IconTrail 'Text' 'Last'
+$lastTrail.FindName('BreadcrumbsItemsControl').ItemsSource = $iconItems
+$shortTrail = New-IconTrail 'Tags' 'Last'
+$shortTrail.FindName('BreadcrumbsItemsControl').ItemsSource = @($rootCrumb, $fileItem)
+Assert-TrailIcons $lastTrail 'Run'
+$activeItem = $lastTrail.FindName('BreadcrumbsItemsControl').ItemContainerGenerator.ContainerFromIndex(3)
+$hiddenItems = $lastTrail.FindName('EllipsisButton')
+$available = [Math]::Ceiling($activeItem.DesiredSize.Width + $hiddenItems.Width)
+$lastTrail.Measure([Windows.Size]::new($available, 22))
+$lastTrail.Arrange([Windows.Rect]::new(0, 0, $available, 22))
+$lastTrail.UpdateLayout()
+if ($hiddenItems.Visibility -ne 'Visible' -or $activeItem.Visibility -ne 'Visible' -or
+    [Windows.Media.VisualTreeHelper]::GetChild($activeItem, 0).Content.Children[0].Visibility -ne 'Visible') {
+    throw 'Show last must preserve the current icon next to a leading ellipsis.'
+}
+Assert-TrailIcons $shortTrail 'Store.cs'
+$iconItems.RemoveAt(3)
+Assert-TrailIcons $lastTrail 'Store'
+$iconItems.RemoveAt(2)
+Assert-TrailIcons $lastTrail 'Store.cs'
+$iconItems.Add($typeItem)
+Assert-TrailIcons $lastTrail 'Store'
+Assert-TrailIcons $shortTrail 'Store.cs'
+
 [AppDomain]::CurrentDomain.remove_AssemblyResolve($dependencyResolver)
-Write-Output 'PASS: built VSIX assembly on .NET Framework; codec/color identity, legacy decoding, portable v1 upgrade, fresh-install defaults, aggregate validation, preference-only draft, atomic save/reload, bounded head history, WPF row resize/overflow, grouped bottom controls, wide and narrow designer panes, dark/light rules and color picker themes, and composed WPF options-shell/General/Profiles/Designer/Matching/Integrations/Advanced construction.'
+Write-Output 'PASS: built VSIX assembly on .NET Framework; codec/color identity, legacy decoding, portable v1 upgrade, fresh-install defaults, aggregate validation, preference-only draft, atomic save/reload, bounded head history, WPF breadcrumb icons, row resize/overflow, grouped bottom controls, wide and narrow designer panes, dark/light rules and color picker themes, and composed WPF options-shell/General/Profiles/Designer/Matching/Integrations/Advanced construction.'

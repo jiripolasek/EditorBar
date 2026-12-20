@@ -103,6 +103,7 @@ public sealed class ProfilesOptionsSectionEditorTests
         {
             Id = createdId,
             Name = "New layout",
+            InheritAppearance = AppearanceInheritance.All,
         };
         AssertProfilesEquivalent(after.Portable, expected, created);
         Assert.Equal("New layout 2", secondCreated.Name);
@@ -129,7 +130,7 @@ public sealed class ProfilesOptionsSectionEditorTests
         var after = coordinator.Draft;
         var duplicate = after.Portable.Profiles.Single(profile => profile.Id == duplicateId);
         Assert.Equal(source.Name + " copy", duplicate.Name);
-        AssertProfilesEquivalent(after.Portable, source, duplicate with { Id = source.Id, Name = source.Name });
+        AssertProfilesEquivalent(after.Portable, source with { Id = duplicateId, Name = duplicate.Name, InheritAppearance = AppearanceInheritance.All }, duplicate);
         Assert.NotSame(source.Appearance.DarkColors, duplicate.Appearance.DarkColors);
         Assert.NotSame(source.Appearance.LightColors, duplicate.Appearance.LightColors);
         Assert.Equal(1, after.Portable.Profiles.IndexOf(duplicate));
@@ -168,12 +169,14 @@ public sealed class ProfilesOptionsSectionEditorTests
     }
 
     [Fact]
-    public async Task DefaultOperationChangesOnlyTheFallbackIdentity()
+    public async Task PromotingACustomLayoutChangesOnlyTheFallbackIdentity()
     {
         var context = await ServiceTestContext.CreateAsync();
         using var coordinator = new OptionsDialogCoordinator(context.Service, context.Reports.Enqueue);
         var editor = new ProfilesOptionsSectionEditor(coordinator, () => "secondary");
         editor.CreateProfile();
+        var details = new ProfileDetailsOptionsEditor(editor);
+        details.InheritAppearance = AppearanceInheritance.None;
         var before = coordinator.Draft;
         var notifications = 0;
         coordinator.Changed += (_, _) => notifications++;
@@ -313,20 +316,9 @@ public sealed class ProfilesOptionsSectionEditorTests
         EditorBarProfile expected,
         EditorBarProfile actual)
     {
-        var expectedDocument = portable with
-        {
-            DefaultProfileId = expected.Id,
-            Profiles = ImmutableArray.Create(expected),
-            Rules = ImmutableArray<ProfileRule>.Empty,
-        };
-        var actualDocument = portable with
-        {
-            DefaultProfileId = actual.Id,
-            Profiles = ImmutableArray.Create(actual),
-            Rules = ImmutableArray<ProfileRule>.Empty,
-        };
+        var expectedDocument = portable with { Profiles = portable.Profiles.Replace(actual, expected) };
         Assert.Equal(
             ConfigurationJsonSerializer.SerializePortable(expectedDocument),
-            ConfigurationJsonSerializer.SerializePortable(actualDocument));
+            ConfigurationJsonSerializer.SerializePortable(portable));
     }
 }

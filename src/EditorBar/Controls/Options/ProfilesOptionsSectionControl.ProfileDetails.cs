@@ -22,6 +22,13 @@ public partial class ProfilesOptionsSectionControl
         new(VisualStyle.FullRowTransparent, "Transparent"),
         new(VisualStyle.FullRowCommandBar, "Command bar"),
         new(VisualStyle.FullRowToolWindow, "Tool window"),
+        new(VisualStyle.FullRowCustom, "Custom"),
+    ];
+
+    private static readonly EnumViewModel<bool>[] EdgeColorOptions =
+    [
+        new(false, "Theme color"),
+        new(true, "Custom"),
     ];
 
     private ProfileDetailsOptionsEditor? _detailsEditor;
@@ -39,6 +46,44 @@ public partial class ProfilesOptionsSectionControl
     {
         get => this.DetailsEditor.VisualStyle;
         set => this.DetailsEditor.VisualStyle = value;
+    }
+
+    public IEnumerable EdgeColors => EdgeColorOptions;
+
+    public bool ShowEdge
+    {
+        get => this.DetailsEditor.Row.ShowEdge;
+        set => this.DetailsEditor.Row = this.DetailsEditor.Row with { ShowEdge = value };
+    }
+
+    public bool UseCustomEdgeColor
+    {
+        get => this.DetailsEditor.Row.UseCustomEdgeColor;
+        set => this.DetailsEditor.Row = this.DetailsEditor.Row with { UseCustomEdgeColor = value };
+    }
+
+    public MediaColor DarkRowBackground
+    {
+        get => this.DetailsEditor.Row.DarkBackground.ToMediaColor();
+        set => this.DetailsEditor.Row = this.DetailsEditor.Row with { DarkBackground = value.ToDrawingColor() };
+    }
+
+    public MediaColor LightRowBackground
+    {
+        get => this.DetailsEditor.Row.LightBackground.ToMediaColor();
+        set => this.DetailsEditor.Row = this.DetailsEditor.Row with { LightBackground = value.ToDrawingColor() };
+    }
+
+    public MediaColor DarkRowEdge
+    {
+        get => this.DetailsEditor.Row.DarkEdge.ToMediaColor();
+        set => this.DetailsEditor.Row = this.DetailsEditor.Row with { DarkEdge = value.ToDrawingColor() };
+    }
+
+    public MediaColor LightRowEdge
+    {
+        get => this.DetailsEditor.Row.LightEdge.ToMediaColor();
+        set => this.DetailsEditor.Row = this.DetailsEditor.Row with { LightEdge = value.ToDrawingColor() };
     }
 
     /// <summary>
@@ -77,8 +122,8 @@ public partial class ProfilesOptionsSectionControl
     /// Gets text describing the currently edited color palette.
     /// </summary>
     public string CurrentColorPaletteText => this._selectedColorMode == EditorColorMode.Dark
-        ? "Editing colors used with dark editor backgrounds."
-        : "Editing colors used with light editor backgrounds.";
+        ? "Colors used with dark editor backgrounds."
+        : "Colors used with light editor backgrounds.";
 
     /// <summary>
     /// Gets the label for copying the other palette into the currently edited palette.
@@ -249,7 +294,13 @@ public partial class ProfilesOptionsSectionControl
     {
         ThreadHelper.ThrowIfNotOnUIThread();
         this.RaisePropertyChanged(
-            nameof(this.VisualStyle));
+            nameof(this.VisualStyle),
+            nameof(this.ShowEdge),
+            nameof(this.UseCustomEdgeColor),
+            nameof(this.DarkRowBackground),
+            nameof(this.LightRowBackground),
+            nameof(this.DarkRowEdge),
+            nameof(this.LightRowEdge));
         this.RaiseColorProperties();
     }
 

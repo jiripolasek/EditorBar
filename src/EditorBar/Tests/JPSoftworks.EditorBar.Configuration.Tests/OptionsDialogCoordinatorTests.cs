@@ -134,6 +134,9 @@ public sealed class OptionsDialogCoordinatorTests
 
     [Theory]
     [InlineData("general", (int)OptionsSection.General)]
+    [InlineData("separator", (int)OptionsSection.Profiles)]
+    [InlineData("self-inheritance", (int)OptionsSection.Profiles)]
+    [InlineData("breadcrumb-style", (int)OptionsSection.Profiles)]
     [InlineData("profiles", (int)OptionsSection.Profiles)]
     [InlineData("default-profile", (int)OptionsSection.Profiles)]
     [InlineData("layouts", (int)OptionsSection.Designer)]
@@ -146,10 +149,23 @@ public sealed class OptionsDialogCoordinatorTests
         var context = await ServiceTestContext.CreateAsync();
         using var coordinator = new OptionsDialogCoordinator(context.Service, context.Reports.Enqueue);
         var expected = (OptionsSection)expectedValue;
+        var profile = coordinator.Draft.Portable.Profiles[0];
         coordinator.NavigateTo(expected == OptionsSection.General ? OptionsSection.Advanced : OptionsSection.General);
         coordinator.UpdateDraft(draft => damage switch
         {
             "general" => draft with { Portable = draft.Portable with { General = null! } },
+            "separator" => draft with
+            {
+                Portable = draft.Portable with { Profiles = [profile with { Appearance = profile.Appearance with { BreadcrumbSeparator = "\n" } }] },
+            },
+            "self-inheritance" => draft with
+            {
+                Portable = draft.Portable with { Profiles = [profile with { InheritAppearance = AppearanceInheritance.All }] },
+            },
+            "breadcrumb-style" => draft with
+            {
+                Portable = draft.Portable with { Profiles = [profile with { Appearance = profile.Appearance with { DefaultBreadcrumbStyle = BreadcrumbStyle.Inherit } }] },
+            },
             "profiles" => draft with { Portable = ServiceTestContext.RenameProfile(draft.Portable, string.Empty) },
             "default-profile" => draft with { Portable = draft.Portable with { DefaultProfileId = "missing" } },
             "layouts" => draft with

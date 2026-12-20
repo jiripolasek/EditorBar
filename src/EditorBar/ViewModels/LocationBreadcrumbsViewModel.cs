@@ -283,6 +283,7 @@ internal class LocationBreadcrumbsViewModel : ObservableObject, IDisposable
 
                 _ => throw new InvalidOperationException("Invalid project type")
             };
+            crumb.IconKind = project is BaseSolutionProjectInfo ? BreadcrumbIconKind.SolutionRoot : BreadcrumbIconKind.NonSolutionRoot;
             breadcrumbs.Add(crumb);
         }
 
@@ -297,6 +298,7 @@ internal class LocationBreadcrumbsViewModel : ObservableObject, IDisposable
                         colors.SolutionFolderBackground,
                         colors.SolutionFolderForeground)
                     {
+                        IconKind = BreadcrumbIconKind.SolutionFolder,
                         TreeItemsProvider = () => this.GetSolutionFolderChildrenAsync(folder),
                         ContextCommand = this._openMenuOnSolutionFolderCrumb
                     }));
@@ -342,6 +344,7 @@ internal class LocationBreadcrumbsViewModel : ObservableObject, IDisposable
 
                 if (crumb != null)
                 {
+                    crumb.IconKind = BreadcrumbIconKind.Project;
                     breadcrumbs.Add(crumb);
                 }
             }
@@ -374,6 +377,7 @@ internal class LocationBreadcrumbsViewModel : ObservableObject, IDisposable
                         projectFoldersBackground,
                         projectFoldersForeground)
                     {
+                        IconKind = BreadcrumbIconKind.ProjectFolder,
                         TreeItemsProvider = () => LocationBreadcrumbTreeBuilder.CreateDirectoryItemsAsync(model.FullPath, this._textView),
                         ContextCommand = this._openMenuOnPhysicalCrumb
                     });
@@ -394,6 +398,7 @@ internal class LocationBreadcrumbsViewModel : ObservableObject, IDisposable
                     colors.ParentFolderBackground,
                     colors.ParentFolderForeground)
                 {
+                    IconKind = BreadcrumbIconKind.ParentFolder,
                     TreeItemsProvider = () => LocationBreadcrumbTreeBuilder.CreateDirectoryItemsAsync(model.FullPath, this._textView),
                     ContextCommand = this._openMenuOnPhysicalCrumb
                 });

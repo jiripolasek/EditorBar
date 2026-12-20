@@ -9,9 +9,11 @@
     xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
     xmlns:presentation="clr-namespace:JPSoftworks.EditorBar.Presentation"
     xmlns:puiImaging="clr-namespace:Microsoft.VisualStudio.PlatformUI;assembly=Microsoft.VisualStudio.Imaging"
+    xmlns:puiShell="clr-namespace:Microsoft.VisualStudio.PlatformUI;assembly=Microsoft.VisualStudio.Shell.15.0"
     xmlns:puiUtilities="clr-namespace:Microsoft.VisualStudio.PlatformUI;assembly=Microsoft.VisualStudio.Utilities"
     xmlns:viewModels="clr-namespace:JPSoftworks.EditorBar.ViewModels"
     Name="RootControl"
+    Foreground="{DynamicResource {x:Static puiShell:EnvironmentColors.ToolWindowTextBrushKey}}"
     d:DataContext="{d:DesignInstance Type=viewModels:EditorBarViewModel}"
     d:DesignHeight="450"
     d:DesignWidth="800"
@@ -69,9 +71,21 @@
                     <DockPanel VerticalAlignment="Center">
                         <DockPanel.Resources>
                             <Style TargetType="TextBlock">
+                                <Setter Property="Foreground" Value="{Binding CustomForeground, RelativeSource={RelativeSource AncestorType=local:SymbolChevronButton}}" />
                                 <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsTextPath, RelativeSource={RelativeSource AncestorType=local:EditorBarBreadcrumbs}}" Value="True">
+                                        <Setter Property="Foreground">
+                                            <Setter.Value>
+                                                <MultiBinding Converter="{StaticResource ContrastForegroundBrushConverter}">
+                                                    <Binding Path="Background" RelativeSource="{RelativeSource AncestorType=local:EditorBarBreadcrumbs}" />
+                                                    <Binding Path="Foreground" />
+                                                </MultiBinding>
+                                            </Setter.Value>
+                                        </Setter>
+                                    </DataTrigger>
                                     <MultiDataTrigger>
                                         <MultiDataTrigger.Conditions>
+                                            <Condition Binding="{Binding IsTextPath, RelativeSource={RelativeSource AncestorType=local:EditorBarBreadcrumbs}}" Value="False" />
                                             <Condition Binding="{Binding Path=CanHaveChildren}" Value="True" />
                                             <Condition
                                                 Binding="{Binding RelativeSource={RelativeSource AncestorType=Button}, Path=IsMouseOver}"
@@ -82,21 +96,16 @@
                                 </Style.Triggers>
                             </Style>
                         </DockPanel.Resources>
-                        <local:IconDisplay
-                            Margin="0,0,4,0"
-                            Icon="{Binding Icon}"
-                            ImageMoniker="{Binding ImageMoniker}" />
+                        <local:IconDisplay x:Name="CrumbIcon" Visibility="Collapsed" />
                         <TextBlock
                             x:Name="ParameterListEnd"
                             VerticalAlignment="Center"
                             DockPanel.Dock="Right"
-                            Foreground="{Binding ElementName=SymbolChevronButton, Path=Foreground}"
                             Text=")"
                             Visibility="Collapsed" />
                         <TextBlock
                             x:Name="MemberName"
                             VerticalAlignment="Center"
-                            Foreground="{Binding ElementName=SymbolChevronButton, Path=Foreground}"
                             Text="{Binding Text}"
                             TextTrimming="CharacterEllipsis" />
                     </DockPanel>
@@ -105,6 +114,14 @@
 
             </local:SymbolChevronButton>
             <DataTemplate.Triggers>
+                <DataTrigger Binding="{Binding TemplatedParent.(local:BreadcrumbPanel.ShowIcon), ElementName=SymbolChevronButton}" Value="True">
+                    <Setter TargetName="CrumbIcon" Property="Margin" Value="0,0,4,0" />
+                    <Setter TargetName="CrumbIcon" Property="Icon" Value="{Binding Icon}" />
+                    <Setter TargetName="CrumbIcon" Property="ImageMoniker" Value="{Binding InlineImageMoniker}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding IsTextPath, RelativeSource={RelativeSource AncestorType=local:EditorBarBreadcrumbs}}" Value="True">
+                    <Setter TargetName="MemberName" Property="Text" Value="{Binding PathText}" />
+                </DataTrigger>
                 <DataTrigger Binding="{Binding TemplatedParent.ToolTip, ElementName=SymbolChevronButton}" Value="{x:Null}">
                     <Setter TargetName="MemberName" Property="TextTrimming" Value="None" />
                 </DataTrigger>
