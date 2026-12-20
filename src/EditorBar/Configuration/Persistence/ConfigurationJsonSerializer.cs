@@ -106,7 +106,7 @@ internal static class ConfigurationJsonSerializer
         ConfigurationValidator.Require(Guid.TryParseExact(generation, "N", out _), "generation identity");
     }
 
-    private static string Serialize<T>(T value)
+    internal static string Serialize<T>(T value)
     {
         using var textWriter = new StringWriter(CultureInfo.InvariantCulture);
         using (var writer = new JsonTextWriter(textWriter))
@@ -117,7 +117,7 @@ internal static class ConfigurationJsonSerializer
         return textWriter.ToString();
     }
 
-    private static T Deserialize<T>(string json, int schemaVersion, Action<T> validate, Action<JObject>? upgrade = null)
+    internal static T Deserialize<T>(string json, int schemaVersion, Action<T> validate, Action<JObject>? upgrade = null)
         where T : class
     {
         if (json == null)

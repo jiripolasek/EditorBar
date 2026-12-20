@@ -83,21 +83,24 @@ internal static class ProfileResolver
         return null;
     }
 
-    internal static bool MatchesFileName(string pattern, string fileName)
+    internal static bool MatchesFileName(string pattern, string fileName) =>
+        MatchesWildcard(pattern, fileName, ignoreCase: true);
+
+    internal static bool MatchesWildcard(string pattern, string value, bool ignoreCase)
     {
         var token = 0;
         var index = 0;
         var afterStar = -1;
         var retry = 0;
-        while (index < fileName.Length)
+        while (index < value.Length)
         {
             if (token < pattern.Length && pattern[token] == '*')
             {
                 afterStar = ++token;
                 retry = index;
             }
-            else if (token < pattern.Length &&
-                (pattern[token] == '?' || char.ToUpperInvariant(pattern[token]) == char.ToUpperInvariant(fileName[index])))
+            else if (token < pattern.Length && (pattern[token] == '?' || pattern[token] == value[index] ||
+                (ignoreCase && char.ToUpperInvariant(pattern[token]) == char.ToUpperInvariant(value[index]))))
             {
                 token++;
                 index++;

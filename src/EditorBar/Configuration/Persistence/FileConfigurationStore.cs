@@ -129,7 +129,7 @@ internal sealed class FileConfigurationStore : IConfigurationStore
         this.TryPruneRetainedState(previous.Generation, next.Generation, obsoleteBackup);
     }
 
-    private static string? ReadOptional(string path)
+    internal static string? ReadOptional(string path)
     {
         // File.Exists would turn access/IO errors into false, incorrectly treating damaged settings as a fresh install.
         try
