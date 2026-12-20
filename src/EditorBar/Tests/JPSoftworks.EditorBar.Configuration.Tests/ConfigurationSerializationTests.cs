@@ -586,6 +586,28 @@ public sealed class ConfigurationSerializationTests
     }
 
     [Fact]
+    public void VersionSixAddsHiddenRightControlsWithoutReusingAnExistingRowId()
+    {
+        var document = JObject.Parse(ConfigurationJsonSerializer.SerializePortable(ConfigurationDefaults.CreatePortable()));
+        var layouts = (JObject)document["profiles"]![0]!["layouts"]!;
+        document["schemaVersion"] = 6;
+        Assert.Throws<InvalidDataException>(() => ConfigurationJsonSerializer.DeserializePortable(document.ToString()));
+        layouts.Remove("bottomControlRight");
+        layouts["top"]![0]!["id"] = "bottom-control-right";
+        var original = layouts.DeepClone();
+
+        var upgraded = ConfigurationJsonSerializer.DeserializePortable(document.ToString());
+        var right = Assert.Single(upgraded.Profiles.Single().Layouts.BottomControlRight);
+        Assert.Equal("bottom-control-right-2", right.Id);
+        Assert.False(right.IsDisplayed);
+        var saved = JObject.Parse(ConfigurationJsonSerializer.SerializePortable(upgraded));
+        var savedLayouts = (JObject)saved["profiles"]![0]!["layouts"]!;
+        savedLayouts.Remove("bottomControlRight");
+        Assert.True(JToken.DeepEquals(original, savedLayouts));
+        Assert.Throws<InvalidDataException>(() => ConfigurationJsonSerializer.DeserializePortable(saved.ToString()));
+    }
+
+    [Fact]
     public void VersionFiveWrapsEachExistingRowAndPreservesEmptyRowDensity()
     {
         var document = CreateVersionFivePortableDocument();
@@ -594,8 +616,8 @@ public sealed class ConfigurationSerializationTests
         var second = ConfigurationJsonSerializer.DeserializePortable(document.ToString());
         var upgraded = first.Profiles.Single().Layouts;
 
-        Assert.Equal(6, first.SchemaVersion);
-        Assert.Equal(["top", "bottom", "bottom-control"], upgraded.AllRows.Select(r => r.Id));
+        Assert.Equal(ConfigurationSchema.Portable, first.SchemaVersion);
+        Assert.Equal(["top", "bottom", "bottom-control", "bottom-control-right"], upgraded.AllRows.Select(r => r.Id));
         Assert.Equal(DisplayStyle.Compact, Assert.Single(upgraded.Bottom).Density);
         Assert.Empty(upgraded.Bottom[0].Elements);
         Assert.Equal(ConfigurationDefaults.CreatePortable().Profiles[0].Layouts.Top[0].Elements.ToArray(), upgraded.Top[0].Elements.ToArray());
@@ -617,6 +639,7 @@ public sealed class ConfigurationSerializationTests
         var document = JObject.Parse(ConfigurationJsonSerializer.SerializePortable(ConfigurationDefaults.CreatePortable()));
         foreach (var profile in (JArray)document["profiles"]!)
         {
+            ((JObject)profile["layouts"]!).Remove("bottomControlRight");
             foreach (var property in ((JObject)profile["layouts"]!).Properties())
             {
                 var row = (JObject)property.Value.Single();
@@ -712,9 +735,8 @@ public sealed class ConfigurationSerializationTests
         }
 
         var layouts = documentOrProfile["layouts"]!;
-        foreach (var surfaceName in new[] { "top", "bottom", "bottomControl" })
+        foreach (var surface in ((JObject)layouts).PropertyValues())
         {
-            var surface = layouts[surfaceName]!;
             if (surface is JArray rows)
             {
                 foreach (var row in rows)

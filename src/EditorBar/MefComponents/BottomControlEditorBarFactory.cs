@@ -5,7 +5,7 @@
 #nullable enable
 
 using System.ComponentModel.Composition;
-using JPSoftworks.EditorBar.Options;
+using JPSoftworks.EditorBar.Configuration;
 using Microsoft.VisualStudio.Text.Editor;
 using Microsoft.VisualStudio.Utilities;
 
@@ -21,9 +21,9 @@ namespace JPSoftworks.EditorBar.MefComponents;
 /// <seealso cref="BaseEditorBarFactory" />
 [Export(typeof(IWpfTextViewMarginProvider))]
 [Name(EditorBarMarginNames.BottomControl)]
-[Order(After = PredefinedMarginNames.ZoomControl)]
+[Order(After = PredefinedMarginNames.ZoomControl, Before = PredefinedMarginNames.HorizontalScrollBarContainer)]
 [MarginContainer(PredefinedMarginNames.BottomControl)]
 [ContentType(StandardContentTypeNames.Text)]
 [TextViewRole(PredefinedTextViewRoles.Document)]
 internal class BottomControlEditorBarFactory()
-    : BaseEditorBarFactory(BarPosition.BottomControl, EditorBarMarginNames.BottomControl);
+    : BaseEditorBarFactory(EditorBarSurface.BottomControl, EditorBarMarginNames.BottomControl);

@@ -2,7 +2,7 @@
 
 This is the reviewed inventory for legacy schema 9 (69 model properties, 60 profile properties). The executable source of truth is `Migration/LegacySettingsCatalog.cs`; tests compare it with the actual declarations and alias assignments in both legacy classes.
 
-`Profile` destinations refer to the single migrated classic default profile. Only the formerly selected row is populated; the other two remain empty. The legacy density is copied to all three rows so adding content later does not change its size unexpectedly. Defaults are frozen from the actual v9 constructor initializers and checked by tests, not inferred from UI attributes.
+`Profile` destinations refer to the single migrated classic default profile. Only the formerly selected row is populated. The other three remain empty. The legacy density is copied to all four rows so adding content later does not change its size unexpectedly. Defaults are frozen from the actual v9 constructor initializers and checked by tests, not inferred from UI attributes.
 
 ## Settings and local history
 

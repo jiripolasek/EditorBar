@@ -17,6 +17,22 @@ public sealed class ProfileLayoutsOptionsEditorTests
     private static readonly LayoutRowKey TopRow = new(EditorBarSurface.Top, "top");
     private static readonly LayoutRowKey BottomRow = new(EditorBarSurface.Bottom, "bottom");
     private static readonly LayoutRowKey BottomControlRow = new(EditorBarSurface.BottomControl, "bottom-control");
+    private static readonly LayoutRowKey RightRow = new(EditorBarSurface.BottomControlRight, "bottom-control-right");
+
+    [Fact]
+    public async Task DesignerListsRowsInEditorOrderAndPreservesEachStack()
+    {
+        var context = await ServiceTestContext.CreateAsync();
+        using var dialog = new OptionsDialogCoordinator(context.Service, context.Reports.Enqueue);
+        var editor = new ProfileLayoutsOptionsEditor(dialog.ProfilesEditor);
+        Assert.Equal([TopRow, BottomControlRow, RightRow, BottomRow], editor.Rows);
+
+        var top = editor.AddRowBelow(TopRow);
+        var bottom = editor.AddRowBelow(BottomRow);
+        var controls = editor.AddRowBelow(BottomControlRow);
+        editor.ReorderRow(controls, 0);
+        Assert.Equal([TopRow, top, controls, BottomControlRow, RightRow, BottomRow, bottom], editor.Rows);
+    }
 
     [Fact]
     public async Task HistoryRestoresRowsAndIndependentSettingsWithoutRevertingProfileChanges()
@@ -262,17 +278,18 @@ public sealed class ProfileLayoutsOptionsEditorTests
     }
 
     [Fact]
-    public async Task AllThreePopulatedSurfacesCanBeDisplayedSimultaneously()
+    public async Task AllFourPopulatedSurfacesCanBeDisplayedSimultaneously()
     {
         var context = await ServiceTestContext.CreateAsync();
         using var coordinator = new OptionsDialogCoordinator(context.Service, context.Reports.Enqueue);
         var profiles = new ProfilesOptionsSectionEditor(coordinator);
-        var identities = new Queue<string>(["bottom-location", "bottom-control-options"]);
+        var identities = new Queue<string>(["bottom-location", "bottom-control-options", "right-file"]);
         var editor = new ProfileLayoutsOptionsEditor(profiles, identities.Dequeue);
         var before = profiles.SelectedProfile!;
 
         editor.AddElement(BuiltInElementIds.LocationBreadcrumbs, BottomRow, 0);
         editor.AddElement(BuiltInElementIds.Options, BottomControlRow, 0);
+        editor.AddElement(BuiltInElementIds.FileLabel, RightRow, 0);
 
         var after = profiles.SelectedProfile!;
         Assert.True(after.Layouts.Top[0].HasElements);
@@ -281,6 +298,7 @@ public sealed class ProfileLayoutsOptionsEditorTests
         Assert.True(after.Layouts.Top[0].IsDisplayed);
         Assert.True(after.Layouts.Bottom[0].IsDisplayed);
         Assert.True(after.Layouts.BottomControl[0].IsDisplayed);
+        Assert.True(after.Layouts.BottomControlRight[0].IsDisplayed);
         Assert.Equal(before.Appearance, after.Appearance);
         Assert.Equal(before.Layouts.Top[0], after.Layouts.Top[0]);
         Assert.IsType<LocationBreadcrumbElementSettings>(after.Layouts.Bottom[0].Elements.Single().Settings);
@@ -1012,7 +1030,7 @@ public sealed class ProfileLayoutsOptionsEditorTests
     }
 
     [Fact]
-    public async Task ResetRestoresOnlyTheSelectedProfilesThreeRows()
+    public async Task ResetRestoresOnlyTheSelectedProfilesRows()
     {
         var context = await ServiceTestContext.CreateAsync();
         using var coordinator = new OptionsDialogCoordinator(context.Service, context.Reports.Enqueue);

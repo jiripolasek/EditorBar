@@ -25,4 +25,7 @@ internal static class EditorBarMarginNames
     /// The Editor Bar margin name in the bottom control row.
     /// </summary>
     internal const string BottomControl = "EditorBar-BottomControl";
+
+    /// <summary>The Editor Bar margin after the horizontal scrollbar.</summary>
+    internal const string BottomControlRight = "EditorBar-BottomControlRight";
 }

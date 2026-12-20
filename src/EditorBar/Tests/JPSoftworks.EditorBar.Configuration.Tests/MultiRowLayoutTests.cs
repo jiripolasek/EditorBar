@@ -17,6 +17,7 @@ public sealed class MultiRowLayoutTests
     [InlineData((int)EditorBarSurface.Top)]
     [InlineData((int)EditorBarSurface.Bottom)]
     [InlineData((int)EditorBarSurface.BottomControl)]
+    [InlineData((int)EditorBarSurface.BottomControlRight)]
     public async Task RowsKeepVisualOrderAndIndependentDensityThroughApplyAndReload(int location)
     {
         var surface = (EditorBarSurface)location;

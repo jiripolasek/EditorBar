@@ -229,6 +229,7 @@ foreach ($scope in @('Portable', 'Machine')) {
         $versionOne = $defaultsJson | ConvertFrom-Json
         $versionOne.schemaVersion = 1
         foreach ($profile in $versionOne.profiles) {
+            $profile.layouts.PSObject.Properties.Remove('bottomControlRight')
             $profile.appearance | Add-Member -MemberType NoteProperty -Name displayStyle -Value $profile.layouts.top[0].density
             $layoutElements = @()
             foreach ($surfaceName in @('top', 'bottom', 'bottomControl')) {

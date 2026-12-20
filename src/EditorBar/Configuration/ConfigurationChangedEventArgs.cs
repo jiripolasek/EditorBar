@@ -52,6 +52,7 @@ internal sealed class ConfigurationChangedEventArgs : EventArgs
                 Top = Rows(profile.Layouts.Top),
                 Bottom = Rows(profile.Layouts.Bottom),
                 BottomControl = Rows(profile.Layouts.BottomControl),
+                BottomControlRight = Rows(profile.Layouts.BottomControlRight),
             },
         });
         return ConfigurationJsonSerializer.SerializePortable(portable with { Profiles = profiles.ToImmutableArray() });

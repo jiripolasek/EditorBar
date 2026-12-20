@@ -5,6 +5,7 @@
 #nullable enable
 
 using System.IO;
+using System.Linq;
 using System.Windows;
 using Community.VisualStudio.Toolkit;
 using EnvDTE;
@@ -13,7 +14,6 @@ using JPSoftworks.EditorBar.Configuration;
 using JPSoftworks.EditorBar.Configuration.VisualStudio;
 using JPSoftworks.EditorBar.Controls;
 using JPSoftworks.EditorBar.Helpers;
-using JPSoftworks.EditorBar.Options;
 using JPSoftworks.EditorBar.Services;
 using JPSoftworks.EditorBar.Services.StructureProviders;
 using Microsoft.VisualStudio.Shell;
@@ -46,7 +46,7 @@ internal class EditorBarMargin : IWpfTextViewMargin
     private readonly EditorBarControlContainer _editorBarControl;
     private readonly JoinableTaskFactory _joinableTaskFactory;
     private readonly string _marginName;
-    private readonly BarPosition _position;
+    private readonly EditorBarSurface _position;
     private readonly IServiceProvider _serviceProvider;
     private readonly IWpfTextView _textView;
     private readonly EditorBarViewSession _session;
@@ -71,8 +71,8 @@ internal class EditorBarMargin : IWpfTextViewMargin
 
             return this._position switch
             {
-                BarPosition.Top or BarPosition.Bottom => this._editorBarControl.ActualHeight,
-                BarPosition.BottomControl => this._editorBarControl.ActualWidth,
+                EditorBarSurface.Top or EditorBarSurface.Bottom => this._editorBarControl.ActualHeight,
+                EditorBarSurface.BottomControl or EditorBarSurface.BottomControlRight => this._editorBarControl.ActualWidth,
                 _ => throw new ArgumentOutOfRangeException(nameof(this._position), this._position, null)
             };
         }
@@ -102,7 +102,7 @@ internal class EditorBarMargin : IWpfTextViewMargin
         JoinableTaskFactory joinableTaskFactory,
         IServiceProvider serviceProvider,
         IStructureProviderService structureProviderService,
-        BarPosition position,
+        EditorBarSurface position,
         string marginName)
     {
         this._textView = textView;
@@ -118,13 +118,12 @@ internal class EditorBarMargin : IWpfTextViewMargin
                 ConfigurationHost.EnsureLoadedAsync(serviceProvider).FireAndForget();
                 return new EditorBarViewSession(textView, joinableTaskFactory, structureProviderService);
             });
-        this._editorBarControl = new EditorBarControlContainer(this._session, (EditorBarSurface)position);
+        this._editorBarControl = new EditorBarControlContainer(this._session, position);
 
-        if (position == BarPosition.BottomControl)
+        if (position is EditorBarSurface.BottomControl or EditorBarSurface.BottomControlRight)
         {
             // Leave room for the horizontal scroll bar.
             this._editorBarControl.ClipToBounds = true;
-            this.UpdateBottomControlMaxWidth();
             this._textView.ViewportWidthChanged += this.TextViewOnViewportWidthChanged;
         }
 
@@ -166,6 +165,11 @@ internal class EditorBarMargin : IWpfTextViewMargin
     {
         try
         {
+            if (this._position is EditorBarSurface.BottomControl or EditorBarSurface.BottomControlRight)
+            {
+                this.UpdateBottomControlMaxWidth();
+            }
+
             var general = ConfigurationHost.IsReady ? ConfigurationHost.Current.Portable.General : null;
             this.Enabled = this._editorBarControl.Refresh(general is { Enabled: true } && this.IsSupported(general));
         }
@@ -184,9 +188,13 @@ internal class EditorBarMargin : IWpfTextViewMargin
     private void UpdateBottomControlMaxWidth()
     {
         var viewportWidth = this._textView.ViewportWidth;
-        this._editorBarControl.MaxWidth = viewportWidth > 0
-            ? viewportWidth * BottomControlMaxWidthRatio
-            : BottomControlFallbackMaxWidth;
+        var budget = viewportWidth > 0 ? viewportWidth * BottomControlMaxWidthRatio : BottomControlFallbackMaxWidth;
+        var other = this._position == EditorBarSurface.BottomControl
+            ? EditorBarSurface.BottomControlRight
+            : EditorBarSurface.BottomControl;
+        this._editorBarControl.MaxWidth = this._session.Profile?.Layouts.GetRows(other).Any(row => row.IsDisplayed) == true
+            ? budget / 2
+            : budget;
     }
 
     private bool IsSupported(GeneralConfiguration generalOptionsModel)

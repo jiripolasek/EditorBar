@@ -31,6 +31,7 @@ internal static class PortableConfigurationDocumentMigrator
                 3 => UpgradeVersionThree(document),
                 4 => UpgradeVersionFour(document),
                 5 => UpgradeVersionFive(document),
+                6 => UpgradeVersionSix(document),
                 _ => throw new InvalidDataException("Unsupported configuration document schema. Original data must be retained."),
             };
 
@@ -161,6 +162,40 @@ internal static class PortableConfigurationDocumentMigrator
         return document;
     }
 
+    private static JObject UpgradeVersionSix(JObject document)
+    {
+        foreach (var token in RequireArray(document["profiles"]))
+        {
+            var layouts = RequireObject(RequireObject(token)["layouts"]);
+            StrictJson.RequireProperties(layouts, "top", "bottom", "bottomControl");
+            var ids = new HashSet<string>(System.StringComparer.Ordinal);
+            foreach (var property in layouts.Properties())
+            {
+                foreach (var row in RequireArray(property.Value))
+                {
+                    ids.Add(StrictJson.String(RequireObject(row)["id"]));
+                }
+            }
+
+            const string baseId = "bottom-control-right";
+            var id = baseId;
+            for (var suffix = 2; ids.Contains(id); suffix++)
+            {
+                id = baseId + "-" + suffix.ToString(System.Globalization.CultureInfo.InvariantCulture);
+            }
+
+            layouts.Add("bottomControlRight", new JArray(new JObject
+            {
+                ["id"] = id,
+                ["density"] = "Normal",
+                ["elements"] = new JArray(),
+            }));
+        }
+
+        document["schemaVersion"] = 7;
+        return document;
+    }
+
     private static HashSet<string> ValidateAndFilterElements(JObject layouts, JsonSerializer serializer)
     {
         var instanceIds = new HashSet<string>(System.StringComparer.Ordinal);
@@ -255,7 +290,7 @@ internal static class PortableConfigurationDocumentMigrator
                 var element = RequireObject(elementToken);
                 StrictJson.RequireProperties(element, "instanceId", "elementId", "overflowBehavior", "settings");
                 var elementId = StrictJson.String(element["elementId"]);
-                if (!string.Equals(elementId, BuiltInElementIds.FlexibleSpace, System.StringComparison.Ordinal))
+                if (!LayoutElementCatalog.IsStructural(elementId))
                 {
                     hasFunctionalElements = true;
                 }
