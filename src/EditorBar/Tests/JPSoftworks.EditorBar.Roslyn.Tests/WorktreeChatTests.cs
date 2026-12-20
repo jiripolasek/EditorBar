@@ -49,6 +49,27 @@ public sealed class WorktreeChatTests : IDisposable
     }
 
     [Fact]
+    public void TitleSearchTargetsTheMatchingChatAndResetsAfterClearingTheFilter()
+    {
+        Directory.CreateDirectory(Path.Combine(this._home, ".git"));
+        File.WriteAllText(Path.Combine(this._home, ".git", "HEAD"), new string('a', 40));
+        var first = new WorktreeChat(WorktreeChat.Agent.Codex, Guid.NewGuid(), DateTimeOffset.UtcNow, "Add Git commands");
+        var other = new WorktreeChat(WorktreeChat.Agent.Codex, Guid.NewGuid(), DateTimeOffset.UtcNow, "Review\nchanges");
+        var row = new GitWorktreeStatus(GitRepository.Find(this._home)!) { Chats = [first, other] };
+        Assert.True(row.ApplyFilter("REVIEW changes"));
+        Assert.Same(other, row.DisplayedChat);
+        Assert.Equal("+1", row.MoreChats);
+        var refreshed = other.Snapshot();
+        row.Chats = [first, refreshed];
+        Assert.Same(refreshed, row.DisplayedChat);
+        Assert.True(row.ApplyFilter("Detached HEAD"));
+        Assert.Same(first, row.DisplayedChat);
+        Assert.False(row.ApplyFilter("Unrelated title"));
+        Assert.True(row.ApplyFilter(string.Empty));
+        Assert.Same(first, row.DisplayedChat);
+    }
+
+    [Fact]
     public void UnnamedChatsDoNotUseTheirIdAsARowTitle()
     {
         var chat = new WorktreeChat(WorktreeChat.Agent.Codex, Guid.NewGuid(), DateTimeOffset.UtcNow, "  ");

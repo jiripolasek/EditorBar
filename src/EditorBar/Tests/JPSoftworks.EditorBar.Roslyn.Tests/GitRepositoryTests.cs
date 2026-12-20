@@ -190,6 +190,83 @@ public sealed class GitRepositoryTests : IDisposable
         Assert.Equal("topic", await restored.Task);
     }
 
+    [Fact]
+    public async Task DetachedWorktreesSkipPullRequestsEvenWhenTheyShareABranchTip()
+    {
+        var sha = new string('a', 40);
+        WriteHead(Path.Combine(this._root, ".git"), sha);
+        var detached = this.AddWorktree("review", sha, relative: true);
+        var topic = this.AddWorktree("topic", "ref: refs/heads/topic", relative: true);
+        var unavailable = this.AddWorktree("unavailable", "ref: refs/heads/unavailable", relative: true);
+        var worktrees = new[] { this._root, detached, topic, unavailable }
+            .Select(root => GitRepository.Find(Path.Combine(root, "file.txt"))!).ToArray();
+        var provider = new TestProvider();
+        Task<string?> GitAsync(string args) => Task.FromResult<string?>(args switch
+        {
+            "config --get remote.origin.url" => "https://example.test/team/project",
+            "config --get remote.upstream.url" => null,
+            _ when args.StartsWith("for-each-ref") => $"refs/heads/topic\t\t{sha}\nrefs/remotes/origin/HEAD\trefs/remotes/origin/main\t{sha}",
+            _ when args == $"merge-base {sha} {sha}" => sha,
+            _ => throw new InvalidOperationException(args),
+        });
+
+        var report = await GitWorktreeStatus.ReadAsync(
+            worktrees,
+            GitAsync,
+            [GitHubPullRequestProvider.TryCreate, (origin, _) => origin == "https://example.test/team/project" ? provider : null],
+            false,
+            CancellationToken.None);
+
+        Assert.Equal(new[] { "topic", "unavailable" }, provider.Lookups);
+        Assert.False(provider.RefreshRequested);
+        Assert.All(report.Rows.Take(2), row =>
+        {
+            Assert.True(row.IsDetached);
+            Assert.Null(row.PullRequest);
+            Assert.False(row.DifferentTip);
+            Assert.Null(row.StatusText);
+            Assert.Equal("Tip in origin/main", row.Description);
+        });
+        Assert.Equal("PR #5 - Open", report.Rows[2].PullRequest?.Label);
+        Assert.Contains("Matches PR tip", report.Rows[2].Description);
+        Assert.Equal("PR unavailable", report.Rows[3].StatusText);
+        Assert.Contains("Lookup failed", report.Summary);
+        Assert.False(report.Rows[2].IsDetached);
+        Assert.False(report.Rows[2].DifferentTip);
+        Assert.Null(report.Rows[2].StatusText);
+
+        var refreshed = await GitWorktreeStatus.ReadAsync(
+            worktrees, GitAsync, [(_, _) => provider], true, CancellationToken.None);
+        Assert.True(provider.RefreshRequested);
+        Assert.Equal(new[] { "topic", "unavailable", "topic", "unavailable" }, provider.Lookups);
+        Assert.All(refreshed.Rows.Take(2), row => Assert.Null(row.PullRequest));
+        Assert.True(refreshed.Rows[2].DifferentTip);
+        Assert.Contains("Different tip", refreshed.Rows[2].Description);
+    }
+
+    [Fact]
+    public async Task DetachedTipOutsideTheDefaultBranchKeepsAncestryInDetailsOnly()
+    {
+        var sha = new string('a', 40);
+        var target = new string('b', 40);
+        WriteHead(Path.Combine(this._root, ".git"), sha);
+        var detached = GitRepository.Find(this._root)!;
+        var provider = new TestProvider();
+        Task<string?> GitAsync(string args) => Task.FromResult<string?>(args switch
+        {
+            _ when args.StartsWith("for-each-ref") => $"refs/remotes/origin/HEAD\trefs/remotes/origin/main\t{target}",
+            _ when args == $"merge-base {sha} {target}" => target,
+            _ => null,
+        });
+
+        var report = await GitWorktreeStatus.ReadAsync([detached], GitAsync, [(_, _) => provider], true, CancellationToken.None);
+        Assert.Empty(provider.Lookups);
+        var row = Assert.Single(report.Rows);
+        Assert.Null(row.PullRequest);
+        Assert.Null(row.StatusText);
+        Assert.Equal("Tip outside origin/main", row.Description);
+    }
+
     public void Dispose() => Directory.Delete(this._root, recursive: true);
 
     private string AddWorktree(string name, string head, bool relative)
@@ -208,5 +285,23 @@ public sealed class GitRepositoryTests : IDisposable
     {
         Directory.CreateDirectory(directory);
         File.WriteAllText(Path.Combine(directory, "HEAD"), head + "\n");
+    }
+
+    private sealed class TestProvider : IPullRequestProvider
+    {
+        public string DisplayName => "Test";
+
+        public List<string> Lookups { get; } = [];
+
+        public bool RefreshRequested { get; private set; }
+
+        public Task<(PullRequestInfo? Request, string? Error)> FindAsync(string branch, string? commit, bool forceRefresh, CancellationToken token)
+        {
+            this.Lookups.Add(branch);
+            this.RefreshRequested = forceRefresh;
+            return Task.FromResult<(PullRequestInfo?, string?)>(branch == "unavailable"
+                ? (null, "Lookup failed")
+                : (new PullRequestInfo(5, PullRequestInfo.Status.Open, "https://example.test/5", forceRefresh ? "other" : commit!, "main", null), null));
+        }
     }
 }
