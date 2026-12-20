@@ -287,6 +287,15 @@ public partial class OptionsShellControl : IDisposable
         }
     }
 
+    private void ResetRows_OnClick(object sender, RoutedEventArgs e)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        if (this.SectionContentPresenter.Content is DesignerOptionsSectionControl designer)
+        {
+            designer.ResetRows();
+        }
+    }
+
     private void AssignFileType_OnClick(object sender, RoutedEventArgs e)
     {
         ThreadHelper.ThrowIfNotOnUIThread();
@@ -363,12 +372,11 @@ public partial class OptionsShellControl : IDisposable
         this.LayoutSelector.IsEnabled = !open;
         this.LayoutActionsButton.IsEnabled = !open;
         this.CustomizeExtensionButton.IsEnabled = !open;
-        this.AssignFileTypeButton.IsEnabled = !open;
         if (!open)
         {
             this.AssignmentPatterns.Clear();
             this.AssignmentKind.SelectedIndex = -1;
-            this.AssignFileTypeButton.Focus();
+            this.LayoutActionsButton.Focus();
         }
     }
 
@@ -483,6 +491,7 @@ public partial class OptionsShellControl : IDisposable
         var assignments = coordinator.MatchingEditor;
         this.LayoutSelector.ItemsSource = layouts.ProfileChoices;
         this.LayoutSelector.SelectedValue = layouts.SelectedProfileId;
+        this.ResetRowsItem.Visibility = coordinator.SelectedSection == OptionsSection.Designer ? Visibility.Visible : Visibility.Collapsed;
         this.SetDefaultMenuItem.IsEnabled = layouts.CanSetSelectedProfileAsDefault;
         this.DeleteLayoutMenuItem.IsEnabled = layouts.CanDeleteSelectedProfile;
         this.DeleteLayoutMenuItem.ToolTip = layouts.DeleteHelpText;

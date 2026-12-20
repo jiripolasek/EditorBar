@@ -82,6 +82,18 @@ public sealed class ConfigurationSerializationTests
     }
 
     [Fact]
+    public void PreviousApplicationStateOpensAllToolboxGroupsWithoutLosingExistingState()
+    {
+        var state = PersistenceTestData.Configuration().State;
+        var previous = JObject.Parse(ConfigurationJsonSerializer.SerializeState(state));
+        previous["schemaVersion"] = 1;
+        previous.Remove("collapsedToolboxGroups");
+        var upgraded = ConfigurationJsonSerializer.DeserializeState(previous.ToString());
+        Assert.Equal(state, upgraded);
+        Assert.Empty(upgraded.CollapsedToolboxGroups);
+    }
+
+    [Fact]
     public void PortableDocumentContainsNoMachineOrOnboardingData()
     {
         var json = PersistenceTestData.PortableJson(PersistenceTestData.Configuration());

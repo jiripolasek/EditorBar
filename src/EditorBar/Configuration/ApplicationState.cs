@@ -4,6 +4,8 @@
 
 #nullable enable
 
+using System.Collections.Immutable;
+
 namespace JPSoftworks.EditorBar.Configuration;
 
 /// <summary>
@@ -14,4 +16,7 @@ internal sealed record ApplicationState(
     bool WelcomeCompleted,
     string? LastAcknowledgedReleaseVersion,
     int RatingRequests,
-    bool LastUsedMemberTreeSearchResultViewIsList);
+    bool LastUsedMemberTreeSearchResultViewIsList)
+{
+    public ImmutableHashSet<ToolboxCategory> CollapsedToolboxGroups { get; init; } = ImmutableHashSet<ToolboxCategory>.Empty;
+}

@@ -33,13 +33,13 @@ internal static class LayoutElementCatalog
         new(
             BuiltInElementIds.LocationBreadcrumbs,
             "Location breadcrumbs",
-            "Location",
+            "SampleProject > Views",
             "Navigate the solution, project, folders, and current file.",
             LayoutOverflowBehavior.KeepVisible),
         new(
             BuiltInElementIds.StructureBreadcrumbs,
             "Code structure",
-            "Structure",
+            "SampleDocument > Text",
             "Navigate types and members in the current document.",
             LayoutOverflowBehavior.Automatic),
         new(
@@ -152,6 +152,14 @@ internal static class LayoutElementCatalog
             LayoutOverflowBehavior.KeepVisible));
 
     internal static ImmutableArray<LayoutElementDefinition> All => Definitions;
+
+    internal static IEnumerable<IGrouping<ToolboxCategory, LayoutElementDefinition>> GetToolboxGroups(string search)
+    {
+        var terms = search.Split((char[]?)null, StringSplitOptions.RemoveEmptyEntries);
+        return Definitions.Where(element => terms.All(element.MatchesSearch))
+            .GroupBy(element => element.ToolboxGroup)
+            .OrderBy(group => group.Key);
+    }
 
     internal static bool CanRepeat(string elementId) =>
         elementId is not (BuiltInElementIds.FlexibleSpace or BuiltInElementIds.LocationBreadcrumbs or BuiltInElementIds.StructureBreadcrumbs)

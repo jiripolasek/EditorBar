@@ -10,7 +10,7 @@ The package initializes one configuration service per Visual Studio instance. Th
 | --- | --- | --- |
 | Portable | Global visibility, named layouts, appearance, per-item behavior and ordered file type rules | Editor bars, Appearance, File types, Settings > General |
 | Machine | External editor, terminal configuration, diagnostics and the sync preference | Settings > External tools and Settings > Advanced |
-| Application state | Welcome completion, last acknowledged release, rating count, last-used member-tree view | Not normal preferences |
+| Application state | Welcome completion, last acknowledged release, rating count, last-used member-tree view, collapsed Toolbox categories | Not normal preferences |
 
 Manual import and export include `Enabled` for compatibility. Automatic sync preserves the setting on each device. The service projects it to `JPSoftworks.EditorBar.Options.GeneralPage\Enabled` so Visual Studio can check it before loading the package.
 
@@ -68,7 +68,7 @@ The [full property inventory](MIGRATION-INVENTORY.md) records all 69 model prope
 - File types checks ordered File name and Content type rules. File name rules can mix extensions, exact names and patterns. The permanent All other files entry selects the fallback layout.
 - External tools offers external-editor browsing, shared terminal presets, read-only built-in commands and a custom command.
 - Advanced editor with device-specific sync and diagnostics checkboxes. Portable import and export use the shared draft and exclude application state. Apply saves the draft and Cancel discards pending changes.
-- Editor bars supports stacked rows at four locations, independent row sizes, drag and drop from the Toolbox, Ctrl-drag copying within and across rows and per-item Properties. Empty rows stay hidden. At least one populated row retains a trailing Editor Bar options entry point.
+- Editor bars supports stacked rows at four locations, independent row sizes, drag and drop from the Toolbox, collapsible categories, Ctrl-drag copying within and across rows and per-item Properties. Empty rows stay hidden. At least one populated row retains a trailing Editor Bar options entry point.
 - Portable schema v7 with upgrades from versions 1 through 6. The chain adds catalog-derived overflow behavior, moves active profile-global element behavior into each instance, moves profile-global density to each physical row while removing redundant row enablement, and merges enabled leading/trailing entries into one ordered sequence separated by a deterministic collision-safe Flexible space. Version 6 wraps each former row in an array and assigns a stable ID. Version 7 adds an empty row to the right of the horizontal scrollbar. Disabled prior-schema entries are omitted, and a missing required Options entry point is restored. Hybrid, malformed, and unknown future documents remain rejected.
 - Fresh-install defaults are independent of legacy migration defaults. Reset rows replaces only the selected layout's rows.
 - Options lifecycle, cross-instance conflicts, interrupted/uncertain Apply, cancellation, busy-operation guards, and validation-path tests.

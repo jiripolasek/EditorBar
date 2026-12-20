@@ -89,6 +89,11 @@ internal static class ConfigurationValidator
     internal static void Validate(ApplicationState state)
     {
         Require(state != null && state.SchemaVersion == ConfigurationSchema.ApplicationState, "application state schema");
+        Require(state!.CollapsedToolboxGroups != null, "collapsed Toolbox groups");
+        foreach (var group in state.CollapsedToolboxGroups!)
+        {
+            Require(Enum.IsDefined(typeof(ToolboxCategory), group), "Toolbox category");
+        }
     }
 
     internal static void Require(bool condition, string field)

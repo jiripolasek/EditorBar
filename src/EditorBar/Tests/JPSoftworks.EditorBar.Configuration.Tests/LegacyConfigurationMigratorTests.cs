@@ -296,7 +296,8 @@ public sealed class LegacyConfigurationMigratorTests
         Assert.Equal(9, result.SourceSchemaVersion);
         Assert.Equal(ConfigurationSchema.Portable, result.Configuration.Portable.SchemaVersion);
         Assert.Equal(ConfigurationSchema.Machine, result.Configuration.Machine.SchemaVersion);
-        Assert.Equal(1, result.Configuration.State.SchemaVersion);
+        Assert.Equal(ConfigurationSchema.ApplicationState, result.Configuration.State.SchemaVersion);
+        Assert.Empty(result.Configuration.State.CollapsedToolboxGroups);
     }
 
     [Theory]

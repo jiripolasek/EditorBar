@@ -253,10 +253,19 @@
 
             <Border
                 x:Name="LayoutHeader"
-                Padding="28,16"
                 BorderBrush="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBorderBrushKey}}"
                 BorderThickness="0,0,0,1"
                 Visibility="Collapsed">
+                <Border.Style>
+                    <Style TargetType="Border">
+                        <Setter Property="Padding" Value="20,16" />
+                        <Style.Triggers>
+                            <DataTrigger Binding="{Binding SelectedValue, ElementName=SectionListBox}" Value="Profiles">
+                                <Setter Property="Padding" Value="28,16" />
+                            </DataTrigger>
+                        </Style.Triggers>
+                    </Style>
+                </Border.Style>
                 <Border.Background>
                     <SolidColorBrush Color="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowTextColorKey}}" Opacity="0.04" />
                 </Border.Background>
@@ -267,7 +276,7 @@
                     </Grid.RowDefinitions>
                     <Grid.ColumnDefinitions>
                         <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="220" />
+                        <ColumnDefinition Width="190" />
                         <ColumnDefinition Width="Auto" />
                         <ColumnDefinition Width="*" />
                         <ColumnDefinition Width="Auto" />
@@ -310,6 +319,8 @@
                         AutomationProperties.Name="Layout actions"
                         Click="LayoutActionsButton_OnClick"
                         Content="&#xE712;"
+                        Background="Transparent"
+                        BorderThickness="0"
                         Style="{StaticResource FluentIconButtonStyle}"
                         ToolTip="Layout actions">
                         <Button.ContextMenu>
@@ -317,6 +328,9 @@
                                 <MenuItem Click="NewLayout_OnClick" Header="_New layout" />
                                 <MenuItem Click="DuplicateLayout_OnClick" Header="D_uplicate layout" />
                                 <MenuItem Click="RenameLayout_OnClick" Header="_Rename layout" />
+                                <Separator />
+                                <MenuItem Click="AssignFileType_OnClick" Header="_Assign file types..." />
+                                <MenuItem x:Name="ResetRowsItem" Click="ResetRows_OnClick" Header="Reset all rows" />
                                 <Separator />
                                 <MenuItem x:Name="SetDefaultMenuItem" Click="SetDefault_OnClick" Header="Set as _default" />
                                 <MenuItem
@@ -330,11 +344,14 @@
                     <StackPanel Grid.Column="3" VerticalAlignment="Center">
                         <TextBlock
                             x:Name="CurrentFileText"
-                            FontWeight="SemiBold"
+                            TextAlignment="Right"
+                            Style="{StaticResource FluentHintTextStyle}"
+                            TextWrapping="NoWrap"
                             TextTrimming="CharacterEllipsis"
                             ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
                         <TextBlock
                             x:Name="LayoutUsageText"
+                            TextAlignment="Right"
                             Style="{StaticResource FluentHintTextStyle}"
                             TextTrimming="CharacterEllipsis"
                             TextWrapping="NoWrap"
@@ -346,18 +363,12 @@
                         MaxWidth="190"
                         Margin="12,0,0,0"
                         VerticalAlignment="Center"
+                        Background="Transparent"
+                        BorderThickness="0"
+                        Foreground="{DynamicResource {x:Static platformUI:EnvironmentColors.PanelHyperlinkBrushKey}}"
                         Click="CustomizeExtension_OnClick"
                         Style="{StaticResource FluentButtonStyle}"
                         ToolTip="Copy this layout for the current file extension. Other file types keep their layout." />
-                    <Button
-                        x:Name="AssignFileTypeButton"
-                        Grid.Column="5"
-                        Margin="8,0,0,0"
-                        VerticalAlignment="Center"
-                        Click="AssignFileType_OnClick"
-                        Content="Assign file types..."
-                        Style="{StaticResource FluentButtonStyle}"
-                        ToolTip="Use this layout for more file names or content types" />
                     <Border
                         x:Name="AssignmentPanel"
                         Grid.Row="1"

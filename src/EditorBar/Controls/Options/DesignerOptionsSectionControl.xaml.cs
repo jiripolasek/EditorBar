@@ -6,6 +6,7 @@
 
 using System;
 using System.Collections;
+using System.Collections.Immutable;
 using System.Linq;
 using System.Windows;
 using System.Windows.Controls;
@@ -14,6 +15,7 @@ using System.Windows.Documents;
 using System.Windows.Input;
 using System.Windows.Media;
 using JPSoftworks.EditorBar.Configuration;
+using JPSoftworks.EditorBar.Dialogs;
 using JPSoftworks.EditorBar.Options;
 using JPSoftworks.EditorBar.ViewModels;
 using Microsoft.VisualStudio.PlatformUI;
@@ -22,7 +24,7 @@ using Microsoft.VisualStudio.Shell;
 namespace JPSoftworks.EditorBar.Controls;
 
 /// <summary>
-/// Presents the profile-scoped, three-surface drag-and-drop Editor Bar designer.
+/// Presents the profile-scoped, drag-and-drop Editor Bar designer.
 /// </summary>
 public partial class DesignerOptionsSectionControl
 {
@@ -51,6 +53,7 @@ public partial class DesignerOptionsSectionControl
     private LayoutDragPayload? _pendingDrag;
     private InsertionAdorner? _insertionAdorner;
     private string? _displayedElementId;
+    private ImmutableHashSet<ToolboxCategory> _collapsedGroups = ImmutableHashSet<ToolboxCategory>.Empty;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="DesignerOptionsSectionControl" /> class.
@@ -58,22 +61,153 @@ public partial class DesignerOptionsSectionControl
     public DesignerOptionsSectionControl()
     {
         this.InitializeComponent();
+        this.FilterToolbox();
     }
 
-    /// <summary>Gets the content and layout tools.</summary>
-    public IEnumerable LayoutPaletteElements => LayoutElementCatalog.All.Where(element => !element.IsIconButton);
+    private void FilterToolbox()
+    {
+        var search = this.ToolboxSearch.Text;
+        var searching = !string.IsNullOrWhiteSpace(search);
+        var groups = LayoutElementCatalog.GetToolboxGroups(search)
+            .Select(group => new ToolboxGroup(
+                group,
+                searching || !this._collapsedGroups.Contains(group.Key),
+                searching ? null : (category, expanded) => this.SaveGroupExpansion(ImmutableArray.Create(category), expanded)))
+            .ToArray();
+        this.ToolboxGroups.ItemsSource = groups;
+        this.ToolboxActionsButton.IsEnabled = groups.Length != 0;
+        this.NoToolboxResults.Visibility = groups.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+        this.ToolboxSearchHint.Visibility = search.Length == 0 ? Visibility.Visible : Visibility.Collapsed;
+        this.ClearToolboxSearch.Visibility = search.Length == 0 ? Visibility.Collapsed : Visibility.Visible;
+        this.ToolboxScrollViewer.ScrollToTop();
+    }
 
-    /// <summary>Gets the action buttons.</summary>
-    public IEnumerable FunctionPaletteElements => LayoutElementCatalog.All.Where(element => element.IsIconButton);
+    private void ToolboxActionsButton_OnClick(object sender, RoutedEventArgs e)
+    {
+        var menu = this.ToolboxActionsButton.ContextMenu;
+        menu.PlacementTarget = this.ToolboxActionsButton;
+        menu.Placement = PlacementMode.Bottom;
+        menu.IsOpen = true;
+    }
 
-    /// <summary>Gets the rows in visual order across the three locations.</summary>
-    public IEnumerable Rows => this.LayoutsEditor.Rows.Select(key => new DesignerRow(this.LayoutsEditor, key)).ToArray();
+    private void ToolboxGroupMenu_OnOpened(object sender, RoutedEventArgs e)
+    {
+        var menu = (ContextMenu)sender;
+        var groups = this.ToolboxGroups.Items.Cast<ToolboxGroup>();
+        ((MenuItem)menu.Items[0]).IsEnabled = groups.Any(group => !group.IsExpanded);
+        ((MenuItem)menu.Items[1]).IsEnabled = groups.Any(group => group.IsExpanded);
+    }
+
+    private void ExpandAllToolboxGroups_OnClick(object sender, RoutedEventArgs e) => this.SetAllGroupsExpanded(true);
+
+    private void CollapseAllToolboxGroups_OnClick(object sender, RoutedEventArgs e) => this.SetAllGroupsExpanded(false);
+
+    private void SetAllGroupsExpanded(bool expanded)
+    {
+        var groups = this.ToolboxGroups.Items.Cast<ToolboxGroup>();
+        foreach (var group in groups)
+        {
+            group.SetExpanded(expanded);
+        }
+
+        if (string.IsNullOrWhiteSpace(this.ToolboxSearch.Text))
+        {
+            this.SaveGroupExpansion(groups.Select(group => group.Elements.Key).ToImmutableArray(), expanded);
+        }
+    }
+
+    private void SaveGroupExpansion(ImmutableArray<ToolboxCategory> categories, bool expanded)
+    {
+        this._collapsedGroups = expanded ? this._collapsedGroups.Except(categories) : this._collapsedGroups.Union(categories);
+        if (this._layoutsEditor != null)
+        {
+            this.Coordinator.SetToolboxGroupsExpandedAsync(categories, expanded).FireAndForget();
+        }
+    }
+
+    private sealed class ToolboxGroup(
+        IGrouping<ToolboxCategory, LayoutElementDefinition> elements,
+        bool expanded,
+        Action<ToolboxCategory, bool>? changed) : ObservableObject
+    {
+        private bool _expanded = expanded;
+
+        public string Title => this.Elements.First().ToolboxTitle;
+
+        public IGrouping<ToolboxCategory, LayoutElementDefinition> Elements { get; } = elements;
+
+        public bool IsExpanded
+        {
+            get => this._expanded;
+            set
+            {
+                if (this.SetExpanded(value))
+                {
+                    changed?.Invoke(this.Elements.Key, value);
+                }
+            }
+        }
+
+        internal bool SetExpanded(bool value) => this.SetProperty(ref this._expanded, value, nameof(this.IsExpanded));
+    }
+
+    private void ToolboxSearch_OnTextChanged(object sender, TextChangedEventArgs e) => this.FilterToolbox();
+
+    private void ToolboxSearch_OnPreviewKeyDown(object sender, KeyEventArgs e)
+    {
+        if (e.Key == Key.Escape && this.ToolboxSearch.Text.Length > 0)
+        {
+            this.ToolboxSearch.Clear();
+            e.Handled = true;
+        }
+    }
+
+    private void ClearToolboxSearch_OnClick(object sender, RoutedEventArgs e)
+    {
+        this.ToolboxSearch.Clear();
+        this.ToolboxSearch.Focus();
+    }
+
+    /// <summary>Gets the rows above the document.</summary>
+    public IEnumerable TopRows => this.GetRows(EditorBarSurface.Top);
+
+    /// <summary>Gets the rows between Zoom and the scrollbar.</summary>
+    public IEnumerable LeftRows => this.GetRows(EditorBarSurface.BottomControl);
+
+    /// <summary>Gets the rows to the right of the scrollbar.</summary>
+    public IEnumerable RightRows => this.GetRows(EditorBarSurface.BottomControlRight);
+
+    /// <summary>Gets the rows below the scrollbar.</summary>
+    public IEnumerable BottomRows => this.GetRows(EditorBarSurface.Bottom);
+
+    private IEnumerable GetRows(EditorBarSurface surface) =>
+        this.LayoutsEditor.Rows.Where(key => key.Surface == surface).Select(key => new DesignerRow(this.LayoutsEditor, key)).ToArray();
 
     /// <summary>Gets the responsive overflow choices for the selected element.</summary>
     public IEnumerable OverflowBehaviors => OverflowBehaviorOptions;
 
     /// <summary>Gets a value indicating whether a canvas element is selected.</summary>
     public bool HasSelectedLayoutElement => this.LayoutsEditor.HasSelectedElement;
+
+    /// <summary>Gets a value indicating whether the selected label supports name-based styles.</summary>
+    public bool HasSelectedContextLabel => this.LayoutsEditor.SelectedElementSettings is ContextLabelSettings;
+
+    private void EditLabelStyles_OnClick(object sender, RoutedEventArgs e)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        if (this.LayoutsEditor.SelectedElementId is not { } id ||
+            this.LayoutsEditor.SelectedElementSettings is not ContextLabelSettings settings)
+        {
+            return;
+        }
+
+        var instanceId = this.LayoutsEditor.SelectedElementInstanceId;
+        var editor = new LabelStylesEditor(id, settings);
+        if (editor.ShowModal() == true && instanceId == this.LayoutsEditor.SelectedElementInstanceId)
+        {
+            this.LayoutsEditor.UpdateSelectedElementSettings<ContextLabelSettings>(_ => editor.Settings);
+        }
+    }
 
     /// <summary>Gets a value indicating whether the selected element controls row layout.</summary>
     public bool SelectedLayoutElementIsStructural => this.LayoutsEditor.SelectedElementIsStructural;
@@ -106,6 +240,18 @@ public partial class DesignerOptionsSectionControl
     /// <summary>Gets a value indicating whether removing the selected element keeps the layout safely configurable.</summary>
     public bool CanRemoveLayoutElement => this.LayoutsEditor.CanRemoveSelectedElement;
 
+    /// <summary>Gets the catalog entry for the selected segment's icon.</summary>
+    public object? SelectedDefinition => this.LayoutsEditor.SelectedElementId is { } id ? LayoutElementCatalog.Find(id) : null;
+
+    /// <summary>Gets a value indicating whether another copy is allowed on the same row.</summary>
+    public bool CanDuplicate => this.LayoutsEditor.SelectedElementId is { } id && LayoutElementCatalog.CanRepeat(id);
+
+    /// <summary>Gets a value indicating whether the last layout change can be undone.</summary>
+    public bool CanUndo => this.LayoutsEditor.CanUndo;
+
+    /// <summary>Gets a value indicating whether the last undone layout change can be restored.</summary>
+    public bool CanRedo => this.LayoutsEditor.CanRedo;
+
     private ProfileLayoutsOptionsEditor LayoutsEditor =>
         this._layoutsEditor ?? throw new InvalidOperationException("Attach the Designer options section before editing layouts.");
 
@@ -113,6 +259,8 @@ public partial class DesignerOptionsSectionControl
     {
         ThreadHelper.ThrowIfNotOnUIThread();
         this._layoutsEditor = new ProfileLayoutsOptionsEditor(this.Coordinator.ProfilesEditor);
+        this._collapsedGroups = this.Coordinator.CollapsedToolboxGroups;
+        this.FilterToolbox();
         if (this.Coordinator.InitialRow is { } key)
         {
             this._layoutsEditor.TrySelectRow(key);
@@ -194,7 +342,49 @@ public partial class DesignerOptionsSectionControl
     private static LayoutDragPayload? GetDragPayload(IDataObject data) =>
         data.GetDataPresent(LayoutDragFormat) ? data.GetData(LayoutDragFormat) as LayoutDragPayload : null;
 
-    private void ResetToDefaultButton_OnClick(object sender, RoutedEventArgs e)
+    private void Undo_OnClick(object sender, RoutedEventArgs e)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        this.ExecuteRowAction(this.LayoutsEditor.Undo);
+    }
+
+    private void Redo_OnClick(object sender, RoutedEventArgs e)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        this.ExecuteRowAction(this.LayoutsEditor.Redo);
+    }
+
+    private void Designer_OnKeyDown(object sender, KeyEventArgs e)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        if (e.OriginalSource is TextBoxBase || this._layoutsEditor == null)
+        {
+            return;
+        }
+
+        if (Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.Z && this.CanUndo)
+        {
+            this.Undo_OnClick(sender, e);
+            e.Handled = true;
+        }
+        else if (((Keyboard.Modifiers == ModifierKeys.Control && e.Key == Key.Y) ||
+                  (Keyboard.Modifiers == (ModifierKeys.Control | ModifierKeys.Shift) && e.Key == Key.Z)) && this.CanRedo)
+        {
+            this.Redo_OnClick(sender, e);
+            e.Handled = true;
+        }
+    }
+
+    private void Duplicate_OnClick(object sender, RoutedEventArgs e)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        if (this.LayoutsEditor.SelectedElementInstanceId is { } id && this.CanDuplicate)
+        {
+            this.ExecuteRowAction(() => this.LayoutsEditor.DuplicateElement(id));
+        }
+    }
+
+    internal void ResetRows()
     {
         ThreadHelper.ThrowIfNotOnUIThread();
         this.ExecuteRowAction(this.LayoutsEditor.ResetToDefaults);
@@ -210,11 +400,62 @@ public partial class DesignerOptionsSectionControl
         }
     }
 
-    private void AddRowButton_OnClick(object sender, RoutedEventArgs e)
+    private void Density_OnClick(object sender, RoutedEventArgs e)
     {
         ThreadHelper.ThrowIfNotOnUIThread();
-        var row = (DesignerRow)((Button)sender).DataContext;
-        this.ExecuteRowAction(() => this._revealRow = this.LayoutsEditor.AddRow(row.Key.Surface));
+        var button = (Button)sender;
+        var row = (DesignerRow)button.DataContext;
+        var menu = new ContextMenu { PlacementTarget = button, Placement = PlacementMode.Bottom };
+        foreach (var choice in SurfaceDensityOptions)
+        {
+            var item = new MenuItem { Header = choice.DisplayName, IsChecked = row.Density == choice.Value };
+            item.Click += (_, _) => this.ExecuteRowAction(() => this.LayoutsEditor.SetRowDensity(row.Key, choice.Value));
+            menu.Items.Add(item);
+        }
+
+        menu.IsOpen = true;
+    }
+
+    private void ChooseSegment_OnClick(object sender, RoutedEventArgs e)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        var button = (Button)sender;
+        var row = (DesignerRow)button.DataContext;
+        var menu = new ContextMenu { PlacementTarget = button, Placement = PlacementMode.Bottom };
+        this.AddSegmentChoices(menu, row.Key);
+        menu.IsOpen = true;
+    }
+
+    private void AddSegmentChoices(ItemsControl menu, LayoutRowKey row)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        foreach (var group in LayoutElementCatalog.GetToolboxGroups(string.Empty))
+        {
+            var category = new MenuItem { Header = group.Key == ToolboxCategory.FileActions ? "File actions" : group.Key.ToString() };
+            foreach (var definition in group)
+            {
+                var item = new MenuItem
+                {
+                    Header = definition.DisplayName,
+                    ToolTip = definition.Description,
+                    IsEnabled = this.LayoutsEditor.CanPlaceElement(definition.ElementId, row),
+                };
+                item.Click += (_, _) => this.AddSegment(definition, row);
+                category.Items.Add(item);
+            }
+
+            menu.Items.Add(category);
+        }
+    }
+
+    private void AddSegment(LayoutElementDefinition definition, LayoutRowKey row)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        this.ExecuteRowAction(() =>
+        {
+            this.LayoutsEditor.AddElement(definition.ElementId, row, this.LayoutsEditor.GetElements(row).Length);
+            this._revealRow = row;
+        });
     }
 
     private void RowActionsButton_OnClick(object sender, RoutedEventArgs e)
@@ -235,6 +476,10 @@ public partial class DesignerOptionsSectionControl
         var count = editor.RowCount(source.Surface);
         var index = editor.IndexOf(source);
         var populated = editor.RowHasElements(source);
+        var add = new MenuItem { Header = "Add segment" };
+        this.AddSegmentChoices(add, source);
+        menu.Items.Add(add);
+        AddAction("Add row below", () => this._revealRow = editor.AddRowBelow(source));
         AddAction("Duplicate row", () => this._revealRow = editor.DuplicateRow(source));
         if (count > 1)
         {
@@ -398,10 +643,10 @@ public partial class DesignerOptionsSectionControl
         switch (element.DataContext)
         {
             case LayoutElementDefinition definition:
-                this._pendingDrag = new LayoutDragPayload(null, definition.ElementId);
+                this._pendingDrag = new LayoutDragPayload(definition);
                 break;
             case LayoutElementSummary summary when TryGetAncestorDropTarget(element, out var surface):
-                this._pendingDrag = new LayoutDragPayload(summary.InstanceId, summary.ElementId);
+                this._pendingDrag = new LayoutDragPayload(summary);
                 if (this.LayoutsEditor.TrySelectElement(surface, summary.InstanceId))
                 {
                     this.RaiseDesignerProperties();
@@ -453,8 +698,7 @@ public partial class DesignerOptionsSectionControl
                     Header = "Add to " + this.LayoutsEditor.GetRowDisplayName(target),
                     IsEnabled = this.LayoutsEditor.CanPlaceElement(definition.ElementId, target),
                 };
-                add.Click += (_, _) => this.ExecuteRowAction(
-                    () => this.LayoutsEditor.AddElement(definition.ElementId, target, this.LayoutsEditor.GetElements(target).Length));
+                add.Click += (_, _) => this.AddSegment(definition, target);
                 menu.Items.Add(add);
             }
         }
@@ -497,6 +741,13 @@ public partial class DesignerOptionsSectionControl
         };
         moveLater.Click += (_, _) => this.ExecuteRowAction(this.LayoutsEditor.MoveSelectedElementLater);
         menu.Items.Add(moveLater);
+
+        if (LayoutElementCatalog.CanRepeat(summary.ElementId))
+        {
+            var duplicate = new MenuItem { Header = "Duplicate" };
+            duplicate.Click += (_, _) => this.ExecuteRowAction(() => this.LayoutsEditor.DuplicateElement(summary.InstanceId));
+            menu.Items.Add(duplicate);
+        }
 
         var moveTo = new MenuItem { Header = "Move to row" };
         var copyTo = new MenuItem { Header = "Copy to row" };
@@ -565,6 +816,12 @@ public partial class DesignerOptionsSectionControl
                 button.ReleaseMouseCapture();
             }
 
+            if (payload.InstanceId != null)
+            {
+                this.RowsCommands.Visibility = Visibility.Hidden;
+                this.RemoveDropZone.Visibility = Visibility.Visible;
+            }
+
             var data = new DataObject(LayoutDragFormat, payload);
             DragDrop.DoDragDrop(
                 (DependencyObject)sender,
@@ -577,6 +834,8 @@ public partial class DesignerOptionsSectionControl
         }
         finally
         {
+            this.RemoveDropZone.Visibility = Visibility.Collapsed;
+            this.RowsCommands.Visibility = Visibility.Visible;
             this.ClearInsertionAdorner();
         }
     }
@@ -649,17 +908,20 @@ public partial class DesignerOptionsSectionControl
                 return;
             }
 
-            if (drop.Payload.InstanceId == null)
+            if (drop.Payload.ToolboxItem is { } definition)
             {
-                this.LayoutsEditor.AddElement(drop.Payload.ElementId, drop.Row, drop.Index);
+                this.LayoutsEditor.AddElement(definition.ElementId, drop.Row, drop.Index);
             }
-            else if (drop.Effect == DragDropEffects.Copy)
+            else if (drop.Payload.InstanceId is { } instanceId)
             {
-                this.LayoutsEditor.CopyElement(drop.Payload.InstanceId, drop.Row, drop.Index);
-            }
-            else
-            {
-                this.LayoutsEditor.MoveElement(drop.Payload.InstanceId, drop.Row, drop.Index);
+                if (drop.Effect == DragDropEffects.Copy)
+                {
+                    this.LayoutsEditor.CopyElement(instanceId, drop.Row, drop.Index);
+                }
+                else
+                {
+                    this.LayoutsEditor.MoveElement(instanceId, drop.Row, drop.Index);
+                }
             }
 
             e.Effects = drop.Effect;
@@ -757,11 +1019,11 @@ public partial class DesignerOptionsSectionControl
             return;
         }
 
-        const double pageInset = 28;
-        const double paneInset = 16;
+        const double paneInset = 20;
+        const double topInset = 16;
         const double divider = 1;
-        const double toolboxWidth = 224 + pageInset + paneInset;
-        const double propertiesWidth = 248 + pageInset + paneInset;
+        const double toolboxWidth = 224 + (2 * paneInset);
+        const double propertiesWidth = 248 + (2 * paneInset);
         const double workspaceInsets = 2 * (paneInset + divider);
         var stacked = e.NewSize.Width < toolboxWidth + propertiesWidth + workspaceInsets + this.RowsControl.MinWidth + SystemParameters.VerticalScrollBarWidth;
         var star = new GridLength(1, GridUnitType.Star);
@@ -782,13 +1044,18 @@ public partial class DesignerOptionsSectionControl
         Grid.SetColumn(this.RowsWorkspace, stacked ? 0 : 1);
         Grid.SetColumnSpan(this.RowsWorkspace, stacked ? 3 : 1);
         this.RowsWorkspace.BorderThickness = stacked ? new Thickness(0, 0, 0, divider) : new Thickness(divider, 0, divider, 0);
-        this.RowsPane.Margin = stacked ? new Thickness(pageInset, 12, pageInset, 8) : new Thickness(paneInset);
+        this.RowsHeader.Margin = new Thickness(paneInset, stacked ? 12 : topInset, paneInset, 0);
+        this.RowsControl.Margin = new Thickness(paneInset, 0, paneInset, stacked ? 8 : topInset);
 
         // Stacked tools share the gap and sit directly below the splitter.
         var inner = stacked ? paneInset / 2 : paneInset;
-        var top = stacked ? 0 : paneInset;
-        this.ToolboxPane.Margin = new Thickness(pageInset, top, inner, paneInset);
-        this.PropertiesPane.Margin = new Thickness(inner, top, pageInset, paneInset);
+        var top = stacked ? 0 : topInset;
+        this.ToolboxPane.Margin = new Thickness(paneInset, top, 0, 0);
+        var headingGap = stacked ? 8 : 10;
+        this.ToolboxHeading.Margin = new Thickness(0, 0, inner, headingGap);
+        this.PropertiesHeader.Margin = new Thickness(0, 0, paneInset, headingGap);
+        this.ToolboxSearchBox.Margin = new Thickness(0, 0, inner, 12);
+        this.PropertiesPane.Margin = new Thickness(inner, top, 0, 0);
         Grid.SetRow(this.ToolboxPane, stacked ? 2 : 0);
         Grid.SetRow(this.PropertiesPane, stacked ? 2 : 0);
     }
@@ -810,7 +1077,7 @@ public partial class DesignerOptionsSectionControl
         }
         else
         {
-            target.Background = Brushes.Transparent;
+            target.SetResourceReference(Border.BackgroundProperty, EnvironmentColors.ToolWindowBackgroundBrushKey);
         }
     }
 
@@ -820,7 +1087,7 @@ public partial class DesignerOptionsSectionControl
     private void RaiseDesignerProperties()
     {
         ThreadHelper.ThrowIfNotOnUIThread();
-        this.RaisePropertyChanged(nameof(this.Rows));
+        this.RaisePropertyChanged(nameof(this.TopRows), nameof(this.LeftRows), nameof(this.RightRows), nameof(this.BottomRows));
         this.RaiseSelectionProperties();
     }
 
@@ -831,10 +1098,15 @@ public partial class DesignerOptionsSectionControl
         if (selectedId != this._displayedElementId)
         {
             this._displayedElementId = selectedId;
+            this.AdvancedSettings.IsExpanded = false;
             this.PropertiesScrollViewer.ScrollToTop();
         }
 
         this.RaisePropertyChanged(
+            nameof(this.CanUndo),
+            nameof(this.CanRedo),
+            nameof(this.CanDuplicate),
+            nameof(this.SelectedDefinition),
             nameof(this.HasSelectedLayoutElement),
             nameof(this.SelectedLayoutElementIsStructural),
             nameof(this.SelectedLayoutElementOverflowBehavior),
@@ -847,6 +1119,9 @@ public partial class DesignerOptionsSectionControl
             nameof(this.CanRemoveLayoutElement),
             nameof(this.HasSelectedLocationBreadcrumbSettings),
             nameof(this.HasSelectedFileLabelSettings),
+            nameof(this.HasSelectedAgentStatusSettings),
+            nameof(this.SelectedAgentShowText),
+            nameof(this.HasSelectedContextLabel),
             nameof(this.HasSelectedStructureBreadcrumbSettings),
             nameof(this.SelectedLocationShowSolutionRoot),
             nameof(this.SelectedLocationShowSolutionFolders),
@@ -863,42 +1138,66 @@ public partial class DesignerOptionsSectionControl
 
     private sealed class DesignerRow
     {
-        private readonly ProfileLayoutsOptionsEditor _editor;
-
         internal DesignerRow(ProfileLayoutsOptionsEditor editor, LayoutRowKey key)
         {
-            this._editor = editor;
             this.Key = key;
             this.Title = editor.GetRowDisplayName(key);
-            this.Status = editor.GetRowStatus(key);
-            this.Elements = editor.GetElements(key);
             this.CanReorder = editor.RowCount(key.Surface) > 1;
-            this.IsLast = editor.IndexOf(key) == editor.RowCount(key.Surface) - 1;
+            var index = editor.IndexOf(key);
+            var first = index == 0;
+            var marker = first ? Visibility.Visible : Visibility.Hidden;
+            this.IsControlsRow = key.Surface is EditorBarSurface.BottomControl or EditorBarSurface.BottomControlRight;
+            this.CanvasTitle = this.Title;
+            if (this.IsControlsRow)
+            {
+                var side = key.Surface == EditorBarSurface.BottomControl ? "Left" : "Right";
+                this.CanvasTitle = this.CanReorder ? $"{side} {index + 1}" : side;
+            }
+
+            this.ZoomVisibility = key.Surface == EditorBarSurface.BottomControl ? marker : Visibility.Collapsed;
+            this.ScrollbarVisibility = this.IsControlsRow ? marker : Visibility.Collapsed;
+            this.PlacementHint = first ? key.Surface switch
+            {
+                EditorBarSurface.BottomControl => "Between zoom and the horizontal scrollbar",
+                EditorBarSurface.BottomControlRight => "To the right of the horizontal scrollbar",
+                EditorBarSurface.Bottom => "Below the horizontal scrollbar",
+                _ => null,
+            } : null;
+            var status = editor.GetRowStatus(key);
+            this.Status = this.IsControlsRow && this.PlacementHint != null ? this.PlacementHint + Environment.NewLine + status : status;
+            this.Elements = editor.GetElements(key);
+            this.Density = editor.GetRowDensity(key);
         }
 
         public LayoutRowKey Key { get; }
 
         public string Title { get; }
 
+        public string CanvasTitle { get; }
+
+        public bool IsControlsRow { get; }
+
         public string Status { get; }
+
+        public string? PlacementHint { get; }
+
+        public Visibility ZoomVisibility { get; }
+
+        public Visibility ScrollbarVisibility { get; }
+
+        public int ScrollbarColumn => this.Key.Surface == EditorBarSurface.BottomControlRight ? 0 : 2;
+
+        public string AddPrompt => this.ScrollbarVisibility == Visibility.Collapsed ? "+  Drop here or choose a segment" : "+  Add segment";
 
         public string ActionsLabel => this.Title + " actions";
 
-        public string AddLabel => "Add row below " + this.Title;
+        public string SizeLabel => this.Title + " size";
 
         public bool CanReorder { get; }
 
-        public bool IsLast { get; }
-
         public IEnumerable Elements { get; }
 
-        public IEnumerable Densities => SurfaceDensityOptions;
-
-        public DisplayStyle Density
-        {
-            get => this._editor.GetRowDensity(this.Key);
-            set => this._editor.SetRowDensity(this.Key, value);
-        }
+        public DisplayStyle Density { get; }
     }
 
     private readonly record struct LayoutDrop(LayoutDragPayload Payload, LayoutRowKey Row, int Index, DragDropEffects Effect);
@@ -949,11 +1248,19 @@ public partial class DesignerOptionsSectionControl
 
     private sealed class LayoutDragPayload
     {
-        internal LayoutDragPayload(string? instanceId, string elementId)
+        internal LayoutDragPayload(LayoutElementDefinition definition)
         {
-            this.InstanceId = instanceId;
-            this.ElementId = elementId;
+            this.ToolboxItem = definition;
+            this.ElementId = definition.ElementId;
         }
+
+        internal LayoutDragPayload(LayoutElementSummary summary)
+        {
+            this.InstanceId = summary.InstanceId;
+            this.ElementId = summary.ElementId;
+        }
+
+        internal LayoutElementDefinition? ToolboxItem { get; }
 
         internal string? InstanceId { get; }
 

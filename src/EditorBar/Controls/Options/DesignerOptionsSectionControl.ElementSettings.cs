@@ -13,24 +13,33 @@ namespace JPSoftworks.EditorBar.Controls;
 
 public partial class DesignerOptionsSectionControl
 {
+    private static readonly EnumViewModel<bool>[] AgentStatusDisplayOptions =
+    [
+        new(true, "Icon and text"),
+        new(false, "Icon only"),
+    ];
+
     private static readonly EnumViewModel<int>[] FileLabelDisplayOptions =
     [
         new((int)FileLabelDisplay.FileName, "File name"),
         new((int)FileLabelDisplay.RelativePathInProject, "Relative path in project"),
         new((int)FileLabelDisplay.RelativePathInSolution, "Relative path in solution"),
-        new((int)FileLabelDisplay.AbsolutePath, "Absolute path"),
+        new((int)FileLabelDisplay.AbsolutePath, "Full path"),
     ];
 
     private static readonly EnumViewModel<int>[] FileActionOptions =
     [
-        new((int)FileAction.None, "Do nothing"),
-        new((int)FileAction.OpenContainingFolder, "Open containing folder"),
-        new((int)FileAction.OpenInTerminal, "Open in terminal"),
-        new((int)FileAction.OpenInExternalEditor, "Open in external editor"),
-        new((int)FileAction.OpenInDefaultEditor, "Open in default editor"),
-        new((int)FileAction.CopyRelativePath, "Copy relative path"),
-        new((int)FileAction.CopyAbsolutePath, "Copy full path"),
+        FileActionOption(FileAction.None),
+        FileActionOption(FileAction.OpenContainingFolder),
+        FileActionOption(FileAction.OpenInTerminal),
+        FileActionOption(FileAction.OpenInExternalEditor),
+        FileActionOption(FileAction.OpenInDefaultEditor),
+        FileActionOption(FileAction.CopyRelativePath),
+        FileActionOption(FileAction.CopyAbsolutePath),
     ];
+
+    private static EnumViewModel<int> FileActionOption(FileAction action) =>
+        new((int)action, FileLabelElementSettings.GetActionName(action));
 
     private static readonly EnumViewModel<int>[] MemberResultViewOptions =
     [
@@ -38,6 +47,9 @@ public partial class DesignerOptionsSectionControl
         new((int)MemberTreeSearchResultView.List, "List"),
         new((int)MemberTreeSearchResultView.RememberLastUsed, "Remember last used"),
     ];
+
+    /// <summary>Gets the available Agent status presentations.</summary>
+    public IEnumerable AgentStatusDisplays => AgentStatusDisplayOptions;
 
     /// <summary>Gets the available File label presentations.</summary>
     public IEnumerable FileLabelDisplays => FileLabelDisplayOptions;
@@ -51,6 +63,10 @@ public partial class DesignerOptionsSectionControl
     /// <summary>Gets a value indicating whether the selected element owns Location breadcrumb settings.</summary>
     public bool HasSelectedLocationBreadcrumbSettings =>
         this.LayoutsEditor.SelectedElementSettings is LocationBreadcrumbElementSettings;
+
+    /// <summary>Gets a value indicating whether Agent status is selected.</summary>
+    public bool HasSelectedAgentStatusSettings =>
+        this.LayoutsEditor.SelectedElementSettings is AgentStatusElementSettings;
 
     /// <summary>Gets a value indicating whether the selected element owns File label settings.</summary>
     public bool HasSelectedFileLabelSettings =>
@@ -100,6 +116,13 @@ public partial class DesignerOptionsSectionControl
     {
         get => this.LocationSettings?.ShowFileName ?? false;
         set => this.UpdateLocation(settings => settings with { ShowFileName = value });
+    }
+
+    /// <summary>Gets or sets a value indicating whether to show activity text beside the agent icon.</summary>
+    public bool SelectedAgentShowText
+    {
+        get => this.LayoutsEditor.SelectedElementSettings is AgentStatusElementSettings { ShowText: true };
+        set => this.LayoutsEditor.UpdateSelectedElementSettings<AgentStatusElementSettings>(settings => settings with { ShowText = value });
     }
 
     /// <summary>Gets or sets the selected File label presentation.</summary>
