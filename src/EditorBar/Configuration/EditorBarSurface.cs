@@ -14,4 +14,5 @@ internal enum EditorBarSurface
     Top,
     Bottom,
     BottomControl,
+    BottomControlRight,
 }

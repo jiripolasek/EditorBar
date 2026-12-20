@@ -29,7 +29,8 @@ internal static class ConfigurationDefaults
             new EditorBarLayouts(
                 ImmutableArray.Create(CreateLayout("top", true)),
                 ImmutableArray.Create(CreateLayout("bottom", false)),
-                ImmutableArray.Create(CreateLayout("bottom-control", false))))),
+                ImmutableArray.Create(CreateLayout("bottom-control", false)),
+                ImmutableArray.Create(CreateLayout("bottom-control-right", false))))),
         ImmutableArray<ProfileRule>.Empty);
 
     internal static MachineConfiguration CreateMachine() => new(

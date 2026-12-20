@@ -118,7 +118,15 @@ internal sealed class ProfileLayoutsOptionsEditor
         private set => this._selectedRow = value;
     }
 
-    internal IEnumerable<LayoutRowKey> Rows => this.Profile.Layouts.RowKeys;
+    // Match the editor margins while keeping the configured order within each location.
+    internal IEnumerable<LayoutRowKey> Rows => this.Profile.Layouts.RowKeys.OrderBy(key => key.Surface switch
+    {
+        EditorBarSurface.Top => 0,
+        EditorBarSurface.BottomControl => 1,
+        EditorBarSurface.BottomControlRight => 2,
+        EditorBarSurface.Bottom => 3,
+        _ => throw new ArgumentOutOfRangeException(nameof(key)),
+    });
 
     internal int IndexOf(LayoutRowKey key) => this.Profile.Layouts.IndexOf(key);
 
@@ -1073,7 +1081,8 @@ internal sealed class ProfileLayoutsOptionsEditor
         {
             EditorBarSurface.Top => "Top editor bar",
             EditorBarSurface.Bottom => "Bottom editor bar",
-            EditorBarSurface.BottomControl => "Bottom controls bar",
+            EditorBarSurface.BottomControl => "Bottom controls bar (left)",
+            EditorBarSurface.BottomControlRight => "Bottom controls bar (right)",
             _ => throw new ArgumentOutOfRangeException(nameof(key)),
         };
 

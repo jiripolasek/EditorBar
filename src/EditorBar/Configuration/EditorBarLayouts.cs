@@ -15,12 +15,13 @@ namespace JPSoftworks.EditorBar.Configuration;
 internal sealed record EditorBarLayouts(
     ImmutableArray<SurfaceLayout> Top,
     ImmutableArray<SurfaceLayout> Bottom,
-    ImmutableArray<SurfaceLayout> BottomControl)
+    ImmutableArray<SurfaceLayout> BottomControl,
+    ImmutableArray<SurfaceLayout> BottomControlRight)
 {
     internal static readonly ImmutableArray<EditorBarSurface> Locations =
-        ImmutableArray.Create(EditorBarSurface.Top, EditorBarSurface.Bottom, EditorBarSurface.BottomControl);
+        ImmutableArray.Create(EditorBarSurface.Top, EditorBarSurface.Bottom, EditorBarSurface.BottomControl, EditorBarSurface.BottomControlRight);
 
-    internal IEnumerable<SurfaceLayout> AllRows => this.Top.Concat(this.Bottom).Concat(this.BottomControl);
+    internal IEnumerable<SurfaceLayout> AllRows => this.Top.Concat(this.Bottom).Concat(this.BottomControl).Concat(this.BottomControlRight);
 
     internal IEnumerable<LayoutRowKey> RowKeys =>
         Locations.SelectMany(location => this.GetRows(location).Select(row => new LayoutRowKey(location, row.Id)));
@@ -41,6 +42,7 @@ internal sealed record EditorBarLayouts(
         EditorBarSurface.Top => this.Top,
         EditorBarSurface.Bottom => this.Bottom,
         EditorBarSurface.BottomControl => this.BottomControl,
+        EditorBarSurface.BottomControlRight => this.BottomControlRight,
         _ => throw new ArgumentOutOfRangeException(nameof(location)),
     };
 
@@ -49,6 +51,7 @@ internal sealed record EditorBarLayouts(
         EditorBarSurface.Top => this with { Top = rows },
         EditorBarSurface.Bottom => this with { Bottom = rows },
         EditorBarSurface.BottomControl => this with { BottomControl = rows },
+        EditorBarSurface.BottomControlRight => this with { BottomControlRight = rows },
         _ => throw new ArgumentOutOfRangeException(nameof(location)),
     };
 

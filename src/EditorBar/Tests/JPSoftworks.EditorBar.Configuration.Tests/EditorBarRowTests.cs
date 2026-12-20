@@ -32,6 +32,11 @@ public sealed class EditorBarRowTests
         Assert.Equal(DisplayStyle.Normal, updated.BottomControl[0].Density);
         Assert.Equal(original.Layouts.Top[0].Elements, updated.BottomControl[0].Elements);
         Assert.False(row.CanMoveTo(settings, EditorBarSurface.Bottom));
+
+        var left = new EditorBarRow("other", new LayoutRowKey(EditorBarSurface.BottomControl, updated.BottomControl[0].Id));
+        settings = left.MoveTo(settings, EditorBarSurface.BottomControlRight);
+        Assert.Empty(settings.Profiles[1].Layouts.BottomControl[0].Elements);
+        Assert.Equal(original.Layouts.Top[0].Elements, settings.Profiles[1].Layouts.BottomControlRight[0].Elements);
     }
 
     [Fact]
@@ -60,7 +65,7 @@ public sealed class EditorBarRowTests
     }
 
     [Fact]
-    public async Task AppliedProfileDrivesAllThreeRowsAndCommandsPersistAcrossViews()
+    public async Task AppliedProfileDrivesAllFourRowsAndCommandsPersistAcrossViews()
     {
         var context = await ServiceTestContext.CreateAsync();
         var original = context.Service.Current.Configuration.Portable.Profiles[0];
@@ -75,6 +80,7 @@ public sealed class EditorBarRowTests
             {
                 Bottom = [layouts.Bottom[0] with { Elements = [structure with { InstanceId = "second" }] }],
                 BottomControl = [layouts.BottomControl[0] with { Elements = [structure with { InstanceId = "third" }] }],
+                BottomControlRight = [layouts.BottomControlRight[0] with { Elements = [structure with { InstanceId = "fourth" }] }],
             },
         };
         dialog.UpdateDraft(draft => draft with
@@ -101,6 +107,7 @@ public sealed class EditorBarRowTests
         var row = new EditorBarRow(selected.Id, new LayoutRowKey(EditorBarSurface.Bottom, "bottom"));
         Assert.False(row.CanMoveTo(other.Current.Configuration.Portable, EditorBarSurface.Top));
         Assert.False(row.CanMoveTo(other.Current.Configuration.Portable, EditorBarSurface.BottomControl));
+        Assert.False(row.CanMoveTo(other.Current.Configuration.Portable, EditorBarSurface.BottomControlRight));
         await other.UpdatePortableAsync(current => row.SetDensity(row.SetFilterVisibility(current, "second", true), DisplayStyle.Compact));
         await context.Service.RefreshAsync();
         Assert.True(context.Changes.Last().RequiresRowRefresh());

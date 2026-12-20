@@ -5,7 +5,7 @@
 #nullable enable
 
 using System.ComponentModel.Composition;
-using JPSoftworks.EditorBar.Options;
+using JPSoftworks.EditorBar.Configuration;
 using JPSoftworks.EditorBar.Services.StructureProviders;
 using Microsoft.VisualStudio.Shell;
 using Microsoft.VisualStudio.Text.Editor;
@@ -17,7 +17,7 @@ namespace JPSoftworks.EditorBar.MefComponents;
 /// Base for a factory for creating a margin that will hold the Editor bar.
 /// </summary>
 /// <seealso cref="Microsoft.VisualStudio.Text.Editor.IWpfTextViewMarginProvider" />
-internal abstract class BaseEditorBarFactory(BarPosition targetBarPosition, string marginName)
+internal abstract class BaseEditorBarFactory(EditorBarSurface targetBarPosition, string marginName)
     : IWpfTextViewMarginProvider
 {
     [Import]

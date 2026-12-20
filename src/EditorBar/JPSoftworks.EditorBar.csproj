@@ -238,6 +238,7 @@
     <Compile Include="Commands\Settings\SettingsSetPositionTopCommand.cs" />
     <Compile Include="Commands\Settings\SettingsSetPositionBottomCommand.cs" />
     <Compile Include="Commands\Settings\SettingsSetPositionBottomControlCommand.cs" />
+    <Compile Include="Commands\Settings\SettingsSetPositionBottomControlRightCommand.cs" />
     <Compile Include="Commands\Settings\SettingsSetDisplayNormalCommand.cs" />
     <Compile Include="Commands\Settings\SettingsSetDisplayCompactCommand.cs" />
     <Compile Include="Commands\Settings\SettingsOpenOptionsCommand.cs" />
@@ -401,6 +402,7 @@
     <Compile Include="MefComponents\EditorBarMargin.cs" />
     <Compile Include="MefComponents\EditorBarMarginNames.cs" />
     <Compile Include="MefComponents\BottomControlEditorBarFactory.cs" />
+    <Compile Include="MefComponents\BottomControlRightEditorBarFactory.cs" />
     <Compile Include="Services\LocationProviders\Abstractions\GenericProjectInfo.cs" />
     <Compile Include="Services\LocationProviders\Abstractions\BaseSolutionProjectInfo.cs" />
     <Compile Include="Presentation\ContrastForegroundBrushConverter.cs" />

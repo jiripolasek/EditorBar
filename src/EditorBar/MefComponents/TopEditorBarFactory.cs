@@ -5,7 +5,7 @@
 #nullable enable
 
 using System.ComponentModel.Composition;
-using JPSoftworks.EditorBar.Options;
+using JPSoftworks.EditorBar.Configuration;
 using Microsoft.VisualStudio.Text.Editor;
 using Microsoft.VisualStudio.Utilities;
 
@@ -26,4 +26,4 @@ namespace JPSoftworks.EditorBar.MefComponents;
 [ContentType(StandardContentTypeNames.Text)]
 [TextViewRole(PredefinedTextViewRoles.Document)]
 internal class TopEditorBarFactory()
-    : BaseEditorBarFactory(BarPosition.Top, EditorBarMarginNames.Top);
+    : BaseEditorBarFactory(EditorBarSurface.Top, EditorBarMarginNames.Top);

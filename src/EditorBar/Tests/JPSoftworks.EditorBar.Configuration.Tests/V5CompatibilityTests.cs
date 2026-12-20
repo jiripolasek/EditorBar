@@ -30,7 +30,7 @@ public sealed class V5CompatibilityTests
         Assert.Equal("cs", source.Id);
         Assert.Same(source, ProfileResolver.Resolve(settings, "no-extension", type => type == "CSharp"));
         Assert.Equal("sources", ProfileResolver.FindMatchingRule(settings, "script.cs", _ => true)?.Id);
-        Assert.True(JToken.DeepEquals(JToken.Parse(json), JToken.Parse(transfer.Export())));
+        AssertUpgradedExport(json, transfer.Export());
     }
 
     [Fact]
@@ -121,7 +121,25 @@ public sealed class V5CompatibilityTests
         Assert.Single(imported.Configuration.Portable.Profiles);
         Assert.Equal(machine, imported.Configuration.Machine);
         Assert.Equal(baseline.Configuration.State, imported.Configuration.State);
-        Assert.True(JToken.DeepEquals(JToken.Parse(property.Value), JToken.Parse(transfer.Export())));
+        AssertUpgradedExport(property.Value, transfer.Export());
+    }
+
+    private static void AssertUpgradedExport(string source, string exported)
+    {
+        var expected = JObject.Parse(source);
+        Assert.Equal(6, (int)expected["schemaVersion"]!);
+        expected["schemaVersion"] = ConfigurationSchema.Portable;
+        foreach (var profile in (JArray)expected["profiles"]!)
+        {
+            profile["layouts"]!["bottomControlRight"] = new JArray(new JObject
+            {
+                ["id"] = "bottom-control-right",
+                ["density"] = "Normal",
+                ["elements"] = new JArray(),
+            });
+        }
+
+        Assert.True(JToken.DeepEquals(expected, JObject.Parse(exported)));
     }
 
     private static string ReadFixture(string name) =>

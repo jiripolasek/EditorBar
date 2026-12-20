@@ -418,6 +418,7 @@ internal partial class EditorBarControl : IDisposable
                 break;
 
             case EditorBarSurface.BottomControl:
+            case EditorBarSurface.BottomControlRight:
                 this.Background = (Brush)this.FindResource(VsBrushes.ScrollBarBackgroundKey!)!;
                 this.BorderBrush = Brushes.Transparent;
                 this.BorderThickness = new Thickness(0);
