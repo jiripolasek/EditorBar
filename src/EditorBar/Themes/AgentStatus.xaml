@@ -1,0 +1,54 @@
+<ResourceDictionary
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:dialogs="clr-namespace:JPSoftworks.EditorBar.Dialogs">
+    <Style x:Key="AgentActivityDot" TargetType="Ellipse">
+        <Setter Property="Width" Value="7" />
+        <Setter Property="Height" Value="7" />
+        <Setter Property="Fill" Value="{Binding (TextElement.Foreground), RelativeSource={RelativeSource Self}}" />
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding}" Value="Working">
+                <Setter Property="Fill" Value="#3999E4" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding}" Value="Waiting for input">
+                <Setter Property="Fill" Value="#E3A328" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding}" Value="Finished">
+                <Setter Property="Fill" Value="#36A66A" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding}" Value="Failed">
+                <Setter Property="Fill" Value="#D64F49" />
+            </DataTrigger>
+            <DataTrigger Binding="{Binding Source={x:Static SystemParameters.HighContrast}}" Value="True">
+                <Setter Property="Fill" Value="{Binding (TextElement.Foreground), RelativeSource={RelativeSource Self}}" />
+            </DataTrigger>
+        </Style.Triggers>
+    </Style>
+    <Style x:Key="AgentActivityBadge" TargetType="Ellipse" BasedOn="{StaticResource AgentActivityDot}">
+        <Setter Property="Width" Value="9" />
+        <Setter Property="Height" Value="9" />
+        <Setter Property="HorizontalAlignment" Value="Right" />
+        <Setter Property="VerticalAlignment" Value="Bottom" />
+        <Setter Property="Margin" Value="0,0,-2,-1" />
+        <Setter Property="StrokeThickness" Value="1" />
+        <Setter Property="Stroke" Value="{Binding Background, RelativeSource={RelativeSource AncestorType=UserControl}}" />
+    </Style>
+    <DataTemplate x:Key="AgentActivity">
+        <StackPanel Orientation="Horizontal">
+            <Ellipse Margin="0,0,5,0" DataContext="{Binding StatusText}" Style="{StaticResource AgentActivityDot}" />
+            <TextBlock VerticalAlignment="Center" Text="{Binding StatusText}" />
+        </StackPanel>
+    </DataTemplate>
+    <DataTemplate x:Key="AgentIconOnly">
+        <Grid>
+            <dialogs:AgentIcon />
+            <Ellipse x:Name="ActivityDot" DataContext="{Binding StatusText}" Style="{StaticResource AgentActivityBadge}" />
+        </Grid>
+    </DataTemplate>
+    <DataTemplate x:Key="AgentLabel">
+        <StackPanel Margin="6,0" Orientation="Horizontal">
+            <dialogs:AgentIcon Margin="0,0,6,0" />
+            <ContentPresenter Content="{Binding}" ContentTemplate="{StaticResource AgentActivity}" />
+        </StackPanel>
+    </DataTemplate>
+</ResourceDictionary>

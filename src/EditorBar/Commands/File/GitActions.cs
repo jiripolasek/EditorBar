@@ -7,6 +7,8 @@
 using System.IO;
 using System.Windows;
 using Community.VisualStudio.Toolkit;
+using JPSoftworks.EditorBar.Configuration.Persistence;
+using JPSoftworks.EditorBar.Dialogs;
 using JPSoftworks.EditorBar.Helpers;
 using JPSoftworks.EditorBar.Helpers.VisualStudio;
 using Microsoft.VisualStudio.Shell;
@@ -16,6 +18,20 @@ namespace JPSoftworks.EditorBar.Commands;
 
 internal static class GitActions
 {
+    private static WorktreeViewSettings _unsavedView = WorktreeViewSettings.Default;
+
+    internal static void OpenAgentChat(WorktreeChat chat)
+    {
+        try
+        {
+            using var process = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(chat.Link) { UseShellExecute = true });
+        }
+        catch (Exception ex) when (ex is System.ComponentModel.Win32Exception or InvalidOperationException)
+        {
+            VS.MessageBox.ShowWarningAsync("Agent chat", $"Could not open this chat. Check that {chat.App} is installed and handles chat links.").FireAndForget();
+        }
+    }
+
     internal static async Task ExecuteAsync(string filePath, Func<GitRepository, Task> action)
     {
         var repository = await GitRepository.FindAsync(filePath);
@@ -67,6 +83,100 @@ internal static class GitActions
         {
             await ex.LogAsync();
             await VS.StatusBar.ShowMessageAsync($"Could not show {branch} in the Git Repository window.");
+        }
+    }
+
+    internal static async Task ShowGitWorktreesAsync(GitRepository repository)
+    {
+        var peers = await repository.GetOtherWorktreesAsync();
+        SolutionWorktreeView? view = null;
+        var settings = WorktreeViewSettings.Default;
+        var sessionOnly = false;
+        try
+        {
+            var solution = (await VS.Solutions.GetCurrentSolutionAsync())?.FullPath;
+            view = await Task.Run(() => SolutionWorktreeView.Load(solution));
+            sessionOnly = view == null;
+            settings = view?.Settings ?? _unsavedView;
+        }
+        catch (Exception ex)
+        {
+            await ex.LogAsync();
+            await VS.StatusBar.ShowMessageAsync("Could not read the worktree view. Using defaults for this dialog.");
+        }
+
+        await ThreadHelper.JoinableTaskFactory!.SwitchToMainThreadAsync();
+        var picker = new GitWorktreePicker(repository, peers, settings);
+        var accepted = picker.ShowModal();
+        var updated = picker.ViewSettings;
+        if (sessionOnly)
+        {
+            _unsavedView = updated;
+        }
+        else if (view != null && updated != settings)
+        {
+            try
+            {
+                await Task.Run(() => view.Save(updated));
+            }
+            catch (Exception ex)
+            {
+                await ex.LogAsync();
+                await VS.StatusBar.ShowMessageAsync("Could not save the worktree view in the solution's .vs folder.");
+            }
+
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+        }
+
+        if (accepted != true || picker.Target is not { } target)
+        {
+            return;
+        }
+
+        switch (picker.Action)
+        {
+            case GitWorktreeAction.ShowBranch:
+                // A linked worktree's branch is also available in the active checkout.
+                await ShowBranchAsync(repository.Root, target.BranchName);
+                break;
+            case GitWorktreeAction.OpenFile:
+                await VS.Documents.OpenAsync(target.FilePath);
+                break;
+            case GitWorktreeAction.Compare:
+                var diff = await VS.GetRequiredServiceAsync<SVsDifferenceService, IVsDifferenceService>();
+                await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+                diff.OpenComparisonWindow2(
+                    target.FilePath,
+                    repository.FilePath,
+                    $"Compare {repository.RelativePath}",
+                    target.FilePath + Environment.NewLine + repository.FilePath,
+                    $"{target.Revision} - {target.Root}",
+                    $"Current - {repository.Revision} - {repository.Root}",
+                    null!,
+                    null!,
+                    (uint)__VSDIFFSERVICEOPTIONS.VSDIFFOPT_DetectBinaryFiles);
+                break;
+            case GitWorktreeAction.CopyPath:
+                await CopyAsync(target.Root, "Git worktree path");
+                break;
+            case GitWorktreeAction.OpenFolder:
+                await OpenGitRepositoryFolderAsync(target);
+                break;
+            case GitWorktreeAction.OpenTerminal:
+                await OpenGitRepositoryTerminalAsync(target);
+                break;
+            default:
+                try
+                {
+                    await GitBranchNavigator.ExecuteAsync(repository.Root, target, picker.Action);
+                }
+                catch (Exception ex)
+                {
+                    await ex.LogAsync();
+                    await VS.MessageBox.ShowErrorAsync("Git Worktrees", $"Visual Studio could not complete the action for {target.Root}.");
+                }
+
+                break;
         }
     }
 

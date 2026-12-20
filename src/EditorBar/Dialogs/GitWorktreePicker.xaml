@@ -1,0 +1,573 @@
+<UserControl
+    x:Class="JPSoftworks.EditorBar.Dialogs.GitWorktreePicker"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:catalog="clr-namespace:Microsoft.VisualStudio.Imaging;assembly=Microsoft.VisualStudio.ImageCatalog"
+    xmlns:dialogs="clr-namespace:JPSoftworks.EditorBar.Dialogs"
+    xmlns:helpers="clr-namespace:JPSoftworks.EditorBar.Helpers.VisualStudio"
+    xmlns:imaging="clr-namespace:Microsoft.VisualStudio.Imaging;assembly=Microsoft.VisualStudio.Imaging"
+    xmlns:imagingUI="clr-namespace:Microsoft.VisualStudio.PlatformUI;assembly=Microsoft.VisualStudio.Imaging"
+    xmlns:platformUI="clr-namespace:Microsoft.VisualStudio.PlatformUI;assembly=Microsoft.VisualStudio.Shell.15.0"
+    xmlns:shell="clr-namespace:Microsoft.VisualStudio.Shell;assembly=Microsoft.VisualStudio.Shell.15.0"
+    imagingUI:ImageThemingUtilities.ImageBackgroundColor="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBackgroundColorKey}}"
+    Background="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBackgroundBrushKey}}"
+    FocusManager.FocusedElement="{Binding ElementName=Filter}"
+    FontFamily="{DynamicResource {x:Static shell:VsFonts.EnvironmentFontFamilyKey}}"
+    FontSize="{DynamicResource {x:Static shell:VsFonts.EnvironmentFontSizeKey}}"
+    Foreground="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowTextBrushKey}}">
+    <UserControl.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="/EditorBar;component/Controls/Options/OptionsFluentStyles.xaml" />
+                <ResourceDictionary Source="/EditorBar;component/Themes/AgentStatus.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+            <BooleanToVisibilityConverter x:Key="VisibleWhenTrue" />
+            <Style x:Key="ToolButton" BasedOn="{StaticResource FluentIconButtonStyle}" TargetType="Button">
+                <Setter Property="IsEnabled" Value="{Binding IsEnabled}" />
+                <Setter Property="Margin" Value="0,0,4,0" />
+                <Setter Property="ToolTipService.ShowOnDisabled" Value="True" />
+            </Style>
+            <Style x:Key="ActionButton" BasedOn="{StaticResource FluentButtonStyle}" TargetType="Button">
+                <Setter Property="Margin" Value="6,0,0,0" />
+                <Setter Property="Padding" Value="7,3" />
+                <Setter Property="MinWidth" Value="64" />
+                <Setter Property="MinHeight" Value="32" />
+            </Style>
+            <Style x:Key="SecondaryText" TargetType="TextBlock">
+                <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+                <Setter Property="Opacity" Value="0.8" />
+            </Style>
+            <Style x:Key="ViewChoice" BasedOn="{StaticResource FluentComboBoxStyle}" TargetType="ComboBox">
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="ComboBox">
+                            <Grid>
+                                <ToggleButton
+                                    ClickMode="Press"
+                                    Cursor="Hand"
+                                    Focusable="False"
+                                    IsChecked="{Binding IsDropDownOpen, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}">
+                                    <ToggleButton.Template>
+                                        <ControlTemplate TargetType="ToggleButton">
+                                            <Border Background="Transparent" />
+                                        </ControlTemplate>
+                                    </ToggleButton.Template>
+                                </ToggleButton>
+                                <StackPanel
+                                    x:Name="Link"
+                                    Margin="4,0"
+                                    VerticalAlignment="Center"
+                                    IsHitTestVisible="False"
+                                    Orientation="Horizontal"
+                                    TextElement.Foreground="{DynamicResource {x:Static platformUI:ThemedDialogColors.HyperlinkBrushKey}}">
+                                    <TextBlock x:Name="Choice" Text="{TemplateBinding Text}" />
+                                    <Path
+                                        Margin="5,0,0,0"
+                                        VerticalAlignment="Center"
+                                        Data="M0,0 L4,4 8,0"
+                                        Stroke="{Binding Foreground, ElementName=Choice}"
+                                        StrokeThickness="1.25" />
+                                </StackPanel>
+                                <Popup
+                                    x:Name="PART_Popup"
+                                    AllowsTransparency="True"
+                                    Focusable="False"
+                                    IsOpen="{TemplateBinding IsDropDownOpen}"
+                                    Placement="Bottom">
+                                    <Border
+                                        MinWidth="138"
+                                        Padding="3"
+                                        Background="{DynamicResource {x:Static platformUI:EnvironmentColors.ComboBoxPopupBackgroundBeginBrushKey}}"
+                                        BorderBrush="{DynamicResource {x:Static platformUI:EnvironmentColors.ComboBoxPopupBorderBrushKey}}"
+                                        BorderThickness="1"
+                                        CornerRadius="4">
+                                        <ScrollViewer MaxHeight="{TemplateBinding MaxDropDownHeight}" VerticalScrollBarVisibility="Auto">
+                                            <ItemsPresenter />
+                                        </ScrollViewer>
+                                    </Border>
+                                </Popup>
+                            </Grid>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Link" Property="TextElement.Foreground" Value="{DynamicResource {x:Static platformUI:ThemedDialogColors.HyperlinkHoverBrushKey}}" />
+                                    <Setter TargetName="Choice" Property="TextDecorations" Value="Underline" />
+                                </Trigger>
+                                <Trigger Property="IsKeyboardFocusWithin" Value="True">
+                                    <Setter TargetName="Choice" Property="TextDecorations" Value="Underline" />
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+            <Style x:Key="ChatMenu" TargetType="ContextMenu">
+                <Style.Resources>
+                    <Style x:Key="{x:Static MenuItem.SeparatorStyleKey}" TargetType="Separator">
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="Separator">
+                                    <Border Height="1" Margin="6,3" Background="{DynamicResource {x:Static platformUI:EnvironmentColors.CommandBarMenuSeparatorBrushKey}}" />
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                    </Style>
+                    <Style TargetType="MenuItem">
+                        <Setter Property="Foreground" Value="{DynamicResource {x:Static shell:VsBrushes.MenuTextKey}}" />
+                        <Setter Property="Template">
+                            <Setter.Value>
+                                <ControlTemplate TargetType="MenuItem">
+                                    <Border Padding="8,5,18,5" Background="{TemplateBinding Background}" CornerRadius="3">
+                                        <DockPanel>
+                                            <ContentPresenter Width="16" Margin="0,0,8,0" ContentSource="Icon" DockPanel.Dock="Left" />
+                                            <TextBlock Margin="14,0,0,0" VerticalAlignment="Center" DockPanel.Dock="Right" Opacity="0.75" Text="{TemplateBinding InputGestureText}" />
+                                            <ContentPresenter VerticalAlignment="Center" ContentSource="Header" RecognizesAccessKey="True" />
+                                        </DockPanel>
+                                    </Border>
+                                </ControlTemplate>
+                            </Setter.Value>
+                        </Setter>
+                        <Style.Triggers>
+                            <Trigger Property="IsHighlighted" Value="True">
+                                <Setter Property="Background" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.CommandBarMenuItemMouseOverBrushKey}}" />
+                                <Setter Property="Foreground" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.CommandBarMenuItemMouseOverTextBrushKey}}" />
+                            </Trigger>
+                            <Trigger Property="IsEnabled" Value="False">
+                                <Setter Property="Opacity" Value="0.5" />
+                            </Trigger>
+                        </Style.Triggers>
+                    </Style>
+                </Style.Resources>
+                <Setter Property="imagingUI:ImageThemingUtilities.ImageBackgroundColor" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.CommandBarMenuBackgroundGradientBeginColorKey}}" />
+                <Setter Property="Background" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.CommandBarMenuBackgroundGradientBeginBrushKey}}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.CommandBarMenuBorderBrushKey}}" />
+                <Setter Property="Foreground" Value="{DynamicResource {x:Static shell:VsBrushes.MenuTextKey}}" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="ContextMenu">
+                            <Border Padding="4" Background="{TemplateBinding Background}" BorderBrush="{TemplateBinding BorderBrush}" BorderThickness="1" CornerRadius="5">
+                                <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
+                                    <ItemsPresenter />
+                                </ScrollViewer>
+                            </Border>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+            <ControlTemplate x:Key="GroupToggle" TargetType="ToggleButton">
+                <Border x:Name="Surface" Padding="9,5" Background="Transparent" CornerRadius="3">
+                    <DockPanel>
+                        <Path
+                            x:Name="Chevron"
+                            Margin="0,0,9,0"
+                            VerticalAlignment="Center"
+                            Data="M0,0 L4,4 8,0"
+                            RenderTransformOrigin="0.5,0.5"
+                            Stroke="{TemplateBinding Foreground}"
+                            StrokeThickness="1.25" />
+                        <TextBlock FontWeight="SemiBold" Text="{Binding Name.Label}" />
+                        <TextBlock Margin="6,0,10,0" Style="{StaticResource SecondaryText}" Text="{Binding ItemCount, StringFormat='({0})'}" />
+                        <Border Height="1" VerticalAlignment="Center" Background="{DynamicResource {x:Static platformUI:EnvironmentColors.ControlOutlineBrushKey}}" />
+                    </DockPanel>
+                </Border>
+                <ControlTemplate.Triggers>
+                    <Trigger Property="IsChecked" Value="False">
+                        <Setter TargetName="Chevron" Property="RenderTransform">
+                            <Setter.Value>
+                                <RotateTransform Angle="-90" />
+                            </Setter.Value>
+                        </Setter>
+                    </Trigger>
+                    <Trigger Property="IsMouseOver" Value="True">
+                        <Setter TargetName="Surface" Property="Background" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.CommandBarMouseOverBackgroundBeginBrushKey}}" />
+                    </Trigger>
+                    <Trigger Property="IsKeyboardFocused" Value="True">
+                        <Setter TargetName="Surface" Property="Background" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.CommandBarMouseOverBackgroundBeginBrushKey}}" />
+                    </Trigger>
+                </ControlTemplate.Triggers>
+            </ControlTemplate>
+            <ControlTemplate x:Key="WorktreeGroup" TargetType="Expander">
+                <StackPanel>
+                    <ToggleButton
+                        x:Name="HeaderSite"
+                        Margin="2,2,2,0"
+                        AutomationProperties.Name="{Binding Name.Label}"
+                        Cursor="Hand"
+                        Foreground="{DynamicResource {x:Static platformUI:ThemedDialogColors.ListBoxTextBrushKey}}"
+                        IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}, Mode=TwoWay}"
+                        Template="{StaticResource GroupToggle}" />
+                    <ContentPresenter x:Name="ExpandSite" Visibility="Collapsed" />
+                </StackPanel>
+                <ControlTemplate.Triggers>
+                    <Trigger Property="IsExpanded" Value="True">
+                        <Setter TargetName="ExpandSite" Property="Visibility" Value="Visible" />
+                    </Trigger>
+                </ControlTemplate.Triggers>
+            </ControlTemplate>
+            <DataTemplate x:Key="WorktreeRow">
+                <Grid Margin="8,7" ToolTip="{Binding Description}">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="*" />
+                        <ColumnDefinition Width="Auto" />
+                    </Grid.ColumnDefinitions>
+                    <imaging:CrispImage x:Name="Kind" Margin="0,1,10,0" VerticalAlignment="Top" Moniker="{x:Static catalog:KnownMonikers.Branch}" />
+                    <StackPanel Grid.Column="1">
+                        <DockPanel>
+                            <Grid Margin="0,0,8,0" Visibility="{Binding IsCurrent, Converter={StaticResource VisibleWhenTrue}}">
+                                <Border x:Name="CurrentTint" Background="#403999E4" CornerRadius="8" />
+                                <TextBlock Margin="7,0" VerticalAlignment="Center" FontWeight="SemiBold" Text="Current" />
+                            </Grid>
+                            <TextBlock x:Name="Revision" VerticalAlignment="Center" Text="{Binding Repository.Revision}" TextTrimming="CharacterEllipsis" ToolTip="{Binding Repository.Revision}" />
+                            <Border x:Name="TitleDivider" Width="1" Height="12" Margin="9,0" Background="{Binding Foreground, ElementName=Revision}" Opacity="0.4" />
+                            <TextBlock x:Name="ChatTitle" VerticalAlignment="Center" TextTrimming="CharacterEllipsis" ToolTip="{Binding DisplayedChat.Tooltip}">
+                                <Hyperlink
+                                    AutomationProperties.Name="{Binding DisplayedChat.Title}"
+                                    Click="Chat_OnClick"
+                                    Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=TextBlock}}">
+                                    <Hyperlink.Style>
+                                        <Style TargetType="Hyperlink">
+                                            <Setter Property="TextDecorations" Value="{x:Null}" />
+                                            <Style.Triggers>
+                                                <Trigger Property="IsMouseOver" Value="True">
+                                                    <Setter Property="TextDecorations" Value="Underline" />
+                                                </Trigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </Hyperlink.Style>
+                                    <Run Text="{Binding DisplayedChat.Title, Mode=OneWay}" />
+                                </Hyperlink>
+                            </TextBlock>
+                        </DockPanel>
+                        <DockPanel Margin="0,3,0,0">
+                            <StackPanel x:Name="Chat" Margin="0,0,9,0" Orientation="Horizontal" ToolTip="{Binding DisplayedChat.Tooltip}">
+                                <Viewbox Width="12" Height="12" Margin="0,0,4,0" VerticalAlignment="Center">
+                                    <dialogs:AgentIcon DataContext="{Binding DisplayedChat}" />
+                                </Viewbox>
+                                <TextBlock VerticalAlignment="Center">
+                                    <Hyperlink
+                                        AutomationProperties.Name="{Binding DisplayedChat.Label}"
+                                        Click="Chat_OnClick"
+                                        Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=TextBlock}}">
+                                        <Run Text="{Binding DisplayedChat.Name, Mode=OneWay}" />
+                                    </Hyperlink>
+                                </TextBlock>
+                                <ContentPresenter Margin="8,0,0,0" Content="{Binding DisplayedChat}" ContentTemplate="{StaticResource AgentActivity}" />
+                                <TextBlock x:Name="MoreChats" Margin="7,0,0,0" VerticalAlignment="Center" ToolTip="Choose another chat for this worktree">
+                                    <Hyperlink
+                                        AutomationProperties.Name="Choose agent chat"
+                                        Click="OtherChats_OnClick"
+                                        Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=TextBlock}}">
+                                        <Run Text="{Binding MoreChats, Mode=OneWay}" />
+                                    </Hyperlink>
+                                </TextBlock>
+                            </StackPanel>
+                            <TextBlock
+                                Margin="0,0,6,0"
+                                Style="{StaticResource SecondaryText}"
+                                Text="Main worktree  |"
+                                Visibility="{Binding Repository.IsMain, Converter={StaticResource VisibleWhenTrue}}" />
+                            <TextBlock Style="{StaticResource SecondaryText}" Text="{Binding Repository.Root}" ToolTip="{Binding Repository.Root}" />
+                        </DockPanel>
+                    </StackPanel>
+                    <StackPanel Grid.Column="2" Margin="12,0,0,0" VerticalAlignment="Center">
+                        <StackPanel x:Name="Review" HorizontalAlignment="Right" Orientation="Horizontal">
+                            <TextBlock Margin="0,0,10,0" VerticalAlignment="Center">
+                                <Hyperlink
+                                    AutomationProperties.Name="{Binding PullRequest.Label}"
+                                    Click="PullRequest_OnClick"
+                                    Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=TextBlock}}"
+                                    ToolTip="{Binding PullRequest.Url}">
+                                    <Run Text="{Binding PullRequest.Number, Mode=OneWay, StringFormat='PR #{0}'}" />
+                                </Hyperlink>
+                            </TextBlock>
+                            <Grid MinWidth="84">
+                                <Border x:Name="ReviewTint" Background="#3829A65B" CornerRadius="11" />
+                                <StackPanel Margin="8,3" HorizontalAlignment="Center" Orientation="Horizontal">
+                                    <imaging:CrispImage x:Name="ReviewIcon" Margin="0,0,5,0" Moniker="{x:Static catalog:KnownMonikers.PullRequest}" />
+                                    <TextBlock VerticalAlignment="Center" Text="{Binding PullRequest.State}" />
+                                </StackPanel>
+                            </Grid>
+                        </StackPanel>
+                        <TextBlock x:Name="OtherStatus" HorizontalAlignment="Right" Style="{StaticResource SecondaryText}" Text="{Binding StatusText}" Visibility="Collapsed" />
+                        <StackPanel HorizontalAlignment="Right" Orientation="Horizontal">
+                            <TextBlock x:Name="Missing" Margin="0,3,0,0" Text="File missing" Visibility="Collapsed" />
+                            <TextBlock Margin="6,3,0,0" Text="Different tip" Visibility="{Binding DifferentTip, Converter={StaticResource VisibleWhenTrue}}" />
+                        </StackPanel>
+                    </StackPanel>
+                </Grid>
+                <DataTemplate.Triggers>
+                    <DataTrigger Binding="{Binding IsDetached}" Value="False">
+                        <Setter TargetName="Revision" Property="FontWeight" Value="SemiBold" />
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding IsDetached}" Value="True">
+                        <Setter TargetName="Kind" Property="Moniker" Value="{x:Static catalog:KnownMonikers.Commit}" />
+                        <Setter TargetName="Revision" Property="Visibility" Value="Collapsed" />
+                        <Setter TargetName="OtherStatus" Property="Text" Value="{Binding Repository.Revision}" />
+                        <Setter TargetName="TitleDivider" Property="Visibility" Value="Collapsed" />
+                        <Setter TargetName="ChatTitle" Property="FontWeight" Value="SemiBold" />
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding DisplayedChat.Title, FallbackValue={x:Null}}" Value="{x:Null}">
+                        <Setter TargetName="Revision" Property="Visibility" Value="Visible" />
+                        <Setter TargetName="OtherStatus" Property="Text" Value="{Binding StatusText}" />
+                        <Setter TargetName="Revision" Property="FontWeight" Value="SemiBold" />
+                        <Setter TargetName="TitleDivider" Property="Visibility" Value="Collapsed" />
+                        <Setter TargetName="ChatTitle" Property="Visibility" Value="Collapsed" />
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding DisplayedChat}" Value="{x:Null}">
+                        <Setter TargetName="Chat" Property="Visibility" Value="Collapsed" />
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding MoreChats}" Value="{x:Null}">
+                        <Setter TargetName="MoreChats" Property="Visibility" Value="Collapsed" />
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding Repository.IsFileMissing}" Value="True">
+                        <Setter TargetName="Missing" Property="Visibility" Value="Visible" />
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding PullRequest}" Value="{x:Null}">
+                        <Setter TargetName="Review" Property="Visibility" Value="Collapsed" />
+                        <Setter TargetName="OtherStatus" Property="Visibility" Value="Visible" />
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding PullRequest.State}" Value="Merged">
+                        <Setter TargetName="ReviewIcon" Property="Moniker" Value="{x:Static catalog:KnownMonikers.Merge}" />
+                        <Setter TargetName="ReviewTint" Property="Background" Value="#44865AE0" />
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding PullRequest.State}" Value="Draft">
+                        <Setter TargetName="ReviewIcon" Property="Moniker" Value="{x:Static catalog:KnownMonikers.PendingMerge}" />
+                        <Setter TargetName="ReviewTint" Property="Background" Value="#33808080" />
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding PullRequest.State}" Value="Closed">
+                        <Setter TargetName="ReviewIcon" Property="Moniker" Value="{x:Static catalog:KnownMonikers.StatusStopped}" />
+                        <Setter TargetName="ReviewTint" Property="Background" Value="#38D64F49" />
+                    </DataTrigger>
+                    <DataTrigger Binding="{Binding Source={x:Static SystemParameters.HighContrast}}" Value="True">
+                        <Setter TargetName="CurrentTint" Property="Visibility" Value="Collapsed" />
+                        <Setter TargetName="ReviewTint" Property="Visibility" Value="Collapsed" />
+                    </DataTrigger>
+                </DataTemplate.Triggers>
+            </DataTemplate>
+        </ResourceDictionary>
+    </UserControl.Resources>
+    <Grid Margin="16" UseLayoutRounding="True">
+        <Grid.RowDefinitions>
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="*" />
+            <RowDefinition Height="Auto" />
+            <RowDefinition Height="Auto" />
+        </Grid.RowDefinitions>
+        <DockPanel Margin="0,0,0,10">
+            <StackPanel Margin="12,0,0,0" DockPanel.Dock="Right" Orientation="Horizontal">
+                <TextBlock VerticalAlignment="Center" Style="{StaticResource SecondaryText}" Text="Sort by" />
+                <ComboBox
+                    x:Name="SortBy"
+                    VerticalAlignment="Center"
+                    AutomationProperties.Name="Sort by"
+                    Style="{StaticResource ViewChoice}"
+                    ToolTip="Sort worktrees within each group. Last activity uses the displayed chat's update time." />
+                <Button
+                    x:Name="SortDirection"
+                    Width="24"
+                    Height="26"
+                    AutomationProperties.Name="{Binding ToolTip, RelativeSource={RelativeSource Self}}"
+                    Click="SortDirection_OnClick"
+                    Cursor="Hand"
+                    Foreground="{DynamicResource {x:Static platformUI:ThemedDialogColors.HyperlinkBrushKey}}">
+                    <Button.Template>
+                        <ControlTemplate TargetType="Button">
+                            <Border x:Name="Surface" Background="Transparent" CornerRadius="3">
+                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Surface" Property="Background" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.CommandBarMouseOverBackgroundBeginBrushKey}}" />
+                                </Trigger>
+                                <Trigger Property="IsKeyboardFocused" Value="True">
+                                    <Setter TargetName="Surface" Property="Background" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.CommandBarMouseOverBackgroundBeginBrushKey}}" />
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Button.Template>
+                    <Path
+                        x:Name="DirectionIcon"
+                        Data="M0,5 L5,0 10,5 M5,0 L5,12"
+                        RenderTransformOrigin="0.5,0.5"
+                        Stroke="{Binding Foreground, ElementName=SortDirection}"
+                        StrokeThickness="1.4" />
+                </Button>
+                <TextBlock Margin="14,0,0,0" VerticalAlignment="Center" Style="{StaticResource SecondaryText}" Text="Group by" />
+                <ComboBox
+                    x:Name="GroupBy"
+                    VerticalAlignment="Center"
+                    AutomationProperties.Name="Group by"
+                    Style="{StaticResource ViewChoice}" />
+            </StackPanel>
+            <imaging:CrispImage x:Name="HeaderIcon" Margin="0,0,8,0" Moniker="{x:Static catalog:KnownMonikers.Document}" />
+            <TextBlock x:Name="FileName" VerticalAlignment="Center" Style="{StaticResource FluentSectionHeadingStyle}" TextTrimming="CharacterEllipsis" />
+        </DockPanel>
+        <DockPanel Grid.Row="1" Margin="0,0,0,8">
+            <Button
+                x:Name="CheckStatus"
+                Margin="8,0,0,0"
+                AutomationProperties.Name="Refresh worktrees and status"
+                Click="CheckStatus_OnClick"
+                DockPanel.Dock="Right"
+                Style="{StaticResource FluentIconButtonStyle}"
+                ToolTip="Refresh now. Checks run on open and every five minutes. Only named branches are checked for pull requests.">
+                <imaging:CrispImage Moniker="{x:Static catalog:KnownMonikers.Refresh}" />
+            </Button>
+            <Grid>
+                <TextBox
+                    x:Name="Filter"
+                    Padding="30,4,6,4"
+                    VerticalContentAlignment="Center"
+                    AutomationProperties.Name="Filter by branch, path, chat title, agent, activity or PR"
+                    PreviewKeyDown="Filter_OnPreviewKeyDown"
+                    Style="{StaticResource FluentTextBoxStyle}"
+                    TextChanged="Filter_OnTextChanged" />
+                <imaging:CrispImage Margin="8,0,0,0" HorizontalAlignment="Left" IsHitTestVisible="False" Moniker="{x:Static catalog:KnownMonikers.Search}" />
+                <TextBlock Margin="31,0,4,0" VerticalAlignment="Center" IsHitTestVisible="False" Text="Filter by branch, path, chat title, agent, activity or PR">
+                    <TextBlock.Style>
+                        <Style BasedOn="{StaticResource SecondaryText}" TargetType="TextBlock">
+                            <Setter Property="Visibility" Value="Collapsed" />
+                            <Style.Triggers>
+                                <DataTrigger Binding="{Binding Text, ElementName=Filter}" Value="">
+                                    <Setter Property="Visibility" Value="Visible" />
+                                </DataTrigger>
+                            </Style.Triggers>
+                        </Style>
+                    </TextBlock.Style>
+                </TextBlock>
+            </Grid>
+        </DockPanel>
+        <DockPanel Grid.Row="2" Margin="0,0,0,7">
+            <TextBlock x:Name="Count" Margin="0,0,14,0" FontWeight="SemiBold" />
+            <TextBlock x:Name="Summary" AutomationProperties.LiveSetting="Polite" Style="{StaticResource SecondaryText}" TextAlignment="Right" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
+        </DockPanel>
+        <Grid Grid.Row="3">
+            <ListBox
+                x:Name="Worktrees"
+                AutomationProperties.Name="Worktrees"
+                ItemTemplate="{StaticResource WorktreeRow}"
+                MouseDoubleClick="Worktrees_OnMouseDoubleClick"
+                PreviewMouseRightButtonDown="Worktrees_OnPreviewMouseRightButtonDown"
+                ScrollViewer.CanContentScroll="False"
+                SelectionChanged="Worktrees_OnSelectionChanged"
+                Style="{StaticResource FluentListBoxStyle}">
+                <ListBox.GroupStyle>
+                    <GroupStyle>
+                        <GroupStyle.ContainerStyle>
+                            <Style TargetType="GroupItem">
+                                <Setter Property="Template">
+                                    <Setter.Value>
+                                        <ControlTemplate TargetType="GroupItem">
+                                            <Expander
+                                                AutomationProperties.Name="{Binding Name.Label}"
+                                                Focusable="False"
+                                                Foreground="{Binding Foreground, RelativeSource={RelativeSource AncestorType=ListBox}}"
+                                                IsExpanded="{Binding Name.IsExpanded, Mode=TwoWay}"
+                                                Template="{StaticResource WorktreeGroup}">
+                                                <ItemsPresenter />
+                                            </Expander>
+                                        </ControlTemplate>
+                                    </Setter.Value>
+                                </Setter>
+                            </Style>
+                        </GroupStyle.ContainerStyle>
+                    </GroupStyle>
+                </ListBox.GroupStyle>
+                <ListBox.ContextMenu>
+                    <ContextMenu x:Name="Actions" MenuItem.Click="GitAction_OnClick" Style="{StaticResource ChatMenu}">
+                        <MenuItem x:Name="OpenFileItem" Header="_Open File" Tag="{x:Static helpers:GitWorktreeAction.OpenFile}">
+                            <MenuItem.Icon><imaging:CrispImage Moniker="{x:Static catalog:KnownMonikers.OpenFile}" /></MenuItem.Icon>
+                        </MenuItem>
+                        <MenuItem x:Name="CompareItem" Header="Co_mpare with Current File" Tag="{x:Static helpers:GitWorktreeAction.Compare}">
+                            <MenuItem.Icon><imaging:CrispImage Moniker="{x:Static catalog:KnownMonikers.CompareFiles}" /></MenuItem.Icon>
+                        </MenuItem>
+                        <Separator x:Name="FileSeparator" />
+                        <MenuItem x:Name="OpenCurrentItem" Header="Open Worktree in C_urrent Window" Tag="{x:Static helpers:GitWorktreeAction.OpenCurrent}">
+                            <MenuItem.Icon><imaging:CrispImage Moniker="{x:Static catalog:KnownMonikers.OpenFolder}" /></MenuItem.Icon>
+                        </MenuItem>
+                        <MenuItem x:Name="OpenNewItem" Header="Open Worktree in _New Window" Tag="{x:Static helpers:GitWorktreeAction.OpenNew}">
+                            <MenuItem.Icon><imaging:CrispImage Moniker="{x:Static catalog:KnownMonikers.NewWindow}" /></MenuItem.Icon>
+                        </MenuItem>
+                        <MenuItem x:Name="OpenChatItem" Header="Open Chat" Visibility="Collapsed">
+                            <MenuItem.Icon><dialogs:AgentIcon x:Name="SelectedAgent" /></MenuItem.Icon>
+                        </MenuItem>
+                        <MenuItem x:Name="OtherChatsItem" Header="Choose Agent Chat..." Visibility="Collapsed">
+                            <MenuItem.Icon><imaging:CrispImage Moniker="{x:Static catalog:KnownMonikers.Comment}" /></MenuItem.Icon>
+                        </MenuItem>
+                        <Separator />
+                        <MenuItem x:Name="CopyPathItem" Header="Copy Worktree _Path" InputGestureText="Alt+P" Tag="{x:Static helpers:GitWorktreeAction.CopyPath}">
+                            <MenuItem.Icon><imaging:CrispImage Moniker="{x:Static catalog:KnownMonikers.Copy}" /></MenuItem.Icon>
+                        </MenuItem>
+                        <MenuItem x:Name="OpenFolderItem" Header="Open Worktree Fol_der" InputGestureText="Alt+D" Tag="{x:Static helpers:GitWorktreeAction.OpenFolder}">
+                            <MenuItem.Icon><imaging:CrispImage Moniker="{x:Static catalog:KnownMonikers.FolderClosed}" /></MenuItem.Icon>
+                        </MenuItem>
+                        <MenuItem x:Name="OpenTerminalItem" Header="Open _Terminal in Worktree" InputGestureText="Alt+T" Tag="{x:Static helpers:GitWorktreeAction.OpenTerminal}">
+                            <MenuItem.Icon><imaging:CrispImage Moniker="{x:Static catalog:KnownMonikers.Console}" /></MenuItem.Icon>
+                        </MenuItem>
+                        <Separator />
+                        <MenuItem x:Name="ShowBranchItem" Header="Show _Branch in Git Repository" InputGestureText="Alt+B" Tag="{x:Static helpers:GitWorktreeAction.ShowBranch}">
+                            <MenuItem.Icon><imaging:CrispImage Moniker="{x:Static catalog:KnownMonikers.GitRepository}" /></MenuItem.Icon>
+                        </MenuItem>
+                        <MenuItem x:Name="ViewHistoryItem" Header="View _History" Tag="{x:Static helpers:GitWorktreeAction.ViewHistory}">
+                            <MenuItem.Icon><imaging:CrispImage Moniker="{x:Static catalog:KnownMonikers.History}" /></MenuItem.Icon>
+                        </MenuItem>
+                        <MenuItem x:Name="CheckoutItem" Header="_Checkout" Tag="{x:Static helpers:GitWorktreeAction.Checkout}">
+                            <MenuItem.Icon><imaging:CrispImage Moniker="{x:Static catalog:KnownMonikers.Branch}" /></MenuItem.Icon>
+                        </MenuItem>
+                        <MenuItem x:Name="CherryPickItem" Header="Cherry-P_ick" Tag="{x:Static helpers:GitWorktreeAction.CherryPick}">
+                            <MenuItem.Icon><imaging:CrispImage Moniker="{x:Static catalog:KnownMonikers.PickBranch}" /></MenuItem.Icon>
+                        </MenuItem>
+                        <Separator />
+                        <MenuItem x:Name="DeleteItem" Header="De_lete Worktree..." Tag="{x:Static helpers:GitWorktreeAction.Delete}">
+                            <MenuItem.Icon><imaging:CrispImage Moniker="{x:Static catalog:KnownMonikers.DeleteFolder}" /></MenuItem.Icon>
+                        </MenuItem>
+                    </ContextMenu>
+                </ListBox.ContextMenu>
+            </ListBox>
+            <ProgressBar x:Name="Progress" Height="2" VerticalAlignment="Top" IsIndeterminate="True" IsHitTestVisible="False" Visibility="Hidden" />
+            <TextBlock x:Name="EmptyMessage" HorizontalAlignment="Center" VerticalAlignment="Center" AutomationProperties.LiveSetting="Polite" Text="No matching worktrees." />
+        </Grid>
+        <TextBlock x:Name="Details" Grid.Row="4" Margin="0,7,0,12" MinHeight="16" Style="{StaticResource SecondaryText}" ToolTip="{Binding Text, RelativeSource={RelativeSource Self}}" />
+        <DockPanel Grid.Row="5" LastChildFill="False">
+            <Button x:Name="More" MinHeight="32" Margin="0,0,8,0" Padding="8,3" AutomationProperties.Name="All actions" Click="More_OnClick" Style="{StaticResource FluentButtonStyle}" ToolTip="All actions for the selected worktree">
+                <StackPanel Orientation="Horizontal">
+                    <AccessText VerticalAlignment="Center" Text="_All actions" />
+                    <Path Margin="7,0,0,0" VerticalAlignment="Center" Data="M0,4 L4,0 L8,4" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" StrokeThickness="1.25" />
+                </StackPanel>
+            </Button>
+            <Button x:Name="CopyPath" AutomationProperties.Name="Copy Worktree Path" Click="Action_OnClick" DataContext="{Binding ElementName=CopyPathItem}" Style="{StaticResource ToolButton}" ToolTip="Copy Worktree Path (Alt+P)">
+                <imaging:CrispImage Moniker="{Binding Icon.Moniker}" />
+            </Button>
+            <Button x:Name="Folder" AutomationProperties.Name="Open Worktree Folder" Click="Action_OnClick" DataContext="{Binding ElementName=OpenFolderItem}" Style="{StaticResource ToolButton}" ToolTip="Open Worktree Folder (Alt+D)">
+                <imaging:CrispImage Moniker="{Binding Icon.Moniker}" />
+            </Button>
+            <Button x:Name="Terminal" AutomationProperties.Name="Open Terminal in Worktree" Click="Action_OnClick" DataContext="{Binding ElementName=OpenTerminalItem}" Style="{StaticResource ToolButton}" ToolTip="Open Terminal in Worktree (Alt+T)">
+                <imaging:CrispImage Moniker="{Binding Icon.Moniker}" />
+            </Button>
+            <Button x:Name="ShowBranch" AutomationProperties.Name="Show Branch in Git Repository" Click="Action_OnClick" DataContext="{Binding ElementName=ShowBranchItem}" Style="{StaticResource ToolButton}" ToolTip="Show Branch in Git Repository (Alt+B)">
+                <imaging:CrispImage Moniker="{Binding Icon.Moniker}" />
+            </Button>
+            <Button Content="Cancel" DockPanel.Dock="Right" IsCancel="True" Style="{StaticResource ActionButton}" />
+            <Button x:Name="OpenWorktree" DataContext="{Binding ElementName=OpenCurrentItem}" IsEnabled="{Binding IsEnabled}" AutomationProperties.Name="Open worktree" Click="Action_OnClick" DockPanel.Dock="Right" Style="{StaticResource ActionButton}" ToolTip="Open worktree in current window" Visibility="Collapsed">
+                <StackPanel Orientation="Horizontal">
+                    <imaging:CrispImage Margin="0,0,7,0" Moniker="{Binding Icon.Moniker}" />
+                    <AccessText VerticalAlignment="Center" Text="_Open Worktree" />
+                </StackPanel>
+            </Button>
+            <Button x:Name="OpenFile" DataContext="{Binding ElementName=OpenFileItem}" IsEnabled="{Binding IsEnabled}" AutomationProperties.Name="Open file" Click="Action_OnClick" DockPanel.Dock="Right" IsDefault="True" Style="{StaticResource ActionButton}">
+                <StackPanel Orientation="Horizontal">
+                    <imaging:CrispImage Margin="0,0,7,0" Moniker="{Binding Icon.Moniker}" />
+                    <AccessText VerticalAlignment="Center" Text="_Open File" />
+                </StackPanel>
+            </Button>
+            <Button x:Name="Compare" DataContext="{Binding ElementName=CompareItem}" IsEnabled="{Binding IsEnabled}" AutomationProperties.Name="Compare" Click="Action_OnClick" DockPanel.Dock="Right" Style="{StaticResource ActionButton}" ToolTip="Compare with the current file">
+                <StackPanel Orientation="Horizontal">
+                    <imaging:CrispImage Margin="0,0,7,0" Moniker="{Binding Icon.Moniker}" />
+                    <AccessText VerticalAlignment="Center" Text="_Compare" />
+                </StackPanel>
+            </Button>
+        </DockPanel>
+    </Grid>
+</UserControl>
