@@ -14,17 +14,19 @@ namespace JPSoftworks.EditorBar.Commands.Abstractions;
 /// </summary>
 internal abstract record MenuContext
 {
-    /// <summary>
-    /// Gets the id of menu associated with this context.
-    /// </summary>
-    public virtual MenuId MenuId =>
+    // Commands share one context key even when shown in different menus.
+    internal MenuId ContextId =>
         this.GetType().GetCustomAttribute<MenuIdAttribute>()?.MenuId
         ?? throw new InvalidOperationException($"Context type {this.GetType().Name} is missing MenuId attribute");
+
+    public virtual MenuId MenuId => this.ContextId;
 
     /// <summary>
     /// Gets an optional screen location where the menu should be shown.
     /// </summary>
     public virtual Point? ScreenLocation => null;
+
+    public virtual Task PrepareAsync() => Task.CompletedTask;
 
     /// <summary>
     /// Validates the context before use.

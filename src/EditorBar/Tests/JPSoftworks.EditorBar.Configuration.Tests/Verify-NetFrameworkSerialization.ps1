@@ -395,6 +395,93 @@ try {
     $historyPath = [IO.Path]::Combine($smokeDirectory, 'history', $generation + '.json')
     if ([IO.File]::ReadAllText($historyPath) -cne $marker) { throw 'The previous head was not retained for recovery.' }
     if ((Invoke-ConfigurationInstanceMethod $store 'ReadLegacyBackup' @()) -cne $backupJson) { throw 'The source backup changed.' }
+
+    # Model the flattened branch list exposed by the Git Repository window.
+    class TestBranchItem {
+        [string] $RepositoryPath
+        [string] $Category
+        [object] $Worktree
+        [string] $ItemText
+        [string] $RefName
+        [object] $Parent
+        [object[]] $Children
+        [bool] $IsExpanded
+    }
+
+    Add-Type -AssemblyName PresentationFramework
+    $tree = [Windows.Controls.ListBox]::new()
+    $repo = [TestBranchItem]@{ RepositoryPath = 'C:\src\project' }
+    $folder = [TestBranchItem]@{ ItemText = 'feature'; Parent = $repo }
+    $leaf = [TestBranchItem]@{ ItemText = 'search'; Parent = $folder; RefName = 'refs/heads/feature/search' }
+    $repo.Children = @($folder)
+    $folder.Children = @($leaf)
+    $tree.ItemsSource = @($repo, $folder, $leaf)
+    $navigator = $configurationAssembly.GetType('JPSoftworks.EditorBar.Helpers.VisualStudio.GitBranchNavigator', $true)
+    $selectBranch = $navigator.GetMethod('SelectBranch', $staticFlags)
+    if ($selectBranch.Invoke($null, @($tree, 'C:\other\project', 'feature/search', $null)) -or
+        $selectBranch.Invoke($null, @($tree, $repo.RepositoryPath, 'feature/Search', $null))) {
+        throw 'Branch navigation should match the repository path and exact branch case.'
+    }
+    $leaf.RefName = 'refs/remotes/origin/feature/search'
+    if ($selectBranch.Invoke($null, @($tree, $repo.RepositoryPath, 'feature/search', $null))) {
+        throw 'Branch navigation should not select a remote with the same leaf name.'
+    }
+    $leaf.RefName = 'refs/heads/feature/search'
+    if (!$selectBranch.Invoke($null, @($tree, $repo.RepositoryPath, 'feature/search', $null)) -or
+        !$repo.IsExpanded -or !$folder.IsExpanded -or $tree.SelectedItem -ne $leaf) {
+        throw 'Branch navigation must expand the path and select the local branch.'
+    }
+
+    class TestWorktree {
+        [string] $WorktreePath
+        [string] $HeadCommitId
+    }
+
+    $group = [TestBranchItem]@{ Parent = $repo; Category = 'DetachedWorktrees' }
+    $one = [TestBranchItem]@{ Parent = $group; Worktree = [TestWorktree]@{ WorktreePath = 'C:\src\one'; HeadCommitId = 'same' } }
+    $two = [TestBranchItem]@{ Parent = $group; Worktree = [TestWorktree]@{ WorktreePath = 'C:\src\two'; HeadCommitId = 'same' } }
+    $repo.Children = @($group)
+    $group.Children = @($one, $two)
+    $tree.ItemsSource = @($repo, $group, $one, $two)
+    $selectDetached = $navigator.GetMethod('SelectDetached', $staticFlags)
+    if ($selectDetached.Invoke($null, @($tree, $repo.RepositoryPath, 'C:\src\missing', $null)) -or
+        !$selectDetached.Invoke($null, @($tree, $repo.RepositoryPath, 'C:\src\TWO', $null)) -or
+        !$group.IsExpanded -or $tree.SelectedItem -ne $two) {
+        throw 'Detached worktrees at identical commits must be selected by full path.'
+    }
+
+    # Check worktree filtering and actions without opening a Visual Studio window.
+    $gitRoot = [IO.Path]::Combine($smokeDirectory, 'main')
+    $gitMetadata = [IO.Path]::Combine($gitRoot, '.git')
+    $gitFile = [IO.Path]::Combine($gitRoot, 'sample.txt')
+    [void][IO.Directory]::CreateDirectory($gitMetadata)
+    [IO.File]::WriteAllText((Join-Path $gitMetadata 'HEAD'), 'ref: refs/heads/main')
+    [IO.File]::WriteAllText($gitFile, 'main')
+    foreach ($checkout in 'first', 'second') {
+        $peerRoot = Join-Path $smokeDirectory $checkout
+        $registration = Join-Path $gitMetadata "worktrees\$checkout"
+        [void][IO.Directory]::CreateDirectory($peerRoot)
+        [void][IO.Directory]::CreateDirectory($registration)
+        [IO.File]::WriteAllText((Join-Path $peerRoot '.git'), "gitdir: $registration")
+        [IO.File]::WriteAllText((Join-Path $registration 'gitdir'), (Join-Path $peerRoot '.git'))
+        [IO.File]::WriteAllText((Join-Path $registration 'commondir'), '../..')
+        [IO.File]::WriteAllText((Join-Path $registration 'HEAD'), "ref: refs/heads/topic/$checkout")
+    }
+    [IO.File]::WriteAllText((Join-Path $smokeDirectory 'first\sample.txt'), 'first')
+    $gitType = $configurationAssembly.GetType('JPSoftworks.EditorBar.Helpers.GitRepository', $true)
+    $git = $gitType.GetMethod('FindAsync', $staticFlags).Invoke($null, @($gitFile)).GetAwaiter().GetResult()
+    $fileMenuType = $configurationAssembly.GetType('JPSoftworks.EditorBar.Commands.FileActionMenuContext', $true)
+    $menuIds = $configurationAssembly.GetType('JPSoftworks.EditorBar.PackageIds', $true)
+    $anchor = [Drawing.Point]::new(120, 80)
+    $gitMenu = $fileMenuType.GetConstructor($instanceFlags, $null, [Type[]]@($gitType, [Nullable[Drawing.Point]]), $null).Invoke(@($git, $anchor))
+    $null = $gitMenu.PrepareAsync().GetAwaiter().GetResult()
+    $key = $fileMenuType.GetProperty('ContextId', $instanceFlags).GetValue($gitMenu)
+    if (!$gitMenu.Validate() -or $gitMenu.MenuId.CommandId -ne $menuIds::EditorBarGitContextMenu -or
+        $key.CommandId -ne $menuIds::EditorBarFileActionMenu -or $gitMenu.ScreenLocation -ne $anchor -or
+        $fileMenuType.GetProperty('Repository', $instanceFlags).GetValue($gitMenu) -ne $git) {
+        throw 'The branch popup must share file menu commands and target the displayed worktree.'
+    }
+
 }
 finally {
     if ($null -ne $lease) { $lease.Dispose() }

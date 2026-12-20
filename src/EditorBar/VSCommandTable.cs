@@ -54,6 +54,17 @@ namespace JPSoftworks.EditorBar
         public const int EditorBarFileAction_CopyRelativePathCommand = 0x2014;
         public const int EditorBarFileAction_LocateInSolutionExplorer = 0x2015;
         public const int EditorBarFileAction_OpenTerminalCommand = 0x2016;
+        public const int EditorBarFileActionMenuGitGroup = 0x2005;
+        public const int EditorBarGitMenu = 0x2006;
+        public const int EditorBarGitCopyGroup = 0x2007;
+        public const int EditorBarGitOpenGroup = 0x2008;
+        public const int EditorBarGitContextMenu = 0x2009;
+        public const int EditorBarFileAction_CopyGitBranchNameCommand = 0x2020;
+        public const int EditorBarFileAction_CopyGitRepositoryPathCommand = 0x2021;
+        public const int EditorBarFileAction_CopyGitRelativePathCommand = 0x2022;
+        public const int EditorBarFileAction_OpenGitRepositoryFolderCommand = 0x2023;
+        public const int EditorBarFileAction_OpenGitRepositoryTerminalCommand = 0x2024;
+        public const int EditorBarFileAction_ShowGitBranchCommand = 0x2027;
         public const int EditorBarStructureBreadcrumbMenu = 0x3000;
         public const int EditorBarStructureBreadcrumbMenuStaticCommandsGroup = 0x3001;
         public const int EditorBarStructureBreadcrumbMenuDynamicCommandsGroup = 0x3002;

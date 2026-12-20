@@ -196,6 +196,14 @@
     <Compile Include="Commands\Abstractions\MenuId.cs" />
     <Compile Include="Commands\Abstractions\MenuIdAttribute.cs" />
     <Compile Include="Commands\File\BaseFileActionMenuContextCommand`1.cs" />
+    <Compile Include="Commands\File\BaseGitCommand`1.cs" />
+    <Compile Include="Commands\File\GitActions.cs" />
+    <Compile Include="Commands\File\CopyGitBranchNameCommand.cs" />
+    <Compile Include="Commands\File\CopyGitRepositoryPathCommand.cs" />
+    <Compile Include="Commands\File\CopyGitRelativePathCommand.cs" />
+    <Compile Include="Commands\File\OpenGitRepositoryFolderCommand.cs" />
+    <Compile Include="Commands\File\OpenGitRepositoryTerminalCommand.cs" />
+    <Compile Include="Commands\File\ShowGitBranchCommand.cs" />
     <Compile Include="Commands\File\LocateInSolutionExplorerCommand.cs" />
     <Compile Include="Commands\File\OpenTerminalCommand.cs" />
     <Compile Include="Commands\General\BaseFocusBreadcrumbCommand`1.cs" />
@@ -440,6 +448,7 @@
     <Compile Include="Polyfill\System.Runtime.CompilerServices.IsExternalInit.cs" />
     <Compile Include="Polyfill\NullabilityPolyfills.cs" />
     <Compile Include="Helpers\GitBranchMonitor.cs" />
+    <Compile Include="Helpers\VisualStudio\GitBranchNavigator.cs" />
     <Compile Include="Helpers\GitHubPullRequestProvider.cs" />
     <Compile Include="Helpers\GitTool.cs" />
     <Compile Include="Helpers\IPullRequestProvider.cs" />

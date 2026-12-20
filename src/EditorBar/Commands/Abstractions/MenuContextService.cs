@@ -4,7 +4,6 @@
 
 #nullable enable
 
-using System.Reflection;
 using System.Windows.Forms;
 using Community.VisualStudio.Toolkit;
 using Microsoft;
@@ -43,10 +42,12 @@ internal class MenuContextService : IMenuContextService
 
         await ThreadHelper.JoinableTaskFactory!.SwitchToMainThreadAsync();
 
-        this.SetActiveContext(context);
+        var point = context.ScreenLocation ?? Cursor.Position;
+        await context.PrepareAsync();
+        var contextId = context.ContextId;
+        this._activeContexts[contextId] = context;
         try
         {
-            var point = context.ScreenLocation ?? Cursor.Position;
             var shell = await VS.Services.GetUIShellAsync();
             var menuId = context.MenuId;
 
@@ -55,31 +56,7 @@ internal class MenuContextService : IMenuContextService
         }
         finally
         {
-            this.ClearActiveContext(context.MenuId);
+            this._activeContexts.Remove(contextId);
         }
-    }
-
-    /// <summary>
-    /// Sets the active context
-    /// </summary>
-    private void SetActiveContext(MenuContext context)
-    {
-        var menuIdAttr = context.GetType().GetCustomAttribute<MenuIdAttribute>();
-        if (menuIdAttr == null)
-        {
-            new Exception($"Context type {nameof(MenuContext)} missing MenuId attribute").Log();
-            return;
-        }
-
-        var menuId = menuIdAttr.MenuId;
-        this._activeContexts[menuId] = context;
-    }
-
-    /// <summary>
-    /// Clears the active context for a specific menu
-    /// </summary>
-    private void ClearActiveContext(MenuId menuId)
-    {
-        this._activeContexts.Remove(menuId);
     }
 }
