@@ -190,16 +190,16 @@ internal static class ConfigurationValidator
 
             // An unavailable element is not a malformed document. Keep its stable ID for a future renderer/version.
             errors.Check(
-                !string.IsNullOrWhiteSpace(element.ElementId) && elementIds.Add(element.ElementId),
+                !string.IsNullOrWhiteSpace(element.ElementId) && (LayoutElementCatalog.CanRepeat(element.ElementId) || elementIds.Add(element.ElementId)),
                 elementPath + ".ElementId",
-                "Element types must be nonempty and unique within a row.");
+                "Element types must be nonempty. Flexible space, each breadcrumb type and unavailable elements can appear only once per row.");
             errors.CheckEnum(element.OverflowBehavior, elementPath + ".OverflowBehavior");
-            if (string.Equals(element.ElementId, BuiltInElementIds.FlexibleSpace, StringComparison.Ordinal))
+            if (LayoutElementCatalog.IsStructural(element.ElementId))
             {
                 errors.Check(
                     element.OverflowBehavior == LayoutOverflowBehavior.KeepVisible,
                     elementPath + ".OverflowBehavior",
-                    "Flexible space does not participate in overflow.");
+                    "Layout elements cannot move into overflow.");
             }
 
             ValidateElementSettings(element, elementPath + ".Settings", errors);

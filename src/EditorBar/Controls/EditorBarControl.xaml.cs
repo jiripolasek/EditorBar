@@ -120,6 +120,7 @@ internal partial class EditorBarControl : IDisposable
         switch (element.ElementId)
         {
             case BuiltInElementIds.FlexibleSpace:
+            case BuiltInElementIds.Separator:
                 var separator = new Border
                 {
                     Width = 1,

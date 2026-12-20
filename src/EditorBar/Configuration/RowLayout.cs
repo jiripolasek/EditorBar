@@ -14,6 +14,7 @@ namespace JPSoftworks.EditorBar.Configuration;
 internal sealed class RowLayout
 {
     private const double MinimumSpacerWidth = 9;
+    private readonly bool _hasSeparators;
     private readonly int[] _overflowOrder;
 
     internal RowLayout(SurfaceLayout surface, MachineConfiguration machine)
@@ -34,6 +35,10 @@ internal sealed class RowLayout
             {
                 this.SpacerIndex = items.Count;
             }
+            else if (element.ElementId == BuiltInElementIds.Separator)
+            {
+                this._hasSeparators = true;
+            }
 
             var joined = RowItem.IsBreadcrumb(element) && index + 1 < elements.Length && RowItem.IsBreadcrumb(elements[index + 1]);
             items.Add(new RowItem(element, joined ? elements[++index] : null));
@@ -42,7 +47,7 @@ internal sealed class RowLayout
         this.Items = items.ToImmutable();
         var center = this.SpacerIndex < 0 ? (this.Items.Length - 1) / 2.0 : this.SpacerIndex;
         this._overflowOrder = Enumerable.Range(0, this.Items.Length)
-            .Where(i => i != this.SpacerIndex)
+            .Where(i => !LayoutElementCatalog.IsStructural(this.Items[i].Element.ElementId))
             .OrderBy(i => this.Items[i].OverflowPriority)
             .ThenBy(i => Math.Abs(i - center))
             .ToArray();
@@ -93,7 +98,9 @@ internal sealed class RowLayout
             }
         }
 
-        // The divider alone should never send an item into More.
+        // Dividers alone should never send an item into More.
+        width += this.MeasureSeparators(widths, overflow, availableWidth - width);
+
         var spacer = this.HasItemsAroundSpacer(widths, overflow)
             ? Math.Min(MinimumSpacerWidth, Math.Max(0, availableWidth - width))
             : 0;
@@ -111,6 +118,59 @@ internal sealed class RowLayout
 
         this.ShowSeparator = spacer >= 1 && width >= budget;
         return width;
+    }
+
+    internal double MeasureSeparators(double[] widths, bool[]? overflow = null, double remaining = double.PositiveInfinity)
+    {
+        if (!this._hasSeparators)
+        {
+            return 0;
+        }
+
+        var count = 0;
+        var hasContent = false;
+        var pending = -1;
+        for (var index = 0; index < this.Items.Length; index++)
+        {
+            if (index == this.SpacerIndex)
+            {
+                hasContent = false;
+                pending = -1;
+            }
+            else if (this.Items[index].Element.ElementId == BuiltInElementIds.Separator)
+            {
+                widths[index] = 0;
+                pending = index;
+            }
+            else if (overflow?[index] != true && widths[index] > 0)
+            {
+                if (hasContent && pending >= 0)
+                {
+                    widths[pending] = MinimumSpacerWidth;
+                    count++;
+                }
+
+                hasContent = true;
+                pending = -1;
+            }
+        }
+
+        if (count == 0 || remaining >= count * MinimumSpacerWidth)
+        {
+            return count * MinimumSpacerWidth;
+        }
+
+        // Share the remaining space so the first divider cannot consume the others' slots.
+        var slot = Math.Max(0, Math.Floor(remaining / count));
+        for (var index = 0; index < this.Items.Length; index++)
+        {
+            if (this.Items[index].Element.ElementId == BuiltInElementIds.Separator && widths[index] > 0)
+            {
+                widths[index] = slot;
+            }
+        }
+
+        return count * slot;
     }
 
     private bool HasItemsAroundSpacer(double[] widths, bool[] overflow)

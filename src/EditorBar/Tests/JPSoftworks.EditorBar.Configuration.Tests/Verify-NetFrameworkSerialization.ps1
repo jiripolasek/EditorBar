@@ -854,7 +854,8 @@ $factory = [Management.Automation.LanguagePrimitives]::ConvertTo({
     param($item)
     $child = New-Object Windows.Controls.Border
     $child.Height = 20
-    if ($item.Element.ElementId -ne 'flexible-space') { $child.Width = 40 }
+    if ($item.Element.ElementId -eq 'separator') { $child.Width = 1 }
+    elseif ($item.Element.ElementId -ne 'flexible-space') { $child.Width = 40 }
     return $child
 }, $factoryType)
 $more = New-Object Windows.Controls.Button
@@ -870,6 +871,29 @@ foreach ($width in @(800, 115, 800)) {
         }
     } elseif ($overflow.Count -ne 0 -or $more.Visibility -ne 'Hidden' -or $panel.Children[1].ActualWidth -le 0) {
         throw 'The wide row did not restore its items and flexible space.'
+    }
+}
+
+# The bottom controls bar is arranged at its desired width.
+$dividerDoc = (Invoke-ConfigurationMethod $serializerType 'SerializePortable' $portable) | ConvertFrom-Json
+$dividerDoc.profiles[0].layouts.bottomControl[0].elements = @(
+    @{instanceId='agent'; elementId='agent-status'; overflowBehavior='Automatic'; settings=@{showText=$false}}
+    @{instanceId='first'; elementId='separator'; overflowBehavior='KeepVisible'; settings=@{}}
+    @{instanceId='file'; elementId='file-label'; overflowBehavior='OverflowFirst'; settings=@{
+        display='FileName'; doubleClickAction='OpenContainingFolder'; controlDoubleClickAction='OpenInExternalEditor'}}
+    @{instanceId='second'; elementId='separator'; overflowBehavior='KeepVisible'; settings=@{}}
+    @{instanceId='branch'; elementId='git-branch-label'; overflowBehavior='Automatic'; settings=@{rules=@()}}
+)
+$dividerSettings = Invoke-ConfigurationMethod $serializerType 'DeserializePortable' ($dividerDoc | ConvertTo-Json -Depth 50)
+$dividerLayout = $layoutType.GetConstructors($instanceFlags)[0].Invoke([object[]]@($dividerSettings.Profiles[0].Layouts.BottomControl[0], $machine.PSObject.BaseObject))
+$dividerPanel = $panelConstructor.Invoke([object[]]@($dividerLayout.PSObject.BaseObject, $factory.PSObject.BaseObject, [Windows.Controls.Button]::new()))
+foreach ($available in 800, 122, 800) {
+    $dividerPanel.Measure([Windows.Size]::new($available, 22))
+    $dividerPanel.Arrange([Windows.Rect]::new(0, 0, $dividerPanel.DesiredSize.Width, 22))
+    $dividerPanel.UpdateLayout()
+    if ($dividerPanel.Children[1].Visibility -ne 'Visible' -or $dividerPanel.Children[3].Visibility -ne 'Visible' -or
+        $dividerPanel.DesiredSize.Width -ne [Math]::Min($available, 138)) {
+        throw "Both separators must fit the bottom controls bar. Available $available, desired $($dividerPanel.DesiredSize.Width), dividers $($dividerPanel.Children[1].Visibility), $($dividerPanel.Children[3].Visibility)."
     }
 }
 

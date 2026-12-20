@@ -65,7 +65,10 @@ internal sealed class EditorBarRowPanel : Panel
             {
                 this._trails[index] = (child as EditorBarBreadcrumbs)?.Trail;
                 this._widths[index] = this._trails[index]?.FullWidth ?? child.DesiredSize.Width;
-                width += this._widths[index];
+                if (this._layout.Items[index].Element.ElementId != BuiltInElementIds.Separator)
+                {
+                    width += this._widths[index];
+                }
             }
         }
 
@@ -74,6 +77,7 @@ internal sealed class EditorBarRowPanel : Panel
             overlay.Measure(desired);
         }
 
+        width += this._layout.MeasureSeparators(this._widths);
         return new Size(Math.Min(width, availableSize.Width), height);
     }
 
@@ -90,6 +94,12 @@ internal sealed class EditorBarRowPanel : Panel
             if (child is EditorBarBreadcrumbs crumbs)
             {
                 crumbs.IsContinuation = followsBreadcrumbs && !this._overflow[index] && this._widths[index] > 0;
+            }
+
+            if (this._layout.Items[index].Element.ElementId == BuiltInElementIds.Separator && this._widths[index] == 0)
+            {
+                child.Visibility = Visibility.Hidden;
+                continue;
             }
 
             if (this._overflow[index])
