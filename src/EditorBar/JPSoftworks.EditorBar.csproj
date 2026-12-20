@@ -203,6 +203,8 @@
     <Compile Include="Commands\File\CopyGitRelativePathCommand.cs" />
     <Compile Include="Commands\File\OpenGitRepositoryFolderCommand.cs" />
     <Compile Include="Commands\File\OpenGitRepositoryTerminalCommand.cs" />
+    <Compile Include="Commands\File\ShowGitWorktreesCommand.cs" />
+    <Compile Include="Commands\General\BrowseGitWorktreesCommand.cs" />
     <Compile Include="Commands\File\ShowGitBranchCommand.cs" />
     <Compile Include="Commands\File\LocateInSolutionExplorerCommand.cs" />
     <Compile Include="Commands\File\OpenTerminalCommand.cs" />
@@ -456,6 +458,7 @@
     <Compile Include="Helpers\GitRepository.cs" />
     <Compile Include="Helpers\GitWorktreeStatus.cs" />
     <Compile Include="Helpers\CodexThreadIndex.cs" />
+    <Compile Include="Dialogs\AgentIcon.cs" />
     <Compile Include="Helpers\ChatActivity.cs" />
     <Compile Include="Helpers\WorktreeChats.cs" />
     <Compile Include="Helpers\WorktreeChatMonitor.cs" />
@@ -504,6 +507,10 @@
     </Compile>
     <Compile Include="Controls\Options\ProfilesOptionsSectionControl.ProfileDetails.cs">
       <DependentUpon>ProfilesOptionsSectionControl.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Dialogs\ThemedDialogWindow.cs" />
+    <Compile Include="Dialogs\GitWorktreePicker.xaml.cs">
+      <DependentUpon>GitWorktreePicker.xaml</DependentUpon>
     </Compile>
     <Compile Include="Dialogs\WhatsNewDialog.xaml.cs">
       <DependentUpon>WhatsNewDialog.xaml</DependentUpon>
@@ -704,6 +711,10 @@
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>
+    <Page Include="Dialogs\GitWorktreePicker.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
     <Page Include="Dialogs\WhatsNewDialog.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
@@ -769,6 +780,9 @@
       <SubType>Designer</SubType>
     </Page>
     <Page Include="Themes\Generic.ChevronButton.xaml">
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Themes\AgentStatus.xaml">
       <Generator>MSBuild:Compile</Generator>
     </Page>
     <Page Include="Themes\Generic.xaml">

@@ -121,6 +121,10 @@
 		</Menus>
 
 		<Groups>
+			<Group guid="EditorBarCmdSet" id="EditorBarGitMenuGroup" priority="0x0800">
+				<Parent guid="VisualStudioGit" id="GitMainMenu" />
+			</Group>
+
 			<!-- View / {EditorBarViewMenuGroup} -->
 			<Group guid="EditorBarCmdSet" id="EditorBarViewMenuGroup" priority="0x0950">
 				<Parent guid="guidSHLMainMenu" id="IDM_VS_MENU_VIEW" />
@@ -270,6 +274,18 @@
 					<CommandName>Toggle Editor Bar</CommandName>
 					<CanonicalName>EditorBar.ToggleEditorBar</CanonicalName>
 					<LocCanonicalName>EditorBar.ToggleEditorBar</LocCanonicalName>
+				</Strings>
+			</Button>
+
+			<Button guid="EditorBarCmdSet" id="BrowseGitWorktreesCommand" priority="0x0100" type="Button">
+				<Parent guid="EditorBarCmdSet" id="EditorBarGitMenuGroup" />
+				<Icon guid="ImageCatalogGuid" id="BranchGroup" />
+				<CommandFlag>IconIsMoniker</CommandFlag>
+				<Strings>
+					<ButtonText>Browse &amp;Worktrees...</ButtonText>
+					<CommandName>Browse Git Worktrees</CommandName>
+					<CanonicalName>EditorBar.BrowseGitWorktrees</CanonicalName>
+					<LocCanonicalName>EditorBar.BrowseGitWorktrees</LocCanonicalName>
 				</Strings>
 			</Button>
 
@@ -520,6 +536,22 @@
 					<CommandName>Show Branch in Git Repository</CommandName>
 					<CanonicalName>EditorBar.ShowGitBranch</CanonicalName>
 					<LocCanonicalName>EditorBar.ShowGitBranch</LocCanonicalName>
+				</Strings>
+			</Button>
+
+			<Button guid="EditorBarCmdSet" id="EditorBarFileAction_ShowGitWorktreesCommand" priority="0x0300" type="Button">
+				<Parent guid="EditorBarCmdSet" id="EditorBarGitOpenGroup" />
+				<Icon guid="ImageCatalogGuid" id="BranchGroup" />
+				<CommandFlag>IconIsMoniker</CommandFlag>
+				<CommandFlag>DynamicVisibility</CommandFlag>
+				<CommandFlag>DefaultInvisible</CommandFlag>
+				<CommandFlag>NoKeyCustomize</CommandFlag>
+				<CommandFlag>NoCustomize</CommandFlag>
+				<Strings>
+					<ButtonText>&amp;Worktrees...</ButtonText>
+					<CommandName>Git Worktrees</CommandName>
+					<CanonicalName>EditorBar.ShowGitWorktrees</CanonicalName>
+					<LocCanonicalName>EditorBar.ShowGitWorktrees</LocCanonicalName>
 				</Strings>
 			</Button>
 
@@ -907,6 +939,9 @@
 
 
 	<CommandPlacements>
+		<CommandPlacement guid="EditorBarCmdSet" id="BrowseGitWorktreesCommand" priority="0x0300">
+			<Parent guid="VisualStudioGit" id="GitChangesBranchesGroup" />
+		</CommandPlacement>
 		<CommandPlacement guid="EditorBarCmdSet" id="EditorBarGitCopyGroup" priority="0x0100">
 			<Parent guid="EditorBarCmdSet" id="EditorBarGitContextMenu" />
 		</CommandPlacement>
@@ -1037,6 +1072,11 @@
 
 
 	<Symbols>
+		<GuidSymbol name="VisualStudioGit" value="{57735d06-c920-4415-a2e0-7d6e6fbdfa99}">
+			<IDSymbol name="GitMainMenu" value="0xF000" />
+			<IDSymbol name="GitChangesBranchesGroup" value="0xE02A" />
+		</GuidSymbol>
+
 		<!-- Package -->
 		<GuidSymbol name="EditorBar" value="{ef5d9a25-5e0d-4428-8762-56d4dc816eeb}" />
 
@@ -1056,6 +1096,8 @@
 			<IDSymbol name="FocusEditorBarFileCrumbCommand" value="0x0103" />
 			<IDSymbol name="FocusEditorBarInnermostTypeCrumbCommand" value="0x0104" />
 			<IDSymbol name="ShowWhatsNewCommand" value="0x0105" />
+			<IDSymbol name="BrowseGitWorktreesCommand" value="0x0106" />
+			<IDSymbol name="EditorBarGitMenuGroup" value="0x1150" />
 
 			<IDSymbol name="EditorBarFileActionMenu" value="0x2000" />
 
@@ -1082,6 +1124,7 @@
 			<IDSymbol name="EditorBarFileAction_CopyGitRelativePathCommand" value="0x2022" />
 			<IDSymbol name="EditorBarFileAction_OpenGitRepositoryFolderCommand" value="0x2023" />
 			<IDSymbol name="EditorBarFileAction_OpenGitRepositoryTerminalCommand" value="0x2024" />
+			<IDSymbol name="EditorBarFileAction_ShowGitWorktreesCommand" value="0x2025" />
 			<IDSymbol name="EditorBarFileAction_ShowGitBranchCommand" value="0x2027" />
 
 			<!-- context menu: structure model  -->

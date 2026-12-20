@@ -481,7 +481,357 @@ try {
         $fileMenuType.GetProperty('Repository', $instanceFlags).GetValue($gitMenu) -ne $git) {
         throw 'The branch popup must share file menu commands and target the displayed worktree.'
     }
+    $peers = $gitType.GetMethod('GetOtherWorktreesAsync', $instanceFlags).Invoke($git, @()).GetAwaiter().GetResult()
+    $pickerType = $configurationAssembly.GetType('JPSoftworks.EditorBar.Dialogs.GitWorktreePicker', $true)
+    $viewType = $configurationAssembly.GetType('JPSoftworks.EditorBar.Configuration.Persistence.WorktreeViewSettings', $true)
+    $defaultView = $viewType.GetProperty('Default', $staticFlags).GetValue($null)
+    $picker = $pickerType.GetConstructors($instanceFlags)[0].Invoke([object[]]@($git, $peers, $defaultView))
+    $picker.Measure([Windows.Size]::new(700, 460))
+    $picker.Arrange([Windows.Rect]::new(0, 0, 700, 460))
+    $picker.UpdateLayout()
+    $choices = $picker.FindName('Worktrees')
+    function Assert-WorktreeActions($dialog, [bool] $fileMode) {
+        $menu = $dialog.FindName('Worktrees').ContextMenu
+        $items = @($menu.Items | Where-Object { $_ -is [Windows.Controls.MenuItem] -and $_.Visibility -eq 'Visible' })
+        $expected = 'OpenCurrent,OpenNew,CopyPath,OpenFolder,OpenTerminal,ShowBranch,ViewHistory,Checkout,CherryPick,Delete'
+        if ($fileMode) { $expected = "OpenFile,Compare,$expected" }
+        if (($items.Tag -join ',') -cne $expected -or ($items | Where-Object HasItems)) {
+            throw "Worktree actions should appear once in a flat menu. Found $($items.Tag -join ',')."
+        }
 
+        $shortcuts = @{ CopyPath = 'CopyPath'; Folder = 'OpenFolder'; Terminal = 'OpenTerminal'; ShowBranch = 'ShowBranch' }
+        if ($fileMode) { $shortcuts.OpenFile = 'OpenFile'; $shortcuts.Compare = 'Compare' }
+        else { $shortcuts.OpenWorktree = 'OpenCurrent' }
+        foreach ($name in $shortcuts.Keys) {
+            $button = $dialog.FindName($name)
+            $item = $items | Where-Object { $_.Tag.ToString() -eq $shortcuts[$name] }
+            if ($button.DataContext -ne $item -or $button.IsEnabled -ne $item.IsEnabled) {
+                throw "Worktree shortcut $name must use its menu action and enabled state."
+            }
+        }
+    }
+
+    Assert-WorktreeActions $picker $true
+    if ($choices.Items.Count -ne 3 -or !$choices.Items[0].IsCurrent -or $choices.SelectedIndex -ne 1 -or
+        $picker.FindName('Count').Text -ne '3 worktrees' -or !$picker.FindName('Compare').IsEnabled -or !$picker.FindName('OpenFile').IsEnabled) {
+        throw 'Show the current checkout first and select the first other worktree for file actions.'
+    }
+    $picker.FindName('Filter').Text = 'CURRENT'
+    if ($choices.Items.Count -ne 1 -or !$choices.SelectedItem.IsCurrent -or $choices.SelectedItem.Repository.Root -ne $gitRoot -or
+        $picker.FindName('Count').Text -ne '1 of 3' -or $picker.FindName('Compare').IsEnabled -or $picker.FindName('OpenFile').IsEnabled -or
+        $picker.FindName('OpenCurrentItem').IsEnabled -or $picker.FindName('CheckoutItem').IsEnabled -or $picker.FindName('CherryPickItem').IsEnabled -or
+        !$picker.FindName('CopyPath').IsEnabled -or !$picker.FindName('ShowBranch').IsEnabled -or !$picker.FindName('ViewHistoryItem').IsEnabled) {
+        throw 'The current worktree should be searchable and only offer applicable actions.'
+    }
+    $picker.FindName('Filter').Text = ''
+    $rowType = $configurationAssembly.GetType('JPSoftworks.EditorBar.Helpers.GitWorktreeStatus', $true)
+    $requestType = $configurationAssembly.GetType('JPSoftworks.EditorBar.Helpers.PullRequestInfo', $true)
+    $requestConstructor = $requestType.GetConstructors()[0]
+    $merged = [Enum]::Parse($requestConstructor.GetParameters()[1].ParameterType, 'Merged')
+    $request = $requestConstructor.Invoke(@(42, $merged, 'https://github.com/example/project/pull/42', 'abc', 'main', 'def'))
+    $rows = [Array]::CreateInstance($rowType, 3)
+    $rows.SetValue($rowType.GetConstructors()[0].Invoke(@($git)), 0)
+    $rows.SetValue($choices.Items[1], 1)
+    $rows.SetValue($choices.Items[2], 2)
+    foreach ($row in $rows[0..1]) {
+        $rowType.GetProperty('PullRequest').SetValue($row, $request)
+        $rowType.GetProperty('Description').SetValue($row, 'Matches PR tip - Target main')
+    }
+    $choices.SelectedIndex = 2
+    $pickerType.GetMethod('ShowStatus', $instanceFlags).Invoke($picker, [object[]]@($rows, 'Checked'))
+    $picker.UpdateLayout()
+    if ($choices.SelectedIndex -ne 2 -or !$choices.Items[0].IsCurrent -or $choices.Items[0].PullRequest.Label -ne 'PR #42 - Merged') {
+        throw 'Status updates must cover the current worktree and preserve the selected peer.'
+    }
+    $actionWidths = @{}
+    foreach ($width in 780, 540) {
+        $picker.Measure([Windows.Size]::new($width, 380))
+        $picker.Arrange([Windows.Rect]::new(0, 0, $width, 380))
+        $picker.UpdateLayout()
+        foreach ($name in 'OpenFile','Compare','ShowBranch','CopyPath','Folder','Terminal','More','CheckStatus','SortBy','GroupBy') {
+            $button = $picker.FindName($name)
+            $end = $button.TranslatePoint([Windows.Point]::new($button.ActualWidth, $button.ActualHeight), $picker)
+            if ($width -eq 780) { $actionWidths[$name] = $button.ActualWidth }
+            if ($button.ActualWidth -lt 28 -or $button.ActualWidth -lt $actionWidths[$name] -or $end.X -gt $width -or $end.Y -gt 380) {
+                throw "Worktrees action $name was clipped at width $width."
+            }
+        }
+    }
+    $picker.FindName('Filter').Text = '#42'
+    if ($choices.Items.Count -ne 2 -or !$choices.SelectedItem.IsCurrent -or $picker.FindName('Compare').IsEnabled) {
+        throw 'The PR filter should include the current worktree when it matches.'
+    }
+    $choices.SelectedIndex = 1
+    if (!$picker.FindName('Compare').IsEnabled) {
+        throw 'Selecting the other matching worktree must restore its file actions.'
+    }
+    $picker.FindName('Filter').Text = 'TOPIC/second'
+    Assert-WorktreeActions $picker $true
+    if ($choices.Items.Count -ne 1 -or $picker.FindName('Compare').IsEnabled -or $picker.FindName('OpenFile').IsEnabled -or
+        !$picker.FindName('CopyPath').IsEnabled -or !$picker.FindName('Folder').IsEnabled -or !$picker.FindName('Terminal').IsEnabled -or
+        !$picker.FindName('ShowBranch').IsEnabled) {
+        throw 'A missing file should disable only file actions in the selected worktree.'
+    }
+    $picker.FindName('Filter').Text = 'no matching worktree'
+    if ($choices.Items.Count -or $picker.FindName('More').IsEnabled -or $picker.FindName('Terminal').IsEnabled -or $picker.FindName('ShowBranch').IsEnabled -or
+        $picker.FindName('EmptyMessage').Visibility -ne 'Visible') {
+        throw 'An empty worktree search should clear the selection and show a message.'
+    }
+
+    $workspace = $gitType.GetMethod('FindWorkspaceAsync', $staticFlags).Invoke($null, @($gitRoot)).GetAwaiter().GetResult()
+    $roots = $gitType.GetMethod('GetOtherWorktreesAsync', $instanceFlags).Invoke($workspace, @()).GetAwaiter().GetResult()
+    $browser = $pickerType.GetConstructors($instanceFlags)[0].Invoke([object[]]@($workspace, $roots, $defaultView))
+    $browser.Measure([Windows.Size]::new(540, 380))
+    $browser.Arrange([Windows.Rect]::new(0, 0, 540, 380))
+    $browser.UpdateLayout()
+    Assert-WorktreeActions $browser $false
+    if (!$browser.FindName('OpenWorktree').IsDefault -or !$browser.FindName('OpenWorktree').IsEnabled -or
+        $browser.FindName('OpenFile').Visibility -ne 'Collapsed' -or $browser.FindName('Compare').Visibility -ne 'Collapsed') {
+        throw 'Standalone Worktrees should default to switching and hide file shortcuts.'
+    }
+
+    $chatType = $configurationAssembly.GetType('JPSoftworks.EditorBar.Helpers.WorktreeChat', $true)
+    $chatCtor = $chatType.GetConstructors()[0]
+    $chats = [Array]::CreateInstance($chatType, 2)
+    $agents = $chatCtor.GetParameters()[0].ParameterType
+    $chats[0] = $chatCtor.Invoke(@([Enum]::Parse($agents, 'Codex'), [Guid]::NewGuid(), [DateTimeOffset]::Now, 'Recent chat'))
+    $chats[1] = $chatCtor.Invoke(@([Enum]::Parse($agents, 'Copilot'), [Guid]::NewGuid(), [DateTimeOffset]::Now.AddHours(-2), 'Earlier chat'))
+    $chatState = $chatType.GetProperty('State', $instanceFlags)
+    $chatState.SetValue($chats[0], [Enum]::Parse($chatState.PropertyType, 'Waiting'))
+    $detached = $gitType.GetConstructors($instanceFlags)[0].Invoke(@($gitRoot, $gitRoot, $gitMetadata, ('a' * 40)))
+    $detachedRow = $rowType.GetConstructors()[0].Invoke(@($detached))
+    $rowType.GetProperty('Chats').SetValue($detachedRow, $chats)
+    $tipRow = $rowType.GetConstructors()[0].Invoke(@($workspace))
+    $rowType.GetProperty('StatusText').SetValue($tipRow, 'Tip in origin/main')
+    foreach ($width in 490, 730) {
+        $right = $null
+        foreach ($statusRow in $rows[0], $tipRow, $detachedRow) {
+            $presenter = [Windows.Controls.ContentPresenter]::new()
+            $presenter.ContentTemplate = $choices.ItemTemplate
+            $presenter.Content = $statusRow
+            $presenter.Measure([Windows.Size]::new($width, 90))
+            $presenter.Arrange([Windows.Rect]::new(0, 0, $width, $presenter.DesiredSize.Height))
+            $presenter.UpdateLayout()
+            $part = if ($statusRow.PullRequest) { 'Review' } else { 'OtherStatus' }
+            $status = $choices.ItemTemplate.FindName($part, $presenter)
+            $edge = $status.TranslatePoint([Windows.Point]::new($status.ActualWidth, $status.ActualHeight / 2), $presenter)
+            if ($status.Visibility -ne 'Visible' -or ($null -ne $right -and [Math]::Abs($edge.X - $right) -gt 1) -or
+                [Math]::Abs($edge.Y - $presenter.ActualHeight / 2) -gt 1) {
+                throw "Worktree status $part should be centered and share the right edge at width $width."
+            }
+            if ($statusRow.IsDetached -and ($status.Text -ne $detached.Revision -or
+                $choices.ItemTemplate.FindName('Revision', $presenter).Visibility -ne 'Collapsed')) {
+                throw 'A titled detached worktree should show its revision only in the status column.'
+            }
+            $right = $edge.X
+        }
+    }
+    $rowType.GetProperty('Chats').SetValue($detachedRow, [Array]::CreateInstance($chatType, 0))
+    $presenter.UpdateLayout()
+    if ($choices.ItemTemplate.FindName('Revision', $presenter).Visibility -ne 'Visible' -or $status.Text) {
+        throw 'Without a chat title, the detached revision should remain the primary label.'
+    }
+    $linked = $gitType.GetMethod('FindWorkspaceAsync', $staticFlags).Invoke($null, @($roots[0].Root)).GetAwaiter().GetResult()
+    $others = $gitType.GetMethod('GetOtherWorktreesAsync', $instanceFlags).Invoke($linked, @()).GetAwaiter().GetResult()
+    $linkedBrowser = $pickerType.GetConstructors($instanceFlags)[0].Invoke([object[]]@($linked, $others, $defaultView))
+    $linkedChoices = $linkedBrowser.FindName('Worktrees')
+    $linkedBrowser.FindName('Filter').Text = $linked.Revision
+    if ($linkedChoices.Items.Count -ne 1 -or !$linkedChoices.SelectedItem.IsCurrent -or $linkedChoices.SelectedItem.Repository.IsMain -or
+        $linkedBrowser.FindName('OpenWorktree').IsEnabled -or $linkedBrowser.FindName('DeleteItem').IsEnabled) {
+        throw 'A linked current branch must be searchable and protected from switching to itself or deletion.'
+    }
+    $currentRow = $linkedChoices.SelectedItem
+    $rowType.GetProperty('Chats').SetValue($currentRow, $chats)
+    $linkedBrowser.FindName('Filter').Text = 'Codex'
+    if ($linkedChoices.Items.Count -ne 1 -or $linkedChoices.SelectedItem -ne $currentRow -or
+        $linkedBrowser.FindName('SelectedAgent').DataContext -ne $chats[0] -or $linkedBrowser.FindName('OpenChatItem').Visibility -ne 'Visible' -or
+        $linkedBrowser.FindName('OtherChatsItem').Visibility -ne 'Visible') {
+        throw 'Searching for an agent must expose the current linked worktree and all its chat actions.'
+    }
+    $emptyRoots = [Array]::CreateInstance($gitType, 0)
+    $single = $pickerType.GetConstructors($instanceFlags)[0].Invoke([object[]]@($workspace, $emptyRoots, $defaultView))
+    if ($single.FindName('Count').Text -ne '1 worktree' -or !$single.FindName('Worktrees').SelectedItem.IsCurrent -or
+        $single.FindName('EmptyMessage').Visibility -ne 'Collapsed' -or $single.FindName('OpenWorktree').IsEnabled) {
+        throw 'Repositories with only one worktree must still show the current row.'
+    }
+    $rowType.GetProperty('Chats').SetValue($rows[1], $chats)
+    $pickerType.GetMethod('ShowStatus', $instanceFlags).Invoke($picker, [object[]]@($rows, 'Checked'))
+    $picker.FindName('Filter').Text = 'COPILOT'
+    if ($choices.Items.Count -ne 1 -or $choices.SelectedItem.DisplayedChat.Name -ne 'Copilot' -or
+        $choices.SelectedItem.MoreChats -ne '+1' -or $picker.FindName('OpenChatItem').Visibility -ne 'Visible' -or
+        $picker.FindName('OtherChatsItem').Visibility -ne 'Visible') {
+        throw 'Chat actions and filtering should use all chats associated with the selected worktree.'
+    }
+    $picker.FindName('Filter').Text = 'EARLIER'
+    $picker.UpdateLayout()
+    if ($choices.Items.Count -ne 1 -or $choices.SelectedItem.DisplayedChat.Title -ne 'Earlier chat' -or
+        $picker.FindName('SelectedAgent').DataContext -ne $chats[1] -or $picker.FindName('OpenChatItem').Header -ne 'Open Copilot Chat') {
+        throw 'A title search must display and target the matching chat, including an older chat.'
+    }
+    $picker.FindName('Filter').Text = ''
+    if ($rows[1].DisplayedChat -ne $chats[0]) { throw 'Clearing search must restore the priority chat.' }
+    $picker.FindName('Filter').Text = 'WAITING'
+    if ($choices.Items.Count -ne 1 -or $choices.SelectedItem.DisplayedChat.StatusText -ne 'Waiting for input' -or
+        $picker.FindName('SelectedAgent').DataContext -ne $chats[0]) {
+        throw 'Activity filtering and the agent icon must refer to the displayed chat.'
+    }
+    $picker.FindName('Filter').Text = 'TOPIC/second'
+    if ($picker.FindName('OpenChatItem').Visibility -ne 'Collapsed' -or $picker.FindName('OtherChatsItem').Visibility -ne 'Collapsed') {
+        throw 'Selecting a worktree without a chat must hide the previous chat actions.'
+    }
+
+    $sortBy = $picker.FindName('SortBy')
+    $groupBy = $picker.FindName('GroupBy')
+    $direction = $picker.FindName('SortDirection')
+    $filter = $picker.FindName('Filter')
+    $filter.Text = ''
+    if ($direction.IsEnabled -or $direction.Visibility -ne 'Collapsed') { throw 'Default worktree order has no sort direction.' }
+    $older = [Array]::CreateInstance($chatType, 1)
+    $older[0] = $chats[1]
+    $rowType.GetProperty('Chats').SetValue($rows[2], $older)
+    $sortBy.Text = 'Last activity'
+    if (!$direction.IsEnabled -or $direction.Visibility -ne 'Visible' -or
+        $choices.Items[0] -ne $rows[1] -or $choices.Items[1] -ne $rows[2] -or !$choices.Items[2].IsCurrent) {
+        throw 'Sort activity newest first, followed by worktrees without chats.'
+    }
+    $direction.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
+    if ($choices.Items[0] -ne $rows[2] -or !$choices.Items[2].IsCurrent -or $choices.SelectedItem -ne $rows[1]) {
+        throw 'Reversing activity order must preserve selection and keep missing values last.'
+    }
+    $sortBy.Text = 'Chat title'
+    $groupBy.Text = 'Agent'
+    if ($choices.Items.Groups.Count -ne 3 -or $choices.Items.Groups[0].Name.Label -ne 'Codex' -or $choices.Items.Groups[2].Name.Label -ne 'No chat') {
+        throw 'Group by the displayed agent, leaving unassociated worktrees visible.'
+    }
+    $filter.Text = 'EARLIER'
+    if ($choices.Items.Groups.Count -ne 1 -or $choices.Items.Groups[0].Name.Label -ne 'GitHub Copilot' -or $choices.Items.Groups[0].ItemCount -ne 2) {
+        throw 'Group headers and counts must reflect search matches, including secondary chats.'
+    }
+    $filter.Text = 'absent'
+    if ($choices.Items.Groups.Count -or $choices.SelectedItem -or $picker.FindName('More').IsEnabled) {
+        throw 'Empty grouped search must clear groups and actions.'
+    }
+    $filter.Text = ''
+    $groupBy.Text = 'Activity'
+    if ($choices.Items.Groups[0].Name.Label -ne 'Waiting for input') { throw 'Show chats needing attention first.' }
+    $groupBy.Text = 'PR status'
+    $sortBy.Text = 'Branch'
+    $direction.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
+    $pickerType.GetMethod('ShowStatus', $instanceFlags).Invoke($picker, [object[]]@($rows, 'Refreshed'))
+    if ($choices.Items.Groups[0].Name.Label -ne 'Merged' -or $choices.Items.Groups[0].ItemCount -ne 2 -or
+        $choices.Items[0] -ne $rows[1] -or !$choices.Items[1].IsCurrent -or $choices.SelectedItem -ne $rows[1] -or !$picker.FindName('Compare').IsEnabled) {
+        throw 'Refresh must retain grouped branch order, selection and actions.'
+    }
+    $groupBy.Text = 'Worktree type'
+    if ($choices.Items.Groups[0].Name.Label -ne 'Main worktree' -or $choices.Items.Groups[1].ItemCount -ne 2) {
+        throw 'Group linked branches separately from the main worktree.'
+    }
+    $savedView = $pickerType.GetProperty('ViewSettings', $instanceFlags).GetValue($picker)
+    $reopened = $pickerType.GetConstructors($instanceFlags)[0].Invoke([object[]]@($workspace, $roots, $savedView))
+    if ($reopened.FindName('SortBy').Text -ne 'Branch' -or $reopened.FindName('GroupBy').Text -ne 'Worktree type' -or
+        $reopened.FindName('Worktrees').Items[1].Repository.Revision -ne 'topic/second') {
+        throw 'Restore the saved group, sort and direction across standalone and file dialogs.'
+    }
+    $groupBy.Text = 'None'
+    $sortBy.Text = 'Default'
+    if ($choices.Items.Groups -or !$choices.Items[0].IsCurrent -or $choices.SelectedItem -ne $rows[1]) {
+        throw 'Resetting the view must restore the original flat order without losing selection.'
+    }
+
+    $groupBy.Text = 'Worktree type'
+    $picker.Measure([Windows.Size]::new(780, 500))
+    $picker.Arrange([Windows.Rect]::new(0, 0, 780, 500))
+    $picker.UpdateLayout()
+    $expander = $choices.ItemContainerGenerator.ContainerFromIndex(1)
+    while ($expander -and $expander -isnot [Windows.Controls.Expander]) {
+        $expander = [Windows.Media.VisualTreeHelper]::GetParent($expander)
+    }
+    if ($expander -isnot [Windows.Controls.Expander] -or !$expander.IsExpanded) {
+        throw 'Linked branches should have an accessible, expanded header.'
+    }
+    $choices.Foreground = [Windows.Media.Brushes]::AliceBlue
+    $picker.UpdateLayout()
+    if ($expander.Foreground -ne $choices.Foreground) { throw 'Groups must inherit the themed worktree list foreground.' }
+    $choices.ClearValue([Windows.Controls.Control]::ForegroundProperty)
+    $expander.SetCurrentValue([Windows.Controls.Expander]::IsExpandedProperty, $false)
+    $picker.UpdateLayout()
+    if ($expander.Template.FindName('ExpandSite', $expander).Visibility -ne 'Collapsed') {
+        throw 'The collapsed header must hide its rows.'
+    }
+    if (!$choices.SelectedItem.IsCurrent -or $picker.FindName('Compare').IsEnabled) {
+        throw 'Collapsing the selected group must stop actions from targeting hidden worktrees.'
+    }
+    $choices.Items.Groups[0].Name.IsExpanded = $false
+    if ($choices.SelectedItem -or $picker.FindName('More').IsEnabled) { throw 'All groups collapsed must clear selection.' }
+    $filter.Text = 'topic'
+    if (!$choices.Items.Groups[0].Name.IsExpanded -or $choices.SelectedItem -ne $rows[1]) {
+        throw 'Searching must temporarily reveal matches inside collapsed groups.'
+    }
+    $filter.Text = ''
+    $pickerType.GetMethod('ShowStatus', $instanceFlags).Invoke($picker, [object[]]@($rows, 'Refreshed'))
+    if ($choices.SelectedItem -or $choices.Items.Groups[1].Name.IsExpanded) { throw 'Restore collapsed groups after clearing search and refreshing.' }
+    $choices.Items.Groups[0].Name.IsExpanded = $true
+    $groupBy.Text = 'Agent'
+    if (!$choices.Items.Groups[0].Name.IsExpanded) { throw 'Different grouping modes have independent expansion states.' }
+    $groupBy.Text = 'Worktree type'
+    $savedView = $pickerType.GetProperty('ViewSettings', $instanceFlags).GetValue($picker)
+    $restored = $pickerType.GetConstructors($instanceFlags)[0].Invoke([object[]]@($workspace, $roots, $savedView))
+    $restoredList = $restored.FindName('Worktrees')
+    if (!$restoredList.Items.Groups[0].Name.IsExpanded -or $restoredList.Items.Groups[1].Name.IsExpanded -or !$restoredList.SelectedItem.IsCurrent) {
+        throw 'Opening the browser must restore group visibility and select only a visible worktree.'
+    }
+
+    Add-Type -TypeDefinition @'
+using System;
+using System.Windows.Input;
+public class TestGitCommand : ICommand {
+    public bool Enabled = true;
+    public int Calls;
+    public bool CanExecute(object value) { return Enabled; }
+    public void Execute(object value) { Calls++; }
+    public event EventHandler CanExecuteChanged { add {} remove {} }
+}
+public class TestGitSelection {
+    public object SelectedItem { get; set; }
+    public object Worktree { get; set; }
+    private object GetWorktreeForSelectedNode() { return Worktree; }
+    public TestGitCommand CheckoutBranchCommand { get; set; }
+    public TestGitCommand CherryPickCommand { get; set; }
+    public TestGitCommand ViewHistoryCommand { get; set; }
+    public TestGitCommand OpenWorktreeCurrentWindowCommand { get; set; }
+    public TestGitCommand OpenWorktreeNewWindowCommand { get; set; }
+    public TestGitCommand DeleteWorktreeCommand { get; set; }
+}
+'@
+    $target = $roots[0]
+    $selection = [TestGitSelection]@{ SelectedItem = $tree.SelectedItem; Worktree = [TestWorktree]@{ WorktreePath = $target.Root } }
+    $tree.DataContext = $selection
+    $execute = $navigator.GetMethod('TryExecute', $staticFlags)
+    $actionType = $execute.GetParameters()[2].ParameterType
+    $commands = @{
+        Checkout = 'CheckoutBranchCommand'; CherryPick = 'CherryPickCommand'; ViewHistory = 'ViewHistoryCommand'
+        OpenCurrent = 'OpenWorktreeCurrentWindowCommand'; OpenNew = 'OpenWorktreeNewWindowCommand'; Delete = 'DeleteWorktreeCommand'
+    }
+    foreach ($operation in $commands.Keys) {
+        $action = [Enum]::Parse($actionType, $operation)
+        $property = $commands[$operation]
+        $command = [TestGitCommand]::new()
+        $selection.$property = $command
+        if (!$execute.Invoke($null, @($tree, $target, $action, $null)) -or $command.Calls -ne 1) {
+            throw "Failed to route $operation to its Visual Studio command."
+        }
+        $command.Enabled = $false
+        if ($execute.Invoke($null, @($tree, $target, $action, $null)) -or $command.Calls -ne 1) {
+            throw "Disabled Visual Studio command executed for $operation."
+        }
+        $command.Enabled = $true
+    }
+    $delete = [Enum]::Parse($actionType, 'Delete')
+    $selection.Worktree.WorktreePath = $workspace.Root
+    if ($execute.Invoke($null, @($tree, $target, $delete, $null)) -or
+        $execute.Invoke($null, @($tree, $workspace, $delete, $null)) -or $selection.DeleteWorktreeCommand.Calls -ne 1) {
+        throw 'Delete must refuse a mismatched path and the main worktree.'
+    }
 }
 finally {
     if ($null -ne $lease) { $lease.Dispose() }

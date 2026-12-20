@@ -13,6 +13,9 @@ namespace JPSoftworks.EditorBar
     /// </summary>
     internal sealed partial class PackageGuids
     {
+        public const string VisualStudioGitString = "57735d06-c920-4415-a2e0-7d6e6fbdfa99";
+        public static Guid VisualStudioGit = new Guid(VisualStudioGitString);
+
         public const string EditorBarString = "ef5d9a25-5e0d-4428-8762-56d4dc816eeb";
         public static Guid EditorBar = new Guid(EditorBarString);
 
@@ -31,6 +34,8 @@ namespace JPSoftworks.EditorBar
     /// </summary>
     internal sealed partial class PackageIds
     {
+        public const int GitMainMenu = 0xF000;
+        public const int GitChangesBranchesGroup = 0xE02A;
         public const int EditorBarViewMenuGroup = 0x1120;
         public const int EditorBarViewSubMenu = 0x1130;
         public const int EditorBarViewSubMenuGroup = 0x1231;
@@ -42,6 +47,8 @@ namespace JPSoftworks.EditorBar
         public const int FocusEditorBarFileCrumbCommand = 0x0103;
         public const int FocusEditorBarInnermostTypeCrumbCommand = 0x0104;
         public const int ShowWhatsNewCommand = 0x0105;
+        public const int BrowseGitWorktreesCommand = 0x0106;
+        public const int EditorBarGitMenuGroup = 0x1150;
         public const int EditorBarFileActionMenu = 0x2000;
         public const int EditorBarFileActionMenuCopyPathGroup = 0x2001;
         public const int EditorBarFileActionMenuOpenFileGroup = 0x2002;
@@ -64,6 +71,7 @@ namespace JPSoftworks.EditorBar
         public const int EditorBarFileAction_CopyGitRelativePathCommand = 0x2022;
         public const int EditorBarFileAction_OpenGitRepositoryFolderCommand = 0x2023;
         public const int EditorBarFileAction_OpenGitRepositoryTerminalCommand = 0x2024;
+        public const int EditorBarFileAction_ShowGitWorktreesCommand = 0x2025;
         public const int EditorBarFileAction_ShowGitBranchCommand = 0x2027;
         public const int EditorBarStructureBreadcrumbMenu = 0x3000;
         public const int EditorBarStructureBreadcrumbMenuStaticCommandsGroup = 0x3001;
