@@ -26,6 +26,19 @@
 				</Strings>
 			</Menu>
 
+			<Menu guid="EditorBarCmdSet" id="EditorBarGitMenu" priority="0x0100" type="Menu">
+				<Parent guid="EditorBarCmdSet" id="EditorBarFileActionMenuGitGroup" />
+				<Strings>
+					<ButtonText>&amp;Git</ButtonText>
+				</Strings>
+			</Menu>
+
+			<Menu guid="EditorBarCmdSet" id="EditorBarGitContextMenu" type="Context">
+				<Strings>
+					<ButtonText>Git</ButtonText>
+				</Strings>
+			</Menu>
+
 			<!-- Structure breadcrumb context menu -->
 			<Menu guid="EditorBarCmdSet" id="EditorBarStructureBreadcrumbMenu" type="Context">
 				<Strings>
@@ -141,6 +154,15 @@
 			</Group>
 			<Group guid="EditorBarCmdSet" id="EditorBarFileActionMenuLocateGroup" priority="0x400">
 				<Parent guid="EditorBarCmdSet" id="EditorBarFileActionMenu" />
+			</Group>
+			<Group guid="EditorBarCmdSet" id="EditorBarFileActionMenuGitGroup" priority="0x500">
+				<Parent guid="EditorBarCmdSet" id="EditorBarFileActionMenu" />
+			</Group>
+			<Group guid="EditorBarCmdSet" id="EditorBarGitCopyGroup" priority="0x100">
+				<Parent guid="EditorBarCmdSet" id="EditorBarGitMenu" />
+			</Group>
+			<Group guid="EditorBarCmdSet" id="EditorBarGitOpenGroup" priority="0x200">
+				<Parent guid="EditorBarCmdSet" id="EditorBarGitMenu" />
 			</Group>
 
 			<!-- Structure breadcrumb context menu -->
@@ -401,6 +423,103 @@
 					<CommandName>Copy Relative Path</CommandName>
 					<CanonicalName>EditorBar.CopyRelativePath</CanonicalName>
 					<LocCanonicalName>EditorBar.CopyRelativePath</LocCanonicalName>
+				</Strings>
+			</Button>
+
+			<Button guid="EditorBarCmdSet" id="EditorBarFileAction_CopyGitBranchNameCommand" priority="0x0100" type="Button">
+				<Parent guid="EditorBarCmdSet" id="EditorBarGitCopyGroup" />
+				<Icon guid="ImageCatalogGuid" id="Branch" />
+				<CommandFlag>IconIsMoniker</CommandFlag>
+				<CommandFlag>DynamicVisibility</CommandFlag>
+				<CommandFlag>DefaultInvisible</CommandFlag>
+				<CommandFlag>TextChanges</CommandFlag>
+				<CommandFlag>NoKeyCustomize</CommandFlag>
+				<CommandFlag>NoCustomize</CommandFlag>
+				<Strings>
+					<ButtonText>Copy &amp;Branch Name</ButtonText>
+					<CommandName>Copy Git branch name</CommandName>
+					<CanonicalName>EditorBar.CopyGitBranchName</CanonicalName>
+					<LocCanonicalName>EditorBar.CopyGitBranchName</LocCanonicalName>
+				</Strings>
+			</Button>
+
+			<Button guid="EditorBarCmdSet" id="EditorBarFileAction_CopyGitRepositoryPathCommand" priority="0x0200" type="Button">
+				<Parent guid="EditorBarCmdSet" id="EditorBarGitCopyGroup" />
+				<Icon guid="ImageCatalogGuid" id="Repository" />
+				<CommandFlag>IconIsMoniker</CommandFlag>
+				<CommandFlag>DynamicVisibility</CommandFlag>
+				<CommandFlag>DefaultInvisible</CommandFlag>
+				<CommandFlag>NoKeyCustomize</CommandFlag>
+				<CommandFlag>NoCustomize</CommandFlag>
+				<Strings>
+					<ButtonText>Copy Repository &amp;Path</ButtonText>
+					<CommandName>Copy Git repository path</CommandName>
+					<CanonicalName>EditorBar.CopyGitRepositoryPath</CanonicalName>
+					<LocCanonicalName>EditorBar.CopyGitRepositoryPath</LocCanonicalName>
+				</Strings>
+			</Button>
+
+			<Button guid="EditorBarCmdSet" id="EditorBarFileAction_CopyGitRelativePathCommand" priority="0x0300" type="Button">
+				<Parent guid="EditorBarCmdSet" id="EditorBarGitCopyGroup" />
+				<Icon guid="ImageCatalogGuid" id="Copy" />
+				<CommandFlag>IconIsMoniker</CommandFlag>
+				<CommandFlag>DynamicVisibility</CommandFlag>
+				<CommandFlag>DefaultInvisible</CommandFlag>
+				<CommandFlag>NoKeyCustomize</CommandFlag>
+				<CommandFlag>NoCustomize</CommandFlag>
+				<Strings>
+					<ButtonText>Copy File Path &amp;Relative to Git Root</ButtonText>
+					<CommandName>Copy file path relative to Git root</CommandName>
+					<CanonicalName>EditorBar.CopyGitRelativePath</CanonicalName>
+					<LocCanonicalName>EditorBar.CopyGitRelativePath</LocCanonicalName>
+				</Strings>
+			</Button>
+
+			<Button guid="EditorBarCmdSet" id="EditorBarFileAction_OpenGitRepositoryFolderCommand" priority="0x0100" type="Button">
+				<Parent guid="EditorBarCmdSet" id="EditorBarGitOpenGroup" />
+				<Icon guid="ImageCatalogGuid" id="TeamProjectRepositoryFolder" />
+				<CommandFlag>IconIsMoniker</CommandFlag>
+				<CommandFlag>DynamicVisibility</CommandFlag>
+				<CommandFlag>DefaultInvisible</CommandFlag>
+				<CommandFlag>NoKeyCustomize</CommandFlag>
+				<CommandFlag>NoCustomize</CommandFlag>
+				<Strings>
+					<ButtonText>Open Repository in &amp;File Explorer</ButtonText>
+					<CommandName>Open Git repository folder</CommandName>
+					<CanonicalName>EditorBar.OpenGitRepositoryFolder</CanonicalName>
+					<LocCanonicalName>EditorBar.OpenGitRepositoryFolder</LocCanonicalName>
+				</Strings>
+			</Button>
+
+			<Button guid="EditorBarCmdSet" id="EditorBarFileAction_OpenGitRepositoryTerminalCommand" priority="0x0200" type="Button">
+				<Parent guid="EditorBarCmdSet" id="EditorBarGitOpenGroup" />
+				<Icon guid="ImageCatalogGuid" id="Console" />
+				<CommandFlag>IconIsMoniker</CommandFlag>
+				<CommandFlag>DynamicVisibility</CommandFlag>
+				<CommandFlag>DefaultInvisible</CommandFlag>
+				<CommandFlag>NoKeyCustomize</CommandFlag>
+				<CommandFlag>NoCustomize</CommandFlag>
+				<Strings>
+					<ButtonText>Open Repository in &amp;Terminal</ButtonText>
+					<CommandName>Open Git repository in terminal</CommandName>
+					<CanonicalName>EditorBar.OpenGitRepositoryTerminal</CanonicalName>
+					<LocCanonicalName>EditorBar.OpenGitRepositoryTerminal</LocCanonicalName>
+				</Strings>
+			</Button>
+
+			<Button guid="EditorBarCmdSet" id="EditorBarFileAction_ShowGitBranchCommand" priority="0x0250" type="Button">
+				<Parent guid="EditorBarCmdSet" id="EditorBarGitOpenGroup" />
+				<Icon guid="ImageCatalogGuid" id="Branch" />
+				<CommandFlag>IconIsMoniker</CommandFlag>
+				<CommandFlag>DynamicVisibility</CommandFlag>
+				<CommandFlag>DefaultInvisible</CommandFlag>
+				<CommandFlag>NoKeyCustomize</CommandFlag>
+				<CommandFlag>NoCustomize</CommandFlag>
+				<Strings>
+					<ButtonText>Show &amp;Branch in Git Repository</ButtonText>
+					<CommandName>Show Branch in Git Repository</CommandName>
+					<CanonicalName>EditorBar.ShowGitBranch</CanonicalName>
+					<LocCanonicalName>EditorBar.ShowGitBranch</LocCanonicalName>
 				</Strings>
 			</Button>
 
@@ -788,6 +907,13 @@
 
 
 	<CommandPlacements>
+		<CommandPlacement guid="EditorBarCmdSet" id="EditorBarGitCopyGroup" priority="0x0100">
+			<Parent guid="EditorBarCmdSet" id="EditorBarGitContextMenu" />
+		</CommandPlacement>
+		<CommandPlacement guid="EditorBarCmdSet" id="EditorBarGitOpenGroup" priority="0x0200">
+			<Parent guid="EditorBarCmdSet" id="EditorBarGitContextMenu" />
+		</CommandPlacement>
+
 		<!-- ToggleEditorBarCommand -->
 		<CommandPlacement guid="EditorBarCmdSet" id="ToggleEditorBarCommand" priority="0x0300">
 			<Parent guid="EditorBarCmdSet" id="EditorBarViewSubMenuGroup" />
@@ -945,6 +1071,18 @@
 			<IDSymbol name="EditorBarFileAction_CopyRelativePathCommand" value="0x2014" />
 			<IDSymbol name="EditorBarFileAction_LocateInSolutionExplorer" value="0x2015" />
 			<IDSymbol name="EditorBarFileAction_OpenTerminalCommand" value="0x2016" />
+
+			<IDSymbol name="EditorBarFileActionMenuGitGroup" value="0x2005" />
+			<IDSymbol name="EditorBarGitMenu" value="0x2006" />
+			<IDSymbol name="EditorBarGitCopyGroup" value="0x2007" />
+			<IDSymbol name="EditorBarGitOpenGroup" value="0x2008" />
+			<IDSymbol name="EditorBarGitContextMenu" value="0x2009" />
+			<IDSymbol name="EditorBarFileAction_CopyGitBranchNameCommand" value="0x2020" />
+			<IDSymbol name="EditorBarFileAction_CopyGitRepositoryPathCommand" value="0x2021" />
+			<IDSymbol name="EditorBarFileAction_CopyGitRelativePathCommand" value="0x2022" />
+			<IDSymbol name="EditorBarFileAction_OpenGitRepositoryFolderCommand" value="0x2023" />
+			<IDSymbol name="EditorBarFileAction_OpenGitRepositoryTerminalCommand" value="0x2024" />
+			<IDSymbol name="EditorBarFileAction_ShowGitBranchCommand" value="0x2027" />
 
 			<!-- context menu: structure model  -->
 			<IDSymbol name="EditorBarStructureBreadcrumbMenu" value="0x3000" />
