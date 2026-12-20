@@ -21,6 +21,9 @@ internal sealed class ProfileLayoutsOptionsEditor
 
     private readonly ProfilesOptionsSectionEditor _profiles;
     private readonly Func<string> _createInstanceId;
+    private readonly List<EditorBarLayouts> _history = new();
+    private int _historyIndex;
+    private string? _historyProfileId;
     private LayoutRowKey _selectedRow;
     private string? _selectedElementInstanceId;
     private string? _selectedAvailableElementId;
@@ -29,6 +32,72 @@ internal sealed class ProfileLayoutsOptionsEditor
     {
         this._profiles = profiles ?? throw new ArgumentNullException(nameof(profiles));
         this._createInstanceId = createInstanceId ?? (() => Guid.NewGuid().ToString("N"));
+    }
+
+    internal bool CanUndo => this.HasCurrentHistory && this._historyIndex > 0;
+
+    internal bool CanRedo => this.HasCurrentHistory && this._historyIndex + 1 < this._history.Count;
+
+    private bool HasCurrentHistory =>
+        this._history.Count > 0 && this.Profile.Id == this._historyProfileId &&
+        ReferenceEquals(this.Profile.Layouts, this._history[this._historyIndex]);
+
+    internal void Undo()
+    {
+        if (this.CanUndo)
+        {
+            this.RestoreLayout(this._historyIndex - 1);
+        }
+    }
+
+    internal void Redo()
+    {
+        if (this.CanRedo)
+        {
+            this.RestoreLayout(this._historyIndex + 1);
+        }
+    }
+
+    private void RestoreLayout(int index)
+    {
+        var layouts = this._history[index];
+        this._profiles.UpdateSelectedProfile(profile => profile with { Layouts = layouts });
+        this._historyIndex = index;
+        if (TryFindElement(this.Profile, this._selectedElementInstanceId, out var row, out _, out _))
+        {
+            this.SelectedRow = row;
+        }
+    }
+
+    private void UpdateLayout(Func<EditorBarProfile, EditorBarProfile> update)
+    {
+        const int maximumUndoSteps = 50;
+        var before = this.Profile;
+        var append = this.HasCurrentHistory;
+        this._profiles.UpdateSelectedProfile(update);
+        var after = this.Profile.Layouts;
+        if (before.Layouts == after)
+        {
+            return;
+        }
+
+        // Only retain immutable rows. Other profile edits must survive undo.
+        if (!append)
+        {
+            this._historyProfileId = before.Id;
+            this._history.Clear();
+            this._history.Add(before.Layouts);
+            this._historyIndex = 0;
+        }
+
+        this._history.RemoveRange(this._historyIndex + 1, this._history.Count - this._historyIndex - 1);
+        this._history.Add(after);
+        if (this._history.Count > maximumUndoSteps + 1)
+        {
+            this._history.RemoveAt(0);
+        }
+
+        this._historyIndex = this._history.Count - 1;
     }
 
     internal LayoutRowKey SelectedRow
@@ -58,12 +127,15 @@ internal sealed class ProfileLayoutsOptionsEditor
     internal LayoutRowKey AddRow(EditorBarSurface location) =>
         this.InsertRow(location, null);
 
+    internal LayoutRowKey AddRowBelow(LayoutRowKey source) =>
+        this.InsertRow(source.Surface, source, duplicate: false);
+
     internal LayoutRowKey DuplicateRow(LayoutRowKey source) =>
-        this.InsertRow(source.Surface, source);
+        this.InsertRow(source.Surface, source, duplicate: true);
 
     internal void ReorderRow(LayoutRowKey key, int destinationIndex)
     {
-        this._profiles.UpdateSelectedProfile(profile =>
+        this.UpdateLayout(profile =>
         {
             var layouts = profile.Layouts;
             var rows = layouts.GetRows(key.Surface);
@@ -87,7 +159,7 @@ internal sealed class ProfileLayoutsOptionsEditor
             return;
         }
 
-        this._profiles.UpdateSelectedProfile(profile =>
+        this.UpdateLayout(profile =>
         {
             var layouts = profile.Layouts;
             var removed = layouts.GetRow(key);
@@ -99,16 +171,16 @@ internal sealed class ProfileLayoutsOptionsEditor
         });
     }
 
-    private LayoutRowKey InsertRow(EditorBarSurface location, LayoutRowKey? source)
+    private LayoutRowKey InsertRow(EditorBarSurface location, LayoutRowKey? source, bool duplicate = false)
     {
         var key = new LayoutRowKey(location, Guid.NewGuid().ToString("N"));
-        this._profiles.UpdateSelectedProfile(profile =>
+        this.UpdateLayout(profile =>
         {
             var layouts = profile.Layouts;
             var rows = layouts.GetRows(location);
-            var index = rows.Length;
+            var index = source is { } anchor ? layouts.IndexOf(anchor) + 1 : rows.Length;
             var row = new SurfaceLayout(key.Id, DisplayStyle.Normal, ImmutableArray<LayoutElement>.Empty);
-            if (source is { } original)
+            if (duplicate && source is { } original)
             {
                 var current = layouts.GetRow(original);
                 var copies = ImmutableArray.CreateBuilder<LayoutElement>(current.Elements.Length);
@@ -121,7 +193,6 @@ internal sealed class ProfileLayoutsOptionsEditor
                 }
 
                 row = new SurfaceLayout(key.Id, current.Density, copies.MoveToImmutable());
-                index = layouts.IndexOf(original) + 1;
             }
 
             return profile with { Layouts = layouts.WithRows(location, rows.Insert(index, row)) };
@@ -245,7 +316,7 @@ internal sealed class ProfileLayoutsOptionsEditor
 
         if (this.GetRow(row).Density != density)
         {
-            this._profiles.UpdateSelectedProfile(
+            this.UpdateLayout(
                 profile => SetRow(profile, row, GetRow(profile, row) with { Density = density }));
         }
     }
@@ -304,7 +375,7 @@ internal sealed class ProfileLayoutsOptionsEditor
 
         try
         {
-            this._profiles.UpdateSelectedProfile(profile =>
+            this.UpdateLayout(profile =>
             {
                 var current = GetRow(profile, row);
                 if (!current.HasElements)
@@ -352,7 +423,7 @@ internal sealed class ProfileLayoutsOptionsEditor
 
         try
         {
-            this._profiles.UpdateSelectedProfile(profile =>
+            this.UpdateLayout(profile =>
                 profile with { Layouts = profile.Layouts.MoveContents(sourceRow, targetRow) });
         }
         catch (Exception)
@@ -380,7 +451,7 @@ internal sealed class ProfileLayoutsOptionsEditor
 
         try
         {
-            this._profiles.UpdateSelectedProfile(profile => SwapRowContents(profile, firstRow, secondRow));
+            this.UpdateLayout(profile => SwapRowContents(profile, firstRow, secondRow));
         }
         catch (Exception)
         {
@@ -502,7 +573,7 @@ internal sealed class ProfileLayoutsOptionsEditor
         this._selectedAvailableElementId = null;
         try
         {
-            this._profiles.UpdateSelectedProfile(profile =>
+            this.UpdateLayout(profile =>
             {
                 var current = GetRow(profile, targetRow);
                 if (HasTypeConflict(current, definition.ElementId))
@@ -583,7 +654,7 @@ internal sealed class ProfileLayoutsOptionsEditor
         this._selectedAvailableElementId = null;
         try
         {
-            this._profiles.UpdateSelectedProfile(profile =>
+            this.UpdateLayout(profile =>
             {
                 if (!TryFindElement(profile, instanceId, out var latestSourceRow, out var latestSource, out _) ||
                     latestSourceRow != sourceRow)
@@ -711,7 +782,7 @@ internal sealed class ProfileLayoutsOptionsEditor
         this._selectedAvailableElementId = null;
         try
         {
-            this._profiles.UpdateSelectedProfile(
+            this.UpdateLayout(
                 profile => EnsureOptionsAccess(
                     MoveElement(profile, instanceId, sourceRow, targetRow, insertionIndex),
                     targetRow));
@@ -749,7 +820,7 @@ internal sealed class ProfileLayoutsOptionsEditor
         this.SelectedRow = row;
         try
         {
-            this._profiles.UpdateSelectedProfile(profile =>
+            this.UpdateLayout(profile =>
             {
                 var current = GetRow(profile, row);
                 if (!TryFindElement(current, instanceId, out _, out var index))
@@ -801,7 +872,7 @@ internal sealed class ProfileLayoutsOptionsEditor
             return;
         }
 
-        this._profiles.UpdateSelectedProfile(profile =>
+        this.UpdateLayout(profile =>
         {
             var current = GetRow(profile, row);
             var defaults = GetRowDefaults(profile, row);
@@ -858,7 +929,7 @@ internal sealed class ProfileLayoutsOptionsEditor
         try
         {
             var defaults = ConfigurationDefaults.CreatePortable().Profiles[0].Layouts;
-            this._profiles.UpdateSelectedProfile(profile => profile with { Layouts = defaults });
+            this.UpdateLayout(profile => profile with { Layouts = defaults });
         }
         catch (Exception)
         {
@@ -1304,7 +1375,7 @@ internal sealed class ProfileLayoutsOptionsEditor
     {
         var selected = this.RequireSelectedElement();
         var row = this.SelectedRow;
-        this._profiles.UpdateSelectedProfile(profile =>
+        this.UpdateLayout(profile =>
         {
             var current = GetRow(profile, row);
             if (!TryFindElement(current, selected.InstanceId, out var latest, out var index))
