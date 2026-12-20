@@ -97,6 +97,7 @@
     <Compile Include="Configuration\EditorBarRow.cs" />
     <Compile Include="Configuration\EditorBarSurface.cs" />
     <Compile Include="Configuration\FileLabelDisplay.cs" />
+    <Compile Include="Configuration\ContextLabelSettings.cs" />
     <Compile Include="Configuration\FileLabelElementSettings.cs" />
     <Compile Include="Configuration\GeneralConfiguration.cs" />
     <Compile Include="Configuration\GeneralOptionsSectionEditor.cs" />
@@ -105,6 +106,8 @@
     <Compile Include="Configuration\LayoutElement.cs" />
     <Compile Include="Configuration\LayoutElementCatalog.cs" />
     <Compile Include="Configuration\LayoutElementDefinition.cs" />
+    <Compile Include="Configuration\LabelIcon.cs" />
+    <Compile Include="Configuration\LabelStyleRule.cs" />
     <Compile Include="Configuration\LayoutElementSettings.cs" />
     <Compile Include="Configuration\LayoutElementSummary.cs" />
     <Compile Include="Configuration\LayoutOverflowBehavior.cs" />
@@ -140,6 +143,10 @@
     <Compile Include="Configuration\Persistence\ConfigurationStoreReader.cs" />
     <Compile Include="Configuration\Persistence\ConfigurationValidator.cs" />
     <Compile Include="Configuration\Persistence\FileConfigurationStore.cs" />
+    <Compile Include="Configuration\Persistence\SolutionBranchMarks.cs" />
+    <Compile Include="Configuration\Persistence\SolutionSettingsFile.cs" />
+    <Compile Include="Configuration\Persistence\SolutionWorktreeView.cs" />
+    <Compile Include="Configuration\Persistence\WorktreeViewSettings.cs" />
     <Compile Include="Configuration\Persistence\IConfigurationStore.cs" />
     <Compile Include="Configuration\Persistence\LegacyStoredValueConverter.cs" />
     <Compile Include="Configuration\Persistence\LayoutElementJsonConverter.cs" />
