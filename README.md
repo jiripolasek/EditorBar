@@ -117,7 +117,7 @@ To **hide the bar in generated C# files**, choose **Layout actions > New layout*
 - Place rows above the editor, below it, or beside the zoom control.
 - Drag items from the **Toolbox** to a row. Use **Flexible space** to push actions to the right.
 - Select a tile and set **Responsive overflow** in **Properties** to choose which items move into the overflow menu first.
-- Select **Structure** to choose a default view for filtered results or show the search box before typing.
+- Select **Location breadcrumbs** to choose Tree or List for filtered files and folders. Set **Show the filter box before typing** separately for Location breadcrumbs and Code structure.
 - Set separate colors for light and dark editors in **Appearance**.
 
 </details>

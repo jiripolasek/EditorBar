@@ -1023,6 +1023,32 @@
                                 </DockPanel>
                             </StackPanel>
 
+                            <StackPanel
+                                x:Name="PopupSettingsPanel"
+                                Margin="0,0,0,16"
+                                Visibility="{Binding HasSelectedBreadcrumbSettings, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                <StackPanel
+                                    x:Name="PopupResultViewPanel"
+                                    Margin="0,0,0,10"
+                                    Visibility="{Binding HasSelectedLocationBreadcrumbSettings, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                    <TextBlock x:Name="MemberResultViewLabel" Style="{StaticResource SectionLabelStyle}" Text="Filtered popup results" />
+                                    <ComboBox
+                                        x:Name="PopupResultViewBox"
+                                        MinHeight="28"
+                                        AutomationProperties.HelpText="{Binding ToolTip, RelativeSource={RelativeSource Self}}"
+                                        AutomationProperties.LabeledBy="{Binding ElementName=MemberResultViewLabel}"
+                                        DisplayMemberPath="DisplayName"
+                                        ItemsSource="{Binding MemberResultViews}"
+                                        SelectedValue="{Binding SelectedLocationResultView, Mode=TwoWay}"
+                                        SelectedValuePath="Value"
+                                        ToolTip="Choose how to display matching files and folders when searching a project or folder." />
+                                </StackPanel>
+                                <CheckBox
+                                    x:Name="PopupFilterBox"
+                                    Content="Show the filter box before typing"
+                                    IsChecked="{Binding SelectedPopupShowFilterBoxWhenEmpty, Mode=TwoWay}" />
+                            </StackPanel>
+
                             <StackPanel Visibility="{Binding HasSelectedLocationBreadcrumbSettings, Converter={StaticResource BooleanToVisibilityConverter}}">
                                 <TextBlock Style="{StaticResource SectionLabelStyle}" Text="Show in breadcrumbs" />
                                 <CheckBox Margin="0,0,0,7" Content="Solution root" IsChecked="{Binding SelectedLocationShowSolutionRoot, Mode=TwoWay}" />
@@ -1066,13 +1092,6 @@
                                 <ComboBox MinHeight="28" AutomationProperties.LabeledBy="{Binding ElementName=FileLabelDoubleClickLabel}" DisplayMemberPath="DisplayName" ItemsSource="{Binding FileLabelActions}" SelectedValue="{Binding SelectedFileLabelDoubleClickAction, Mode=TwoWay}" SelectedValuePath="Value" />
                                 <TextBlock x:Name="FileLabelControlDoubleClickLabel" FontWeight="SemiBold" Margin="0,12,0,4" Text="Ctrl + double-click" />
                                 <ComboBox MinHeight="28" AutomationProperties.LabeledBy="{Binding ElementName=FileLabelControlDoubleClickLabel}" DisplayMemberPath="DisplayName" ItemsSource="{Binding FileLabelActions}" SelectedValue="{Binding SelectedFileLabelControlDoubleClickAction, Mode=TwoWay}" SelectedValuePath="Value" />
-                                <Border Height="1" Margin="0,16,0,12" Background="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBorderBrushKey}}" />
-                            </StackPanel>
-
-                            <StackPanel Visibility="{Binding HasSelectedStructureBreadcrumbSettings, Converter={StaticResource BooleanToVisibilityConverter}}">
-                                <TextBlock x:Name="MemberResultViewLabel" FontWeight="SemiBold" Margin="0,0,0,4" Text="Filtered results" />
-                                <ComboBox MinHeight="28" AutomationProperties.LabeledBy="{Binding ElementName=MemberResultViewLabel}" DisplayMemberPath="DisplayName" ItemsSource="{Binding MemberResultViews}" SelectedValue="{Binding SelectedStructureSearchResultView, Mode=TwoWay}" SelectedValuePath="Value" />
-                                <CheckBox Margin="0,10,0,0" Content="Show the filter box before typing" IsChecked="{Binding SelectedStructureShowFilterBoxWhenEmpty, Mode=TwoWay}" />
                                 <Border Height="1" Margin="0,16,0,12" Background="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBorderBrushKey}}" />
                             </StackPanel>
 

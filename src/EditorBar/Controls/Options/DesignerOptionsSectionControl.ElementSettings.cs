@@ -78,7 +78,7 @@ public partial class DesignerOptionsSectionControl
     /// <summary>Gets the available File label activation actions.</summary>
     public IEnumerable FileLabelActions => FileActionOptions;
 
-    /// <summary>Gets the available Code structure result presentations.</summary>
+    /// <summary>Gets the available views for filtered popup results.</summary>
     public IEnumerable MemberResultViews => MemberResultViewOptions;
 
     /// <summary>Gets a value indicating whether the selected element owns Location breadcrumb settings.</summary>
@@ -92,10 +92,6 @@ public partial class DesignerOptionsSectionControl
     /// <summary>Gets a value indicating whether the selected element owns File label settings.</summary>
     public bool HasSelectedFileLabelSettings =>
         this.LayoutsEditor.SelectedElementSettings is FileLabelElementSettings;
-
-    /// <summary>Gets a value indicating whether the selected element owns Code structure settings.</summary>
-    public bool HasSelectedStructureBreadcrumbSettings =>
-        this.LayoutsEditor.SelectedElementSettings is StructureBreadcrumbElementSettings;
 
     /// <summary>Gets or sets a value indicating whether the selected Location element shows the solution root.</summary>
     public bool SelectedLocationShowSolutionRoot
@@ -167,18 +163,18 @@ public partial class DesignerOptionsSectionControl
         set => this.UpdateFileLabel(settings => settings with { ControlDoubleClickAction = (FileAction)value });
     }
 
-    /// <summary>Gets or sets the selected Code structure element's filtered-result presentation.</summary>
-    public int SelectedStructureSearchResultView
+    /// <summary>Gets or sets the selected location segment's view for filtered files and folders.</summary>
+    public int SelectedLocationResultView
     {
-        get => (int)(this.StructureSettings?.SearchResultViewDefault ?? MemberTreeSearchResultView.Tree);
-        set => this.UpdateStructure(settings => settings with { SearchResultViewDefault = (MemberTreeSearchResultView)value });
+        get => (int)(this.LocationSettings?.SearchResultViewDefault ?? MemberTreeSearchResultView.Tree);
+        set => this.UpdateLocation(settings => settings with { SearchResultViewDefault = (MemberTreeSearchResultView)value });
     }
 
-    /// <summary>Gets or sets a value indicating whether the selected Code structure element shows its empty filter box.</summary>
-    public bool SelectedStructureShowFilterBoxWhenEmpty
+    /// <summary>Gets or sets a value indicating whether this segment shows its filter box before typing.</summary>
+    public bool SelectedPopupShowFilterBoxWhenEmpty
     {
-        get => this.StructureSettings?.ShowFilterBoxWhenEmpty ?? false;
-        set => this.UpdateStructure(settings => settings with { ShowFilterBoxWhenEmpty = value });
+        get => this.LayoutsEditor.SelectedElementSettings is BreadcrumbElementSettings { ShowFilterBoxWhenEmpty: true };
+        set => this.LayoutsEditor.UpdateSelectedElementSettings<BreadcrumbElementSettings>(settings => settings with { ShowFilterBoxWhenEmpty = value });
     }
 
     private LocationBreadcrumbElementSettings? LocationSettings =>
@@ -187,15 +183,9 @@ public partial class DesignerOptionsSectionControl
     private FileLabelElementSettings? FileLabelSettings =>
         this.LayoutsEditor.SelectedElementSettings as FileLabelElementSettings;
 
-    private StructureBreadcrumbElementSettings? StructureSettings =>
-        this.LayoutsEditor.SelectedElementSettings as StructureBreadcrumbElementSettings;
-
     private void UpdateLocation(System.Func<LocationBreadcrumbElementSettings, LocationBreadcrumbElementSettings> update) =>
         this.LayoutsEditor.UpdateSelectedElementSettings(update);
 
     private void UpdateFileLabel(System.Func<FileLabelElementSettings, FileLabelElementSettings> update) =>
-        this.LayoutsEditor.UpdateSelectedElementSettings(update);
-
-    private void UpdateStructure(System.Func<StructureBreadcrumbElementSettings, StructureBreadcrumbElementSettings> update) =>
         this.LayoutsEditor.UpdateSelectedElementSettings(update);
 }

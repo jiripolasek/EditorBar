@@ -116,6 +116,45 @@ public sealed class MultiRowLayoutTests
     }
 
     [Fact]
+    public async Task LinkedSegmentsShareOnlyStyleAndKeepSeparatePopupPreferencesAfterReload()
+    {
+        var context = await ServiceTestContext.CreateAsync();
+        using var dialog = new OptionsDialogCoordinator(context.Service, context.Reports.Enqueue);
+        var editor = new ProfileLayoutsOptionsEditor(dialog.ProfilesEditor);
+        var row = editor.SelectedRow;
+        var location = editor.Elements[0].InstanceId;
+        var structure = editor.Elements[1].InstanceId;
+
+        editor.TrySelectElement(location);
+        editor.UpdateSelectedElementSettings<LocationBreadcrumbElementSettings>(s => s with { SearchResultViewDefault = MemberTreeSearchResultView.List });
+        editor.UpdateSelectedElementSettings<BreadcrumbElementSettings>(s => s with { ShowFilterBoxWhenEmpty = true });
+        editor.TrySelectElement(structure);
+        Assert.False(Assert.IsType<StructureBreadcrumbElementSettings>(editor.SelectedElementSettings).ShowFilterBoxWhenEmpty);
+        editor.SelectedBreadcrumbStyle = BreadcrumbStyle.Tags;
+        editor.UpdateSelectedElementSettings<BreadcrumbElementSettings>(s => s with { ShowFilterBoxWhenEmpty = true });
+        editor.Undo();
+        Assert.False(Assert.IsType<StructureBreadcrumbElementSettings>(editor.SelectedElementSettings).ShowFilterBoxWhenEmpty);
+        editor.TrySelectElement(location);
+        Assert.Equal(BreadcrumbStyle.Tags, editor.SelectedBreadcrumbStyle);
+        Assert.True(Assert.IsType<LocationBreadcrumbElementSettings>(editor.SelectedElementSettings).ShowFilterBoxWhenEmpty);
+
+        var other = editor.AddRow(EditorBarSurface.Bottom);
+        editor.MoveElement(location, other, 0);
+        editor.UpdateSelectedElementSettings<LocationBreadcrumbElementSettings>(s => s with { SearchResultViewDefault = MemberTreeSearchResultView.RememberLastUsed });
+        await dialog.ApplyAsync();
+
+        var service = context.CreateService();
+        await service.InitializeAsync();
+        var rows = service.Current.Configuration.Portable.Profiles.Single().Layouts;
+        var savedLocation = Assert.IsType<LocationBreadcrumbElementSettings>(Assert.Single(rows.GetRow(other).Elements).Settings);
+        var savedCode = Assert.IsType<StructureBreadcrumbElementSettings>(rows.GetRow(row).Elements.Single(element => element.InstanceId == structure).Settings);
+        Assert.Equal(MemberTreeSearchResultView.RememberLastUsed, savedLocation.SearchResultViewDefault);
+        Assert.True(savedLocation.ShowFilterBoxWhenEmpty);
+        Assert.False(savedCode.ShowFilterBoxWhenEmpty);
+        Assert.Equal(BreadcrumbStyle.Tags, savedCode.BreadcrumbStyle);
+    }
+
+    [Fact]
     public async Task AStyleFollowsItsSegmentAcrossRowsAndASeparatorUnlinksThePair()
     {
         var context = await ServiceTestContext.CreateAsync();

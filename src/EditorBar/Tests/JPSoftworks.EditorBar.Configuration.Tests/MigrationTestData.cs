@@ -73,9 +73,6 @@ internal static class MigrationTestData
         var location = AssertSettings<LocationBreadcrumbElementSettings>(elements[BuiltInElementIds.LocationBreadcrumbs]);
         elements.TryGetValue(BuiltInElementIds.StructureBreadcrumbs, out var structureElement);
         elements.TryGetValue(BuiltInElementIds.FileLabel, out var fileLabelElement);
-        var structure = structureElement == null
-            ? (StructureBreadcrumbElementSettings)LayoutElementCatalog.CreateDefaultSettings(BuiltInElementIds.StructureBreadcrumbs)
-            : AssertSettings<StructureBreadcrumbElementSettings>(structureElement);
         var fileLabel = fileLabelElement == null
             ? (FileLabelElementSettings)LayoutElementCatalog.CreateDefaultSettings(BuiltInElementIds.FileLabel)
             : AssertSettings<FileLabelElementSettings>(fileLabelElement);
@@ -116,12 +113,8 @@ internal static class MigrationTestData
             ["AlternateFileAction"] = fileLabelElement == null
                 ? GetRetainedSourceValue(result, "AlternateFileAction")
                 : fileLabel.ControlDoubleClickAction,
-            ["ShowMemberListFilterBoxWhenEmpty"] = structureElement == null
-                ? GetRetainedSourceValue(result, "ShowMemberListFilterBoxWhenEmpty")
-                : structure.ShowFilterBoxWhenEmpty,
-            ["MemberTreeSearchResultViewDefault"] = structureElement == null
-                ? GetRetainedSourceValue(result, "MemberTreeSearchResultViewDefault")
-                : structure.SearchResultViewDefault,
+            ["ShowMemberListFilterBoxWhenEmpty"] = location.ShowFilterBoxWhenEmpty,
+            ["MemberTreeSearchResultViewDefault"] = location.SearchResultViewDefault,
             ["DebugMode"] = machine.DebugMode,
             ["Version"] = result.SourceSchemaVersion,
             ["VsixVersion"] = state.LastAcknowledgedReleaseVersion,

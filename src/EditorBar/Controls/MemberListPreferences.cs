@@ -11,14 +11,14 @@ using Microsoft.VisualStudio.Shell;
 
 namespace JPSoftworks.EditorBar.Controls;
 
-/// <summary>Keeps popup edits tied to the exact structure element that opened them.</summary>
-internal sealed record MemberListPreferences(EditorBarRow Row, string InstanceId, StructureBreadcrumbElementSettings InitialSettings)
+/// <summary>Keeps popup edits tied to the exact breadcrumb segment that opened them.</summary>
+internal sealed record MemberListPreferences(EditorBarRow Row, string InstanceId, BreadcrumbElementSettings InitialSettings)
 {
-    internal StructureBreadcrumbElementSettings Settings => ConfigurationHost.IsReady
-        ? this.Row.FindStructureSettings(ConfigurationHost.Current.Portable, this.InstanceId) ?? this.InitialSettings
+    internal BreadcrumbElementSettings Settings => ConfigurationHost.IsReady
+        ? this.Row.FindBreadcrumbSettings(ConfigurationHost.Current.Portable, this.InstanceId) ?? this.InitialSettings
         : this.InitialSettings;
 
-    internal bool PreferList => this.Settings.SearchResultViewDefault switch
+    internal bool PreferList => (this.Settings as LocationBreadcrumbElementSettings)?.SearchResultViewDefault switch
     {
         MemberTreeSearchResultView.List => true,
         MemberTreeSearchResultView.RememberLastUsed => ConfigurationHost.IsReady && ConfigurationHost.Current.State.LastUsedMemberTreeSearchResultViewIsList,
@@ -27,7 +27,7 @@ internal sealed record MemberListPreferences(EditorBarRow Row, string InstanceId
 
     internal void RememberResultsView(bool preferList)
     {
-        if (this.Settings.SearchResultViewDefault == MemberTreeSearchResultView.RememberLastUsed)
+        if (this.Settings is LocationBreadcrumbElementSettings { SearchResultViewDefault: MemberTreeSearchResultView.RememberLastUsed })
         {
             ConfigurationHost.UpdateAsync(service => service.UpdateApplicationStateAsync(
                 state => state with { LastUsedMemberTreeSearchResultViewIsList = preferList })).FireAndForget();

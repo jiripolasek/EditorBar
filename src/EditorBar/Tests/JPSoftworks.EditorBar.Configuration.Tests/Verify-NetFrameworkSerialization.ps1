@@ -304,7 +304,7 @@ foreach ($scope in @('Portable', 'Machine')) {
             })
             $profile | Add-Member -MemberType NoteProperty -Name memberList -Value ([pscustomobject]@{
                 showFilterBoxWhenEmpty = $structure.settings.showFilterBoxWhenEmpty
-                searchResultViewDefault = $structure.settings.searchResultViewDefault
+                searchResultViewDefault = $location.settings.searchResultViewDefault
             })
 
             foreach ($surface in @($profile.layouts.top, $profile.layouts.bottom, $profile.layouts.bottomControl)) {
@@ -2009,6 +2009,47 @@ foreach ($case in @(
     $iconTrail.FindName('BreadcrumbsItemsControl').ItemsSource = $iconItems
     Assert-TrailIcons $iconTrail $case[2]
 }
+# The file belongs to Location even though it opens a symbol list.
+$popupDoc = (Invoke-ConfigurationMethod $serializerType 'SerializePortable' $portable) | ConvertFrom-Json
+$popupLocation = $popupDoc.profiles[0].layouts.top[0].elements | Where-Object elementId -eq 'location-breadcrumbs'
+$popupLocation.settings.showFilterBoxWhenEmpty = $true
+$popupLocation.settings.searchResultViewDefault = 'List'
+$popupProfile = (Invoke-ConfigurationMethod $serializerType 'DeserializePortable' ($popupDoc | ConvertTo-Json -Depth 50)).Profiles[0]
+$popupRow = $popupProfile.Layouts.Top[0]
+$top = [Enum]::Parse($configurationAssembly.GetType('JPSoftworks.EditorBar.Configuration.EditorBarSurface'), 'Top')
+$keyCtor = $configurationAssembly.GetType('JPSoftworks.EditorBar.Configuration.LayoutRowKey').GetConstructors()[0]
+$popupKey = $keyCtor.Invoke(@($top, $popupRow.Id))
+$rowCtor = $configurationAssembly.GetType('JPSoftworks.EditorBar.Configuration.EditorBarRow').GetConstructors()[0]
+$popupOwner = $rowCtor.Invoke(@($popupProfile.Id, $popupKey))
+$preferencesType = $configurationAssembly.GetType('JPSoftworks.EditorBar.Controls.BreadcrumbPopupPreferences')
+$popupPreferences = $preferencesType.GetConstructors($instanceFlags)[0].Invoke(@($popupOwner, $popupRow))
+$iconTrail.GetType().GetProperty('Preferences', $instanceFlags).SetValue($iconTrail, $popupPreferences, $null)
+$trailItems = $iconTrail.FindName('BreadcrumbsItemsControl')
+for ($i = 0; $i -lt $trailItems.Items.Count; $i++) {
+    $crumbButton = [Windows.Media.VisualTreeHelper]::GetChild($trailItems.ItemContainerGenerator.ContainerFromIndex($i), 0)
+    $preference = Invoke-ConfigurationInstanceMethod $crumbButton 'GetPreferences' @()
+    $isLocation = $i -lt 2
+    if ($preference.InitialSettings.ShowFilterBoxWhenEmpty -ne $isLocation -or
+        $preference.GetType().GetProperty('PreferList', $instanceFlags).GetValue($preference) -ne $isLocation) {
+        throw 'A linked trail must resolve the file and code popup preferences separately.'
+    }
+}
+$folderPreferences = Invoke-ConfigurationInstanceMethod $popupPreferences 'For' @($folder)
+$treeConstructor = [JPSoftworks.EditorBar.Controls.MemberTree].GetConstructors($instanceFlags)[0]
+$folderPopup = $treeConstructor.Invoke(@([JPSoftworks.EditorBar.ViewModels.MemberTreeItemViewModel[]]@(), $folderPreferences))
+$codePopup = $listConstructor.Invoke(@($entries, $preference, 'Filter symbols'))
+if ($folderPopup.FindName('FilterTextBox').Visibility -ne 'Visible' -or
+    !$folderPopup.GetType().GetProperty('PrefersListResultsView', $instanceFlags).GetValue($folderPopup) -or
+    $codePopup.FindName('FilterTextBox').Visibility -ne 'Collapsed') {
+    throw 'The folder tree and code list must apply the independent filter settings.'
+}
+$overflowPreferences = $preferencesType.GetMethod('ForOverflow', $instanceFlags)
+if ($null -ne $overflowPreferences.Invoke($popupPreferences, (,[object[]]@($fileItem, $typeItem))) -or
+    $overflowPreferences.Invoke($popupPreferences, (,[object[]]@($folder, $fileItem))).InstanceId -ne $popupLocation.instanceId -or
+    $overflowPreferences.Invoke($popupPreferences, (,[object[]]@($typeItem, $memberItem))).InstanceId -ne $preference.InstanceId) {
+    throw 'Only an overflow menu belonging to a single segment can edit its filter setting.'
+}
+
 $lastTrail = New-IconTrail 'Text' 'Last'
 $lastTrail.FindName('BreadcrumbsItemsControl').ItemsSource = $iconItems
 $shortTrail = New-IconTrail 'Tags' 'Last'
@@ -2034,4 +2075,4 @@ Assert-TrailIcons $lastTrail 'Store'
 Assert-TrailIcons $shortTrail 'Store.cs'
 
 [AppDomain]::CurrentDomain.remove_AssemblyResolve($dependencyResolver)
-Write-Output 'PASS: built VSIX assembly on .NET Framework; codec/color identity, legacy decoding, portable v1 upgrade, fresh-install defaults, aggregate validation, preference-only draft, atomic save/reload, bounded head history, WPF breadcrumb icons, row resize/overflow, grouped bottom controls, wide and narrow designer panes, dark/light rules and color picker themes, and composed WPF options-shell/General/Profiles/Designer/Matching/Integrations/Advanced construction.'
+Write-Output 'PASS: built VSIX assembly on .NET Framework; codec/color identity, legacy decoding, portable v1 upgrade, fresh-install defaults, aggregate validation, preference-only draft, atomic save/reload, bounded head history, WPF breadcrumb icons and popup preferences, row resize/overflow, grouped bottom controls, wide and narrow designer panes, dark/light rules and color picker themes, and composed WPF options-shell/General/Profiles/Designer/Matching/Integrations/Advanced construction.'

@@ -331,6 +331,7 @@
     <Compile Include="Helpers\Events\Abstractions\IEventAggregator.cs" />
     <Compile Include="Helpers\IntelliSenseProjectContextContainer.cs" />
     <Compile Include="Helpers\Events\Abstractions\SolutionProjectChangedEventArgs.cs" />
+    <Compile Include="Controls\BreadcrumbPopupPreferences.cs" />
     <Compile Include="Controls\MemberListPreferences.cs" />
     <Compile Include="Controls\MemberList.xaml.cs">
       <DependentUpon>MemberList.xaml</DependentUpon>

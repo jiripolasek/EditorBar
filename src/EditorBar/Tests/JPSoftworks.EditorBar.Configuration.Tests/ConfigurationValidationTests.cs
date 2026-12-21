@@ -94,7 +94,7 @@ public sealed class ConfigurationValidationTests
             {
                 Settings = ((BreadcrumbElementSettings)element.Settings) with { BreadcrumbStyle = (BreadcrumbStyle)999 },
             }),
-            "member-view" => UpdateElement(profile, BuiltInElementIds.StructureBreadcrumbs, element => element with { Settings = ((StructureBreadcrumbElementSettings)element.Settings) with { SearchResultViewDefault = (MemberTreeSearchResultView)999 } }),
+            "member-view" => UpdateElement(profile, BuiltInElementIds.LocationBreadcrumbs, element => element with { Settings = ((LocationBreadcrumbElementSettings)element.Settings) with { SearchResultViewDefault = (MemberTreeSearchResultView)999 } }),
             "known-settings" => UpdateElement(profile, BuiltInElementIds.Options, element => element with { Settings = LayoutElementCatalog.CreateDefaultSettings(BuiltInElementIds.LocationBreadcrumbs) }),
             "unavailable-settings" => UpdateElement(profile, BuiltInElementIds.Options, element => element with { ElementId = "future-element", Settings = NoLayoutElementSettings.Instance }),
             "layouts" => profile with { Layouts = null! },

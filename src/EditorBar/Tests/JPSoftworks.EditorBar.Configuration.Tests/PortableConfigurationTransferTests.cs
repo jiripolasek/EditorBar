@@ -71,8 +71,8 @@ public sealed class PortableConfigurationTransferTests
         Assert.False(profile.Layouts.Top[0].IsDisplayed);
         Assert.True(profile.Layouts.Bottom[0].IsDisplayed);
         Assert.Equal(DisplayStyle.Compact, profile.Layouts.Bottom[0].Density);
-        var structure = LayoutElementTestData.Settings<StructureBreadcrumbElementSettings>(profile, BuiltInElementIds.StructureBreadcrumbs);
-        Assert.Equal(includesSearchResultView ? MemberTreeSearchResultView.List : MemberTreeSearchResultView.Tree, structure.SearchResultViewDefault);
+        var location = LayoutElementTestData.Settings<LocationBreadcrumbElementSettings>(profile, BuiltInElementIds.LocationBreadcrumbs);
+        Assert.Equal(includesSearchResultView ? MemberTreeSearchResultView.List : MemberTreeSearchResultView.Tree, location.SearchResultViewDefault);
     }
 
     [Theory]

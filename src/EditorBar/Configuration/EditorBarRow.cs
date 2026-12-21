@@ -18,8 +18,8 @@ internal sealed record EditorBarRow(string ProfileId, LayoutRowKey Key)
     internal SurfaceLayout? Find(PortableConfiguration settings) =>
         settings.Profiles.FirstOrDefault(profile => profile.Id == this.ProfileId)?.Layouts.FindRow(this.Key);
 
-    internal StructureBreadcrumbElementSettings? FindStructureSettings(PortableConfiguration settings, string instanceId) =>
-        this.Find(settings)?.Elements.FirstOrDefault(element => element.InstanceId == instanceId)?.Settings as StructureBreadcrumbElementSettings;
+    internal BreadcrumbElementSettings? FindBreadcrumbSettings(PortableConfiguration settings, string instanceId) =>
+        this.Find(settings)?.Elements.FirstOrDefault(element => element.InstanceId == instanceId)?.Settings as BreadcrumbElementSettings;
 
     internal bool CanMoveTo(PortableConfiguration settings, EditorBarSurface target)
     {
@@ -52,9 +52,9 @@ internal sealed record EditorBarRow(string ProfileId, LayoutRowKey Key)
             for (var index = 0; index < row.Elements.Length; index++)
             {
                 var element = row.Elements[index];
-                if (element.InstanceId == instanceId && element.Settings is StructureBreadcrumbElementSettings structure)
+                if (element.InstanceId == instanceId && element.Settings is BreadcrumbElementSettings breadcrumb)
                 {
-                    var updated = element with { Settings = structure with { ShowFilterBoxWhenEmpty = visible } };
+                    var updated = element with { Settings = breadcrumb with { ShowFilterBoxWhenEmpty = visible } };
                     return layouts.WithRow(this.Key, row with { Elements = row.Elements.SetItem(index, updated) });
                 }
             }

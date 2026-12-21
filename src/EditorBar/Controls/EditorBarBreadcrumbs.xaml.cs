@@ -38,7 +38,7 @@ public partial class EditorBarBreadcrumbs
     /// <summary>Gets the placement of the member list relative to the row.</summary>
     public PlacementMode MemberPopupPlacement { get; internal set; }
 
-    internal MemberListPreferences? Preferences { get; set; }
+    internal BreadcrumbPopupPreferences? Preferences { get; set; }
 
     internal BreadcrumbIconSettings Icons { get; init; } = BreadcrumbIconSettings.Default;
 

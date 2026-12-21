@@ -69,7 +69,7 @@
                     Text="Keep your preference" />
                 <TextBlock
                     Margin="0,6,0,0"
-                    Text="In Editor bars, select the Structure tile in the same row. Under Properties, set Filtered results to Tree, List, or Remember last used."
+                    Text="In Editor bars, select Location breadcrumbs. Under Properties, set Filtered popup results to Tree, List, or Remember last used."
                     TextWrapping="Wrap" />
             </StackPanel>
         </StackPanel>

@@ -250,9 +250,7 @@ internal static class LayoutElementCatalog
             true,
             true,
             true),
-        BuiltInElementIds.StructureBreadcrumbs => new StructureBreadcrumbElementSettings(
-            false,
-            MemberTreeSearchResultView.Tree),
+        BuiltInElementIds.StructureBreadcrumbs => new StructureBreadcrumbElementSettings(),
         BuiltInElementIds.GitBranchLabel or BuiltInElementIds.GitRepositoryLabel or BuiltInElementIds.SolutionLabel =>
             new ContextLabelSettings(ImmutableArray<LabelStyleRule>.Empty),
         BuiltInElementIds.AgentStatus => new AgentStatusElementSettings(ShowText: true),
