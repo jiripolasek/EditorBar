@@ -103,6 +103,7 @@ public sealed class ProfileLayoutsOptionsEditorTests
             [
                 BuiltInElementIds.FlexibleSpace,
                 BuiltInElementIds.Separator,
+                BuiltInElementIds.CustomLabel,
                 BuiltInElementIds.LocationBreadcrumbs,
                 BuiltInElementIds.StructureBreadcrumbs,
                 BuiltInElementIds.FileLabel,
@@ -211,6 +212,135 @@ public sealed class ProfileLayoutsOptionsEditorTests
         var invalid = LabelStyleRule.Default with { Pattern = " ", Icon = (LabelIcon)999, Emoji = "a\nb" };
         editor.UpdateSelectedElementSettings<ContextLabelSettings>(_ => new ContextLabelSettings([invalid]));
         Assert.Equal(3, dialog.ValidationErrors.Length);
+    }
+
+    [Fact]
+    public async Task CustomLabelsPreviewAndSaveIndependentMessagesOnTheSameRow()
+    {
+        var context = await ServiceTestContext.CreateAsync();
+        using var dialog = new OptionsDialogCoordinator(context.Service, context.Reports.Enqueue);
+        var editor = new ProfileLayoutsOptionsEditor(dialog.ProfilesEditor);
+        var tool = Assert.Single(Assert.Single(LayoutElementCatalog.GetToolboxGroups("layout text message")));
+        Assert.Equal(BuiltInElementIds.CustomLabel, tool.ElementId);
+        Assert.DoesNotContain(editor.Elements, item => item.ElementId == tool.ElementId);
+        var first = editor.AddElement(tool, BottomRow, 0);
+        Assert.Equal(tool.PreviewName, Assert.Single(editor.Elements).PreviewName);
+
+        const string message = "Build_1 <test> & \"review\" \u2713";
+        editor.UpdateSelectedElementSettings<CustomLabelElementSettings>(label => label with { Text = message });
+        var copy = editor.DuplicateElement(first);
+        Assert.NotEqual(first, copy);
+        Assert.Equal(message, Assert.IsType<CustomLabelElementSettings>(editor.SelectedElementSettings).Text);
+        editor.UpdateSelectedElementSettings<CustomLabelElementSettings>(label => label with { Text = "Read only" });
+        editor.SelectedElementOverflowBehavior = LayoutOverflowBehavior.KeepVisible;
+        Assert.Equal([message, "Read only"], editor.Elements.Select(item => item.PreviewName));
+        Assert.True(editor.CanPlaceElement(tool.ElementId, BottomRow));
+        await dialog.ApplyAsync();
+
+        var service = context.CreateService();
+        await service.InitializeAsync();
+        var row = service.Current.Configuration.Portable.Profiles[0].Layouts.Bottom[0];
+        Assert.Equal([first, copy], row.Elements.Select(item => item.InstanceId));
+        Assert.Equal([message, "Read only"], row.Elements.Select(item => Assert.IsType<CustomLabelElementSettings>(item.Settings).Text));
+        var layout = new RowLayout(row, service.Current.Configuration.Machine);
+        var overflow = new bool[2];
+        layout.Measure(80, [50, 50], 20, overflow);
+        Assert.Equal([true, false], overflow);
+    }
+
+    [Theory]
+    [InlineData("$(GitBranch)", true, false)]
+    [InlineData("$(gitrepository): $(solutionname)", true, true)]
+    [InlineData("$(SolutionName)", false, true)]
+    [InlineData("$(FileName) %NAME% $(GitUnknown)", false, false)]
+    public void CustomLabelOnlyObservesVariablesItUses(string text, bool git, bool solution)
+    {
+        var literal = new CustomLabelElementSettings(text);
+        Assert.False(literal.UsesGit);
+        Assert.False(literal.UsesSolution);
+        Assert.Equal(text, literal.Preview());
+        var template = literal with { ExpandVariables = true };
+        Assert.Equal(git, template.UsesGit);
+        Assert.Equal(solution, template.UsesSolution);
+    }
+
+    [Fact]
+    public void CustomLabelRendersCurrentValuesInOnePassAndKeepsUnknownTokens()
+    {
+        var label = new CustomLabelElementSettings("$(gitrepository)@$(GitBranch): $(SolutionName)/$(FileName) $(unknown)", true);
+        Assert.Equal("Repo@main: App/$(GitBranch).cs $(unknown)", label.Render("$(GitBranch).cs", "App", "Repo", "main"));
+        Assert.Equal("Repo@dev: Tools/Code.cs $(unknown)", label.Render("Code.cs", "Tools", "Repo", "dev"));
+        Assert.Empty(new CustomLabelElementSettings("$(GitBranch)$(SolutionName)", true).Render("Code.cs", null, null, null));
+    }
+
+    [Fact]
+    public void CustomLabelExpandsOnlyNamedEnvironmentVariablesAndKeepsOneLine()
+    {
+        var name = "EDITORBAR_TEST_" + Guid.NewGuid().ToString("N");
+        var token = "%" + name + "%";
+        var label = new CustomLabelElementSettings("50% " + token + "$(FileName)", true);
+        Assert.Equal("50% " + token + "SampleDocument.cs", label.Preview());
+        try
+        {
+            Environment.SetEnvironmentVariable(name, "A\r\nB\tC\u2028D\u2029$(FileName)");
+            Assert.Equal("50% A B C D $(FileName)SampleDocument.cs", label.Preview());
+            Assert.Equal("50% A B C D $(FileName)" + token, label.Render(token, null, null, null));
+        }
+        finally
+        {
+            Environment.SetEnvironmentVariable(name, null);
+        }
+    }
+
+    [Fact]
+    public async Task CustomLabelExpansionIsPerInstanceAndPersistsOnlyTheTemplate()
+    {
+        var context = await ServiceTestContext.CreateAsync();
+        using var dialog = new OptionsDialogCoordinator(context.Service, context.Reports.Enqueue);
+        var editor = new ProfileLayoutsOptionsEditor(dialog.ProfilesEditor);
+        var id = editor.AddElement(BuiltInElementIds.CustomLabel, BottomRow, 0);
+        const string text = "$(SolutionName) / $(FileName) @ $(GitBranch)";
+        editor.UpdateSelectedElementSettings<CustomLabelElementSettings>(label => label with { Text = text });
+        editor.DuplicateElement(id);
+        editor.UpdateSelectedElementSettings<CustomLabelElementSettings>(label => label with { ExpandVariables = true });
+        Assert.Equal([text, "SampleSolution / SampleDocument.cs @ feature/search"], editor.Elements.Select(item => item.PreviewName));
+        editor.Undo();
+        Assert.All(editor.Elements, item => Assert.Equal(text, item.PreviewName));
+        editor.Redo();
+
+        var json = ConfigurationJsonSerializer.SerializePortable(dialog.Draft.Portable);
+        var restored = ConfigurationJsonSerializer.DeserializePortable(json);
+        var elements = restored.Profiles[0].Layouts.Bottom[0].Elements;
+        Assert.Equal(new CustomLabelElementSettings(text), elements[0].Settings);
+        Assert.Equal(new CustomLabelElementSettings(text, true), elements[1].Settings);
+        var document = StrictJson.Parse(json);
+        var settings = (JObject)document["profiles"]![0]!["layouts"]!["bottom"]![0]!["elements"]![1]!["settings"]!;
+        Assert.Equal(["expandVariables", "text"], settings.Properties().Select(property => property.Name).Order());
+        Assert.Equal(text, (string?)settings["text"]);
+        settings["expandVariables"] = "true";
+        Assert.Throws<InvalidDataException>(() => ConfigurationJsonSerializer.DeserializePortable(document.ToString()));
+
+        settings.Remove("expandVariables");
+        var legacy = ConfigurationJsonSerializer.DeserializePortable(document.ToString());
+        Assert.Equal(new CustomLabelElementSettings(text), legacy.Profiles[0].Layouts.Bottom[0].Elements[1].Settings);
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("  ")]
+    [InlineData("first\nsecond")]
+    [InlineData("first\u2028second")]
+    public async Task CustomLabelRequiresOneLineOfText(string text)
+    {
+        var context = await ServiceTestContext.CreateAsync();
+        using var dialog = new OptionsDialogCoordinator(context.Service, context.Reports.Enqueue);
+        var editor = new ProfileLayoutsOptionsEditor(dialog.ProfilesEditor);
+        editor.AddElement(BuiltInElementIds.CustomLabel, BottomRow, 0);
+        editor.UpdateSelectedElementSettings<CustomLabelElementSettings>(label => label with { Text = text });
+        Assert.EndsWith(".Settings.Text", Assert.Single(dialog.ValidationErrors).Path);
+        Assert.False(dialog.CanApply);
+        editor.Undo();
+        Assert.Empty(dialog.ValidationErrors);
     }
 
     [Fact]
@@ -498,7 +628,7 @@ public sealed class ProfileLayoutsOptionsEditorTests
     {
         var labels = LayoutElementCatalog.GetToolboxGroups("label").SelectMany(group => group);
         Assert.Equal(
-            [BuiltInElementIds.FileLabel, BuiltInElementIds.FileLabel, BuiltInElementIds.FileLabel,
+            [BuiltInElementIds.CustomLabel, BuiltInElementIds.FileLabel, BuiltInElementIds.FileLabel, BuiltInElementIds.FileLabel,
                 BuiltInElementIds.SolutionLabel, BuiltInElementIds.GitBranchLabel,
                 BuiltInElementIds.GitRepositoryLabel, BuiltInElementIds.AgentStatus],
             labels.Select(item => item.ElementId));

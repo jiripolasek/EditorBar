@@ -397,6 +397,9 @@
                 StrokeLineJoin="Round"
                 StrokeStartLineCap="Round" />
         </DataTemplate>
+        <DataTemplate x:Key="CustomLabelIconTemplate">
+            <imaging:CrispImage Moniker="{x:Static catalog:KnownMonikers.Label}" />
+        </DataTemplate>
         <DataTemplate x:Key="LocationIconTemplate">
             <imaging:CrispImage Moniker="{x:Static catalog:KnownMonikers.SolutionExplorerViews}" />
         </DataTemplate>
@@ -412,6 +415,9 @@
             <Style.Triggers>
                 <DataTrigger Binding="{Binding ElementId}" Value="flexible-space">
                     <Setter Property="ContentTemplate" Value="{StaticResource SpaceIconTemplate}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding ElementId}" Value="custom-label">
+                    <Setter Property="ContentTemplate" Value="{StaticResource CustomLabelIconTemplate}" />
                 </DataTrigger>
                 <DataTrigger Binding="{Binding ElementId}" Value="location-breadcrumbs">
                     <Setter Property="ContentTemplate" Value="{StaticResource LocationIconTemplate}" />
@@ -774,7 +780,7 @@
                 <Button
                     x:Name="ToolboxActionsButton"
                     AutomationProperties.Name="Toolbox actions"
-                    Click="ToolboxActionsButton_OnClick"
+                    Click="OpenButtonMenu_OnClick"
                     Content="&#xE712;"
                     ContextMenu="{StaticResource ToolboxGroupMenu}"
                     DockPanel.Dock="Right"
@@ -1057,6 +1063,40 @@
                                 <CheckBox Margin="0,0,0,7" Content="Project folders" IsChecked="{Binding SelectedLocationShowProjectFolders, Mode=TwoWay}" />
                                 <CheckBox Margin="0,0,0,7" Content="Parent folder outside solutions" IsChecked="{Binding SelectedLocationShowParentFolder, Mode=TwoWay}" />
                                 <CheckBox Content="File name" IsChecked="{Binding SelectedLocationShowFileName, Mode=TwoWay}" />
+                                <Border Height="1" Margin="0,16,0,12" Background="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBorderBrushKey}}" />
+                            </StackPanel>
+
+                            <StackPanel Visibility="{Binding HasSelectedCustomLabelSettings, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                <TextBlock x:Name="CustomLabelTextLabel" Style="{StaticResource SectionLabelStyle}" Text="Text" />
+                                <TextBox
+                                    x:Name="CustomLabelTextBox"
+                                    MinHeight="28"
+                                    AutomationProperties.LabeledBy="{Binding ElementName=CustomLabelTextLabel}"
+                                    Style="{StaticResource FluentTextBoxStyle}"
+                                    Text="{Binding SelectedCustomLabelText, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}" />
+                                <CheckBox
+                                    x:Name="CustomLabelExpandVariables"
+                                    Margin="0,10,0,0"
+                                    Content="Expand variables"
+                                    IsChecked="{Binding SelectedCustomLabelExpandVariables, Mode=TwoWay}" />
+                                <StackPanel Visibility="{Binding SelectedCustomLabelExpandVariables, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                    <Button
+                                        x:Name="CustomLabelInsertVariable"
+                                        Margin="0,8,0,12"
+                                        HorizontalAlignment="Left"
+                                        Click="OpenButtonMenu_OnClick"
+                                        Content="Insert variable"
+                                        Style="{StaticResource FluentButtonStyle}" />
+                                    <TextBlock Style="{StaticResource SectionLabelStyle}" Text="Preview" />
+                                    <TextBlock
+                                        x:Name="CustomLabelPreview"
+                                        MaxHeight="60"
+                                        AutomationProperties.LiveSetting="Polite"
+                                        Text="{Binding SelectedCustomLabelPreview}"
+                                        TextTrimming="CharacterEllipsis"
+                                        TextWrapping="Wrap" />
+                                    <TextBlock Margin="0,4,0,0" Style="{StaticResource HintTextStyle}" Text="File, solution and Git values are examples. Environment values come from Visual Studio." />
+                                </StackPanel>
                                 <Border Height="1" Margin="0,16,0,12" Background="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBorderBrushKey}}" />
                             </StackPanel>
 

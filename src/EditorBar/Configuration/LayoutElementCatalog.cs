@@ -31,6 +31,12 @@ internal static class LayoutElementCatalog
             LayoutOverflowBehavior.KeepVisible,
             true),
         new(
+            BuiltInElementIds.CustomLabel,
+            "Custom label",
+            "Label",
+            "Show a line of text with optional file, solution, Git and environment variables.",
+            LayoutOverflowBehavior.Automatic),
+        new(
             BuiltInElementIds.LocationBreadcrumbs,
             "Location breadcrumbs",
             "SampleProject > Views",
@@ -243,6 +249,7 @@ internal static class LayoutElementCatalog
 
     internal static LayoutElementSettings CreateDefaultSettings(string? elementId) => elementId switch
     {
+        BuiltInElementIds.CustomLabel => new CustomLabelElementSettings("Label"),
         BuiltInElementIds.LocationBreadcrumbs => new LocationBreadcrumbElementSettings(
             true,
             true,

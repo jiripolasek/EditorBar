@@ -61,6 +61,7 @@ public partial class DesignerOptionsSectionControl
     public DesignerOptionsSectionControl()
     {
         this.InitializeComponent();
+        this.CustomLabelInsertVariable.ContextMenu = this.CreateCustomLabelVariableMenu();
         this.FilterToolbox();
     }
 
@@ -82,12 +83,46 @@ public partial class DesignerOptionsSectionControl
         this.ToolboxScrollViewer.ScrollToTop();
     }
 
-    private void ToolboxActionsButton_OnClick(object sender, RoutedEventArgs e)
+    private void OpenButtonMenu_OnClick(object sender, RoutedEventArgs e)
     {
-        var menu = this.ToolboxActionsButton.ContextMenu;
-        menu.PlacementTarget = this.ToolboxActionsButton;
+        var button = (Button)sender;
+        var menu = button.ContextMenu;
+        menu.PlacementTarget = button;
         menu.Placement = PlacementMode.Bottom;
         menu.IsOpen = true;
+    }
+
+    private ContextMenu CreateCustomLabelVariableMenu()
+    {
+        var menu = new ContextMenu { Style = (Style)this.FindResource("FluentContextMenuStyle") };
+        AddVariable("File name", CustomLabelElementSettings.FileName);
+        AddVariable("Solution name", CustomLabelElementSettings.SolutionName);
+        AddVariable("Git repository", CustomLabelElementSettings.GitRepository);
+        AddVariable("Git branch", CustomLabelElementSettings.GitBranch);
+        menu.Items.Add(new Separator());
+        AddVariable("Environment variable", "%NAME%");
+        return menu;
+
+        void AddVariable(string name, string token)
+        {
+            var item = new MenuItem { Header = name, InputGestureText = token };
+            item.Click += (_, _) =>
+            {
+                var box = this.CustomLabelTextBox;
+                var start = box.SelectionStart;
+                box.SelectedText = token;
+                box.Focus();
+                if (token[0] == '%')
+                {
+                    box.Select(start + 1, token.Length - 2);
+                }
+                else
+                {
+                    box.Select(start + token.Length, 0);
+                }
+            };
+            menu.Items.Add(item);
+        }
     }
 
     private void ToolboxGroupMenu_OnOpened(object sender, RoutedEventArgs e)
@@ -1121,6 +1156,10 @@ public partial class DesignerOptionsSectionControl
             nameof(this.SelectedBreadcrumbStyle),
             nameof(this.BreadcrumbLinkText),
             nameof(this.HasSelectedLocationBreadcrumbSettings),
+            nameof(this.HasSelectedCustomLabelSettings),
+            nameof(this.SelectedCustomLabelText),
+            nameof(this.SelectedCustomLabelExpandVariables),
+            nameof(this.SelectedCustomLabelPreview),
             nameof(this.HasSelectedFileLabelSettings),
             nameof(this.HasSelectedAgentStatusSettings),
             nameof(this.SelectedAgentShowText),

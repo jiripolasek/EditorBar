@@ -4,6 +4,7 @@
 
 #nullable enable
 
+using System.IO;
 using System.Reactive;
 using System.Reactive.Disposables;
 using System.Reactive.Linq;
@@ -237,6 +238,24 @@ internal class EditorBarViewModel : ObservableObject, IDisposable
         {
             this.IsUpdateSuspended = true;
         }
+    }
+
+    internal IObservable<string> ObserveCustomLabel(CustomLabelElementSettings label)
+    {
+        if (!label.ExpandVariables)
+        {
+            return Observable.Return(label.Text);
+        }
+
+        var fileName = ProfileResolver.GetFileName(this._textView.GetTextDocumentFromDocumentBuffer()?.FilePath);
+        var git = label.UsesGit ? this.Repository : Observable.Return<GitRepository?>(null);
+        var solution = label.UsesSolution ? this.SolutionPath : Observable.Return<string?>(null);
+        return git.CombineLatest(solution, (repository, path) => label.Render(
+                fileName,
+                Path.GetFileNameWithoutExtension(path),
+                ProfileResolver.GetFileName(repository?.Root),
+                repository?.Revision))
+            .DistinctUntilChanged();
     }
 
     private static IObservable<LabelStyleRule?> ObserveMark(GitRepository? repository, string? solution)

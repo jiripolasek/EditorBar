@@ -77,14 +77,14 @@ internal sealed class RowLayout
         double[] widths,
         double buttonWidth,
         bool[] overflow,
-        BreadcrumbLayout?[]? breadcrumbs = null)
+        RowItemWidth?[]? flexibleWidths = null)
     {
         var width = 0d;
         foreach (var index in this._overflowOrder)
         {
-            if (breadcrumbs?[index] is { } trail)
+            if (flexibleWidths?[index] is { } range)
             {
-                widths[index] = trail.MinimumWidth;
+                widths[index] = range.Minimum;
             }
 
             width += widths[index];
@@ -119,9 +119,9 @@ internal sealed class RowLayout
         for (var i = this._overflowOrder.Length - 1; i >= 0 && width < budget; i--)
         {
             var index = this._overflowOrder[i];
-            if (!overflow[index] && breadcrumbs?[index] is { } trail)
+            if (!overflow[index] && flexibleWidths?[index] is { } range)
             {
-                var extra = Math.Min(trail.FullWidth - widths[index], budget - width);
+                var extra = Math.Min(range.Full - widths[index], budget - width);
                 width += extra;
                 widths[index] += extra;
             }
@@ -204,6 +204,13 @@ internal sealed class RowLayout
 
         return before && after;
     }
+}
+
+internal readonly record struct RowItemWidth(double Minimum, double Full)
+{
+    private const double MinimumLabelWidth = 96;
+
+    internal static RowItemWidth ForCustomLabel(double width) => new(Math.Min(width, MinimumLabelWidth), width);
 }
 
 /// <summary>One rendered item, including both sources of a continuous breadcrumb trail.</summary>

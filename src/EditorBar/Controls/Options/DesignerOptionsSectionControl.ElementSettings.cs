@@ -89,6 +89,10 @@ public partial class DesignerOptionsSectionControl
     public bool HasSelectedAgentStatusSettings =>
         this.LayoutsEditor.SelectedElementSettings is AgentStatusElementSettings;
 
+    /// <summary>Gets a value indicating whether a custom label is selected.</summary>
+    public bool HasSelectedCustomLabelSettings =>
+        this.LayoutsEditor.SelectedElementSettings is CustomLabelElementSettings;
+
     /// <summary>Gets a value indicating whether the selected element owns File label settings.</summary>
     public bool HasSelectedFileLabelSettings =>
         this.LayoutsEditor.SelectedElementSettings is FileLabelElementSettings;
@@ -141,6 +145,24 @@ public partial class DesignerOptionsSectionControl
         get => this.LayoutsEditor.SelectedElementSettings is AgentStatusElementSettings { ShowText: true };
         set => this.LayoutsEditor.UpdateSelectedElementSettings<AgentStatusElementSettings>(settings => settings with { ShowText = value });
     }
+
+    /// <summary>Gets or sets the text of the selected custom label.</summary>
+    public string SelectedCustomLabelText
+    {
+        get => (this.LayoutsEditor.SelectedElementSettings as CustomLabelElementSettings)?.Text ?? string.Empty;
+        set => this.LayoutsEditor.UpdateSelectedElementSettings<CustomLabelElementSettings>(settings => settings with { Text = value });
+    }
+
+    /// <summary>Gets or sets a value indicating whether to expand variables in the selected label.</summary>
+    public bool SelectedCustomLabelExpandVariables
+    {
+        get => this.LayoutsEditor.SelectedElementSettings is CustomLabelElementSettings { ExpandVariables: true };
+        set => this.LayoutsEditor.UpdateSelectedElementSettings<CustomLabelElementSettings>(settings => settings with { ExpandVariables = value });
+    }
+
+    /// <summary>Gets the label preview for the sample document.</summary>
+    public string SelectedCustomLabelPreview =>
+        (this.LayoutsEditor.SelectedElementSettings as CustomLabelElementSettings)?.Preview() ?? string.Empty;
 
     /// <summary>Gets or sets the selected File label presentation.</summary>
     public int SelectedFileLabelDisplay

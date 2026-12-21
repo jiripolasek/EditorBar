@@ -139,8 +139,7 @@ internal static class ConfigurationValidator
                 path + ".Appearance.DefaultBreadcrumbStyle",
                 "Choose a default breadcrumb style.");
             errors.Check(
-                profile.Appearance.BreadcrumbSeparator is { } separator &&
-                !separator.Any(c => char.IsControl(c) || c is '\u2028' or '\u2029'),
+                IsSingleLine(profile.Appearance.BreadcrumbSeparator),
                 path + ".Appearance.BreadcrumbSeparator",
                 "Use a single line of text for the breadcrumb separator.");
             var icons = profile.Appearance.BreadcrumbIcons;
@@ -248,6 +247,14 @@ internal static class ConfigurationValidator
 
         switch (element.ElementId)
         {
+            case BuiltInElementIds.CustomLabel:
+                errors.Check(
+                    element.Settings is CustomLabelElementSettings customLabel &&
+                    !string.IsNullOrWhiteSpace(customLabel.Text) && IsSingleLine(customLabel.Text),
+                    path + ".Text",
+                    "Enter a single line of text for the custom label.");
+                break;
+
             case BuiltInElementIds.LocationBreadcrumbs:
                 if (element.Settings is LocationBreadcrumbElementSettings location)
                 {
@@ -316,6 +323,9 @@ internal static class ConfigurationValidator
                 break;
         }
     }
+
+    private static bool IsSingleLine(string? text) =>
+        text != null && !text.Any(c => char.IsControl(c) || c is '\u2028' or '\u2029');
 
     private static string IndexedPath(string path, int index) => path + "[" + index.ToString(CultureInfo.InvariantCulture) + "]";
 

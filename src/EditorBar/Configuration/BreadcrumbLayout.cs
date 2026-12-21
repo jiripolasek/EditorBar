@@ -25,6 +25,8 @@ internal sealed class BreadcrumbLayout(double[] widths, double ellipsisWidth, do
 
     internal double MinimumWidth => this.PrefixWidth + Math.Min(MinimumLeafWidth, this.LeafWidth);
 
+    internal RowItemWidth WidthRange => new(this.MinimumWidth, this.FullWidth);
+
     internal double GetWidth(int index, BreadcrumbFit fit)
     {
         if (index == fit.TrimmedIndex)

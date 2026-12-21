@@ -171,7 +171,7 @@ public sealed class RowLayoutTests
             Element(BuiltInElementIds.OpenTerminal),
             Element(BuiltInElementIds.Options, LayoutOverflowBehavior.KeepVisible));
         double[] widths = [1200, 0, 32, 32];
-        BreadcrumbLayout?[] trails = [new([60, 140, 1000], 32), null, null, null];
+        RowItemWidth?[] trails = [new BreadcrumbLayout([60, 140, 1000], 32).WidthRange, null, null, null];
         var overflow = new bool[4];
         Assert.Equal(641, layout.Measure(650, widths, 32, overflow, trails));
         Assert.Equal(577, widths[0]);
@@ -209,7 +209,7 @@ public sealed class RowLayoutTests
 
         var trail = new BreadcrumbLayout([60, 70, 50, 60, 50], 20);
         double[] widths = [290, 0, 32, 32, 32];
-        BreadcrumbLayout?[] trails = [trail, null, null, null, null];
+        RowItemWidth?[] trails = [trail.WidthRange, null, null, null, null];
         var overflow = new bool[5];
         Assert.Equal(166, layout.Measure(175, widths, 32, overflow, trails));
         Assert.Equal(new BreadcrumbFit(70, 0, 4), trail.Fit(widths[0]));
@@ -268,7 +268,7 @@ public sealed class RowLayoutTests
             Element(BuiltInElementIds.OpenTerminal),
             Element(BuiltInElementIds.Options, LayoutOverflowBehavior.KeepVisible));
         double[] widths = [180, 0, 110, 32, 32];
-        BreadcrumbLayout?[] trails = [new([60, 70, 50], 20), null, new([60, 50], 20), null, null];
+        RowItemWidth?[] trails = [new BreadcrumbLayout([60, 70, 50], 20).WidthRange, null, new BreadcrumbLayout([60, 50], 20).WidthRange, null, null];
         var overflow = new bool[5];
 
         Assert.Equal(344, layout.Measure(353, widths, 32, overflow, trails));
@@ -299,12 +299,36 @@ public sealed class RowLayoutTests
             Element(BuiltInElementIds.OpenTerminal),
             Element(BuiltInElementIds.Options, LayoutOverflowBehavior.KeepVisible));
         double[] widths = [1200, 0, 32, 32, 32, 32, 32, 32, 32];
-        BreadcrumbLayout?[] trails = [new([60, 140, 1000], 32), null, null, null, null, null, null, null, null];
+        RowItemWidth?[] trails = [new BreadcrumbLayout([60, 140, 1000], 32).WidthRange, null, null, null, null, null, null, null, null];
         var overflow = new bool[9];
 
         Assert.Equal(290, layout.Measure(299, widths, 32, overflow, trails));
         Assert.Equal(130, widths[0]);
         Assert.Equal([false, false, true, true, true, false, false, false, false], overflow);
+    }
+
+    [Fact]
+    public void CustomLabelsUseAvailableWidthAndRespectOverflowPriority()
+    {
+        var layout = CreateRow(
+            Element(BuiltInElementIds.CustomLabel, LayoutOverflowBehavior.KeepVisible),
+            Element(BuiltInElementIds.CustomLabel),
+            Element(BuiltInElementIds.Options, LayoutOverflowBehavior.KeepVisible));
+        double[] widths = [540, 300, 32];
+        RowItemWidth?[] ranges = [RowItemWidth.ForCustomLabel(540), RowItemWidth.ForCustomLabel(300), null];
+        var overflow = new bool[3];
+
+        Assert.Equal(872, layout.Measure(1000, widths, 24, overflow, ranges));
+        Assert.Equal([540, 300, 32], widths);
+        Assert.Equal(600, layout.Measure(600, widths, 24, overflow, ranges));
+        Assert.Equal([472, 96, 32], widths);
+        Assert.DoesNotContain(true, overflow);
+        Assert.Equal(210, layout.Measure(210, widths, 24, overflow, ranges));
+        Assert.Equal([false, true, false], overflow);
+        Assert.Equal(154, widths[0]);
+        Assert.Equal(872, layout.Measure(872, widths, 24, overflow, ranges));
+        Assert.Equal([540, 300, 32], widths);
+        Assert.DoesNotContain(true, overflow);
     }
 
     [Fact]

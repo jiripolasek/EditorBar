@@ -19,6 +19,8 @@ public record MemberListItemViewModel
 
     public string? SecondaryName { get; init; }
 
+    public string? ToolTip { get; init; }
+
     public required string SearchText { get; init; }
 
     public ICommand? Command { get; set; }
