@@ -78,6 +78,7 @@
     <Compile Include="Configuration\AdvancedOptionsSectionEditor.cs" />
     <Compile Include="Configuration\AgentStatusElementSettings.cs" />
     <Compile Include="Configuration\AppearanceConfiguration.cs" />
+    <Compile Include="Configuration\AppearanceInheritance.cs" />
     <Compile Include="Configuration\ApplicationState.cs" />
     <Compile Include="Configuration\BreadcrumbLayout.cs" />
     <Compile Include="Configuration\BuiltInElementIds.cs" />
@@ -96,6 +97,9 @@
     <Compile Include="Configuration\EditorBarLayouts.cs" />
     <Compile Include="Configuration\EditorBarProfile.cs" />
     <Compile Include="Configuration\EditorBarRow.cs" />
+    <Compile Include="Configuration\BreadcrumbIconSettings.cs" />
+    <Compile Include="Configuration\BreadcrumbStyle.cs" />
+    <Compile Include="Configuration\BreadcrumbStyleChoices.cs" />
     <Compile Include="Configuration\EditorBarSurface.cs" />
     <Compile Include="Configuration\FileLabelDisplay.cs" />
     <Compile Include="Configuration\ContextLabelSettings.cs" />
@@ -174,6 +178,7 @@
     <Compile Include="Configuration\RoamingSettings.cs" />
     <Compile Include="Configuration\RoamingState.cs" />
     <Compile Include="Configuration\RoamingStatus.cs" />
+    <Compile Include="Configuration\RowAppearance.cs" />
     <Compile Include="Configuration\RowLayout.cs" />
     <Compile Include="Configuration\ProfileLayoutsOptionsEditor.cs" />
     <Compile Include="Configuration\ProfilesOptionsSectionEditor.cs" />

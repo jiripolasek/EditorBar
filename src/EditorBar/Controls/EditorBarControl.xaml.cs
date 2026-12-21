@@ -21,6 +21,7 @@ using JPSoftworks.EditorBar.Configuration;
 using JPSoftworks.EditorBar.Helpers;
 using JPSoftworks.EditorBar.Helpers.Events;
 using JPSoftworks.EditorBar.Helpers.Presentation;
+using JPSoftworks.EditorBar.Helpers.VisualStudio;
 using JPSoftworks.EditorBar.Options;
 using JPSoftworks.EditorBar.ViewModels;
 using Microsoft.VisualStudio.Imaging;
@@ -41,6 +42,7 @@ internal partial class EditorBarControl : IDisposable
     private readonly CompositeDisposable _disposables = [];
     private readonly JoinableTaskFactory _joinableTaskFactory;
     private readonly EditorBarRow _row;
+    private readonly BreadcrumbStyle _breadcrumbStyle;
     private readonly IWpfTextView _textView;
     private readonly EditorBarViewModel _viewModel;
     private readonly EditorBarRowPanel _panel;
@@ -62,13 +64,14 @@ internal partial class EditorBarControl : IDisposable
         LayoutRowKey key,
         RowLayout layout)
     {
+        var row = viewModel.Profile.Layouts.GetRow(key);
+        this._breadcrumbStyle = row.ResolveBreadcrumbStyle(viewModel.Profile.Appearance);
         this._textView = textView;
         this._joinableTaskFactory = joinableTaskFactory;
         this._row = new EditorBarRow(viewModel.Profile.Id, key);
         this.DataContext = this._viewModel = viewModel;
         this.InitializeComponent();
-        var owner = viewModel.Profile.Layouts.GetRow(key).Elements
-            .FirstOrDefault(candidate => candidate.Settings is StructureBreadcrumbElementSettings);
+        var owner = row.Elements.FirstOrDefault(candidate => candidate.Settings is StructureBreadcrumbElementSettings);
         if (owner?.Settings is StructureBreadcrumbElementSettings settings)
         {
             this._preferences = new MemberListPreferences(this._row, owner.InstanceId, settings);
@@ -95,6 +98,10 @@ internal partial class EditorBarControl : IDisposable
         refresh.SettingsRefreshRequested += (_, _) => this._delayedSettingsApplicator.RequestExecution();
         refresh.AddTo(this._disposables);
         this.IsVisibleChanged += this.OnIsVisibleChanged;
+        if (key.Surface == EditorBarSurface.Top)
+        {
+            this._textView.BackgroundBrushChanged += this.OnEditorBackgroundChanged;
+        }
     }
 
     public void Dispose()
@@ -106,6 +113,11 @@ internal partial class EditorBarControl : IDisposable
 
         this._disposed = true;
         this.IsVisibleChanged -= this.OnIsVisibleChanged;
+        if (this._row.Surface == EditorBarSurface.Top)
+        {
+            this._textView.BackgroundBrushChanged -= this.OnEditorBackgroundChanged;
+        }
+
         this.OverflowPopup.IsOpen = false;
         this._disposables.Dispose();
         if (this._visible)
@@ -134,7 +146,13 @@ internal partial class EditorBarControl : IDisposable
                 return separator;
             case BuiltInElementIds.LocationBreadcrumbs:
             case BuiltInElementIds.StructureBreadcrumbs:
-                var crumbs = new EditorBarBreadcrumbs { MemberPopupPlacement = this.PopupPlacement, Preferences = this._preferences };
+                var appearance = this._viewModel.Profile.Appearance;
+                var crumbs = new EditorBarBreadcrumbs(this._breadcrumbStyle, appearance.BreadcrumbSeparator)
+                {
+                    Icons = appearance.BreadcrumbIcons,
+                    MemberPopupPlacement = this.PopupPlacement,
+                    Preferences = this._preferences,
+                };
                 if (item.Continuation == null)
                 {
                     crumbs.EllipsisButton.ToolTip = element.ElementId == BuiltInElementIds.LocationBreadcrumbs
@@ -387,28 +405,11 @@ internal partial class EditorBarControl : IDisposable
         switch (this._row.Surface)
         {
             case EditorBarSurface.Top:
-                switch (this._viewModel.Profile.Appearance.VisualStyle)
-                {
-                    case VisualStyle.FullRowCommandBar:
-                        this.Background = (Brush)this.FindResource(VsBrushes.CommandBarGradientKey!)!;
-                        this.BorderBrush = (Brush)this.FindResource(SearchControlColors.PopupBorderBrushKey!)!;
-                        this.BorderThickness = new Thickness(0, 0, 0, 1);
-                        break;
-                    case VisualStyle.FullRowTransparent:
-                        // Copy the editor background so ImageThemingUtilities can theme images against it.
-                        this.Background = this._textView.Background ?? Brushes.Transparent;
-                        this.BorderBrush = (Brush)this.FindResource(SearchControlColors.PopupBorderBrushKey!)!;
-                        this.BorderThickness = new Thickness(0, 0, 0, 1);
-                        break;
-                    case VisualStyle.FullRowToolWindow:
-                        this.Background = (Brush)this.FindResource(VsBrushes.ToolWindowBackgroundKey!)!;
-                        this.BorderBrush = (Brush)this.FindResource(SearchControlColors.PopupBorderBrushKey!)!;
-                        this.BorderThickness = new Thickness(0, 0, 0, 1);
-                        break;
-                    default:
-                        throw new ArgumentOutOfRangeException();
-                }
-
+                ApplyTopRowAppearance(
+                    this,
+                    this._viewModel.Profile.Appearance.Row,
+                    EditorAppearanceHelper.GetCurrentMode(this._textView),
+                    this._textView.Background);
                 break;
 
             case EditorBarSurface.Bottom:
@@ -427,6 +428,29 @@ internal partial class EditorBarControl : IDisposable
             default:
                 throw new ArgumentOutOfRangeException();
         }
+    }
+
+    private void OnEditorBackgroundChanged(object sender, BackgroundBrushChangedEventArgs e) =>
+        this._delayedSettingsApplicator.RequestExecution();
+
+    private static void ApplyTopRowAppearance(Control control, RowAppearance row, EditorColorMode mode, Brush? editorBackground)
+    {
+        // Use the effective background for image theming even when the row is transparent.
+        control.Background = row.Background switch
+        {
+            VisualStyle.FullRowTransparent => editorBackground ?? Brushes.Transparent,
+            VisualStyle.FullRowCommandBar => (Brush)control.FindResource(VsBrushes.CommandBarGradientKey!)!,
+            VisualStyle.FullRowToolWindow => (Brush)control.FindResource(VsBrushes.ToolWindowBackgroundKey!)!,
+            VisualStyle.FullRowCustom => row.GetBackground(mode) is { A: > 0 } fill
+                ? new SolidColorBrush(fill.ToMediaColor())
+                : editorBackground ?? Brushes.Transparent,
+            _ => throw new ArgumentOutOfRangeException(nameof(row)),
+        };
+
+        control.BorderThickness = row.ShowEdge ? new Thickness(0, 0, 0, 1) : new Thickness(0);
+        control.BorderBrush = !row.ShowEdge ? Brushes.Transparent
+            : row.UseCustomEdgeColor ? new SolidColorBrush(row.GetEdge(mode).ToMediaColor())
+            : (Brush)control.FindResource(SearchControlColors.PopupBorderBrushKey!)!;
     }
 
     private void ReloadThemeResources()

@@ -39,7 +39,7 @@ internal static class LegacySettingsCatalog
             Define<bool>("ShowSolutionRoot", true, ConfigurationScope.Portable, "Profile.Layouts.location-breadcrumbs.Settings.ShowSolutionRoot", "Designer", "ShowSolutionRoot"),
             Define<bool>("ShowProject", true, ConfigurationScope.Portable, "Profile.Layouts.location-breadcrumbs.Settings.ShowProject", "Designer", "ShowProject"),
             Define<DisplayStyle>("DisplayStyle", DisplayStyle.Normal, ConfigurationScope.Portable, "Profile.Layouts.*.Density", "Designer", "DisplayStyle"),
-            Define<VisualStyle>("VisualStyle", VisualStyle.FullRowTransparent, ConfigurationScope.Portable, "Profile.Appearance.VisualStyle", "Appearance", "VisualStyle"),
+            Define<VisualStyle>("VisualStyle", VisualStyle.FullRowTransparent, ConfigurationScope.Portable, "Profile.Appearance.Row.Background", "Appearance", "VisualStyle"),
             Define<bool>("ShowCodeStructureBreadcrumbs", true, ConfigurationScope.Portable, "Profile.Layouts structure-breadcrumbs presence", "Designer", "ShowCodeStructureBreadcrumbs"),
             Define<bool>("ShowFileNameBreadcrumb", true, ConfigurationScope.Portable, "Profile.Layouts.location-breadcrumbs.Settings.ShowFileName", "Designer", "ShowFileNameBreadcrumb"),
             Define<bool>("Enabled", true, ConfigurationScope.Portable, "General.Enabled (bootstrap projection required)", "General", "Enabled"),

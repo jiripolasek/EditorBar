@@ -200,7 +200,7 @@ internal sealed class ProfileLayoutsOptionsEditor
                     copies.Add(element with { InstanceId = id });
                 }
 
-                row = new SurfaceLayout(key.Id, current.Density, copies.MoveToImmutable());
+                row = current with { Id = key.Id, Elements = copies.MoveToImmutable() };
             }
 
             return profile with { Layouts = layouts.WithRows(location, rows.Insert(index, row)) };
@@ -326,6 +326,23 @@ internal sealed class ProfileLayoutsOptionsEditor
         {
             this.UpdateLayout(
                 profile => SetRow(profile, row, GetRow(profile, row) with { Density = density }));
+        }
+    }
+
+    internal BreadcrumbStyle GetRowBreadcrumbStyle(LayoutRowKey row) => this.GetRow(row).BreadcrumbStyle;
+
+    internal void SetRowBreadcrumbStyle(LayoutRowKey row, BreadcrumbStyle style)
+    {
+        RequireRow(row);
+        if (!Enum.IsDefined(typeof(BreadcrumbStyle), style))
+        {
+            throw new ArgumentOutOfRangeException(nameof(style));
+        }
+
+        if (this.GetRowBreadcrumbStyle(row) != style)
+        {
+            this.UpdateLayout(
+                profile => SetRow(profile, row, GetRow(profile, row) with { BreadcrumbStyle = style }));
         }
     }
 
@@ -877,7 +894,8 @@ internal sealed class ProfileLayoutsOptionsEditor
     {
         var current = this.GetRow(row);
         var defaults = GetRowDefaults(this.Profile, row);
-        return current.Density != defaults.Density || !current.Elements.SequenceEqual(defaults.Elements);
+        return current.Density != defaults.Density || current.BreadcrumbStyle != defaults.BreadcrumbStyle ||
+            !current.Elements.SequenceEqual(defaults.Elements);
     }
 
     internal void ResetRow(LayoutRowKey row)

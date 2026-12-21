@@ -3,7 +3,8 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:controls="clr-namespace:JPSoftworks.EditorBar.Controls"
     xmlns:platformUI="clr-namespace:Microsoft.VisualStudio.PlatformUI;assembly=Microsoft.VisualStudio.Utilities"
-    xmlns:presentation="clr-namespace:JPSoftworks.EditorBar.Presentation">
+    xmlns:presentation="clr-namespace:JPSoftworks.EditorBar.Presentation"
+    xmlns:shell="clr-namespace:Microsoft.VisualStudio.PlatformUI;assembly=Microsoft.VisualStudio.Shell.15.0">
 
     <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
     <platformUI:BrushToColorConverter x:Key="BrushToColorConverter" />
@@ -15,6 +16,30 @@
     <presentation:BreadcrumbSeparatorColorConverter x:Key="BreadcrumbSeparatorColorConverter" />
     <presentation:BrightnessConverter x:Key="BrightnessConverter" Factor="0.9" />
     <presentation:ContrastForegroundBrushConverter x:Key="ContrastForegroundBrushConverter" />
+
+    <ControlTemplate x:Key="TagBreadcrumb" TargetType="Button">
+        <Grid Background="Transparent" SnapsToDevicePixels="True">
+            <Border
+                x:Name="TagBody"
+                Margin="2"
+                Padding="{TemplateBinding Padding}"
+                Background="{TemplateBinding Background}"
+                CornerRadius="5">
+                <ContentPresenter
+                    HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                    VerticalAlignment="{TemplateBinding VerticalContentAlignment}"
+                    IsHitTestVisible="False"
+                    RecognizesAccessKey="False" />
+            </Border>
+            <Border
+                Margin="2"
+                BorderBrush="{TemplateBinding Foreground}"
+                BorderThickness="1"
+                CornerRadius="5"
+                IsHitTestVisible="False"
+                Opacity="0.16" />
+        </Grid>
+    </ControlTemplate>
 
     <Style x:Key="ChevronButtonStyle" TargetType="Button">
         <Setter Property="VerticalContentAlignment" Value="Center" />
@@ -86,7 +111,62 @@
                 </ControlTemplate>
             </Setter.Value>
         </Setter>
+        <Style.Triggers>
+            <DataTrigger Binding="{Binding IsTagStyle, RelativeSource={RelativeSource AncestorType=controls:EditorBarBreadcrumbs}}" Value="True">
+                <Setter Property="Template" Value="{StaticResource TagBreadcrumb}" />
+            </DataTrigger>
+        </Style.Triggers>
     </Style>
+
+    <ControlTemplate x:Key="TextPathBreadcrumb" TargetType="Button">
+        <DockPanel Background="Transparent" SnapsToDevicePixels="True">
+            <TextBlock
+                x:Name="PathSeparator"
+                VerticalAlignment="Center"
+                IsHitTestVisible="False"
+                Opacity="0.75"
+                RenderTransformOrigin="0.5,0.8"
+                Text="{Binding Separator, RelativeSource={RelativeSource AncestorType=controls:EditorBarBreadcrumbs}}">
+                <TextBlock.Foreground>
+                    <MultiBinding Converter="{StaticResource ContrastForegroundBrushConverter}">
+                        <Binding Path="Background" RelativeSource="{RelativeSource AncestorType=controls:EditorBarBreadcrumbs}" />
+                        <Binding Path="Foreground" RelativeSource="{RelativeSource AncestorType=controls:EditorBarBreadcrumbs}" />
+                    </MultiBinding>
+                </TextBlock.Foreground>
+                <TextBlock.Visibility>
+                    <MultiBinding Converter="{StaticResource IsFirstItemConverter}">
+                        <Binding Path="TabIndex" RelativeSource="{RelativeSource TemplatedParent}" />
+                        <Binding Path="IsContinuation" RelativeSource="{RelativeSource AncestorType=controls:EditorBarBreadcrumbs}" />
+                    </MultiBinding>
+                </TextBlock.Visibility>
+            </TextBlock>
+            <Border x:Name="HitArea" Padding="5,0" Background="Transparent" CornerRadius="2">
+                <Border
+                    x:Name="PathLabel"
+                    Padding="0,1"
+                    VerticalAlignment="Center">
+                    <ContentPresenter IsHitTestVisible="False" RecognizesAccessKey="False" />
+                </Border>
+            </Border>
+        </DockPanel>
+        <ControlTemplate.Triggers>
+            <DataTrigger Binding="{Binding IsUnderlined, RelativeSource={RelativeSource AncestorType=controls:EditorBarBreadcrumbs}}" Value="True">
+                <Setter TargetName="PathLabel" Property="BorderBrush" Value="{Binding Background}" />
+                <Setter TargetName="PathLabel" Property="BorderThickness" Value="0,0,0,2" />
+            </DataTrigger>
+            <!-- The small greater-than glyph occupies only a fraction of its full-width cell. -->
+            <Trigger SourceName="PathSeparator" Property="Text" Value="&#xFE65;">
+                <Setter TargetName="PathSeparator" Property="RenderTransform">
+                    <Setter.Value>
+                        <ScaleTransform ScaleX="1.7" ScaleY="1.7" />
+                    </Setter.Value>
+                </Setter>
+            </Trigger>
+            <Trigger Property="IsMouseOver" Value="True">
+                <Setter TargetName="HitArea" Property="Background" Value="{DynamicResource {x:Static shell:EnvironmentColors.CommandBarMouseOverBackgroundGradientBrushKey}}" />
+            </Trigger>
+        </ControlTemplate.Triggers>
+    </ControlTemplate>
 
     <Style x:Key="ButtonInChevron" BasedOn="{StaticResource ChevronButtonStyle}" TargetType="Button">
         <Setter Property="Background"
@@ -95,6 +175,9 @@
                 Value="{Binding CustomForeground, RelativeSource={RelativeSource TemplatedParent}}" />
         <Setter Property="BorderBrush" Value="{Binding RightBorderBrush, RelativeSource={RelativeSource TemplatedParent}}" />
         <Style.Triggers>
+            <DataTrigger Binding="{Binding IsTextPath, RelativeSource={RelativeSource AncestorType=controls:EditorBarBreadcrumbs}}" Value="True">
+                <Setter Property="Template" Value="{StaticResource TextPathBreadcrumb}" />
+            </DataTrigger>
             <DataTrigger Binding="{Binding ShowRightBorder, RelativeSource={RelativeSource TemplatedParent}}" Value="False">
                 <Setter Property="BorderBrush" Value="{x:Null}" />
             </DataTrigger>
@@ -111,6 +194,14 @@
 
     <Style x:Key="OverflowChevronStyle" BasedOn="{StaticResource ChevronButtonStyle}" TargetType="Button">
         <Setter Property="Padding" Value="4,0" />
+        <Setter Property="Foreground">
+            <Setter.Value>
+                <MultiBinding Converter="{StaticResource ContrastForegroundBrushConverter}">
+                    <Binding Path="Background" RelativeSource="{RelativeSource AncestorType=controls:EditorBarBreadcrumbs}" />
+                    <Binding Path="Foreground" RelativeSource="{RelativeSource AncestorType=controls:EditorBarBreadcrumbs}" />
+                </MultiBinding>
+            </Setter.Value>
+        </Setter>
         <Setter Property="Background" Value="{Binding Background, RelativeSource={RelativeSource AncestorType=controls:EditorBarBreadcrumbs}}" />
         <Setter Property="BorderBrush">
             <Setter.Value>
@@ -122,6 +213,17 @@
             </Setter.Value>
         </Setter>
         <Style.Triggers>
+            <DataTrigger Binding="{Binding IsTextPath, RelativeSource={RelativeSource AncestorType=controls:EditorBarBreadcrumbs}}" Value="True">
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="Button">
+                            <Border Background="{TemplateBinding Background}">
+                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                            </Border>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </DataTrigger>
             <Trigger Property="IsMouseOver" Value="True">
                 <Setter Property="Background" Value="{Binding Background, RelativeSource={RelativeSource AncestorType=controls:EditorBarBreadcrumbs}, Converter={StaticResource BrightnessConverter}}" />
             </Trigger>

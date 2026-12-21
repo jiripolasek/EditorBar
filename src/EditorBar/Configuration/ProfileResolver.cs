@@ -14,15 +14,9 @@ internal static class ProfileResolver
     internal static EditorBarProfile Resolve(PortableConfiguration settings, string? filePath, Func<string, bool> isOfType)
     {
         var profileId = FindMatchingRule(settings, GetFileName(filePath), isOfType)?.ProfileId ?? settings.DefaultProfileId;
-        foreach (var profile in settings.Profiles)
-        {
-            if (string.Equals(profile.Id, profileId, StringComparison.Ordinal))
-            {
-                return profile;
-            }
-        }
-
-        throw new InvalidOperationException("The selected profile is missing from the configuration.");
+        var profile = settings.GetProfile(profileId);
+        var appearance = settings.GetAppearance(profile);
+        return ReferenceEquals(appearance, profile.Appearance) ? profile : profile with { Appearance = appearance };
     }
 
     internal static ProfileRule? FindMatchingRule(PortableConfiguration settings, string? fileName, Func<string, bool> isOfType)

@@ -32,10 +32,15 @@ internal static class PortableConfigurationDocumentMigrator
                 4 => UpgradeVersionFour(document),
                 5 => UpgradeVersionFive(document),
                 6 => UpgradeVersionSix(document),
+                7 => UpgradeVersionSeven(document),
+                8 => UpgradeVersionEight(document),
+                9 => UpgradeVersionNine(document),
+                10 => UpgradeVersionTen(document),
+                11 => UpgradeVersionEleven(document),
                 _ => throw new InvalidDataException("Unsupported configuration document schema. Original data must be retained."),
             };
 
-            version++;
+            version = StrictJson.Int32(document["schemaVersion"]);
         }
 
         return version == ConfigurationSchema.Portable
@@ -167,34 +172,172 @@ internal static class PortableConfigurationDocumentMigrator
         foreach (var token in RequireArray(document["profiles"]))
         {
             var layouts = RequireObject(RequireObject(token)["layouts"]);
-            StrictJson.RequireProperties(layouts, "top", "bottom", "bottomControl");
-            var ids = new HashSet<string>(System.StringComparer.Ordinal);
-            foreach (var property in layouts.Properties())
-            {
-                foreach (var row in RequireArray(property.Value))
-                {
-                    ids.Add(StrictJson.String(RequireObject(row)["id"]));
-                }
-            }
-
-            const string baseId = "bottom-control-right";
-            var id = baseId;
-            for (var suffix = 2; ids.Contains(id); suffix++)
-            {
-                id = baseId + "-" + suffix.ToString(System.Globalization.CultureInfo.InvariantCulture);
-            }
-
-            layouts.Add("bottomControlRight", new JArray(new JObject
-            {
-                ["id"] = id,
-                ["density"] = "Normal",
-                ["elements"] = new JArray(),
-            }));
+            AddRightControls(layouts);
         }
 
         document["schemaVersion"] = 7;
         return document;
     }
+
+    private static JObject AddRightControls(JObject layouts)
+    {
+        StrictJson.RequireProperties(layouts, "top", "bottom", "bottomControl");
+        var ids = new HashSet<string>(System.StringComparer.Ordinal);
+        foreach (var property in layouts.Properties())
+        {
+            foreach (var row in RequireArray(property.Value))
+            {
+                ids.Add(StrictJson.String(RequireObject(row)["id"]));
+            }
+        }
+
+        const string baseId = "bottom-control-right";
+        var id = baseId;
+        for (var suffix = 2; ids.Contains(id); suffix++)
+        {
+            id = baseId + "-" + suffix.ToString(System.Globalization.CultureInfo.InvariantCulture);
+        }
+
+        var right = new JObject
+        {
+            ["id"] = id,
+            ["density"] = "Normal",
+            ["elements"] = new JArray(),
+        };
+        layouts.Add("bottomControlRight", new JArray(right));
+        return right;
+    }
+
+    private static JObject UpgradeVersionSeven(JObject document)
+    {
+        var general = RequireObject(document["general"]);
+        var preview = general.Property("defaultBreadcrumbStyle") != null;
+        if (!preview)
+        {
+            general.Add("defaultBreadcrumbStyle", nameof(BreadcrumbStyle.Chevrons));
+        }
+
+        foreach (var token in RequireArray(document["profiles"]))
+        {
+            var layouts = RequireObject(RequireObject(token)["layouts"]);
+            if (preview)
+            {
+                // The preview and released v7 used different sets of locations.
+                StrictJson.RequireProperties(layouts, "top", "bottom", "bottomControl");
+                continue;
+            }
+
+            StrictJson.RequireProperties(layouts, "top", "bottom", "bottomControl", "bottomControlRight");
+            foreach (var surface in layouts.Properties())
+            {
+                foreach (var item in RequireArray(surface.Value))
+                {
+                    RequireObject(item).Add("breadcrumbStyle", nameof(BreadcrumbStyle.Inherit));
+                }
+            }
+        }
+
+        general.Add("breadcrumbSeparator", ConfigurationDefaults.BreadcrumbSeparator);
+        document["schemaVersion"] = 8;
+        return document;
+    }
+
+    private static JObject UpgradeVersionEight(JObject document)
+    {
+        var general = RequireObject(document["general"]);
+        var style = StrictJson.String(general["defaultBreadcrumbStyle"]);
+        var separator = StrictJson.String(general["breadcrumbSeparator"]);
+        general.Remove("defaultBreadcrumbStyle");
+        general.Remove("breadcrumbSeparator");
+        var defaultId = StrictJson.String(document["defaultProfileId"]);
+        var profiles = RequireArray(document["profiles"]);
+        JObject? defaultAppearance = null;
+        foreach (var token in profiles)
+        {
+            var profile = RequireObject(token);
+            var layouts = RequireObject(profile["layouts"]);
+
+            // The first breadcrumb previews predated the right-hand controls location.
+            if (layouts.Property("bottomControlRight") == null)
+            {
+                AddRightControls(layouts).Add("breadcrumbStyle", nameof(BreadcrumbStyle.Inherit));
+            }
+
+            var appearance = RequireObject(profile["appearance"]);
+            appearance.Add("defaultBreadcrumbStyle", style);
+            appearance.Add("breadcrumbSeparator", separator);
+            if (StrictJson.String(profile["id"]) == defaultId)
+            {
+                defaultAppearance = appearance;
+            }
+        }
+
+        // Before v9, only the background and palettes could differ between layouts.
+        foreach (var token in profiles)
+        {
+            var profile = RequireObject(token);
+            var appearance = RequireObject(profile["appearance"]);
+            var inherit = defaultAppearance != null && !ReferenceEquals(appearance, defaultAppearance);
+            profile.Add("inheritAppearance", InheritanceSettings(
+                inherit,
+                inherit && JToken.DeepEquals(appearance["visualStyle"], defaultAppearance?["visualStyle"]),
+                inherit && JToken.DeepEquals(appearance["darkColors"], defaultAppearance?["darkColors"]) &&
+                    JToken.DeepEquals(appearance["lightColors"], defaultAppearance?["lightColors"])));
+        }
+
+        document["schemaVersion"] = 10;
+        return document;
+    }
+
+    private static JObject UpgradeVersionNine(JObject document)
+    {
+        foreach (var token in RequireArray(document["profiles"]))
+        {
+            var profile = RequireObject(token);
+            RequireBoolean(profile["inheritAppearance"]);
+            var inherit = (bool)profile["inheritAppearance"]!;
+            profile["inheritAppearance"] = InheritanceSettings(inherit, inherit, inherit);
+        }
+
+        document["schemaVersion"] = 10;
+        return document;
+    }
+
+    private static JObject UpgradeVersionTen(JObject document)
+    {
+        var serializer = StrictJson.CreateSerializer();
+        foreach (var token in RequireArray(document["profiles"]))
+        {
+            var appearance = RequireObject(RequireObject(token)["appearance"]);
+            var row = JObject.FromObject(RowAppearance.Default, serializer);
+            row["background"] = StrictJson.String(appearance["visualStyle"]);
+            appearance.Remove("visualStyle");
+            appearance.Add("row", row);
+        }
+
+        document["schemaVersion"] = 11;
+        return document;
+    }
+
+    private static JObject UpgradeVersionEleven(JObject document)
+    {
+        var serializer = StrictJson.CreateSerializer();
+        foreach (var token in RequireArray(document["profiles"]))
+        {
+            var appearance = RequireObject(RequireObject(token)["appearance"]);
+            appearance.Add("breadcrumbIcons", JObject.FromObject(BreadcrumbIconSettings.Default, serializer));
+        }
+
+        document["schemaVersion"] = 12;
+        return document;
+    }
+
+    private static JObject InheritanceSettings(bool breadcrumbs, bool rowBackground, bool breadcrumbColors) => new()
+    {
+        ["breadcrumbs"] = breadcrumbs,
+        ["rowBackground"] = rowBackground,
+        ["breadcrumbColors"] = breadcrumbColors,
+    };
 
     private static HashSet<string> ValidateAndFilterElements(JObject layouts, JsonSerializer serializer)
     {

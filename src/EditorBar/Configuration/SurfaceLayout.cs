@@ -12,8 +12,12 @@ namespace JPSoftworks.EditorBar.Configuration;
 internal sealed record SurfaceLayout(
     string Id,
     DisplayStyle Density,
-    ImmutableArray<LayoutElement> Elements)
+    ImmutableArray<LayoutElement> Elements,
+    BreadcrumbStyle BreadcrumbStyle = BreadcrumbStyle.Inherit)
 {
+    internal BreadcrumbStyle ResolveBreadcrumbStyle(AppearanceConfiguration appearance) =>
+        this.BreadcrumbStyle == BreadcrumbStyle.Inherit ? appearance.DefaultBreadcrumbStyle : this.BreadcrumbStyle;
+
     /// <summary>
     /// Gets a value indicating whether this row currently contributes anything visible.
     /// </summary>

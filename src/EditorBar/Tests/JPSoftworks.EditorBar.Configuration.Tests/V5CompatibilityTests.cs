@@ -28,7 +28,7 @@ public sealed class V5CompatibilityTests
         Assert.Equal("default", ProfileResolver.Resolve(settings, "readme.md", _ => false).Id);
         var source = ProfileResolver.Resolve(settings, "script.CSX", _ => false);
         Assert.Equal("cs", source.Id);
-        Assert.Same(source, ProfileResolver.Resolve(settings, "no-extension", type => type == "CSharp"));
+        Assert.Equal(source, ProfileResolver.Resolve(settings, "no-extension", type => type == "CSharp"));
         Assert.Equal("sources", ProfileResolver.FindMatchingRule(settings, "script.cs", _ => true)?.Id);
         AssertUpgradedExport(json, transfer.Export());
     }
@@ -131,12 +131,32 @@ public sealed class V5CompatibilityTests
         expected["schemaVersion"] = ConfigurationSchema.Portable;
         foreach (var profile in (JArray)expected["profiles"]!)
         {
+            // The C# fixture has a custom palette.
+            var isCSharp = (string?)profile["id"] == "cs";
+            profile["inheritAppearance"] = new JObject
+            {
+                ["breadcrumbs"] = isCSharp,
+                ["rowBackground"] = isCSharp,
+                ["breadcrumbColors"] = false,
+            };
+            var appearance = (JObject)profile["appearance"]!;
+            var rowAppearance = JObject.FromObject(RowAppearance.Default, StrictJson.CreateSerializer());
+            rowAppearance["background"] = appearance["visualStyle"];
+            appearance.Remove("visualStyle");
+            appearance["row"] = rowAppearance;
+            appearance["breadcrumbIcons"] = JObject.FromObject(BreadcrumbIconSettings.Default, StrictJson.CreateSerializer());
+            profile["appearance"]!["defaultBreadcrumbStyle"] = "Chevrons";
+            profile["appearance"]!["breadcrumbSeparator"] = "\uFE65";
             profile["layouts"]!["bottomControlRight"] = new JArray(new JObject
             {
                 ["id"] = "bottom-control-right",
                 ["density"] = "Normal",
                 ["elements"] = new JArray(),
             });
+            foreach (var row in profile.SelectTokens("layouts.*[*]"))
+            {
+                row["breadcrumbStyle"] = "Inherit";
+            }
         }
 
         Assert.True(JToken.DeepEquals(expected, JObject.Parse(exported)));

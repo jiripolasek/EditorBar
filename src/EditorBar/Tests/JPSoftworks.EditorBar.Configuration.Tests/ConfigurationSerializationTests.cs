@@ -600,7 +600,7 @@ public sealed class ConfigurationSerializationTests
     [Fact]
     public void VersionSixAddsHiddenRightControlsWithoutReusingAnExistingRowId()
     {
-        var document = JObject.Parse(ConfigurationJsonSerializer.SerializePortable(ConfigurationDefaults.CreatePortable()));
+        var document = CreateVersionSevenPortableDocument();
         var layouts = (JObject)document["profiles"]![0]!["layouts"]!;
         document["schemaVersion"] = 6;
         Assert.Throws<InvalidDataException>(() => ConfigurationJsonSerializer.DeserializePortable(document.ToString()));
@@ -615,8 +615,14 @@ public sealed class ConfigurationSerializationTests
         var saved = JObject.Parse(ConfigurationJsonSerializer.SerializePortable(upgraded));
         var savedLayouts = (JObject)saved["profiles"]![0]!["layouts"]!;
         savedLayouts.Remove("bottomControlRight");
-        Assert.True(JToken.DeepEquals(original, savedLayouts));
         Assert.Throws<InvalidDataException>(() => ConfigurationJsonSerializer.DeserializePortable(saved.ToString()));
+        foreach (var row in savedLayouts.SelectTokens("*[*]").Cast<JObject>())
+        {
+            Assert.Equal("Inherit", (string?)row["breadcrumbStyle"]);
+            row.Remove("breadcrumbStyle");
+        }
+
+        Assert.True(JToken.DeepEquals(original, savedLayouts));
     }
 
     [Fact]
@@ -646,12 +652,265 @@ public sealed class ConfigurationSerializationTests
         Assert.Throws<InvalidDataException>(() => ConfigurationJsonSerializer.DeserializePortable(document.ToString()));
     }
 
-    private static JObject CreateVersionFivePortableDocument()
+    [Fact]
+    public void VersionSixRetainsTheChevronAppearanceAndInheritsOnEveryRow()
+    {
+        var document = CreateVersionSixPortableDocument();
+        var rows = (JArray)document["profiles"]![0]!["layouts"]!["bottom"]!;
+        var extra = (JObject)rows[0]!.DeepClone();
+        extra["id"] = "extra";
+        rows.Add(extra);
+        var upgraded = ConfigurationJsonSerializer.DeserializePortable(document.ToString());
+        Assert.Equal(ConfigurationSchema.Portable, upgraded.SchemaVersion);
+        Assert.Equal(BreadcrumbStyle.Chevrons, upgraded.Profiles.Single().Appearance.DefaultBreadcrumbStyle);
+        Assert.Equal("\uFE65", upgraded.Profiles.Single().Appearance.BreadcrumbSeparator);
+        var layouts = upgraded.Profiles.Single().Layouts;
+        Assert.Equal(5, layouts.AllRows.Count());
+        Assert.All(layouts.AllRows, row => Assert.Equal(BreadcrumbStyle.Inherit, row.BreadcrumbStyle));
+    }
+
+    [Theory]
+    [InlineData(7, "\uFE65")]
+    [InlineData(8, "::")]
+    public void BreadcrumbPreviewsKeepTheirStyleAndGainTheRightControlsRow(int version, string separator)
+    {
+        var document = CreateVersionSixPortableDocument();
+        document["schemaVersion"] = version;
+        document["general"]!["defaultBreadcrumbStyle"] = "Underline";
+        if (version == 8)
+        {
+            document["general"]!["breadcrumbSeparator"] = separator;
+        }
+
+        foreach (var row in document.SelectTokens("profiles[*].layouts.*[*]"))
+        {
+            row["breadcrumbStyle"] = "Inherit";
+        }
+
+        document["profiles"]![0]!["layouts"]!["top"]![0]!["breadcrumbStyle"] = "Chevrons";
+
+        var upgraded = ConfigurationJsonSerializer.DeserializePortable(document.ToString());
+        var profile = upgraded.Profiles.Single();
+        Assert.Equal(separator, profile.Appearance.BreadcrumbSeparator);
+        Assert.Equal(BreadcrumbStyle.Underline, profile.Appearance.DefaultBreadcrumbStyle);
+        Assert.Equal(BreadcrumbStyle.Chevrons, profile.Layouts.Top[0].BreadcrumbStyle);
+        Assert.Equal(BreadcrumbStyle.Inherit, Assert.Single(profile.Layouts.BottomControlRight).BreadcrumbStyle);
+    }
+
+    [Fact]
+    public void VersionSevenRejectsMixedPreviewAndReleasedSettings()
+    {
+        var document = CreateVersionSevenPortableDocument();
+        document["general"]!["defaultBreadcrumbStyle"] = "Underline";
+        foreach (var row in document.SelectTokens("profiles[*].layouts.*[*]"))
+        {
+            row["breadcrumbStyle"] = "Inherit";
+        }
+
+        Assert.Throws<InvalidDataException>(() => ConfigurationJsonSerializer.DeserializePortable(document.ToString()));
+    }
+
+    [Fact]
+    public void VersionSevenLinksOnlySectionsThatMatchTheActiveDefault()
+    {
+        var document = CreateVersionSevenPortableDocument();
+        var profiles = (JArray)document["profiles"]!;
+        var active = (JObject)profiles[0]!.DeepClone();
+        active["id"] = "active";
+        profiles.Add(active);
+        document["defaultProfileId"] = "active";
+        var custom = (JObject)active.DeepClone();
+        custom["id"] = "custom";
+        custom["appearance"]!["lightColors"]!["projectBackground"]!["name"] = "Gold";
+        profiles.Add(custom);
+        var background = (JObject)active.DeepClone();
+        background["id"] = "background";
+        background["appearance"]!["visualStyle"] = "FullRowToolWindow";
+        profiles.Add(background);
+
+        var upgraded = ConfigurationJsonSerializer.DeserializePortable(document.ToString());
+        Assert.Equal(AppearanceInheritance.All, upgraded.Profiles[0].InheritAppearance);
+        Assert.Equal(AppearanceInheritance.None, upgraded.Profiles[1].InheritAppearance);
+        Assert.Equal(AppearanceInheritance.All with { BreadcrumbColors = false }, upgraded.Profiles[2].InheritAppearance);
+        Assert.Equal(System.Drawing.Color.Gold, upgraded.Profiles[2].Appearance.LightColors.ProjectBackground);
+        Assert.Equal(AppearanceInheritance.All with { RowBackground = false }, upgraded.Profiles[3].InheritAppearance);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void VersionNinePreservesExplicitLayoutWideInheritance(bool inherit)
+    {
+        var document = CreateVersionTenPortableDocument();
+        document["schemaVersion"] = 9;
+        var profiles = (JArray)document["profiles"]!;
+        profiles[0]!["inheritAppearance"] = false;
+        var copy = (JObject)profiles[0]!.DeepClone();
+        copy["id"] = "copy";
+        copy["inheritAppearance"] = inherit;
+        copy["appearance"]!["breadcrumbSeparator"] = "::";
+        profiles.Add(copy);
+
+        var upgraded = ConfigurationJsonSerializer.DeserializePortable(document.ToString());
+        var layout = upgraded.GetProfile("copy");
+        Assert.Equal(AppearanceInheritance.None, upgraded.Profiles[0].InheritAppearance);
+        Assert.Equal(inherit ? AppearanceInheritance.All : AppearanceInheritance.None, layout.InheritAppearance);
+        Assert.Equal(inherit ? "\uFE65" : "::", upgraded.GetAppearance(layout).BreadcrumbSeparator);
+        Assert.Equal("::", layout.Appearance.BreadcrumbSeparator);
+    }
+
+    [Theory]
+    [InlineData("breadcrumbs")]
+    [InlineData("rowBackground")]
+    [InlineData("breadcrumbColors")]
+    public void AppearanceInheritanceRequiresEachSectionAndRejectsSelfInheritance(string section)
     {
         var document = JObject.Parse(ConfigurationJsonSerializer.SerializePortable(ConfigurationDefaults.CreatePortable()));
+        var inheritance = (JObject)document["profiles"]![0]!["inheritAppearance"]!;
+        inheritance[section] = true;
+        Assert.Throws<InvalidDataException>(() => ConfigurationJsonSerializer.DeserializePortable(document.ToString()));
+        inheritance.Remove(section);
+        Assert.Throws<InvalidDataException>(() => ConfigurationJsonSerializer.DeserializePortable(document.ToString()));
+    }
+
+    [Theory]
+    [InlineData("")]
+    [InlineData("/")]
+    [InlineData("\\")]
+    [InlineData("\u203A")]
+    [InlineData("\u2022")]
+    [InlineData("-")]
+    [InlineData("::")]
+    public void PathSeparatorRoundTrips(string separator)
+    {
+        var defaults = ConfigurationDefaults.CreatePortable();
+        var profile = defaults.Profiles[0];
+        var portable = defaults with { Profiles = [profile with { Appearance = profile.Appearance with { BreadcrumbSeparator = separator } }] };
+        var json = ConfigurationJsonSerializer.SerializePortable(portable);
+        Assert.Equal(separator, ConfigurationJsonSerializer.DeserializePortable(json).Profiles.Single().Appearance.BreadcrumbSeparator);
+    }
+
+    [Theory]
+    [InlineData(true, "Inherit")]
+    [InlineData(true, "Unknown")]
+    [InlineData(false, "Unknown")]
+    public void InvalidBreadcrumbStylesAreRejected(bool layout, string value)
+    {
+        var document = JObject.Parse(ConfigurationJsonSerializer.SerializePortable(ConfigurationDefaults.CreatePortable()));
+        var profile = document["profiles"]![0]!;
+        var settings = layout ? profile["appearance"]! : profile["layouts"]!["top"]![0]!;
+        settings[layout ? "defaultBreadcrumbStyle" : "breadcrumbStyle"] = value;
+        Assert.Throws<InvalidDataException>(() => ConfigurationJsonSerializer.DeserializePortable(document.ToString()));
+    }
+
+    [Theory]
+    [InlineData(VisualStyle.FullRowTransparent)]
+    [InlineData(VisualStyle.FullRowToolWindow)]
+    [InlineData(VisualStyle.FullRowCommandBar)]
+    public void VersionTenPreservesTheExistingTopBarAndThemeEdge(VisualStyle background)
+    {
+        var document = CreateVersionTenPortableDocument();
+        document["profiles"]![0]!["appearance"]!["visualStyle"] = background.ToString();
+        var upgraded = ConfigurationJsonSerializer.DeserializePortable(document.ToString());
+        var row = upgraded.Profiles.Single().Appearance.Row;
+        Assert.Equal(background, row.Background);
+        Assert.True(row.ShowEdge);
+        Assert.False(row.UseCustomEdgeColor);
+    }
+
+    [Fact]
+    public void VersionElevenKeepsTheDefaultIconBehaviorForMixedRowStyles()
+    {
+        var document = JObject.Parse(ConfigurationJsonSerializer.SerializePortable(ConfigurationDefaults.CreatePortable()));
+        document["schemaVersion"] = 11;
+        var profile = document["profiles"]![0]!;
+        ((JObject)profile["appearance"]!).Remove("breadcrumbIcons");
+        profile["appearance"]!["defaultBreadcrumbStyle"] = "Text";
+        profile["layouts"]!["top"]![0]!["breadcrumbStyle"] = "Tags";
+
+        var upgraded = ConfigurationJsonSerializer.DeserializePortable(document.ToString()).Profiles.Single();
+        Assert.Equal(BreadcrumbIconMode.StyleDefault, upgraded.Appearance.BreadcrumbIcons.Mode);
+        Assert.Equal(BreadcrumbStyle.Text, upgraded.Appearance.DefaultBreadcrumbStyle);
+        Assert.Equal(BreadcrumbStyle.Tags, upgraded.Layouts.Top[0].BreadcrumbStyle);
+    }
+
+    [Theory]
+    [InlineData(null)]
+    [InlineData("{}")]
+    [InlineData("""{"mode":"Other","custom":[]}""")]
+    [InlineData("""{"mode":"Custom","custom":["File","File"]}""")]
+    [InlineData("""{"mode":"Custom","custom":["Other"]}""")]
+    public void InvalidOrMissingIconSettingsAreRejected(string? json)
+    {
+        var document = JObject.Parse(ConfigurationJsonSerializer.SerializePortable(ConfigurationDefaults.CreatePortable()));
+        var appearance = (JObject)document["profiles"]![0]!["appearance"]!;
+        if (json == null)
+        {
+            appearance.Remove("breadcrumbIcons");
+        }
+        else
+        {
+            appearance["breadcrumbIcons"] = JObject.Parse(json);
+        }
+
+        Assert.Throws<InvalidDataException>(() => ConfigurationJsonSerializer.DeserializePortable(document.ToString()));
+    }
+
+    [Fact]
+    public void RowAppearanceRequiresTheCompleteCurrentSchema()
+    {
+        var document = JObject.Parse(ConfigurationJsonSerializer.SerializePortable(ConfigurationDefaults.CreatePortable()));
+        var appearance = (JObject)document["profiles"]![0]!["appearance"]!;
+        var row = (JObject)appearance["row"]!;
+        row.Remove("showEdge");
+        Assert.Throws<InvalidDataException>(() => ConfigurationJsonSerializer.DeserializePortable(document.ToString()));
+
+        document["schemaVersion"] = 10;
+        appearance["visualStyle"] = "FullRowTransparent";
+        Assert.Throws<InvalidDataException>(() => ConfigurationJsonSerializer.DeserializePortable(document.ToString()));
+    }
+
+    private static JObject CreateVersionTenPortableDocument()
+    {
+        var document = JObject.Parse(ConfigurationJsonSerializer.SerializePortable(ConfigurationDefaults.CreatePortable()));
+        document["schemaVersion"] = 10;
+        var appearance = (JObject)document["profiles"]![0]!["appearance"]!;
+        appearance.Remove("breadcrumbIcons");
+        appearance["visualStyle"] = appearance["row"]!["background"];
+        appearance.Remove("row");
+        return document;
+    }
+
+    private static JObject CreateVersionSevenPortableDocument()
+    {
+        var document = CreateVersionTenPortableDocument();
+        var profile = (JObject)document["profiles"]![0]!;
+        profile.Remove("inheritAppearance");
+        var appearance = (JObject)profile["appearance"]!;
+        appearance.Remove("defaultBreadcrumbStyle");
+        appearance.Remove("breadcrumbSeparator");
+        foreach (var row in document.SelectTokens("profiles[*].layouts.*[*]").Cast<JObject>())
+        {
+            row.Remove("breadcrumbStyle");
+        }
+
+        document["schemaVersion"] = 7;
+        return document;
+    }
+
+    private static JObject CreateVersionSixPortableDocument()
+    {
+        var document = CreateVersionSevenPortableDocument();
+        ((JObject)document["profiles"]![0]!["layouts"]!).Remove("bottomControlRight");
+        document["schemaVersion"] = 6;
+        return document;
+    }
+
+    private static JObject CreateVersionFivePortableDocument()
+    {
+        var document = CreateVersionSixPortableDocument();
         foreach (var profile in (JArray)document["profiles"]!)
         {
-            ((JObject)profile["layouts"]!).Remove("bottomControlRight");
             foreach (var property in ((JObject)profile["layouts"]!).Properties())
             {
                 var row = (JObject)property.Value.Single();

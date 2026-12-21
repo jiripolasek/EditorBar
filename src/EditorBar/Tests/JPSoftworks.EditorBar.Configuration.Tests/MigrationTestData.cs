@@ -91,7 +91,7 @@ internal static class MigrationTestData
             ["ShowSolutionRoot"] = location.ShowSolutionRoot,
             ["ShowProject"] = location.ShowProject,
             ["DisplayStyle"] = layout.Density,
-            ["VisualStyle"] = profile.Appearance.VisualStyle,
+            ["VisualStyle"] = profile.Appearance.Row.Background,
             ["ShowCodeStructureBreadcrumbs"] = structureElement != null,
             ["ShowFileNameBreadcrumb"] = location.ShowFileName,
             ["Enabled"] = general.Enabled,

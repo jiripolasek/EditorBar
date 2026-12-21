@@ -17,7 +17,7 @@ This is the reviewed inventory for legacy schema 9 (69 model properties, 60 prof
 | `ShowSolutionRoot` | `ShowSolutionRoot` | Portable | Profile.Layouts.location-breadcrumbs.Settings.ShowSolutionRoot | Designer |
 | `ShowProject` | `ShowProject` | Portable | Profile.Layouts.location-breadcrumbs.Settings.ShowProject | Designer |
 | `DisplayStyle` | `DisplayStyle` | Portable | Profile.Layouts.*.Density | Designer |
-| `VisualStyle` | `VisualStyle` | Portable | Profile.Appearance.VisualStyle | Appearance |
+| `VisualStyle` | `VisualStyle` | Portable | Profile.Appearance.Row.Background | Appearance |
 | `ShowCodeStructureBreadcrumbs` | `ShowCodeStructureBreadcrumbs` | Portable | Profile.Layouts structure-breadcrumbs presence | Designer |
 | `ShowFileNameBreadcrumb` | `ShowFileNameBreadcrumb` | Portable | Profile.Layouts.location-breadcrumbs.Settings.ShowFileName | Designer |
 | `Enabled` | `Enabled` | Portable | General.Enabled (bootstrap projection required) | General |

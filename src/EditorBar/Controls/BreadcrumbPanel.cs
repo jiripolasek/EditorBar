@@ -16,12 +16,17 @@ namespace JPSoftworks.EditorBar.Controls;
 
 internal sealed class BreadcrumbPanel : Panel
 {
+    private static readonly DependencyProperty ShowIconProperty = DependencyProperty.RegisterAttached(
+        "ShowIcon", typeof(bool), typeof(BreadcrumbPanel));
+
     private static readonly DataTemplateKey CrumbTemplate = new(typeof(BreadcrumbModel));
     private readonly Dictionary<int, MethodLabel> _methods = [];
     private EditorBarBreadcrumbs? _owner;
     private bool _fittingLabel;
 
     private EditorBarBreadcrumbs Owner => this._owner ??= this.FindAncestor<EditorBarBreadcrumbs>();
+
+    public static bool GetShowIcon(DependencyObject element) => (bool)element.GetValue(ShowIconProperty);
 
     protected override void OnChildDesiredSizeChanged(UIElement child)
     {
@@ -34,6 +39,7 @@ internal sealed class BreadcrumbPanel : Panel
 
     protected override Size MeasureOverride(Size availableSize)
     {
+        var owner = this.Owner;
         var constraint = new Size(double.PositiveInfinity, availableSize.Height);
         var widths = new double[this.InternalChildren.Count];
         foreach (var previous in this._methods.Values)
@@ -46,6 +52,22 @@ internal sealed class BreadcrumbPanel : Panel
         for (var index = 0; index < widths.Length; index++)
         {
             var child = this.InternalChildren[index];
+
+            // Text paths measure a separator before every crumb except the first.
+            KeyboardNavigation.SetTabNavigation(child, KeyboardNavigationMode.Local);
+            KeyboardNavigation.SetTabIndex(child, index);
+
+            // The final item belongs to the combined trail, which can differ between rows.
+            if (child is ContentPresenter { Content: BreadcrumbModel crumb })
+            {
+                var styleDefault = !owner.IsTextPath && (crumb.Icon != null || !crumb.ImageMoniker.IsEmpty);
+                var show = owner.Icons.ShouldShow(crumb.IconKind, index == widths.Length - 1, styleDefault);
+                if (show != GetShowIcon(child))
+                {
+                    child.SetValue(ShowIconProperty, show);
+                }
+            }
+
             child.Measure(constraint);
             widths[index] = child.DesiredSize.Width;
             if (child is ContentPresenter { Content: StructureBreadcrumbViewModel method } presenter &&
@@ -55,12 +77,9 @@ internal sealed class BreadcrumbPanel : Panel
                 this._methods.Add(index, label);
             }
 
-            KeyboardNavigation.SetTabNavigation(child, KeyboardNavigationMode.Local);
-            KeyboardNavigation.SetTabIndex(child, index);
             height = Math.Max(height, child.DesiredSize.Height);
         }
 
-        var owner = this.Owner;
         double[]? compactWidths = null;
         if (this._methods.Count != 0)
         {
@@ -80,7 +99,7 @@ internal sealed class BreadcrumbPanel : Panel
             return new Size(layout.MinimumWidth, height);
         }
 
-        return new Size(layout.FullWidth, height);
+        return new Size(Math.Min(layout.FullWidth, availableSize.Width), height);
     }
 
     protected override Size ArrangeOverride(Size finalSize)
@@ -123,7 +142,9 @@ internal sealed class BreadcrumbPanel : Panel
 
             if (child is FrameworkElement { DataContext: BreadcrumbModel crumb } presenter)
             {
-                presenter.ToolTip = shortened || index == fit.TrimmedIndex ? crumb.Text : null;
+                presenter.ToolTip = shortened || index == fit.TrimmedIndex
+                    ? owner.IsTextPath ? crumb.PathText : crumb.Text
+                    : null;
             }
 
             child.Arrange(new Rect(x, 0, width, finalSize.Height));
@@ -145,7 +166,7 @@ internal sealed class BreadcrumbPanel : Panel
                 return null;
             }
 
-            // Measure just the text in the active font and DPI. The icon and chevron stay the same.
+            // Only the label changes when the signature is shortened.
             var textWidth = label.DesiredSize.Width;
             label.SetCurrentValue(TextBlock.TextProperty, compact);
             label.Measure(constraint);

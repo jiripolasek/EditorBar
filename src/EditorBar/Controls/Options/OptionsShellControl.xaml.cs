@@ -24,6 +24,8 @@ namespace JPSoftworks.EditorBar.Controls;
 /// </summary>
 public partial class OptionsShellControl : IDisposable
 {
+    public static RoutedCommand SelectDefaultLayoutCommand { get; } = new();
+
     private readonly Dictionary<OptionsSection, FrameworkElement> _sectionContents = new();
     private OptionsDialogCoordinator? _coordinator;
     private bool _disposed;
@@ -36,6 +38,10 @@ public partial class OptionsShellControl : IDisposable
     public OptionsShellControl()
     {
         this.InitializeComponent();
+        this.CommandBindings.Add(new CommandBinding(
+            SelectDefaultLayoutCommand,
+            this.SelectDefaultLayout_OnExecuted,
+            this.SelectDefaultLayout_OnCanExecute));
         this.AssignmentKind.ItemsSource = FileTypePatternBox.MatchKinds;
         this.SectionListBox.ItemsSource = OptionsSectionDefinition.MainNavigation;
         this.SettingsListBox.ItemsSource = OptionsDialogCoordinator.SectionDefinitions.Where(item => item.IsGlobal);
@@ -174,6 +180,19 @@ public partial class OptionsShellControl : IDisposable
         }
 
         this._coordinator.NavigateTo(definition.Section);
+    }
+
+    private void SelectDefaultLayout_OnCanExecute(object sender, CanExecuteRoutedEventArgs e) =>
+        e.CanExecute = this._coordinator != null && this.LayoutSelector.IsEnabled;
+
+    private void SelectDefaultLayout_OnExecuted(object sender, ExecutedRoutedEventArgs e)
+    {
+        ThreadHelper.ThrowIfNotOnUIThread();
+        if (this._coordinator is { } coordinator && this.TryCommitPendingEdit())
+        {
+            coordinator.SelectLayout(coordinator.ProfilesEditor.DefaultProfile.Id);
+            this.LayoutSelector.Focus();
+        }
     }
 
     private void LayoutSelector_OnSelectionChanged(object sender, SelectionChangedEventArgs e)

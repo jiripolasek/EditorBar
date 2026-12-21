@@ -14,6 +14,63 @@ namespace JPSoftworks.EditorBar.Configuration.Tests;
 public sealed class MultiRowLayoutTests
 {
     [Theory]
+    [InlineData((int)BreadcrumbStyle.Underline)]
+    [InlineData((int)BreadcrumbStyle.Text)]
+    [InlineData((int)BreadcrumbStyle.Tags)]
+    public async Task BreadcrumbStyleOverridesSurviveChangesToTheDefaultAndReload(int style)
+    {
+        var selectedStyle = (BreadcrumbStyle)style;
+        var context = await ServiceTestContext.CreateAsync();
+        using var dialog = new OptionsDialogCoordinator(context.Service, context.Reports.Enqueue);
+        var appearance = new ProfileDetailsOptionsEditor(dialog.ProfilesEditor);
+        var editor = new ProfileLayoutsOptionsEditor(dialog.ProfilesEditor);
+        var top = editor.SelectedRow;
+        var inherited = editor.DuplicateRow(top);
+        var explicitStyle = editor.DuplicateRow(top);
+        Assert.Equal(BreadcrumbStyle.Chevrons, appearance.DefaultBreadcrumbStyle);
+        Assert.Equal("\uFE65", appearance.BreadcrumbSeparator);
+        Assert.Equal(BreadcrumbStyle.Inherit, editor.GetRowBreadcrumbStyle(inherited));
+        editor.SetRowBreadcrumbStyle(top, BreadcrumbStyle.Chevrons);
+        editor.SetRowBreadcrumbStyle(explicitStyle, selectedStyle);
+        appearance.DefaultBreadcrumbStyle = selectedStyle;
+        appearance.BreadcrumbSeparator = "\u203A";
+        editor.Undo();
+        Assert.Equal(BreadcrumbStyle.Inherit, editor.GetRowBreadcrumbStyle(explicitStyle));
+        Assert.Equal(selectedStyle, appearance.DefaultBreadcrumbStyle);
+        editor.Redo();
+        await dialog.ApplyAsync();
+
+        var service = context.CreateService();
+        await service.InitializeAsync();
+        var saved = service.Current.Configuration.Portable.Profiles.Single();
+        var layouts = saved.Layouts;
+        Assert.Equal(selectedStyle, saved.Appearance.DefaultBreadcrumbStyle);
+        Assert.Equal("\u203A", saved.Appearance.BreadcrumbSeparator);
+        Assert.Equal(BreadcrumbStyle.Chevrons, layouts.GetRow(top).ResolveBreadcrumbStyle(saved.Appearance));
+        Assert.Equal(BreadcrumbStyle.Inherit, layouts.GetRow(inherited).BreadcrumbStyle);
+        Assert.Equal(selectedStyle, layouts.GetRow(inherited).ResolveBreadcrumbStyle(saved.Appearance));
+        var changed = saved.Appearance with { DefaultBreadcrumbStyle = BreadcrumbStyle.Chevrons };
+        Assert.Equal(BreadcrumbStyle.Chevrons, layouts.GetRow(inherited).ResolveBreadcrumbStyle(changed));
+        Assert.Equal(selectedStyle, layouts.GetRow(explicitStyle).ResolveBreadcrumbStyle(changed));
+    }
+
+    [Fact]
+    public async Task DuplicatingCopiesTheStyleAndResettingRestoresInheritance()
+    {
+        var context = await ServiceTestContext.CreateAsync();
+        using var dialog = new OptionsDialogCoordinator(context.Service, context.Reports.Enqueue);
+        var editor = new ProfileLayoutsOptionsEditor(dialog.ProfilesEditor);
+        var original = editor.SelectedRow;
+        editor.SetRowBreadcrumbStyle(original, BreadcrumbStyle.Underline);
+        var copy = editor.DuplicateRow(original);
+        Assert.True(editor.CanResetRow(original));
+        editor.ResetRow(original);
+        Assert.Equal(BreadcrumbStyle.Inherit, editor.GetRowBreadcrumbStyle(original));
+        Assert.Equal(BreadcrumbStyle.Underline, editor.GetRowBreadcrumbStyle(copy));
+        Assert.Equal(BreadcrumbStyle.Inherit, editor.GetRowBreadcrumbStyle(editor.AddRow(original.Surface)));
+    }
+
+    [Theory]
     [InlineData((int)EditorBarSurface.Top)]
     [InlineData((int)EditorBarSurface.Bottom)]
     [InlineData((int)EditorBarSurface.BottomControl)]

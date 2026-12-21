@@ -17,6 +17,7 @@ namespace JPSoftworks.EditorBar.Configuration;
 internal static class ConfigurationDefaults
 {
     internal const string BuiltInProfileId = "default";
+    internal const string BreadcrumbSeparator = "\uFE65";
 
     internal static PortableConfiguration CreatePortable() => new(
         ConfigurationSchema.Portable,
@@ -25,7 +26,7 @@ internal static class ConfigurationDefaults
         ImmutableArray.Create(new EditorBarProfile(
             BuiltInProfileId,
             "Default",
-            new AppearanceConfiguration(VisualStyle.FullRowTransparent, CreateDarkColors(), CreateLightColors()),
+            new AppearanceConfiguration(RowAppearance.Default, CreateDarkColors(), CreateLightColors()),
             new EditorBarLayouts(
                 ImmutableArray.Create(CreateLayout("top", true)),
                 ImmutableArray.Create(CreateLayout("bottom", false)),

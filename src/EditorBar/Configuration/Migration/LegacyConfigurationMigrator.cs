@@ -198,7 +198,7 @@ internal static class LegacyConfigurationMigrator
             DefaultProfileId,
             "Default",
             new AppearanceConfiguration(
-                Get<VisualStyle>(values, "VisualStyle"),
+                RowAppearance.Default with { Background = Get<VisualStyle>(values, "VisualStyle") },
                 ReadColors(values, string.Empty),
                 ReadColors(values, "Light")),
             new EditorBarLayouts(

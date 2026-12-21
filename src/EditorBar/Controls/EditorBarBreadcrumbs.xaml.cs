@@ -40,8 +40,31 @@ public partial class EditorBarBreadcrumbs
 
     internal MemberListPreferences? Preferences { get; set; }
 
+    internal BreadcrumbIconSettings Icons { get; init; } = BreadcrumbIconSettings.Default;
+
+    /// <summary>Gets a value indicating whether this trail uses text labels and separators.</summary>
+    public bool IsTextPath { get; }
+
+    /// <summary>Gets a value indicating whether the labels have colored underlines.</summary>
+    public bool IsUnderlined { get; }
+
+    /// <summary>Gets a value indicating whether breadcrumbs are separate rounded tags.</summary>
+    public bool IsTagStyle { get; }
+
+    /// <summary>Gets the separator between labels in the text path.</summary>
+    public string Separator { get; }
+
     public EditorBarBreadcrumbs()
+        : this(BreadcrumbStyle.Chevrons, ConfigurationDefaults.BreadcrumbSeparator)
     {
+    }
+
+    internal EditorBarBreadcrumbs(BreadcrumbStyle style, string separator)
+    {
+        this.IsTextPath = style is BreadcrumbStyle.Underline or BreadcrumbStyle.Text;
+        this.IsUnderlined = style == BreadcrumbStyle.Underline;
+        this.IsTagStyle = style == BreadcrumbStyle.Tags;
+        this.Separator = separator;
         this.InitializeComponent();
         ((INotifyCollectionChanged)this.BreadcrumbsItemsControl.Items).CollectionChanged += (_, _) =>
         {
