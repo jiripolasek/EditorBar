@@ -18,7 +18,8 @@ internal sealed record LayoutElementSummary(
     bool IsAvailable,
     bool IsSelected,
     bool IsStructural,
-    bool IsIconButton)
+    bool IsIconButton,
+    bool IsStyleLinkedToPrevious)
 {
     /// <summary>Gets the concise visibility and responsive status.</summary>
     public string Status => this.ElementId switch

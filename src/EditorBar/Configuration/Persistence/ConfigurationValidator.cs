@@ -179,7 +179,6 @@ internal static class ConfigurationValidator
 
                     errors.Check(!string.IsNullOrWhiteSpace(row!.Id) && rowIds.Add(row.Id), rowPath + ".Id", "Row IDs must be nonempty and unique in a layout.");
                     errors.CheckEnum(row.Density, rowPath + ".Density");
-                    errors.CheckEnum(row.BreadcrumbStyle, rowPath + ".BreadcrumbStyle");
                     ValidateElements(row.Elements, rowPath + ".Elements", instanceIds, errors);
                 }
             }
@@ -240,6 +239,11 @@ internal static class ConfigurationValidator
         if (!errors.Check(element.Settings != null, path, "Element settings are required."))
         {
             return;
+        }
+
+        if (element.Settings is BreadcrumbElementSettings breadcrumb)
+        {
+            errors.CheckEnum(breadcrumb.BreadcrumbStyle, path + ".BreadcrumbStyle");
         }
 
         switch (element.ElementId)

@@ -19,18 +19,17 @@ internal sealed class RowLayout
 
     internal RowLayout(SurfaceLayout surface, MachineConfiguration machine)
     {
-        var elements = surface.Elements.Where(element => element.ElementId switch
-        {
-            BuiltInElementIds.DebugInformation => machine.DebugMode,
-            BuiltInElementIds.OpenExternalEditor => !string.IsNullOrWhiteSpace(machine.ExternalEditorCommand),
-            _ => LayoutElementCatalog.Find(element.ElementId) != null,
-        }).ToArray();
-
+        var elements = surface.Elements;
         var items = ImmutableArray.CreateBuilder<RowItem>(elements.Length);
         this.SpacerIndex = -1;
         for (var index = 0; index < elements.Length; index++)
         {
             var element = elements[index];
+            if (!IsAvailable(element, machine))
+            {
+                continue;
+            }
+
             if (element.ElementId == BuiltInElementIds.FlexibleSpace)
             {
                 this.SpacerIndex = items.Count;
@@ -40,8 +39,13 @@ internal sealed class RowLayout
                 this._hasSeparators = true;
             }
 
-            var joined = RowItem.IsBreadcrumb(element) && index + 1 < elements.Length && RowItem.IsBreadcrumb(elements[index + 1]);
-            items.Add(new RowItem(element, joined ? elements[++index] : null));
+            // A hidden action between two segments must not link their styles.
+            var item = RowItem.At(elements, index);
+            items.Add(item);
+            if (item.Continuation != null)
+            {
+                index++;
+            }
         }
 
         this.Items = items.ToImmutable();
@@ -60,6 +64,13 @@ internal sealed class RowLayout
     internal bool ShowSeparator { get; private set; }
 
     internal bool IsDisplayed => this._overflowOrder.Length != 0;
+
+    private static bool IsAvailable(LayoutElement element, MachineConfiguration machine) => element.ElementId switch
+    {
+        BuiltInElementIds.DebugInformation => machine.DebugMode,
+        BuiltInElementIds.OpenExternalEditor => !string.IsNullOrWhiteSpace(machine.ExternalEditorCommand),
+        _ => LayoutElementCatalog.Find(element.ElementId) != null,
+    };
 
     internal double Measure(
         double availableWidth,
@@ -204,8 +215,32 @@ internal readonly record struct RowItem(LayoutElement Element, LayoutElement? Co
 
     internal bool Contains(string elementId) => this.Element.ElementId == elementId || this.Continuation?.ElementId == elementId;
 
-    internal static bool IsBreadcrumb(LayoutElement element) =>
-        element.ElementId is BuiltInElementIds.LocationBreadcrumbs or BuiltInElementIds.StructureBreadcrumbs;
+    // Joining never mutates the saved choices. The first explicit style wins.
+    internal BreadcrumbStyle TrailStyle =>
+        this.Element.Settings is BreadcrumbElementSettings { BreadcrumbStyle: not BreadcrumbStyle.Inherit } first
+            ? first.BreadcrumbStyle
+            : (this.Continuation?.Settings as BreadcrumbElementSettings)?.BreadcrumbStyle ?? BreadcrumbStyle.Inherit;
+
+    internal BreadcrumbStyle ResolveBreadcrumbStyle(AppearanceConfiguration appearance) =>
+        this.TrailStyle == BreadcrumbStyle.Inherit ? appearance.DefaultBreadcrumbStyle : this.TrailStyle;
+
+    internal static RowItem At(ImmutableArray<LayoutElement> elements, int index)
+    {
+        // Each breadcrumb kind occurs at most once per row.
+        var element = elements[index];
+        if (IsLinkedToPrevious(elements, index))
+        {
+            return new RowItem(elements[index - 1], element);
+        }
+
+        return new RowItem(element, IsLinkedToPrevious(elements, index + 1) ? elements[index + 1] : null);
+    }
+
+    internal static bool IsLinkedToPrevious(ImmutableArray<LayoutElement> elements, int index) =>
+        index > 0 && index < elements.Length && IsBreadcrumb(elements[index - 1]) && IsBreadcrumb(elements[index]);
+
+    private static bool IsBreadcrumb(LayoutElement? element) =>
+        element?.ElementId is BuiltInElementIds.LocationBreadcrumbs or BuiltInElementIds.StructureBreadcrumbs;
 
     private static int Priority(LayoutElement element) => element.OverflowBehavior switch
     {

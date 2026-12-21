@@ -15,4 +15,4 @@ internal sealed record LocationBreadcrumbElementSettings(
     bool ShowParentFolder,
     bool ShowSolutionRoot,
     bool ShowProject,
-    bool ShowFileName) : LayoutElementSettings;
+    bool ShowFileName) : BreadcrumbElementSettings;

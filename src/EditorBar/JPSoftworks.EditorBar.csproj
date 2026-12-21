@@ -80,6 +80,7 @@
     <Compile Include="Configuration\AppearanceConfiguration.cs" />
     <Compile Include="Configuration\AppearanceInheritance.cs" />
     <Compile Include="Configuration\ApplicationState.cs" />
+    <Compile Include="Configuration\BreadcrumbElementSettings.cs" />
     <Compile Include="Configuration\BreadcrumbLayout.cs" />
     <Compile Include="Configuration\BuiltInElementIds.cs" />
     <Compile Include="Configuration\ConfigurationChangedEventArgs.cs" />

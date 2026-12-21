@@ -29,13 +29,15 @@ public sealed class MultiRowLayoutTests
         var explicitStyle = editor.DuplicateRow(top);
         Assert.Equal(BreadcrumbStyle.Chevrons, appearance.DefaultBreadcrumbStyle);
         Assert.Equal("\uFE65", appearance.BreadcrumbSeparator);
-        Assert.Equal(BreadcrumbStyle.Inherit, editor.GetRowBreadcrumbStyle(inherited));
-        editor.SetRowBreadcrumbStyle(top, BreadcrumbStyle.Chevrons);
-        editor.SetRowBreadcrumbStyle(explicitStyle, selectedStyle);
+        Assert.Equal(BreadcrumbStyle.Inherit, editor.SelectedBreadcrumbStyle);
+        editor.TrySelectRow(top);
+        editor.SelectedBreadcrumbStyle = BreadcrumbStyle.Chevrons;
+        editor.TrySelectRow(explicitStyle);
+        editor.SelectedBreadcrumbStyle = selectedStyle;
         appearance.DefaultBreadcrumbStyle = selectedStyle;
         appearance.BreadcrumbSeparator = "\u203A";
         editor.Undo();
-        Assert.Equal(BreadcrumbStyle.Inherit, editor.GetRowBreadcrumbStyle(explicitStyle));
+        Assert.Equal(BreadcrumbStyle.Inherit, editor.SelectedBreadcrumbStyle);
         Assert.Equal(selectedStyle, appearance.DefaultBreadcrumbStyle);
         editor.Redo();
         await dialog.ApplyAsync();
@@ -43,15 +45,99 @@ public sealed class MultiRowLayoutTests
         var service = context.CreateService();
         await service.InitializeAsync();
         var saved = service.Current.Configuration.Portable.Profiles.Single();
-        var layouts = saved.Layouts;
+        RowItem Trail(LayoutRowKey key) => new RowLayout(saved.Layouts.GetRow(key), ConfigurationDefaults.CreateMachine()).Items[0];
+
         Assert.Equal(selectedStyle, saved.Appearance.DefaultBreadcrumbStyle);
         Assert.Equal("\u203A", saved.Appearance.BreadcrumbSeparator);
-        Assert.Equal(BreadcrumbStyle.Chevrons, layouts.GetRow(top).ResolveBreadcrumbStyle(saved.Appearance));
-        Assert.Equal(BreadcrumbStyle.Inherit, layouts.GetRow(inherited).BreadcrumbStyle);
-        Assert.Equal(selectedStyle, layouts.GetRow(inherited).ResolveBreadcrumbStyle(saved.Appearance));
+        Assert.Equal(BreadcrumbStyle.Chevrons, Trail(top).ResolveBreadcrumbStyle(saved.Appearance));
+        Assert.Equal(BreadcrumbStyle.Inherit, Trail(inherited).TrailStyle);
+        Assert.Equal(selectedStyle, Trail(inherited).ResolveBreadcrumbStyle(saved.Appearance));
         var changed = saved.Appearance with { DefaultBreadcrumbStyle = BreadcrumbStyle.Chevrons };
-        Assert.Equal(BreadcrumbStyle.Chevrons, layouts.GetRow(inherited).ResolveBreadcrumbStyle(changed));
-        Assert.Equal(selectedStyle, layouts.GetRow(explicitStyle).ResolveBreadcrumbStyle(changed));
+        Assert.Equal(BreadcrumbStyle.Chevrons, Trail(inherited).ResolveBreadcrumbStyle(changed));
+        Assert.Equal(selectedStyle, Trail(explicitStyle).ResolveBreadcrumbStyle(changed));
+    }
+
+    [Fact]
+    public async Task JoiningKeepsIndependentStylesUntilEitherSegmentEditsTheTrail()
+    {
+        var context = await ServiceTestContext.CreateAsync();
+        using var dialog = new OptionsDialogCoordinator(context.Service, context.Reports.Enqueue);
+        var editor = new ProfileLayoutsOptionsEditor(dialog.ProfilesEditor);
+        var row = editor.SelectedRow;
+        var location = editor.Elements.Single(item => item.ElementId == BuiltInElementIds.LocationBreadcrumbs).InstanceId;
+        var structure = editor.Elements.Single(item => item.ElementId == BuiltInElementIds.StructureBreadcrumbs).InstanceId;
+        var spacer = editor.Elements.Single(item => item.ElementId == BuiltInElementIds.FlexibleSpace).InstanceId;
+
+        Assert.Equal(structure, Assert.Single(editor.Elements, item => item.IsStyleLinkedToPrevious).InstanceId);
+        editor.MoveElement(spacer, row, 1);
+        Assert.DoesNotContain(editor.Elements, item => item.IsStyleLinkedToPrevious);
+        editor.TrySelectElement(location);
+        Assert.Null(editor.LinkedBreadcrumbName);
+        editor.SelectedBreadcrumbStyle = BreadcrumbStyle.Tags;
+        editor.TrySelectElement(structure);
+        editor.SelectedBreadcrumbStyle = BreadcrumbStyle.Text;
+        editor.UpdateSelectedElementSettings<StructureBreadcrumbElementSettings>(settings => settings with { ShowFilterBoxWhenEmpty = true });
+
+        editor.MoveElement(structure, row, 1);
+        Assert.Equal(structure, Assert.Single(editor.Elements, item => item.IsStyleLinkedToPrevious).InstanceId);
+        Assert.Equal("Location breadcrumbs", editor.LinkedBreadcrumbName);
+        Assert.Equal(BreadcrumbStyle.Tags, editor.SelectedBreadcrumbStyle);
+        editor.TrySelectElement(location);
+        Assert.Equal("Code structure", editor.LinkedBreadcrumbName);
+        Assert.Equal(BreadcrumbStyle.Tags, editor.SelectedBreadcrumbStyle);
+
+        editor.TrySelectElement(structure);
+        editor.SelectedBreadcrumbStyle = BreadcrumbStyle.Underline;
+        Assert.All(SavedStyles(), style => Assert.Equal(BreadcrumbStyle.Underline, style));
+        Assert.True(Assert.IsType<StructureBreadcrumbElementSettings>(editor.SelectedElementSettings).ShowFilterBoxWhenEmpty);
+        editor.Undo();
+        Assert.Equal([BreadcrumbStyle.Tags, BreadcrumbStyle.Text], SavedStyles());
+        editor.Redo();
+        editor.TrySelectElement(location);
+        editor.SelectedBreadcrumbStyle = BreadcrumbStyle.Inherit;
+        Assert.All(SavedStyles(), style => Assert.Equal(BreadcrumbStyle.Inherit, style));
+        editor.Undo();
+        editor.Undo();
+        await dialog.ApplyAsync();
+
+        var service = context.CreateService();
+        await service.InitializeAsync();
+        using var reopened = new OptionsDialogCoordinator(service, context.Reports.Enqueue);
+        var restored = new ProfileLayoutsOptionsEditor(reopened.ProfilesEditor);
+        restored.MoveElement(spacer, row, 1);
+        restored.TrySelectElement(structure);
+        Assert.Null(restored.LinkedBreadcrumbName);
+        Assert.Equal(BreadcrumbStyle.Text, restored.SelectedBreadcrumbStyle);
+        restored.TrySelectElement(location);
+        Assert.Equal(BreadcrumbStyle.Tags, restored.SelectedBreadcrumbStyle);
+
+        BreadcrumbStyle[] SavedStyles() => dialog.ProfilesEditor.SelectedProfile!.Layouts.GetRow(row).Elements
+            .Select(element => element.Settings).OfType<BreadcrumbElementSettings>().Select(settings => settings.BreadcrumbStyle).ToArray();
+    }
+
+    [Fact]
+    public async Task AStyleFollowsItsSegmentAcrossRowsAndASeparatorUnlinksThePair()
+    {
+        var context = await ServiceTestContext.CreateAsync();
+        using var dialog = new OptionsDialogCoordinator(context.Service, context.Reports.Enqueue);
+        var editor = new ProfileLayoutsOptionsEditor(dialog.ProfilesEditor);
+        var row = editor.SelectedRow;
+        var location = editor.Elements[0].InstanceId;
+        var structure = editor.Elements[1].InstanceId;
+        var other = editor.AddRow(EditorBarSurface.Bottom);
+        editor.MoveElement(structure, other, 0);
+        editor.SelectedBreadcrumbStyle = BreadcrumbStyle.Text;
+        editor.MoveElement(structure, row, 1);
+        editor.TrySelectElement(location);
+        Assert.Equal(BreadcrumbStyle.Text, editor.SelectedBreadcrumbStyle);
+        Assert.Equal("Code structure", editor.LinkedBreadcrumbName);
+        editor.AddElement(BuiltInElementIds.Separator, row, 1);
+        Assert.Null(editor.LinkedBreadcrumbName);
+        editor.TrySelectElement(location);
+        Assert.Equal(BreadcrumbStyle.Inherit, editor.SelectedBreadcrumbStyle);
+        editor.TrySelectElement(structure);
+        Assert.Equal(BreadcrumbStyle.Text, editor.SelectedBreadcrumbStyle);
+        Assert.Throws<ArgumentOutOfRangeException>(() => editor.SelectedBreadcrumbStyle = (BreadcrumbStyle)999);
     }
 
     [Fact]
@@ -61,13 +147,17 @@ public sealed class MultiRowLayoutTests
         using var dialog = new OptionsDialogCoordinator(context.Service, context.Reports.Enqueue);
         var editor = new ProfileLayoutsOptionsEditor(dialog.ProfilesEditor);
         var original = editor.SelectedRow;
-        editor.SetRowBreadcrumbStyle(original, BreadcrumbStyle.Underline);
+        editor.SelectedBreadcrumbStyle = BreadcrumbStyle.Underline;
         var copy = editor.DuplicateRow(original);
         Assert.True(editor.CanResetRow(original));
         editor.ResetRow(original);
-        Assert.Equal(BreadcrumbStyle.Inherit, editor.GetRowBreadcrumbStyle(original));
-        Assert.Equal(BreadcrumbStyle.Underline, editor.GetRowBreadcrumbStyle(copy));
-        Assert.Equal(BreadcrumbStyle.Inherit, editor.GetRowBreadcrumbStyle(editor.AddRow(original.Surface)));
+        editor.TrySelectRow(original);
+        Assert.Equal(BreadcrumbStyle.Inherit, editor.SelectedBreadcrumbStyle);
+        editor.TrySelectRow(copy);
+        Assert.Equal(BreadcrumbStyle.Underline, editor.SelectedBreadcrumbStyle);
+        var added = editor.AddRow(original.Surface);
+        editor.AddElement(BuiltInElementIds.LocationBreadcrumbs, added, 0);
+        Assert.Equal(BreadcrumbStyle.Inherit, editor.SelectedBreadcrumbStyle);
     }
 
     [Theory]

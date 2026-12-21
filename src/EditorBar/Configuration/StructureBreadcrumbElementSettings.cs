@@ -13,4 +13,4 @@ namespace JPSoftworks.EditorBar.Configuration;
 /// </summary>
 internal sealed record StructureBreadcrumbElementSettings(
     bool ShowFilterBoxWhenEmpty,
-    MemberTreeSearchResultView SearchResultViewDefault) : LayoutElementSettings;
+    MemberTreeSearchResultView SearchResultViewDefault) : BreadcrumbElementSettings;

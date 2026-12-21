@@ -170,7 +170,7 @@
                                 ToolTip="Restore the small greater-than sign (U+FE65)" />
                         </StackPanel>
                     </WrapPanel>
-                    <TextBlock Style="{StaticResource HintTextStyle}" Text="Rows set to Inherit use this style." />
+                    <TextBlock Style="{StaticResource HintTextStyle}" Text="Segments set to Inherit use this style." />
                 </StackPanel>
             </GroupBox>
 

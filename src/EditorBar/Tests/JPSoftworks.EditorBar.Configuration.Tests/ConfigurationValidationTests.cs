@@ -32,6 +32,7 @@ public sealed class ConfigurationValidationTests
     [InlineData("visual-style")]
     [InlineData("element-settings")]
     [InlineData("location-settings")]
+    [InlineData("breadcrumb-style")]
     [InlineData("file-display")]
     [InlineData("file-action")]
     [InlineData("alternate-action")]
@@ -89,6 +90,10 @@ public sealed class ConfigurationValidationTests
             "file-display" => UpdateElement(profile, BuiltInElementIds.FileLabel, element => element with { Settings = ((FileLabelElementSettings)element.Settings) with { Display = (FileLabelDisplay)999 } }),
             "file-action" => UpdateElement(profile, BuiltInElementIds.FileLabel, element => element with { Settings = ((FileLabelElementSettings)element.Settings) with { DoubleClickAction = (FileAction)999 } }),
             "alternate-action" => UpdateElement(profile, BuiltInElementIds.FileLabel, element => element with { Settings = ((FileLabelElementSettings)element.Settings) with { ControlDoubleClickAction = (FileAction)999 } }),
+            "breadcrumb-style" => UpdateElement(profile, BuiltInElementIds.LocationBreadcrumbs, element => element with
+            {
+                Settings = ((BreadcrumbElementSettings)element.Settings) with { BreadcrumbStyle = (BreadcrumbStyle)999 },
+            }),
             "member-view" => UpdateElement(profile, BuiltInElementIds.StructureBreadcrumbs, element => element with { Settings = ((StructureBreadcrumbElementSettings)element.Settings) with { SearchResultViewDefault = (MemberTreeSearchResultView)999 } }),
             "known-settings" => UpdateElement(profile, BuiltInElementIds.Options, element => element with { Settings = LayoutElementCatalog.CreateDefaultSettings(BuiltInElementIds.LocationBreadcrumbs) }),
             "unavailable-settings" => UpdateElement(profile, BuiltInElementIds.Options, element => element with { ElementId = "future-element", Settings = NoLayoutElementSettings.Instance }),
