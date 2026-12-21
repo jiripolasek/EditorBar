@@ -179,7 +179,8 @@ internal partial class EditorBarControl : IDisposable
 
                 return crumbs;
 
-            case BuiltInElementIds.AgentStatus or BuiltInElementIds.GitBranchLabel or BuiltInElementIds.GitRepositoryLabel or BuiltInElementIds.SolutionLabel:
+            case BuiltInElementIds.CustomLabel or BuiltInElementIds.AgentStatus or BuiltInElementIds.GitBranchLabel or
+                BuiltInElementIds.GitRepositoryLabel or BuiltInElementIds.SolutionLabel:
                 return this.CreateContextLabel(item);
 
             case BuiltInElementIds.FileLabel:
@@ -194,7 +195,15 @@ internal partial class EditorBarControl : IDisposable
         var id = item.Element.ElementId;
         var label = new ContextLabel(item.Element);
         this._contextLabels.Add(item.Element.InstanceId, label);
-        if (id == BuiltInElementIds.AgentStatus)
+        if (item.Element.Settings is CustomLabelElementSettings customLabel)
+        {
+            this._viewModel.ObserveCustomLabel(customLabel).Subscribe(text =>
+            {
+                label.ShowCustomText(text);
+                CloseOverflow();
+            }).AddTo(this._disposables);
+        }
+        else if (id == BuiltInElementIds.AgentStatus)
         {
             this._viewModel.AgentChat.Subscribe(chat =>
             {

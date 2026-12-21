@@ -65,6 +65,16 @@ internal sealed class LayoutElementJsonConverter : JsonConverter
     {
         switch (elementId)
         {
+            case BuiltInElementIds.CustomLabel:
+                if (settings.Count == 1)
+                {
+                    StrictJson.RequireProperties(settings, "text");
+                    return new CustomLabelElementSettings(StrictJson.String(settings["text"]));
+                }
+
+                StrictJson.RequireProperties(settings, "text", "expandVariables");
+                return Deserialize<CustomLabelElementSettings>(settings, serializer);
+
             case BuiltInElementIds.LocationBreadcrumbs:
                 StrictJson.RequireProperties(
                     settings,
@@ -120,6 +130,10 @@ internal sealed class LayoutElementJsonConverter : JsonConverter
     {
         switch (element.ElementId)
         {
+            case BuiltInElementIds.CustomLabel when element.Settings is CustomLabelElementSettings customLabel:
+                serializer.Serialize(writer, customLabel);
+                return;
+
             case BuiltInElementIds.LocationBreadcrumbs when element.Settings is LocationBreadcrumbElementSettings location:
                 serializer.Serialize(writer, location);
                 return;

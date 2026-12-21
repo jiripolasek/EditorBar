@@ -1225,6 +1225,42 @@ Invoke-ToolboxGroupMenu 0 'Expand all' $true
 $toolboxSearch.Clear()
 if ($toolboxGroups.Items.IsExpanded -contains $true) { throw 'Filtered bulk actions changed the saved categories.' }
 Invoke-ToolboxGroupMenu 'heading' 'Expand all' $true
+$customBox = $designerSection.FindName('CustomLabelTextBox')
+$customBox.Parent.DataContext = [pscustomobject]@{
+    HasSelectedCustomLabelSettings = $true
+    SelectedCustomLabelText = 'First'
+    SelectedCustomLabelExpandVariables = $false
+    SelectedCustomLabelPreview = 'SampleDocument.cs'
+}
+$customBox.Dispatcher.Invoke([Windows.Threading.DispatcherPriority]::Loaded, [Action]{})
+if ($customBox.Text -cne 'First' -or $customBox.Parent.Visibility -ne 'Visible' -or $customBox.AcceptsReturn -or
+    [Windows.Automation.AutomationProperties]::GetLabeledBy($customBox).Text -ne 'Text') {
+    throw 'Custom label properties must show a labeled single-line text field.'
+}
+$customBox.Text = 'Second'
+if ($customBox.DataContext.SelectedCustomLabelText -cne 'Second') { throw 'Custom label edits must update the preview immediately.' }
+$expandVariables = $designerSection.FindName('CustomLabelExpandVariables')
+$insertVariable = $designerSection.FindName('CustomLabelInsertVariable')
+if ($insertVariable.ContextMenu.Style -ne $designerSection.FindResource('FluentContextMenuStyle')) {
+    throw 'The variable picker must follow the Visual Studio menu theme.'
+}
+if ($expandVariables.IsChecked -or $insertVariable.Parent.Visibility -ne 'Collapsed') { throw 'Custom label variables must be opt-in.' }
+$expandVariables.IsChecked = $true
+if (!$customBox.DataContext.SelectedCustomLabelExpandVariables) { throw 'The variable switch must update the selected label.' }
+$customBox.Select(0, 3)
+$variables = $insertVariable.ContextMenu.Items
+if (($variables.InputGestureText -join ',') -cne '$(FileName),$(SolutionName),$(GitRepository),$(GitBranch),%NAME%') {
+    throw 'The custom label variable picker is missing a variable.'
+}
+$variables[0].RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.MenuItem]::ClickEvent))
+if ($customBox.DataContext.SelectedCustomLabelText -cne '$(FileName)ond' -or $customBox.CaretIndex -ne 11) {
+    throw 'Inserting a variable must replace the selection and place the caret after the token.'
+}
+$variables[$variables.Count - 1].RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.MenuItem]::ClickEvent))
+if ($customBox.Text -cne '$(FileName)%NAME%ond' -or $customBox.SelectedText -cne 'NAME') {
+    throw 'Inserting an environment variable must select its name for replacement.'
+}
+if ($designerSection.FindName('CustomLabelPreview').Text -cne 'SampleDocument.cs') { throw 'Missing custom label preview binding.' }
 $designerSection.Dispose()
 $matchingSectionType = $configurationAssembly.GetType('JPSoftworks.EditorBar.Controls.MatchingOptionsSectionControl', $true)
 $matchingSection = [Activator]::CreateInstance($matchingSectionType)
@@ -1354,6 +1390,72 @@ $labelElement = $elementConstructor.Invoke([object[]]@('sample', $labelId, $over
 $label = $labelType.GetConstructors([Reflection.BindingFlags]'Public,NonPublic,Instance')[0].Invoke([object[]]@($labelElement))
 $setLabel = $labelType.GetMethod('Update', $instanceFlags)
 $labelSize = [Windows.Size]::new([double]::PositiveInfinity, 22)
+$message = 'Build_1 & <test> ' * 10
+$customSettings = Invoke-ConfigurationMethod $catalog 'CreateDefaultSettings' 'custom-label'
+$customSettings.Text = $message
+$customElement = $elementConstructor.Invoke([object[]]@('sample-custom', 'custom-label', $overflowMode, $customSettings))
+$customLabel = [Activator]::CreateInstance($labelType, [object[]]@($customElement))
+Invoke-ConfigurationInstanceMethod $customLabel 'ShowCustomText' @($customSettings.Text)
+$customLabel.Measure($labelSize)
+$customEntry = $labelType.GetProperty('OverflowItem', $instanceFlags).GetValue($customLabel)
+if ($customLabel.Content -isnot [Windows.Controls.TextBlock] -or $customLabel.Content.Text -cne $message -or
+    $customLabel.Content.ToolTip -cne $message -or $customLabel.Content.TextTrimming -ne 'CharacterEllipsis' -or
+    $customLabel.DesiredSize.Width -le 232 -or ![double]::IsPositiveInfinity($customLabel.Content.MaxWidth) -or
+    $customEntry.PrimaryName -cne $message -or !$customEntry.SearchText.Contains($message) -or $customEntry.Command) {
+    throw 'Custom labels must preserve the full message in the tooltip and searchable overflow without adding an action.'
+}
+$naturalWidth = $customLabel.DesiredSize.Width
+$labelDoc = (Invoke-ConfigurationMethod $serializerType 'SerializePortable' $portable) | ConvertFrom-Json
+$labelDoc.profiles[0].layouts.bottom[0].elements = @(
+    @{instanceId='sample-custom'; elementId='custom-label'; overflowBehavior='Automatic'; settings=@{text=$message}}
+    @{instanceId='sample-terminal'; elementId='open-terminal'; overflowBehavior='KeepVisible'; settings=@{}}
+)
+$labelSettingsForRow = Invoke-ConfigurationMethod $serializerType 'DeserializePortable' ($labelDoc | ConvertTo-Json -Depth 50)
+$labelLayout = $layoutType.GetConstructors($instanceFlags)[0].Invoke([object[]]@($labelSettingsForRow.Profiles[0].Layouts.Bottom[0], $machine.PSObject.BaseObject))
+$labelFactory = [Management.Automation.LanguagePrimitives]::ConvertTo({
+    param($item)
+    if ($item.Element.ElementId -eq 'custom-label') { return $customLabel }
+    $action = [Windows.Controls.Border]::new()
+    $action.Width = 32
+    return $action
+}, $factoryType)
+$labelMore = [Windows.Controls.Button]::new()
+$labelMore.Width = 24
+$labelRow = $panelConstructor.Invoke([object[]]@($labelLayout.PSObject.BaseObject, $labelFactory.PSObject.BaseObject, $labelMore))
+$wideLabelRow = $naturalWidth + 40
+foreach ($available in $wideLabelRow, 420, 190, 110, 420, $wideLabelRow) {
+    $labelRow.Measure([Windows.Size]::new($available, 22))
+    $labelRow.Arrange([Windows.Rect]::new(0, 0, $available, 22))
+    $labelRow.UpdateLayout()
+    if ($available -eq 110) {
+        if ($labelMore.Visibility -ne 'Visible' -or $customLabel.Visibility -ne 'Hidden') {
+            throw 'The long label should enter More before the pinned action.'
+        }
+    } else {
+        $expectedWidth = [Math]::Min($naturalWidth, $available - 32)
+        $actionX = $labelRow.Children[1].TranslatePoint([Windows.Point]::new(0, 0), $labelRow).X
+        if ($customLabel.Visibility -ne 'Visible' -or $labelMore.Visibility -ne 'Hidden' -or
+            [Math]::Abs($customLabel.ActualWidth - $expectedWidth) -gt 0.1 -or
+            [Math]::Abs($customLabel.Content.ActualWidth + 12 - $expectedWidth) -gt 0.1 -or
+            [Math]::Abs($actionX - $expectedWidth) -gt 0.1 -or $customLabel.Content.ToolTip -cne $message) {
+            throw "The label must grow and shrink with its row. Available $available, actual $($customLabel.ActualWidth), natural $naturalWidth."
+        }
+    }
+}
+$customSettings.ExpandVariables = $true
+$env:EDITORBAR_TEST_LABEL = 'Local'
+$customSettings.Text = '%EDITORBAR_TEST_LABEL% $(SolutionName): $(GitRepository)/$(FileName) @ $(GitBranch)'
+$rendered = Invoke-ConfigurationInstanceMethod $customSettings 'Render' @('Sample.cs', 'Demo', 'Repo', 'topic')
+Invoke-ConfigurationInstanceMethod $customLabel 'ShowCustomText' @($rendered)
+$renderedEntry = $labelType.GetProperty('OverflowItem', $instanceFlags).GetValue($customLabel)
+if ($customLabel.Content.Text -cne 'Local Demo: Repo/Sample.cs @ topic' -or $customLabel.Content.ToolTip -cne $rendered -or
+    $renderedEntry.PrimaryName -cne $rendered -or !$renderedEntry.SearchText.Contains($rendered)) {
+    throw 'A custom label update must refresh both the visible and overflow text.'
+}
+Invoke-ConfigurationInstanceMethod $customLabel 'ShowCustomText' @('')
+if ($customLabel.Content -or $labelType.GetProperty('OverflowItem', $instanceFlags).GetValue($customLabel)) {
+    throw 'Empty expansions must clear the label and overflow item.'
+}
 $agentSettings = Invoke-ConfigurationMethod $catalog 'CreateDefaultSettings' 'agent-status'
 $agentElement = $elementConstructor.Invoke([object[]]@('sample-agent', 'agent-status', $overflowMode, $agentSettings))
 $agentLabel = $labelType.GetConstructors([Reflection.BindingFlags]'Public,NonPublic,Instance')[0].Invoke([object[]]@($agentElement))
@@ -1898,7 +2000,7 @@ $folder.TreeItemsProvider = { throw 'Opening the overflow menu must not load a f
 $actionItem = [JPSoftworks.EditorBar.ViewModels.MemberListItemViewModel]::new()
 $actionItem.PrimaryName = 'Open terminal'
 $actionItem.SearchText = $actionItem.PrimaryName
-$entries = [object[]]@($actionItem, $folder, $file, $symbol, $methodModel)
+$entries = [object[]]@($actionItem, $folder, $file, $symbol, $methodModel, $customEntry)
 $listConstructor = [JPSoftworks.EditorBar.Controls.MemberList].GetConstructors($instanceFlags) | Where-Object {
     $_.GetParameters().Length -eq 3
 }
@@ -1913,13 +2015,20 @@ if ($listBox.Items.Count -ne $entries.Length -or $listBox.Items[0] -ne $actionIt
 }
 for ($i = 1; $i -lt $entries.Length; $i++) {
     $item = $listBox.ItemContainerGenerator.ContainerFromIndex($i)
+    $border = $item.Template.FindName('ItemBorder', $item)
+    $presenter = $border.Child.Children | Where-Object { $_ -is [Windows.Controls.ContentPresenter] }
+    if ($entries[$i] -eq $customEntry) {
+        if ([Windows.Media.VisualTreeHelper]::GetChild($presenter, 0).ToolTip -cne $customEntry.PrimaryName) {
+            throw 'More must show the full custom label in a tooltip.'
+        }
+        continue
+    }
+
     if ($item.DataContext -ne $entries[$i] -or $item.Background -ne $entries[$i].Background -or
         $item.Foreground -ne $entries[$i].Foreground -or $item.ActualWidth -ne $listBox.ItemContainerGenerator.ContainerFromIndex(0).ActualWidth) {
         throw 'Each breadcrumb must keep its colors and fill the same width as the command rows.'
     }
 
-    $border = $item.Template.FindName('ItemBorder', $item)
-    $presenter = $border.Child.Children | Where-Object { $_ -is [Windows.Controls.ContentPresenter] }
     $template = $presenter.ContentTemplateSelector.SelectTemplate($entries[$i], $presenter)
     $caption = $template.FindName('MenuLabel', $presenter)
     $indicator = $template.FindName('SubmenuIndicator', $presenter)
@@ -1950,6 +2059,10 @@ if ($listBox.Items.Count -ne 1 -or $listBox.Items[0] -ne $folder) {
 $memberList.FindName('FilterTextBox').Text = 'terminal'
 if ($listBox.Items.Count -ne 1 -or $listBox.Items[0] -ne $actionItem) {
     throw 'Filtering More must include editor commands.'
+}
+$memberList.FindName('FilterTextBox').Text = 'Build_1'
+if ($listBox.Items.Count -ne 1 -or $listBox.Items[0] -ne $customEntry) {
+    throw 'Filtering More must find a custom label by its message.'
 }
 
 # Shared models can have different inline icons in a file row and a combined row.

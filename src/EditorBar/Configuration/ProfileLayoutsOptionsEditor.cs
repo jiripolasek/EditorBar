@@ -1078,11 +1078,13 @@ internal sealed class ProfileLayoutsOptionsEditor
             }
 
             var definition = LayoutElementCatalog.Find(element.ElementId);
+            var displayName = definition?.DisplayName ?? "Unavailable: " + element.ElementId;
+            var previewName = GetPreviewName(element, definition);
             builder.Add(new LayoutElementSummary(
                 element.InstanceId,
                 element.ElementId,
-                definition?.DisplayName ?? "Unavailable: " + element.ElementId,
-                GetPreviewName(element, definition),
+                element.Settings is CustomLabelElementSettings ? displayName + " - " + previewName : displayName,
+                previewName,
                 element.OverflowBehavior,
                 definition != null,
                 row == this.SelectedRow && string.Equals(element.InstanceId, selectedInstanceId, StringComparison.Ordinal),
@@ -1096,6 +1098,12 @@ internal sealed class ProfileLayoutsOptionsEditor
 
     private static string GetPreviewName(LayoutElement element, LayoutElementDefinition? definition)
     {
+        if (element.Settings is CustomLabelElementSettings label && !string.IsNullOrWhiteSpace(label.Text))
+        {
+            var preview = label.Preview();
+            return string.IsNullOrWhiteSpace(preview) ? definition?.PreviewName ?? "Label" : preview;
+        }
+
         if (element.Settings is FileLabelElementSettings fileLabel)
         {
             return fileLabel.Display switch

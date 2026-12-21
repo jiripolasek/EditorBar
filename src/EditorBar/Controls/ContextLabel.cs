@@ -27,6 +27,32 @@ internal sealed class ContextLabel(LayoutElement element) : ContentPresenter
 
     internal ICommand? EditMarksCommand { get; set; }
 
+    internal void ShowCustomText(string text)
+    {
+        if (string.IsNullOrWhiteSpace(text))
+        {
+            this.Content = null;
+            this.OverflowItem = null;
+            return;
+        }
+
+        var label = CreateTextBlock(text);
+        label.Margin = new Thickness(6, 0, 6, 0);
+        label.ToolTip = text;
+        label.SetResourceReference(TextBlock.ForegroundProperty, EnvironmentColors.CommandBarTextActiveBrushKey);
+        this.Content = label;
+
+        var title = LayoutElementCatalog.Find(element.ElementId)!.DisplayName;
+        this.OverflowItem = new MemberListItemViewModel
+        {
+            PrimaryName = text,
+            SecondaryName = title,
+            ToolTip = text,
+            SearchText = $"{title} {text}",
+            ImageMoniker = KnownMonikers.Label,
+        };
+    }
+
     internal bool UpdateAgent(WorktreeChat? chat, ICommand? command)
     {
         if (chat == null)
@@ -147,15 +173,18 @@ internal sealed class ContextLabel(LayoutElement element) : ContentPresenter
             });
         }
 
-        panel.Children.Add(new TextBlock
-        {
-            Text = name,
-            TextTrimming = TextTrimming.CharacterEllipsis,
-            MaxWidth = 220,
-            VerticalAlignment = VerticalAlignment.Center,
-        });
+        var label = CreateTextBlock(name);
+        label.MaxWidth = 220;
+        panel.Children.Add(label);
         return panel;
     }
+
+    private static TextBlock CreateTextBlock(string text) => new()
+    {
+        Text = text,
+        TextTrimming = TextTrimming.CharacterEllipsis,
+        VerticalAlignment = VerticalAlignment.Center,
+    };
 
     private static ImageMoniker GetIcon(string elementId, LabelIcon icon) => icon switch
     {

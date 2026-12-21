@@ -16,16 +16,17 @@ internal sealed class EditorBarRowPanel : Panel
 {
     private readonly RowLayout _layout;
     private readonly double[] _widths;
-    private readonly BreadcrumbLayout?[] _trails;
+    private readonly RowItemWidth?[] _flexibleWidths;
     private readonly bool[] _overflow;
     private readonly List<BreadcrumbScrollBar> _scrollBars = [];
     private HwndSource? _mouseSource;
+    private bool _fittingLabel;
 
     internal EditorBarRowPanel(RowLayout layout, Func<RowItem, FrameworkElement> createElement, Button more)
     {
         this._layout = layout;
         this._widths = new double[layout.Items.Length];
-        this._trails = new BreadcrumbLayout?[layout.Items.Length];
+        this._flexibleWidths = new RowItemWidth?[layout.Items.Length];
         this._overflow = new bool[layout.Items.Length];
         foreach (var item in layout.Items)
         {
@@ -51,6 +52,15 @@ internal sealed class EditorBarRowPanel : Panel
     internal IEnumerable<RowItem> OverflowItems =>
         this._layout.Items.Where((_, index) => this._overflow[index]);
 
+    protected override void OnChildDesiredSizeChanged(UIElement child)
+    {
+        // Keep the natural width when measuring an ellipsized label for its slot.
+        if (!this._fittingLabel)
+        {
+            base.OnChildDesiredSizeChanged(child);
+        }
+    }
+
     protected override Size MeasureOverride(Size availableSize)
     {
         var desired = new Size(double.PositiveInfinity, availableSize.Height);
@@ -63,8 +73,10 @@ internal sealed class EditorBarRowPanel : Panel
             height = Math.Max(height, child.DesiredSize.Height);
             if (index < this._widths.Length)
             {
-                this._trails[index] = (child as EditorBarBreadcrumbs)?.Trail;
-                this._widths[index] = this._trails[index]?.FullWidth ?? child.DesiredSize.Width;
+                this._flexibleWidths[index] = this._layout.Items[index].Element.ElementId == BuiltInElementIds.CustomLabel
+                    ? RowItemWidth.ForCustomLabel(child.DesiredSize.Width)
+                    : (child as EditorBarBreadcrumbs)?.Trail.WidthRange;
+                this._widths[index] = this._flexibleWidths[index]?.Full ?? child.DesiredSize.Width;
                 if (this._layout.Items[index].Element.ElementId != BuiltInElementIds.Separator)
                 {
                     width += this._widths[index];
@@ -84,7 +96,7 @@ internal sealed class EditorBarRowPanel : Panel
     protected override Size ArrangeOverride(Size finalSize)
     {
         var more = this.InternalChildren[this._widths.Length];
-        var used = this._layout.Measure(finalSize.Width, this._widths, more.DesiredSize.Width, this._overflow, this._trails);
+        var used = this._layout.Measure(finalSize.Width, this._widths, more.DesiredSize.Width, this._overflow, this._flexibleWidths);
         var x = 0d;
         var hasOverflow = false;
         var followsBreadcrumbs = false;
@@ -127,6 +139,19 @@ internal sealed class EditorBarRowPanel : Panel
             }
             else
             {
+                if (this._layout.Items[index].Element.ElementId == BuiltInElementIds.CustomLabel && width != child.DesiredSize.Width)
+                {
+                    this._fittingLabel = true;
+                    try
+                    {
+                        child.Measure(slot.Size);
+                    }
+                    finally
+                    {
+                        this._fittingLabel = false;
+                    }
+                }
+
                 child.Arrange(slot);
             }
 

@@ -40,7 +40,7 @@ internal sealed record LayoutElementDefinition(
 
     internal ToolboxCategory ToolboxGroup => this.ElementId switch
     {
-        BuiltInElementIds.FlexibleSpace or BuiltInElementIds.Separator => ToolboxCategory.Layout,
+        BuiltInElementIds.FlexibleSpace or BuiltInElementIds.Separator or BuiltInElementIds.CustomLabel => ToolboxCategory.Layout,
         BuiltInElementIds.LocationBreadcrumbs or BuiltInElementIds.StructureBreadcrumbs or
             BuiltInElementIds.FileLabel or BuiltInElementIds.SolutionLabel or BuiltInElementIds.LocateInSolutionExplorer => ToolboxCategory.Navigation,
         BuiltInElementIds.GitBranchLabel or BuiltInElementIds.GitRepositoryLabel or BuiltInElementIds.AgentStatus or
@@ -63,6 +63,7 @@ internal sealed record LayoutElementDefinition(
     {
         BuiltInElementIds.FlexibleSpace => "spacer",
         BuiltInElementIds.Separator => "divider",
+        BuiltInElementIds.CustomLabel => "text message variables environment template",
         BuiltInElementIds.AgentStatus => "chat activity",
         BuiltInElementIds.StructureBreadcrumbs => "breadcrumbs members",
         BuiltInElementIds.FileLabel => this.InitialSettings switch
