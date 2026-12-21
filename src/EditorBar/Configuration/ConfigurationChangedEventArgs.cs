@@ -38,8 +38,8 @@ internal sealed class ConfigurationChangedEventArgs : EventArgs
     {
         // Popups read filter visibility when they open. Ignore it only for row comparison.
         static LayoutElement ForComparison(LayoutElement element) =>
-            element.Settings is StructureBreadcrumbElementSettings { ShowFilterBoxWhenEmpty: true } structure
-                ? element with { Settings = structure with { ShowFilterBoxWhenEmpty = false } }
+            element.Settings is BreadcrumbElementSettings { ShowFilterBoxWhenEmpty: true } breadcrumb
+                ? element with { Settings = breadcrumb with { ShowFilterBoxWhenEmpty = false } }
                 : element;
 
         static ImmutableArray<SurfaceLayout> Rows(ImmutableArray<SurfaceLayout> rows) =>

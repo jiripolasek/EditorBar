@@ -48,6 +48,8 @@ public sealed class V5CompatibilityTests
                 Assert.Equal(DisplayStyle.Compact, row.Density);
                 var location = Assert.IsType<LocationBreadcrumbElementSettings>(row.Elements[0].Settings);
                 Assert.False(location.ShowProjectFolders);
+                Assert.False(location.ShowFilterBoxWhenEmpty);
+                Assert.Equal(MemberTreeSearchResultView.Tree, location.SearchResultViewDefault);
                 var label = row.Elements[1];
                 Assert.Equal(LayoutOverflowBehavior.OverflowFirst, label.OverflowBehavior);
                 Assert.Equal(
@@ -60,7 +62,6 @@ public sealed class V5CompatibilityTests
                 Assert.Equal(DisplayStyle.Normal, row.Density);
                 var members = Assert.IsType<StructureBreadcrumbElementSettings>(row.Elements[0].Settings);
                 Assert.True(members.ShowFilterBoxWhenEmpty);
-                Assert.Equal(MemberTreeSearchResultView.List, members.SearchResultViewDefault);
                 Assert.Equal(BuiltInElementIds.Options, row.Elements[^1].ElementId);
             });
     }
@@ -159,6 +160,15 @@ public sealed class V5CompatibilityTests
                 {
                     var settings = (JObject)element["settings"]!;
                     settings["breadcrumbStyle"] = "Inherit";
+                    if ((string?)element["elementId"] == BuiltInElementIds.LocationBreadcrumbs)
+                    {
+                        settings["showFilterBoxWhenEmpty"] = false;
+                        settings["searchResultViewDefault"] = "Tree";
+                    }
+                    else
+                    {
+                        settings.Remove("searchResultViewDefault");
+                    }
                 }
             }
         }

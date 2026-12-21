@@ -202,7 +202,7 @@ public class SymbolChevronButton : ChevronButton, IDisposable
         {
             if (node is EditorBarBreadcrumbs breadcrumbs)
             {
-                return breadcrumbs.Preferences;
+                return this.DataContext is BreadcrumbModel crumb ? breadcrumbs.Preferences?.For(crumb) : null;
             }
         }
 

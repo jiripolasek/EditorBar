@@ -249,21 +249,19 @@ internal static class ConfigurationValidator
         switch (element.ElementId)
         {
             case BuiltInElementIds.LocationBreadcrumbs:
-                errors.Check(element.Settings is LocationBreadcrumbElementSettings, path, "Choose Location breadcrumb settings.");
-                break;
-
-            case BuiltInElementIds.StructureBreadcrumbs:
-                if (element.Settings is StructureBreadcrumbElementSettings structure)
+                if (element.Settings is LocationBreadcrumbElementSettings location)
                 {
-                    errors.CheckEnum(
-                        structure.SearchResultViewDefault,
-                        path + ".SearchResultViewDefault");
+                    errors.CheckEnum(location.SearchResultViewDefault, path + ".SearchResultViewDefault");
                 }
                 else
                 {
-                    errors.Check(false, path, "Choose Code structure settings.");
+                    errors.Check(false, path, "Choose Location breadcrumb settings.");
                 }
 
+                break;
+
+            case BuiltInElementIds.StructureBreadcrumbs:
+                errors.Check(element.Settings is StructureBreadcrumbElementSettings, path, "Choose Code structure settings.");
                 break;
 
             case BuiltInElementIds.GitBranchLabel or BuiltInElementIds.GitRepositoryLabel or BuiltInElementIds.SolutionLabel:

@@ -1125,7 +1125,6 @@ public partial class DesignerOptionsSectionControl
             nameof(this.HasSelectedAgentStatusSettings),
             nameof(this.SelectedAgentShowText),
             nameof(this.HasSelectedContextLabel),
-            nameof(this.HasSelectedStructureBreadcrumbSettings),
             nameof(this.SelectedLocationShowSolutionRoot),
             nameof(this.SelectedLocationShowSolutionFolders),
             nameof(this.SelectedLocationShowProject),
@@ -1135,8 +1134,8 @@ public partial class DesignerOptionsSectionControl
             nameof(this.SelectedFileLabelDisplay),
             nameof(this.SelectedFileLabelDoubleClickAction),
             nameof(this.SelectedFileLabelControlDoubleClickAction),
-            nameof(this.SelectedStructureSearchResultView),
-            nameof(this.SelectedStructureShowFilterBoxWhenEmpty));
+            nameof(this.SelectedLocationResultView),
+            nameof(this.SelectedPopupShowFilterBoxWhenEmpty));
     }
 
     private sealed class DesignerRow

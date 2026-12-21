@@ -99,7 +99,11 @@ public sealed class LegacyHistoricalMigrationTests
             BuiltInElementIds.StructureBreadcrumbs);
         Assert.Equal(TerminalProfile.PowerShell, configuration.Machine.TerminalProfile);
         Assert.True(structure.ShowFilterBoxWhenEmpty);
-        Assert.Equal(MemberTreeSearchResultView.List, structure.SearchResultViewDefault);
+        var location = LayoutElementTestData.Settings<LocationBreadcrumbElementSettings>(
+            configuration.Portable.Profiles.Single(),
+            BuiltInElementIds.LocationBreadcrumbs);
+        Assert.True(location.ShowFilterBoxWhenEmpty);
+        Assert.Equal(MemberTreeSearchResultView.List, location.SearchResultViewDefault);
         Assert.True(configuration.State.LastUsedMemberTreeSearchResultViewIsList);
     }
 
@@ -161,6 +165,8 @@ public sealed class LegacyHistoricalMigrationTests
         Assert.Equal(Color.Blue, result.Appearance.DarkColors.SolutionBackground);
         Assert.Equal(Color.Green, result.Appearance.LightColors.SolutionBackground);
         Assert.True(structure.ShowFilterBoxWhenEmpty);
-        Assert.Equal(MemberTreeSearchResultView.RememberLastUsed, structure.SearchResultViewDefault);
+        var location = LayoutElementTestData.Settings<LocationBreadcrumbElementSettings>(result, BuiltInElementIds.LocationBreadcrumbs);
+        Assert.True(location.ShowFilterBoxWhenEmpty);
+        Assert.Equal(MemberTreeSearchResultView.RememberLastUsed, location.SearchResultViewDefault);
     }
 }

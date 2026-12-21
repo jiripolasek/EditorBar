@@ -7,6 +7,8 @@
 using System.Collections.Generic;
 using System.Collections.Immutable;
 using System.IO;
+using System.Linq;
+using JPSoftworks.EditorBar.Options;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
@@ -22,6 +24,11 @@ internal static class PortableConfigurationDocumentMigrator
     internal static JObject Upgrade(JObject document)
     {
         var version = StrictJson.Int32(document["schemaVersion"]);
+
+        // V1 and v2 also applied the profile preference to rows without Code structure.
+        var popupDefaults = version is 1 or 2
+            ? RequireArray(document["profiles"]).Select(profile => RequireObject(RequireObject(profile)["memberList"])).ToArray()
+            : null;
         while (version < ConfigurationSchema.Portable)
         {
             document = version switch
@@ -38,6 +45,7 @@ internal static class PortableConfigurationDocumentMigrator
                 10 => UpgradeVersionTen(document),
                 11 => UpgradeVersionEleven(document),
                 12 => UpgradeVersionTwelve(document),
+                13 => UpgradeVersionThirteen(document, popupDefaults),
                 _ => throw new InvalidDataException("Unsupported configuration document schema. Original data must be retained."),
             };
 
@@ -360,6 +368,59 @@ internal static class PortableConfigurationDocumentMigrator
         return document;
     }
 
+    private static JObject UpgradeVersionThirteen(JObject document, JObject[]? popupDefaults)
+    {
+        var serializer = StrictJson.CreateSerializer();
+        var profiles = RequireArray(document["profiles"]);
+        for (var index = 0; index < profiles.Count; index++)
+        {
+            var layouts = RequireObject(RequireObject(profiles[index])["layouts"]);
+            foreach (var surface in layouts.Properties())
+            {
+                foreach (var row in RequireArray(surface.Value))
+                {
+                    UpgradePopupSettings(RequireArray(RequireObject(row)["elements"]), serializer, popupDefaults?[index]);
+                }
+            }
+        }
+
+        document["schemaVersion"] = 14;
+        return document;
+    }
+
+    private static void UpgradePopupSettings(JArray elements, JsonSerializer serializer, JObject? profileDefaults = null)
+    {
+        JObject? location = null;
+        JObject? structure = null;
+        foreach (var token in elements)
+        {
+            var element = RequireObject(token);
+            switch (StrictJson.String(element["elementId"]))
+            {
+                case BuiltInElementIds.LocationBreadcrumbs:
+                    location = RequireObject(element["settings"]);
+                    break;
+                case BuiltInElementIds.StructureBreadcrumbs:
+                    structure = RequireObject(element["settings"]);
+                    break;
+            }
+        }
+
+        var source = structure ?? profileDefaults;
+        var view = MemberTreeSearchResultView.Tree;
+        if (source != null)
+        {
+            // Validate before removing the old field, even on a structure-only row.
+            view = source["searchResultViewDefault"]?.ToObject<MemberTreeSearchResultView>(serializer) ??
+                throw new JsonSerializationException("A filtered results view is required.");
+            RequireBoolean(source["showFilterBoxWhenEmpty"]);
+        }
+
+        structure?.Remove("searchResultViewDefault");
+        location?.Add("searchResultViewDefault", view.ToString());
+        location?.Add("showFilterBoxWhenEmpty", source?["showFilterBoxWhenEmpty"]?.Value<bool>() ?? false);
+    }
+
     private static JObject? BreadcrumbSettings(JObject element) =>
         StrictJson.String(element["elementId"]) is BuiltInElementIds.LocationBreadcrumbs or BuiltInElementIds.StructureBreadcrumbs
             ? RequireObject(element["settings"])
@@ -445,6 +506,7 @@ internal static class PortableConfigurationDocumentMigrator
             {
                 candidate = (JObject)element.DeepClone();
                 RequireObject(candidate["settings"]).Add("breadcrumbStyle", nameof(BreadcrumbStyle.Inherit));
+                UpgradePopupSettings(new JArray(candidate), serializer);
             }
 
             elements.Add(candidate.ToObject<LayoutElement>(serializer) ??

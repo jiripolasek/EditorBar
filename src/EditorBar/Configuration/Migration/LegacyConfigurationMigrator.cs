@@ -315,10 +315,15 @@ internal static class LegacyConfigurationMigrator
                 Get<bool>(values, "ShowParentFolder"),
                 Get<bool>(values, "ShowSolutionRoot"),
                 Get<bool>(values, "ShowProject"),
-                Get<bool>(values, "ShowFileNameBreadcrumb")),
-            BuiltInElementIds.StructureBreadcrumbs => new StructureBreadcrumbElementSettings(
-                Get<bool>(values, "ShowMemberListFilterBoxWhenEmpty"),
-                Get<MemberTreeSearchResultView>(values, "MemberTreeSearchResultViewDefault")),
+                Get<bool>(values, "ShowFileNameBreadcrumb"))
+            {
+                ShowFilterBoxWhenEmpty = Get<bool>(values, "ShowMemberListFilterBoxWhenEmpty"),
+                SearchResultViewDefault = Get<MemberTreeSearchResultView>(values, "MemberTreeSearchResultViewDefault"),
+            },
+            BuiltInElementIds.StructureBreadcrumbs => new StructureBreadcrumbElementSettings
+            {
+                ShowFilterBoxWhenEmpty = Get<bool>(values, "ShowMemberListFilterBoxWhenEmpty"),
+            },
             BuiltInElementIds.FileLabel => new FileLabelElementSettings(
                 ToFileLabelDisplay(Get<FileLabel>(values, "FileLabelStyle")),
                 Get<FileAction>(values, "FileAction"),

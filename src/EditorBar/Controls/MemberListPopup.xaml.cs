@@ -45,7 +45,7 @@ public partial class MemberListPopup : Popup
         KeyboardNavigation.SetControlTabNavigation(this, KeyboardNavigationMode.None);
     }
 
-    internal void ShowOverflow(object[] entries, MemberListPreferences? preferences, string filterHint, int focusIndex = 0)
+    internal void ShowOverflow(object[] entries, BreadcrumbPopupPreferences? preferences, string filterHint, int focusIndex = 0)
     {
         if (entries.Length == 0)
         {
@@ -56,7 +56,7 @@ public partial class MemberListPopup : Popup
         this._overflowIndex = Math.Max(0, focusIndex);
         if (this.Content is not MemberList { FilterTextBox.Text.Length: 0 })
         {
-            var menu = new MemberList(entries, preferences, filterHint) { PopupHost = this };
+            var menu = new MemberList(entries, preferences?.ForOverflow(entries), filterHint) { PopupHost = this };
             menu.ItemSelected += (_, _) => this.InvokeOverflowItem(menu.ListBox, preferences);
             this.Content = menu;
         }
@@ -83,7 +83,7 @@ public partial class MemberListPopup : Popup
         }
     }
 
-    private void InvokeOverflowItem(ListBox list, MemberListPreferences? preferences)
+    private void InvokeOverflowItem(ListBox list, BreadcrumbPopupPreferences? preferences)
     {
         switch (list.SelectedItem)
         {
@@ -93,7 +93,7 @@ public partial class MemberListPopup : Popup
                 {
                     this._submenu ??= new MemberListPopup { Placement = PlacementMode.Right };
                     this._submenu.PlacementTarget = row;
-                    this._submenu.ShowItemsAsync(crumb.ItemsProvider, crumb.TreeItemsProvider, preferences).FireAndForget();
+                    this._submenu.ShowItemsAsync(crumb.ItemsProvider, crumb.TreeItemsProvider, preferences?.For(crumb)).FireAndForget();
                 }
 
                 break;

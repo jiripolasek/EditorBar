@@ -4,6 +4,8 @@
 
 #nullable enable
 
+using JPSoftworks.EditorBar.Options;
+
 namespace JPSoftworks.EditorBar.Configuration;
 
 /// <summary>
@@ -15,4 +17,7 @@ internal sealed record LocationBreadcrumbElementSettings(
     bool ShowParentFolder,
     bool ShowSolutionRoot,
     bool ShowProject,
-    bool ShowFileName) : BreadcrumbElementSettings;
+    bool ShowFileName) : BreadcrumbElementSettings
+{
+    public MemberTreeSearchResultView SearchResultViewDefault { get; init; } = MemberTreeSearchResultView.Tree;
+}

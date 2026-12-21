@@ -38,8 +38,8 @@ This is the reviewed inventory for legacy schema 9 (69 model properties, 60 prof
 | `DisplayInTempFiles` | `DisplayInTempFiles` | Portable | General.DisplayInTempFiles | General |
 | `FileAction` | `FileAction` | Portable | Profile.Layouts.file-label.Settings.DoubleClickAction | Designer |
 | `AlternateFileAction` | `AlternateFileAction` | Portable | Profile.Layouts.file-label.Settings.ControlDoubleClickAction | Designer |
-| `ShowMemberListFilterBoxWhenEmpty` | `ShowMemberListFilterBoxWhenEmpty` | Portable | Profile.Layouts.structure-breadcrumbs.Settings.ShowFilterBoxWhenEmpty | Designer |
-| `MemberTreeSearchResultViewDefault` | `MemberTreeSearchResultViewDefault` | Portable | Profile.Layouts.structure-breadcrumbs.Settings.SearchResultViewDefault | Designer |
+| `ShowMemberListFilterBoxWhenEmpty` | `ShowMemberListFilterBoxWhenEmpty` | Portable | Profile.Layouts.location-breadcrumbs.Settings.ShowFilterBoxWhenEmpty, Profile.Layouts.structure-breadcrumbs.Settings.ShowFilterBoxWhenEmpty | Designer |
+| `MemberTreeSearchResultViewDefault` | `MemberTreeSearchResultViewDefault` | Portable | Profile.Layouts.location-breadcrumbs.Settings.SearchResultViewDefault | Designer |
 | `DebugMode` | `DebugMode` | Machine | Machine.DebugMode | Advanced |
 | `Version` | — | MigrationMetadata | SourceSchemaVersion | None |
 | `VsixVersion` | — | ApplicationState | State.LastAcknowledgedReleaseVersion | None |

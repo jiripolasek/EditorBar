@@ -46,7 +46,7 @@ internal partial class EditorBarControl : IDisposable
     private readonly EditorBarViewModel _viewModel;
     private readonly EditorBarRowPanel _panel;
     private readonly Button _moreButton;
-    private readonly MemberListPreferences? _preferences;
+    private readonly BreadcrumbPopupPreferences _preferences;
     private readonly Dictionary<string, EditorBarBreadcrumbs> _crumbs = new();
     private readonly Dictionary<string, ContextLabel> _contextLabels = new();
     private bool _visible;
@@ -69,11 +69,7 @@ internal partial class EditorBarControl : IDisposable
         this._row = new EditorBarRow(viewModel.Profile.Id, key);
         this.DataContext = this._viewModel = viewModel;
         this.InitializeComponent();
-        var owner = row.Elements.FirstOrDefault(candidate => candidate.Settings is StructureBreadcrumbElementSettings);
-        if (owner?.Settings is StructureBreadcrumbElementSettings settings)
-        {
-            this._preferences = new MemberListPreferences(this._row, owner.InstanceId, settings);
-        }
+        this._preferences = new BreadcrumbPopupPreferences(this._row, row);
 
         this._moreButton = CreateButton("More Editor Bar items", KnownMonikers.Ellipsis, null);
         this._moreButton.Click += (_, _) => this.ShowOverflow();

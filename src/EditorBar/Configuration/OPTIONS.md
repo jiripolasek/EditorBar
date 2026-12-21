@@ -10,6 +10,8 @@ In **Appearance**, choose the breadcrumb style for the selected layout. **Chevro
 
 A chain marks adjacent breadcrumb segments that share a style. **Linked to** names the other segment. The first explicit style in the trail wins. Joining segments preserves their separate choices until you change **Style**, which updates both together. Move them apart or insert a separator or flexible space to style them independently.
 
+Select **Location breadcrumbs** to choose **Tree**, **List** or **Remember last used** for filtered file and folder results. **Remember last used** follows your last choice across layouts. Code members always appear in a list. Each segment has its own **Show the filter box before typing** setting, even when styles are linked. The file name belongs to Location breadcrumbs.
+
 **Icons** starts at **Style default**. Chevrons and Tags show the available file and code icons. Text and Underline hide them. **Show all** and **Show none** apply to every breadcrumb. **Show last** follows the final item in each connected path, such as the active member or file. **Show location** includes the path through the file. With **Custom**, open **Choose icons** to toggle location items, types and members. The menu stays open for multiple changes. Hover over the count to see the selections. Switching presets keeps them.
 
 For **Text** and **Underline**, choose a **Path separator** such as a slash, backslash, bullet or dash, or type your own. Choose **Spacing only** or clear the field for a gap. **Reset** restores the small greater-than sign (U+FE65).

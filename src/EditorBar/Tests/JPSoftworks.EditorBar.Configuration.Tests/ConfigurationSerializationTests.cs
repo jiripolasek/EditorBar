@@ -623,6 +623,7 @@ public sealed class ConfigurationSerializationTests
             settings.Remove("breadcrumbStyle");
         }
 
+        RestoreVersionThirteenPopupSettings(saved);
         Assert.True(JToken.DeepEquals(original, savedLayouts));
     }
 
@@ -929,12 +930,100 @@ public sealed class ConfigurationSerializationTests
         Assert.Throws<InvalidDataException>(() => ConfigurationJsonSerializer.DeserializePortable(document.ToString()));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void VersionThirteenMovesViewAndCopiesFilterToLocationInTheSameRow(bool adjacent)
+    {
+        var document = CreateVersionThirteenPortableDocument();
+        var structure = FindElement(document, BuiltInElementIds.StructureBreadcrumbs);
+        structure["settings"]!["searchResultViewDefault"] = "List";
+        structure["settings"]!["showFilterBoxWhenEmpty"] = true;
+        if (!adjacent)
+        {
+            structure.Remove();
+            var items = (JArray)document["profiles"]![0]!["layouts"]!["top"]![0]!["elements"]!;
+            items.Insert(items.Count - 1, structure);
+        }
+
+        var upgraded = ConfigurationJsonSerializer.DeserializePortable(document.ToString());
+        var saved = JObject.Parse(ConfigurationJsonSerializer.SerializePortable(upgraded));
+        var location = FindElement(saved, BuiltInElementIds.LocationBreadcrumbs)["settings"]!;
+        var code = FindElement(saved, BuiltInElementIds.StructureBreadcrumbs)["settings"]!;
+        Assert.Equal("List", (string?)location["searchResultViewDefault"]);
+        Assert.True((bool)location["showFilterBoxWhenEmpty"]!);
+        Assert.True((bool)code["showFilterBoxWhenEmpty"]!);
+        Assert.Null(code["searchResultViewDefault"]);
+    }
+
+    [Theory]
+    [InlineData(1)]
+    [InlineData(2)]
+    public void ProfileWidePopupDefaultsReachLocationWithoutCodeStructure(int version)
+    {
+        var document = CreatePreviousPortableDocument(version);
+        var preferences = document["profiles"]![0]!["memberList"]!;
+        preferences["searchResultViewDefault"] = "RememberLastUsed";
+        preferences["showFilterBoxWhenEmpty"] = true;
+        FindElement(document, BuiltInElementIds.StructureBreadcrumbs).Remove();
+
+        var upgraded = ConfigurationJsonSerializer.DeserializePortable(document.ToString());
+        var location = LayoutElementTestData.Settings<LocationBreadcrumbElementSettings>(upgraded.Profiles.Single(), BuiltInElementIds.LocationBreadcrumbs);
+        Assert.Equal(MemberTreeSearchResultView.RememberLastUsed, location.SearchResultViewDefault);
+        Assert.True(location.ShowFilterBoxWhenEmpty);
+    }
+
+    [Theory]
+    [InlineData("invalid-orphan-view")]
+    [InlineData("missing-view")]
+    [InlineData("mixed-shape")]
+    [InlineData("extra-view")]
+    [InlineData("missing-filter")]
+    public void PopupSettingsRequireTheCorrectDocumentShape(string damage)
+    {
+        var document = damage is "extra-view" or "missing-filter"
+            ? JObject.Parse(ConfigurationJsonSerializer.SerializePortable(ConfigurationDefaults.CreatePortable()))
+            : CreateVersionThirteenPortableDocument();
+        var location = FindElement(document, BuiltInElementIds.LocationBreadcrumbs);
+        var settings = (JObject)FindElement(document, BuiltInElementIds.StructureBreadcrumbs)["settings"]!;
+        switch (damage)
+        {
+            case "invalid-orphan-view":
+                location.Remove();
+                settings["searchResultViewDefault"] = "Unknown";
+                break;
+            case "missing-view": settings.Remove("searchResultViewDefault"); break;
+            case "mixed-shape": location["settings"]!["showFilterBoxWhenEmpty"] = true; break;
+            case "extra-view": settings["searchResultViewDefault"] = "Tree"; break;
+            case "missing-filter": ((JObject)location["settings"]!).Remove("showFilterBoxWhenEmpty"); break;
+        }
+
+        Assert.Throws<InvalidDataException>(() => ConfigurationJsonSerializer.DeserializePortable(document.ToString()));
+    }
+
     private static bool IsBreadcrumb(JObject element) =>
         (string?)element["elementId"] is BuiltInElementIds.LocationBreadcrumbs or BuiltInElementIds.StructureBreadcrumbs;
 
-    private static JObject CreateVersionTwelvePortableDocument()
+    private static JObject CreateVersionThirteenPortableDocument()
     {
         var document = JObject.Parse(ConfigurationJsonSerializer.SerializePortable(ConfigurationDefaults.CreatePortable()));
+        document["schemaVersion"] = 13;
+        RestoreVersionThirteenPopupSettings(document);
+        return document;
+    }
+
+    private static void RestoreVersionThirteenPopupSettings(JObject document)
+    {
+        var location = (JObject)FindElement(document, BuiltInElementIds.LocationBreadcrumbs)["settings"]!;
+        var structure = (JObject)FindElement(document, BuiltInElementIds.StructureBreadcrumbs)["settings"]!;
+        structure["searchResultViewDefault"] = location["searchResultViewDefault"]!;
+        location.Remove("searchResultViewDefault");
+        location.Remove("showFilterBoxWhenEmpty");
+    }
+
+    private static JObject CreateVersionTwelvePortableDocument()
+    {
+        var document = CreateVersionThirteenPortableDocument();
         document["schemaVersion"] = 12;
         foreach (var element in GetLayoutElements(document).Where(IsBreadcrumb))
         {
