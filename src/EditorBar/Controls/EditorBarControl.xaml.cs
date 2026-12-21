@@ -42,7 +42,6 @@ internal partial class EditorBarControl : IDisposable
     private readonly CompositeDisposable _disposables = [];
     private readonly JoinableTaskFactory _joinableTaskFactory;
     private readonly EditorBarRow _row;
-    private readonly BreadcrumbStyle _breadcrumbStyle;
     private readonly IWpfTextView _textView;
     private readonly EditorBarViewModel _viewModel;
     private readonly EditorBarRowPanel _panel;
@@ -65,7 +64,6 @@ internal partial class EditorBarControl : IDisposable
         RowLayout layout)
     {
         var row = viewModel.Profile.Layouts.GetRow(key);
-        this._breadcrumbStyle = row.ResolveBreadcrumbStyle(viewModel.Profile.Appearance);
         this._textView = textView;
         this._joinableTaskFactory = joinableTaskFactory;
         this._row = new EditorBarRow(viewModel.Profile.Id, key);
@@ -147,7 +145,7 @@ internal partial class EditorBarControl : IDisposable
             case BuiltInElementIds.LocationBreadcrumbs:
             case BuiltInElementIds.StructureBreadcrumbs:
                 var appearance = this._viewModel.Profile.Appearance;
-                var crumbs = new EditorBarBreadcrumbs(this._breadcrumbStyle, appearance.BreadcrumbSeparator)
+                var crumbs = new EditorBarBreadcrumbs(item.ResolveBreadcrumbStyle(appearance), appearance.BreadcrumbSeparator)
                 {
                     Icons = appearance.BreadcrumbIcons,
                     MemberPopupPlacement = this.PopupPlacement,

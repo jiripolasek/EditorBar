@@ -73,7 +73,8 @@ internal sealed class LayoutElementJsonConverter : JsonConverter
                     "showParentFolder",
                     "showSolutionRoot",
                     "showProject",
-                    "showFileName");
+                    "showFileName",
+                    "breadcrumbStyle");
                 return Deserialize<LocationBreadcrumbElementSettings>(settings, serializer);
 
             case BuiltInElementIds.GitBranchLabel or BuiltInElementIds.GitRepositoryLabel or BuiltInElementIds.SolutionLabel:
@@ -99,7 +100,7 @@ internal sealed class LayoutElementJsonConverter : JsonConverter
                 return Deserialize<FileLabelElementSettings>(settings, serializer);
 
             case BuiltInElementIds.StructureBreadcrumbs:
-                StrictJson.RequireProperties(settings, "showFilterBoxWhenEmpty", "searchResultViewDefault");
+                StrictJson.RequireProperties(settings, "showFilterBoxWhenEmpty", "searchResultViewDefault", "breadcrumbStyle");
                 return Deserialize<StructureBreadcrumbElementSettings>(settings, serializer);
 
             default:

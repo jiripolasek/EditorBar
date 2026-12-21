@@ -153,9 +153,13 @@ public sealed class V5CompatibilityTests
                 ["density"] = "Normal",
                 ["elements"] = new JArray(),
             });
-            foreach (var row in profile.SelectTokens("layouts.*[*]"))
+            foreach (var element in profile.SelectTokens("layouts.*[*].elements[*]"))
             {
-                row["breadcrumbStyle"] = "Inherit";
+                if ((string?)element["elementId"] is BuiltInElementIds.LocationBreadcrumbs or BuiltInElementIds.StructureBreadcrumbs)
+                {
+                    var settings = (JObject)element["settings"]!;
+                    settings["breadcrumbStyle"] = "Inherit";
+                }
             }
         }
 

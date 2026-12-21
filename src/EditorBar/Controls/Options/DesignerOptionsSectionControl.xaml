@@ -493,26 +493,49 @@
         </DataTemplate>
 
         <DataTemplate x:Key="PlacedElementTemplate">
-            <Border
-                x:Name="Tile"
-                AutomationProperties.HelpText="Press Enter for element actions."
-                AutomationProperties.Name="{Binding DisplayName}"
-                MouseMove="LayoutElementTile_OnMouseMove"
-                PreviewKeyDown="LayoutElementTile_OnPreviewKeyDown"
-                PreviewMouseLeftButtonDown="LayoutElementTile_OnPreviewMouseLeftButtonDown"
-                PreviewMouseRightButtonDown="LayoutElementTile_OnPreviewMouseRightButtonDown"
-                Style="{StaticResource PlacedTileStyle}"
-                ToolTip="{Binding DisplayName}">
-                <DockPanel HorizontalAlignment="Center" VerticalAlignment="Center">
-                    <ContentControl x:Name="TileIcon" Content="{Binding}" Style="{StaticResource PaletteIconStyle}" />
+            <Grid>
+                <Border
+                    x:Name="Tile"
+                    AutomationProperties.HelpText="Press Enter for element actions."
+                    AutomationProperties.Name="{Binding DisplayName}"
+                    MouseMove="LayoutElementTile_OnMouseMove"
+                    PreviewKeyDown="LayoutElementTile_OnPreviewKeyDown"
+                    PreviewMouseLeftButtonDown="LayoutElementTile_OnPreviewMouseLeftButtonDown"
+                    PreviewMouseRightButtonDown="LayoutElementTile_OnPreviewMouseRightButtonDown"
+                    Style="{StaticResource PlacedTileStyle}"
+                    ToolTip="{Binding DisplayName}">
+                    <DockPanel HorizontalAlignment="Center" VerticalAlignment="Center">
+                        <ContentControl x:Name="TileIcon" Content="{Binding}" Style="{StaticResource PaletteIconStyle}" />
+                        <TextBlock
+                            x:Name="TileText"
+                            Margin="5,0,0,0"
+                            VerticalAlignment="Center"
+                            Text="{Binding PreviewName}"
+                            TextTrimming="CharacterEllipsis" />
+                    </DockPanel>
+                </Border>
+                <Border
+                    x:Name="StyleLink"
+                    Width="18"
+                    Height="18"
+                    Margin="-9,0,0,0"
+                    HorizontalAlignment="Left"
+                    VerticalAlignment="Center"
+                    Background="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBackgroundBrushKey}}"
+                    BorderBrush="{DynamicResource {x:Static platformUI:EnvironmentColors.ControlOutlineBrushKey}}"
+                    BorderThickness="1"
+                    CornerRadius="9"
+                    ToolTip="Breadcrumb styles are linked. Changing one updates both."
+                    Visibility="{Binding IsStyleLinkedToPrevious, Converter={StaticResource BooleanToVisibilityConverter}}">
                     <TextBlock
-                        x:Name="TileText"
-                        Margin="5,0,0,0"
+                        HorizontalAlignment="Center"
                         VerticalAlignment="Center"
-                        Text="{Binding PreviewName}"
-                        TextTrimming="CharacterEllipsis" />
-                </DockPanel>
-            </Border>
+                        AutomationProperties.Name="{Binding ToolTip, ElementName=StyleLink}"
+                        FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                        FontSize="11"
+                        Text="&#xE71B;" />
+                </Border>
+            </Grid>
             <DataTemplate.Triggers>
                 <DataTrigger Binding="{Binding ElementId}" Value="agent-status">
                     <Setter TargetName="TileIcon" Property="ContentTemplate" Value="{StaticResource AgentPreviewTemplate}" />
@@ -567,17 +590,6 @@
 
                         <DockPanel Grid.ColumnSpan="3" Margin="0,0,0,7">
                             <StackPanel Margin="6,0,0,0" DockPanel.Dock="Right" Orientation="Horizontal">
-                                <Button
-                                    AutomationProperties.Name="{Binding StyleLabel}"
-                                    Click="BreadcrumbStyle_OnClick"
-                                    Style="{StaticResource TextButtonStyle}"
-                                    ToolTip="{Binding StyleLabel}"
-                                    Visibility="{Binding HasBreadcrumbs, Converter={StaticResource BooleanToVisibilityConverter}}">
-                                    <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="{Binding BreadcrumbStyle}" />
-                                        <Path Margin="7,0,0,0" VerticalAlignment="Center" Data="M0,0 L4,4 8,0" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
-                                    </StackPanel>
-                                </Button>
                                 <Button
                                     AutomationProperties.Name="{Binding SizeLabel}"
                                     Click="Density_OnClick"
@@ -971,6 +983,44 @@
                                     Margin="0,4,0,0"
                                     Style="{StaticResource HintTextStyle}"
                                     Text="{Binding SelectedLayoutElementDescription}" />
+                            </StackPanel>
+
+                            <StackPanel
+                                x:Name="BreadcrumbStylePanel"
+                                Margin="0,0,0,16"
+                                Visibility="{Binding HasSelectedBreadcrumbSettings, Converter={StaticResource BooleanToVisibilityConverter}}">
+                                <TextBlock x:Name="BreadcrumbStyleLabel" Style="{StaticResource SectionLabelStyle}" Text="Style" />
+                                <ComboBox
+                                    x:Name="BreadcrumbStyleBox"
+                                    MinHeight="28"
+                                    AutomationProperties.HelpText="{Binding BreadcrumbLinkText}"
+                                    AutomationProperties.LabeledBy="{Binding ElementName=BreadcrumbStyleLabel}"
+                                    DisplayMemberPath="DisplayName"
+                                    ItemsSource="{Binding BreadcrumbStyles}"
+                                    SelectedValue="{Binding SelectedBreadcrumbStyle, Mode=TwoWay}"
+                                    SelectedValuePath="Value"
+                                    ToolTip="Inherit uses the style in Appearance." />
+                                <DockPanel
+                                    x:Name="BreadcrumbLink"
+                                    Margin="0,6,0,0"
+                                    ToolTip="Changing the style updates both segments. Move them apart to style them independently.">
+                                    <DockPanel.Style>
+                                        <Style TargetType="DockPanel">
+                                            <Style.Triggers>
+                                                <DataTrigger Binding="{Binding BreadcrumbLinkText}" Value="{x:Null}">
+                                                    <Setter Property="Visibility" Value="Collapsed" />
+                                                </DataTrigger>
+                                            </Style.Triggers>
+                                        </Style>
+                                    </DockPanel.Style>
+                                    <TextBlock
+                                        Margin="0,0,6,0"
+                                        VerticalAlignment="Center"
+                                        FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets"
+                                        Style="{StaticResource HintTextStyle}"
+                                        Text="&#xE71B;" />
+                                    <TextBlock Style="{StaticResource HintTextStyle}" Text="{Binding BreadcrumbLinkText}" />
+                                </DockPanel>
                             </StackPanel>
 
                             <StackPanel Visibility="{Binding HasSelectedLocationBreadcrumbSettings, Converter={StaticResource BooleanToVisibilityConverter}}">

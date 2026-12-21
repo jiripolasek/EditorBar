@@ -37,6 +37,7 @@ internal static class PortableConfigurationDocumentMigrator
                 9 => UpgradeVersionNine(document),
                 10 => UpgradeVersionTen(document),
                 11 => UpgradeVersionEleven(document),
+                12 => UpgradeVersionTwelve(document),
                 _ => throw new InvalidDataException("Unsupported configuration document schema. Original data must be retained."),
             };
 
@@ -332,6 +333,38 @@ internal static class PortableConfigurationDocumentMigrator
         return document;
     }
 
+    private static JObject UpgradeVersionTwelve(JObject document)
+    {
+        var serializer = StrictJson.CreateSerializer();
+        foreach (var token in RequireArray(document["profiles"]))
+        {
+            var layouts = RequireObject(RequireObject(token)["layouts"]);
+            foreach (var location in layouts.Properties())
+            {
+                foreach (var rowToken in RequireArray(location.Value))
+                {
+                    var row = RequireObject(rowToken);
+                    var style = row["breadcrumbStyle"]?.ToObject<BreadcrumbStyle>(serializer) ??
+                        throw new JsonSerializationException("A row breadcrumb style is required.");
+                    foreach (var item in RequireArray(row["elements"]))
+                    {
+                        BreadcrumbSettings(RequireObject(item))?.Add("breadcrumbStyle", style.ToString());
+                    }
+
+                    row.Remove("breadcrumbStyle");
+                }
+            }
+        }
+
+        document["schemaVersion"] = 13;
+        return document;
+    }
+
+    private static JObject? BreadcrumbSettings(JObject element) =>
+        StrictJson.String(element["elementId"]) is BuiltInElementIds.LocationBreadcrumbs or BuiltInElementIds.StructureBreadcrumbs
+            ? RequireObject(element["settings"])
+            : null;
+
     private static JObject InheritanceSettings(bool breadcrumbs, bool rowBackground, bool breadcrumbColors) => new()
     {
         ["breadcrumbs"] = breadcrumbs,
@@ -405,7 +438,16 @@ internal static class PortableConfigurationDocumentMigrator
             RequireBoolean(element["enabled"]);
             var enabled = element["enabled"]!.Value<bool>();
             element.Remove("enabled");
-            elements.Add(element.ToObject<LayoutElement>(serializer) ??
+
+            // Validate even disabled v4 segments without changing the later row migrations.
+            var candidate = element;
+            if (BreadcrumbSettings(element) != null)
+            {
+                candidate = (JObject)element.DeepClone();
+                RequireObject(candidate["settings"]).Add("breadcrumbStyle", nameof(BreadcrumbStyle.Inherit));
+            }
+
+            elements.Add(candidate.ToObject<LayoutElement>(serializer) ??
                 throw new JsonSerializationException("A layout element is required."));
             if (enabled)
             {

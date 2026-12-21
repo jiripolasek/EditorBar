@@ -329,20 +329,50 @@ internal sealed class ProfileLayoutsOptionsEditor
         }
     }
 
-    internal BreadcrumbStyle GetRowBreadcrumbStyle(LayoutRowKey row) => this.GetRow(row).BreadcrumbStyle;
+    private RowItem? SelectedTrail =>
+        this.TryFindSelectedElement(out var element, out var index) && element.Settings is BreadcrumbElementSettings
+            ? RowItem.At(this.Row.Elements, index)
+            : null;
 
-    internal void SetRowBreadcrumbStyle(LayoutRowKey row, BreadcrumbStyle style)
+    internal string? LinkedBreadcrumbName
     {
-        RequireRow(row);
-        if (!Enum.IsDefined(typeof(BreadcrumbStyle), style))
+        get
         {
-            throw new ArgumentOutOfRangeException(nameof(style));
-        }
+            if (this.SelectedTrail is not { Continuation: { } other } trail)
+            {
+                return null;
+            }
 
-        if (this.GetRowBreadcrumbStyle(row) != style)
+            var partner = trail.Element.InstanceId == this.SelectedElementInstanceId ? other : trail.Element;
+            return LayoutElementCatalog.Find(partner.ElementId)?.DisplayName;
+        }
+    }
+
+    internal BreadcrumbStyle SelectedBreadcrumbStyle
+    {
+        get => this.SelectedTrail?.TrailStyle ?? BreadcrumbStyle.Inherit;
+        set
         {
-            this.UpdateLayout(
-                profile => SetRow(profile, row, GetRow(profile, row) with { BreadcrumbStyle = style }));
+            if (!BreadcrumbStyleChoices.ForSegments.Contains(value))
+            {
+                throw new ArgumentOutOfRangeException(nameof(value));
+            }
+
+            if (this.SelectedTrail is not { } trail || trail.TrailStyle == value)
+            {
+                return;
+            }
+
+            var key = this.SelectedRow;
+            this.UpdateLayout(profile =>
+            {
+                var row = GetRow(profile, key);
+                var elements = row.Elements.Select(element =>
+                    trail.Contains(element.ElementId) && element.Settings is BreadcrumbElementSettings settings
+                        ? element with { Settings = settings with { BreadcrumbStyle = value } }
+                        : element).ToImmutableArray();
+                return SetRow(profile, key, row with { Elements = elements });
+            });
         }
     }
 
@@ -894,8 +924,7 @@ internal sealed class ProfileLayoutsOptionsEditor
     {
         var current = this.GetRow(row);
         var defaults = GetRowDefaults(this.Profile, row);
-        return current.Density != defaults.Density || current.BreadcrumbStyle != defaults.BreadcrumbStyle ||
-            !current.Elements.SequenceEqual(defaults.Elements);
+        return current.Density != defaults.Density || !current.Elements.SequenceEqual(defaults.Elements);
     }
 
     internal void ResetRow(LayoutRowKey row)
@@ -1040,8 +1069,9 @@ internal sealed class ProfileLayoutsOptionsEditor
 
         var builder = ImmutableArray.CreateBuilder<LayoutElementSummary>(elements.Length);
         var selectedInstanceId = row == this.SelectedRow ? this.ResolveSelectedElementInstanceId() : null;
-        foreach (var element in elements)
+        for (var index = 0; index < elements.Length; index++)
         {
+            var element = elements[index];
             if (element == null)
             {
                 continue;
@@ -1057,7 +1087,8 @@ internal sealed class ProfileLayoutsOptionsEditor
                 definition != null,
                 row == this.SelectedRow && string.Equals(element.InstanceId, selectedInstanceId, StringComparison.Ordinal),
                 definition?.IsStructural == true,
-                definition?.IsIconButton == true || element.Settings is AgentStatusElementSettings { ShowText: false }));
+                definition?.IsIconButton == true || element.Settings is AgentStatusElementSettings { ShowText: false },
+                RowItem.IsLinkedToPrevious(elements, index)));
         }
 
         return builder.ToImmutable();

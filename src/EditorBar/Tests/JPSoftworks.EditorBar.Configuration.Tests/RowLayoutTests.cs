@@ -224,6 +224,25 @@ public sealed class RowLayoutTests
     }
 
     [Fact]
+    public void LinkedTrailsUseTheFirstExplicitStyleAndIgnoreTemporaryActionVisibility()
+    {
+        var location = Element(BuiltInElementIds.LocationBreadcrumbs);
+        var structure = Element(BuiltInElementIds.StructureBreadcrumbs);
+        var tags = location with { Settings = ((BreadcrumbElementSettings)location.Settings) with { BreadcrumbStyle = BreadcrumbStyle.Tags } };
+        var text = structure with { Settings = ((BreadcrumbElementSettings)structure.Settings) with { BreadcrumbStyle = BreadcrumbStyle.Text } };
+
+        Assert.Equal(BreadcrumbStyle.Inherit, Assert.Single(CreateRow(location, structure).Items).TrailStyle);
+        Assert.Equal(BreadcrumbStyle.Text, Assert.Single(CreateRow(location, text).Items).TrailStyle);
+        Assert.Equal(BreadcrumbStyle.Tags, Assert.Single(CreateRow(tags, text).Items).TrailStyle);
+        Assert.Equal(BreadcrumbStyle.Text, Assert.Single(CreateRow(text, tags).Items).TrailStyle);
+
+        var row = new SurfaceLayout("sample", DisplayStyle.Normal, [tags, Element(BuiltInElementIds.DebugInformation), text]);
+        var layout = new RowLayout(row, ConfigurationDefaults.CreateMachine() with { DebugMode = false });
+        Assert.Equal([BreadcrumbStyle.Tags, BreadcrumbStyle.Text], layout.Items.Select(item => item.TrailStyle));
+        Assert.All(layout.Items, item => Assert.Null(item.Continuation));
+    }
+
+    [Fact]
     public void JoiningPreservesLayoutOrderAndTheStrongerPriority()
     {
         var structure = Element(BuiltInElementIds.StructureBreadcrumbs, LayoutOverflowBehavior.OverflowFirst);

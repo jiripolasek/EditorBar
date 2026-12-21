@@ -616,10 +616,11 @@ public sealed class ConfigurationSerializationTests
         var savedLayouts = (JObject)saved["profiles"]![0]!["layouts"]!;
         savedLayouts.Remove("bottomControlRight");
         Assert.Throws<InvalidDataException>(() => ConfigurationJsonSerializer.DeserializePortable(saved.ToString()));
-        foreach (var row in savedLayouts.SelectTokens("*[*]").Cast<JObject>())
+        foreach (var element in GetLayoutElements(saved).Where(IsBreadcrumb))
         {
-            Assert.Equal("Inherit", (string?)row["breadcrumbStyle"]);
-            row.Remove("breadcrumbStyle");
+            var settings = (JObject)element["settings"]!;
+            Assert.Equal("Inherit", (string?)settings["breadcrumbStyle"]);
+            settings.Remove("breadcrumbStyle");
         }
 
         Assert.True(JToken.DeepEquals(original, savedLayouts));
@@ -653,7 +654,7 @@ public sealed class ConfigurationSerializationTests
     }
 
     [Fact]
-    public void VersionSixRetainsTheChevronAppearanceAndInheritsOnEveryRow()
+    public void VersionSixRetainsTheChevronAppearanceAndInheritsOnEverySegment()
     {
         var document = CreateVersionSixPortableDocument();
         var rows = (JArray)document["profiles"]![0]!["layouts"]!["bottom"]!;
@@ -666,7 +667,8 @@ public sealed class ConfigurationSerializationTests
         Assert.Equal("\uFE65", upgraded.Profiles.Single().Appearance.BreadcrumbSeparator);
         var layouts = upgraded.Profiles.Single().Layouts;
         Assert.Equal(5, layouts.AllRows.Count());
-        Assert.All(layouts.AllRows, row => Assert.Equal(BreadcrumbStyle.Inherit, row.BreadcrumbStyle));
+        Assert.All(layouts.AllElements.Select(element => element.Settings).OfType<BreadcrumbElementSettings>(),
+            settings => Assert.Equal(BreadcrumbStyle.Inherit, settings.BreadcrumbStyle));
     }
 
     [Theory]
@@ -693,8 +695,8 @@ public sealed class ConfigurationSerializationTests
         var profile = upgraded.Profiles.Single();
         Assert.Equal(separator, profile.Appearance.BreadcrumbSeparator);
         Assert.Equal(BreadcrumbStyle.Underline, profile.Appearance.DefaultBreadcrumbStyle);
-        Assert.Equal(BreadcrumbStyle.Chevrons, profile.Layouts.Top[0].BreadcrumbStyle);
-        Assert.Equal(BreadcrumbStyle.Inherit, Assert.Single(profile.Layouts.BottomControlRight).BreadcrumbStyle);
+        Assert.Equal(BreadcrumbStyle.Chevrons, RowItem.At(profile.Layouts.Top[0].Elements, 0).TrailStyle);
+        Assert.Empty(Assert.Single(profile.Layouts.BottomControlRight).Elements);
     }
 
     [Fact]
@@ -798,7 +800,7 @@ public sealed class ConfigurationSerializationTests
     {
         var document = JObject.Parse(ConfigurationJsonSerializer.SerializePortable(ConfigurationDefaults.CreatePortable()));
         var profile = document["profiles"]![0]!;
-        var settings = layout ? profile["appearance"]! : profile["layouts"]!["top"]![0]!;
+        var settings = layout ? profile["appearance"]! : FindElement(document, BuiltInElementIds.LocationBreadcrumbs)["settings"]!;
         settings[layout ? "defaultBreadcrumbStyle" : "breadcrumbStyle"] = value;
         Assert.Throws<InvalidDataException>(() => ConfigurationJsonSerializer.DeserializePortable(document.ToString()));
     }
@@ -821,7 +823,7 @@ public sealed class ConfigurationSerializationTests
     [Fact]
     public void VersionElevenKeepsTheDefaultIconBehaviorForMixedRowStyles()
     {
-        var document = JObject.Parse(ConfigurationJsonSerializer.SerializePortable(ConfigurationDefaults.CreatePortable()));
+        var document = CreateVersionTwelvePortableDocument();
         document["schemaVersion"] = 11;
         var profile = document["profiles"]![0]!;
         ((JObject)profile["appearance"]!).Remove("breadcrumbIcons");
@@ -831,7 +833,7 @@ public sealed class ConfigurationSerializationTests
         var upgraded = ConfigurationJsonSerializer.DeserializePortable(document.ToString()).Profiles.Single();
         Assert.Equal(BreadcrumbIconMode.StyleDefault, upgraded.Appearance.BreadcrumbIcons.Mode);
         Assert.Equal(BreadcrumbStyle.Text, upgraded.Appearance.DefaultBreadcrumbStyle);
-        Assert.Equal(BreadcrumbStyle.Tags, upgraded.Layouts.Top[0].BreadcrumbStyle);
+        Assert.Equal(BreadcrumbStyle.Tags, RowItem.At(upgraded.Layouts.Top[0].Elements, 0).TrailStyle);
     }
 
     [Theory]
@@ -870,9 +872,86 @@ public sealed class ConfigurationSerializationTests
         Assert.Throws<InvalidDataException>(() => ConfigurationJsonSerializer.DeserializePortable(document.ToString()));
     }
 
-    private static JObject CreateVersionTenPortableDocument()
+    [Fact]
+    public void VersionTwelveCopiesEachRowStyleToBothKindsOfBreadcrumbOnly()
+    {
+        var document = CreateVersionTwelvePortableDocument();
+        var rows = (JArray)document["profiles"]![0]!["layouts"]!["top"]!;
+        var first = (JObject)rows[0]!;
+        first["breadcrumbStyle"] = "Tags";
+        var copy = (JObject)first.DeepClone();
+        copy["id"] = "second";
+        copy["breadcrumbStyle"] = "Underline";
+        foreach (var element in (JArray)copy["elements"]!)
+        {
+            element["instanceId"] = "copy-" + (string?)element["instanceId"];
+        }
+
+        rows.Add(copy);
+        var upgraded = ConfigurationJsonSerializer.DeserializePortable(document.ToString());
+        var saved = JObject.Parse(ConfigurationJsonSerializer.SerializePortable(upgraded));
+        var top = (JArray)saved["profiles"]![0]!["layouts"]!["top"]!;
+        Assert.All(saved.SelectTokens("profiles[*].layouts.*[*]"), row => Assert.Null(row["breadcrumbStyle"]));
+        foreach (var row in top)
+        {
+            var elements = row["elements"]!.Cast<JObject>().ToArray();
+            Assert.Equal(2, elements.Count(IsBreadcrumb));
+            foreach (var element in elements)
+            {
+                var expected = (string?)row["id"] == "second" ? "Underline" : "Tags";
+                Assert.Equal(IsBreadcrumb(element) ? expected : null, (string?)element["settings"]!["breadcrumbStyle"]);
+            }
+        }
+    }
+
+    [Theory]
+    [InlineData("missing-row")]
+    [InlineData("invalid-empty-row")]
+    [InlineData("mixed-shape")]
+    [InlineData("missing-segment")]
+    [InlineData("unexpected-row")]
+    public void BreadcrumbStyleRequiresTheCorrectDocumentShape(string damage)
+    {
+        var document = damage is "missing-segment" or "unexpected-row"
+            ? JObject.Parse(ConfigurationJsonSerializer.SerializePortable(ConfigurationDefaults.CreatePortable()))
+            : CreateVersionTwelvePortableDocument();
+        var layouts = document["profiles"]![0]!["layouts"]!;
+        var settings = (JObject)FindElement(document, BuiltInElementIds.StructureBreadcrumbs)["settings"]!;
+        switch (damage)
+        {
+            case "missing-row": ((JObject)layouts["top"]![0]!).Remove("breadcrumbStyle"); break;
+            case "invalid-empty-row": layouts["bottom"]![0]!["breadcrumbStyle"] = "Future"; break;
+            case "mixed-shape": settings["breadcrumbStyle"] = "Text"; break;
+            case "missing-segment": settings.Remove("breadcrumbStyle"); break;
+            case "unexpected-row": layouts["top"]![0]!["breadcrumbStyle"] = "Text"; break;
+        }
+
+        Assert.Throws<InvalidDataException>(() => ConfigurationJsonSerializer.DeserializePortable(document.ToString()));
+    }
+
+    private static bool IsBreadcrumb(JObject element) =>
+        (string?)element["elementId"] is BuiltInElementIds.LocationBreadcrumbs or BuiltInElementIds.StructureBreadcrumbs;
+
+    private static JObject CreateVersionTwelvePortableDocument()
     {
         var document = JObject.Parse(ConfigurationJsonSerializer.SerializePortable(ConfigurationDefaults.CreatePortable()));
+        document["schemaVersion"] = 12;
+        foreach (var element in GetLayoutElements(document).Where(IsBreadcrumb))
+        {
+            ((JObject)element["settings"]!).Remove("breadcrumbStyle");
+        }
+
+        foreach (var row in document.SelectTokens("profiles[*].layouts.*[*]"))
+        {
+            row["breadcrumbStyle"] = "Inherit";
+        }
+
+        return document;
+    }
+
+    private static JObject CreateVersionTenPortableDocument()
+    {
+        var document = CreateVersionTwelvePortableDocument();
         document["schemaVersion"] = 10;
         var appearance = (JObject)document["profiles"]![0]!["appearance"]!;
         appearance.Remove("breadcrumbIcons");

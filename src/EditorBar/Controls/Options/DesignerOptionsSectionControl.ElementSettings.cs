@@ -5,6 +5,7 @@
 #nullable enable
 
 using System.Collections;
+using System.Linq;
 using JPSoftworks.EditorBar.Configuration;
 using JPSoftworks.EditorBar.Options;
 using JPSoftworks.EditorBar.ViewModels;
@@ -13,6 +14,9 @@ namespace JPSoftworks.EditorBar.Controls;
 
 public partial class DesignerOptionsSectionControl
 {
+    private static readonly EnumViewModel<int>[] BreadcrumbStyleOptions = BreadcrumbStyleChoices.ForSegments
+        .Select(style => new EnumViewModel<int>((int)style, style.ToString())).ToArray();
+
     private static readonly EnumViewModel<bool>[] AgentStatusDisplayOptions =
     [
         new(true, "Icon and text"),
@@ -47,6 +51,23 @@ public partial class DesignerOptionsSectionControl
         new((int)MemberTreeSearchResultView.List, "List"),
         new((int)MemberTreeSearchResultView.RememberLastUsed, "Remember last used"),
     ];
+
+    /// <summary>Gets the breadcrumb styles, including inheritance from Appearance.</summary>
+    public IEnumerable BreadcrumbStyles => BreadcrumbStyleOptions;
+
+    /// <summary>Gets a value indicating whether the selection is a breadcrumb segment.</summary>
+    public bool HasSelectedBreadcrumbSettings => this.LayoutsEditor.SelectedElementSettings is BreadcrumbElementSettings;
+
+    /// <summary>Gets or sets the style shared by the selected trail.</summary>
+    public int SelectedBreadcrumbStyle
+    {
+        get => (int)this.LayoutsEditor.SelectedBreadcrumbStyle;
+        set => this.LayoutsEditor.SelectedBreadcrumbStyle = (BreadcrumbStyle)value;
+    }
+
+    /// <summary>Gets the label for the adjacent segment sharing this style.</summary>
+    public string? BreadcrumbLinkText =>
+        this.LayoutsEditor.LinkedBreadcrumbName is { } name ? "Linked to " + name : null;
 
     /// <summary>Gets the available Agent status presentations.</summary>
     public IEnumerable AgentStatusDisplays => AgentStatusDisplayOptions;

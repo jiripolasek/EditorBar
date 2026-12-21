@@ -41,7 +41,7 @@ public sealed class ProfileDetailsOptionsEditorTests
         Assert.Equal(AppearanceInheritance.All, details.InheritAppearance);
         var top = rows.SelectedRow;
         var second = rows.DuplicateRow(top);
-        rows.SetRowBreadcrumbStyle(second, BreadcrumbStyle.Chevrons);
+        rows.SelectedBreadcrumbStyle = BreadcrumbStyle.Chevrons;
         profiles.TrySelectProfile(original.Id);
         details.VisualStyle = VisualStyle.FullRowToolWindow;
         details.DefaultBreadcrumbStyle = BreadcrumbStyle.Underline;
@@ -61,8 +61,8 @@ public sealed class ProfileDetailsOptionsEditorTests
         Assert.Equal(Color.OrangeRed, resolved.Appearance.DarkColors.ProjectBackground);
         Assert.Equal(Color.MidnightBlue, resolved.Appearance.LightColors.FileBreadcrumbForeground);
         Assert.Equal("::", resolved.Appearance.BreadcrumbSeparator);
-        Assert.Equal(BreadcrumbStyle.Underline, resolved.Layouts.GetRow(top).ResolveBreadcrumbStyle(resolved.Appearance));
-        Assert.Equal(BreadcrumbStyle.Chevrons, resolved.Layouts.GetRow(second).ResolveBreadcrumbStyle(resolved.Appearance));
+        Assert.Equal(BreadcrumbStyle.Underline, RowItem.At(resolved.Layouts.GetRow(top).Elements, 0).ResolveBreadcrumbStyle(resolved.Appearance));
+        Assert.Equal(BreadcrumbStyle.Chevrons, RowItem.At(resolved.Layouts.GetRow(second).Elements, 0).ResolveBreadcrumbStyle(resolved.Appearance));
     }
 
     [Fact]

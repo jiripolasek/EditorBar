@@ -241,7 +241,6 @@ foreach ($scope in @('Portable', 'Machine')) {
             foreach ($surfaceName in @('top', 'bottom', 'bottomControl')) {
                 $surface = $profile.layouts.$surfaceName[0]
                 $surface.PSObject.Properties.Remove('id')
-                $surface.PSObject.Properties.Remove('breadcrumbStyle')
                 $profile.layouts.$surfaceName = $surface
                 $leading = @()
                 $trailing = @()
@@ -1007,8 +1006,10 @@ $leftRows = $designerSection.FindName('LeftControls')
 $rightRows = $designerSection.FindName('RightControls')
 $summaryCtor = $configurationAssembly.GetType('JPSoftworks.EditorBar.Configuration.LayoutElementSummary', $true).GetConstructors()[0]
 $overflow = $portable.Profiles[0].Layouts.Top[0].Elements[0].OverflowBehavior
-$spacer = $summaryCtor.Invoke(@('space', 'flexible-space', 'Space', '', $overflow, $true, $false, $true, $false))
-$button = $summaryCtor.Invoke(@('options', 'options', 'Options', '', $overflow, $true, $false, $false, $true))
+$spacer = $summaryCtor.Invoke(@('space', 'flexible-space', 'Space', '', $overflow, $true, $false, $true, $false, $false))
+$button = $summaryCtor.Invoke(@('options', 'options', 'Options', '', $overflow, $true, $false, $false, $true, $false))
+$locationTile = $summaryCtor.Invoke(@('location', 'location-breadcrumbs', 'Location breadcrumbs', 'Project', $overflow, $true, $false, $false, $false, $false))
+$structureTile = $summaryCtor.Invoke(@('structure', 'structure-breadcrumbs', 'Code structure', 'Type', $overflow, $true, $false, $false, $false, $true))
 $leftRows.ItemsSource = @([pscustomobject]@{
     Title = 'Bottom controls bar (left) 1'; CanvasTitle = 'Left 1'; IsControlsRow = $true
     PlacementHint = 'Between zoom and the horizontal scrollbar'
@@ -1019,7 +1020,7 @@ $rightRows.ItemsSource = @([pscustomobject]@{
     Title = 'Bottom controls bar (right)'; CanvasTitle = 'Right'; IsControlsRow = $true
     PlacementHint = 'To the right of the horizontal scrollbar'
     ZoomVisibility = 'Collapsed'; ScrollbarVisibility = 'Visible'; ScrollbarColumn = 0; AddPrompt = '+  Add segment'
-    Density = 'Compact'; Elements = @($spacer) + @($button) * 24; CanReorder = $false
+    Density = 'Compact'; Elements = @($locationTile, $structureTile, $spacer) + @($button) * 24; CanReorder = $false
 })
 if ($designerSection.FindName('AdvancedSettings').IsExpanded -or $designerSection.FindName('RemoveDropZone').Visibility -ne 'Collapsed') {
     throw 'Advanced settings and the drag-to-remove target must start out of the way.'
@@ -1111,6 +1112,21 @@ foreach ($width in @(1278, 1222, 1000, 722, 1222)) {
         throw 'Expected a non-interactive scrollbar preview before the right controls.'
     }
     $rowScroll = $rightRows.ItemTemplate.FindName('DropArea', $rowPresenter).Child
+    $first = $rowItems.ItemContainerGenerator.ContainerFromIndex(0)
+    $second = $rowItems.ItemContainerGenerator.ContainerFromIndex(1)
+    $styleLink = $rowItems.ItemTemplate.FindName('StyleLink', $second)
+    $center = $styleLink.TranslatePoint([Windows.Point]::new($styleLink.ActualWidth / 2, $styleLink.ActualHeight / 2), $rowItems)
+    $firstTile = $rowItems.ItemTemplate.FindName('Tile', $first)
+    $secondTile = $rowItems.ItemTemplate.FindName('Tile', $second)
+    $gapStart = $firstTile.TranslatePoint($origin, $rowItems).X + $firstTile.ActualWidth
+    $gapEnd = $secondTile.TranslatePoint($origin, $rowItems).X
+    if ($rowItems.ItemTemplate.FindName('StyleLink', $first).Visibility -ne 'Collapsed' -or
+        $styleLink.Visibility -ne 'Visible' -or !$styleLink.IsHitTestVisible -or !$styleLink.ToolTip -or
+        $styleLink.ActualWidth -le 0 -or [Math]::Abs($center.X - ($gapStart + $gapEnd) / 2) -gt 1 -or
+        [Math]::Abs($gapEnd - $gapStart - $firstTile.Margin.Right - $secondTile.Margin.Left) -gt 1 -or
+        $designerSectionType.GetMethod('GetInsertionIndex', $staticFlags).Invoke($null, @($rowItems, $center)) -ne 1) {
+        throw 'The style link must overlay the existing gap and allow insertion between the tiles.'
+    }
     $lastTile = $rowItems.ItemContainerGenerator.ContainerFromIndex($rowItems.Items.Count - 1)
     $lastEdge = $lastTile.TranslatePoint([Windows.Point]::new($lastTile.ActualWidth, 0), $rowItems).X
     if ($lastEdge -gt $rowItems.ActualWidth) { throw 'Flexible space clips the last tile.' }
