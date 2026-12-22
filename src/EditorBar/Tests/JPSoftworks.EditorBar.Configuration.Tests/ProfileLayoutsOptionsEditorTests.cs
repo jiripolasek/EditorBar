@@ -109,7 +109,6 @@ public sealed class ProfileLayoutsOptionsEditorTests
                 BuiltInElementIds.FileLabel,
                 BuiltInElementIds.GitBranchLabel,
                 BuiltInElementIds.GitRepositoryLabel,
-                BuiltInElementIds.AgentStatus,
                 BuiltInElementIds.SolutionLabel,
                 BuiltInElementIds.LocateInSolutionExplorer,
                 BuiltInElementIds.DebugInformation,
@@ -344,38 +343,38 @@ public sealed class ProfileLayoutsOptionsEditorTests
     }
 
     [Fact]
-    public async Task AgentStatusIsAnOptionalLabelWithNoChatDataInTheProfile()
+    public async Task DisabledAgentLabelsStayUnavailableAndRoundTripWithoutHidingGit()
     {
         var context = await ServiceTestContext.CreateAsync();
         using var dialog = new OptionsDialogCoordinator(context.Service, context.Reports.Enqueue);
         var editor = new ProfileLayoutsOptionsEditor(dialog.ProfilesEditor);
-        Assert.DoesNotContain(editor.Elements, item => item.ElementId == BuiltInElementIds.AgentStatus);
-        editor.AddElement(BuiltInElementIds.AgentStatus, BottomRow, 0);
-        Assert.False(Assert.Single(editor.Elements).IsIconButton);
-        Assert.Empty(dialog.ValidationErrors);
-        var json = ConfigurationJsonSerializer.SerializePortable(dialog.Draft.Portable);
-        var restored = ConfigurationJsonSerializer.DeserializePortable(json);
-        var element = Assert.Single(restored.Profiles[0].Layouts.Bottom[0].Elements);
-        Assert.Equal("agent-status", element.ElementId);
-        Assert.True(Assert.IsType<AgentStatusElementSettings>(element.Settings).ShowText);
-        Assert.Equal(LayoutOverflowBehavior.Automatic, element.OverflowBehavior);
+        Assert.Empty(LayoutElementCatalog.GetToolboxGroups("agent"));
+        Assert.Null(LayoutElementCatalog.Find(BuiltInElementIds.AgentStatus));
+        Assert.False(editor.CanPlaceElement(BuiltInElementIds.AgentStatus, BottomRow));
+        Assert.Throws<ArgumentException>(() => editor.AddElement(BuiltInElementIds.AgentStatus, BottomRow, 0));
+        editor.AddElement(BuiltInElementIds.ShowGitWorktrees, BottomRow, 0);
 
-        editor.UpdateSelectedElementSettings<AgentStatusElementSettings>(settings => settings with { ShowText = false });
-        Assert.True(Assert.Single(editor.Elements).IsIconButton);
-        var compact = ConfigurationJsonSerializer.SerializePortable(dialog.Draft.Portable);
-        var saved = ConfigurationJsonSerializer.DeserializePortable(compact);
-        var icon = Assert.Single(saved.Profiles[0].Layouts.Bottom[0].Elements);
-        Assert.Equal(element with { Settings = new AgentStatusElementSettings(false) }, icon);
+        var document = StrictJson.Parse(ConfigurationJsonSerializer.SerializePortable(dialog.Draft.Portable));
+        var elements = (JArray)document["profiles"]![0]!["layouts"]!["bottom"]![0]!["elements"]!;
+        foreach (var id in new[] { "first", "second" })
+        {
+            elements.Add(new JObject
+            {
+                ["instanceId"] = id,
+                ["elementId"] = BuiltInElementIds.AgentStatus,
+                ["overflowBehavior"] = "Automatic",
+                ["settings"] = new JObject { ["showText"] = id == "first" },
+            });
+        }
 
-        var document = StrictJson.Parse(compact);
-        var settings = (JObject)document["profiles"]![0]!["layouts"]!["bottom"]![0]!["elements"]![0]!["settings"]!;
-        Assert.Single(settings.Properties());
-        settings["showText"] = "false";
-        Assert.Throws<InvalidDataException>(() => ConfigurationJsonSerializer.DeserializePortable(document.ToString()));
-
-        settings.Remove("showText");
-        var legacy = ConfigurationJsonSerializer.DeserializePortable(document.ToString());
-        Assert.Equal(element, Assert.Single(legacy.Profiles[0].Layouts.Bottom[0].Elements));
+        var restored = ConfigurationJsonSerializer.DeserializePortable(document.ToString());
+        var row = restored.Profiles[0].Layouts.Bottom[0];
+        Assert.True(Assert.IsType<AgentStatusElementSettings>(row.Elements[1].Settings).ShowText);
+        Assert.False(Assert.IsType<AgentStatusElementSettings>(row.Elements[2].Settings).ShowText);
+        var visible = new RowLayout(row, ConfigurationDefaults.CreateMachine());
+        Assert.Equal(BuiltInElementIds.ShowGitWorktrees, Assert.Single(visible.Items).Element.ElementId);
+        var saved = StrictJson.Parse(ConfigurationJsonSerializer.SerializePortable(restored));
+        Assert.True(JToken.DeepEquals(elements, saved["profiles"]![0]!["layouts"]!["bottom"]![0]!["elements"]));
     }
 
     [Fact]
@@ -630,7 +629,7 @@ public sealed class ProfileLayoutsOptionsEditorTests
         Assert.Equal(
             [BuiltInElementIds.CustomLabel, BuiltInElementIds.FileLabel, BuiltInElementIds.FileLabel, BuiltInElementIds.FileLabel,
                 BuiltInElementIds.SolutionLabel, BuiltInElementIds.GitBranchLabel,
-                BuiltInElementIds.GitRepositoryLabel, BuiltInElementIds.AgentStatus],
+                BuiltInElementIds.GitRepositoryLabel],
             labels.Select(item => item.ElementId));
         var dropdowns = Assert.Single(LayoutElementCatalog.GetToolboxGroups("dropdown"));
         Assert.Equal([BuiltInElementIds.LocationBreadcrumbs, BuiltInElementIds.StructureBreadcrumbs], dropdowns.Select(item => item.ElementId));

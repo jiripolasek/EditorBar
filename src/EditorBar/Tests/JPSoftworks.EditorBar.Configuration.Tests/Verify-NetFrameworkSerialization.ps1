@@ -597,41 +597,55 @@ try {
         throw 'Standalone Worktrees should default to switching and hide file shortcuts.'
     }
 
-    $chatType = $configurationAssembly.GetType('JPSoftworks.EditorBar.Helpers.WorktreeChat', $true)
-    $chatCtor = $chatType.GetConstructors()[0]
-    $chats = [Array]::CreateInstance($chatType, 2)
-    $agents = $chatCtor.GetParameters()[0].ParameterType
-    $chats[0] = $chatCtor.Invoke(@([Enum]::Parse($agents, 'Codex'), [Guid]::NewGuid(), [DateTimeOffset]::Now, 'Recent chat'))
-    $chats[1] = $chatCtor.Invoke(@([Enum]::Parse($agents, 'Copilot'), [Guid]::NewGuid(), [DateTimeOffset]::Now.AddHours(-2), 'Earlier chat'))
-    $chatState = $chatType.GetProperty('State', $instanceFlags)
-    $chatState.SetValue($chats[0], [Enum]::Parse($chatState.PropertyType, 'Working'))
-    $browser.FindName('SortBy').Text = 'Last activity'
-    $browser.FindName('GroupBy').Text = 'Activity'
-    $activityView = $pickerType.GetProperty('ViewSettings', $instanceFlags).GetValue($browser)
-    $opening = $pickerType.GetConstructors($instanceFlags)[0].Invoke([object[]]@($workspace, $roots, $activityView))
-    $list = $opening.FindName('Worktrees')
-    if ($list.SelectedItem.Repository -ne $roots[0]) { throw 'Expected the first linked worktree before activity loads.' }
-    $activityRows = [Array]::CreateInstance($rowType, 3)
-    $activityRows[0] = $rowType.GetConstructors()[0].Invoke(@($workspace))
-    $activityRows[1] = $rowType.GetConstructors()[0].Invoke(@($roots[0]))
-    $activityRows[2] = $rowType.GetConstructors()[0].Invoke(@($roots[1]))
-    $rowType.GetProperty('Chats').SetValue($activityRows[2], $chats)
-    $showStatus = $pickerType.GetMethod('ShowStatus', $instanceFlags)
-    $showStatus.Invoke($opening, [object[]]@($activityRows, 'Chats loaded'))
-    if ($list.Items.Groups[0].Name.Label -ne 'Working' -or $list.SelectedItem -ne $activityRows[2]) {
-        throw 'Opening Worktrees must select the first visible alternative after activity loads.'
+    if ($pickerType.GetField('_activity', $instanceFlags).GetValue($browser)) {
+        throw 'The disabled picker must not schedule activity refreshes.'
     }
-    $list.SelectedItem = $activityRows[1]
-    $activityRows[1] = $rowType.GetConstructors()[0].Invoke(@($roots[0]))
-    $showStatus.Invoke($opening, [object[]]@($activityRows, 'Pull requests loaded'))
-    if ($list.SelectedItem -ne $activityRows[1]) {
-        throw 'Loading pull requests must preserve a worktree selected by the user.'
+    $sorts = $browser.FindName('SortBy')
+    $groups = $browser.FindName('GroupBy')
+    if (($sorts.Items -join ',') -ne 'Default,Branch,Path,PR number' -or ($groups.Items -join ',') -ne 'None,PR status,Worktree type' -or
+        $sorts.ToolTip -match 'activity|chat' -or $browser.FindName('FilterHint').Text -ne 'Filter by branch, path or PR' -or
+        [Windows.Automation.AutomationProperties]::GetName($browser.FindName('Filter')) -ne $browser.FindName('FilterHint').Text -or
+        ($browser.FindName('Worktrees').ContextMenu.Items | Where-Object { $_.Header -match 'chat' })) {
+        throw 'Worktrees must offer only Git and pull request controls.'
     }
 
-    $chatState.SetValue($chats[0], [Enum]::Parse($chatState.PropertyType, 'Waiting'))
+    $viewSettings = $pickerType.GetProperty('ViewSettings', $instanceFlags)
+    $legacySort = [Enum]::Parse($defaultView.Sort.GetType(), 'LastActivity')
+    $legacyGroup = [Enum]::Parse($defaultView.Group.GetType(), 'Activity')
+    $legacyView = [Activator]::CreateInstance($viewType, [object[]]@($legacySort, $legacyGroup, $true))
+    $legacyPicker = $pickerType.GetConstructors($instanceFlags)[0].Invoke([object[]]@($workspace, $roots, $legacyView))
+    if ($legacyPicker.FindName('SortBy').Text -ne 'Default' -or $legacyPicker.FindName('GroupBy').Text -ne 'None' -or
+        !$legacyView.Equals($viewSettings.GetValue($legacyPicker))) {
+        throw 'Old activity views must fall back without overwriting the saved preferences.'
+    }
+    $legacyPicker.FindName('SortBy').Text = 'Branch'
+    $changed = $viewSettings.GetValue($legacyPicker)
+    if ($changed.Sort -ne 'Branch' -or $changed.Descending -or $changed.Group -ne $legacyGroup) {
+        throw 'Changing sort should retain the unavailable group.'
+    }
+
+    $browser.FindName('SortBy').Text = 'PR number'
+    $browser.FindName('GroupBy').Text = 'PR status'
+    $prView = $viewSettings.GetValue($browser)
+    $opening = $pickerType.GetConstructors($instanceFlags)[0].Invoke([object[]]@($workspace, $roots, $prView))
+    $list = $opening.FindName('Worktrees')
+    if ($list.SelectedItem.Repository -ne $roots[0]) { throw 'Expected the first linked worktree before PRs load.' }
+    $prRows = [Array]::CreateInstance($rowType, 3)
+    $prRows[0] = $rowType.GetConstructors()[0].Invoke(@($workspace))
+    $prRows[1] = $rowType.GetConstructors()[0].Invoke(@($roots[0]))
+    $prRows[2] = $rowType.GetConstructors()[0].Invoke(@($roots[1]))
+    $rowType.GetProperty('PullRequest').SetValue($prRows[2], $request)
+    $showStatus = $pickerType.GetMethod('ShowStatus', $instanceFlags)
+    $showStatus.Invoke($opening, [object[]]@($prRows, 'PRs loaded'))
+    if ($list.Items.Groups[0].Name.Label -ne 'Merged' -or $list.SelectedItem -ne $prRows[2]) {
+        throw 'Opening Worktrees must select the first visible alternative after PRs load.'
+    }
+    $list.SelectedItem = $prRows[1]
+    $prRows[1] = $rowType.GetConstructors()[0].Invoke(@($roots[0]))
+    $showStatus.Invoke($opening, [object[]]@($prRows, 'Refreshed'))
+    if ($list.SelectedItem -ne $prRows[1]) { throw 'Refreshing must preserve the worktree selected by the user.' }
     $detached = $gitType.GetConstructors($instanceFlags)[0].Invoke(@($gitRoot, $gitRoot, $gitMetadata, ('a' * 40)))
     $detachedRow = $rowType.GetConstructors()[0].Invoke(@($detached))
-    $rowType.GetProperty('Chats').SetValue($detachedRow, $chats)
     $tipRow = $rowType.GetConstructors()[0].Invoke(@($workspace))
     $rowType.GetProperty('StatusText').SetValue($tipRow, 'Tip in origin/main')
     foreach ($width in 490, 730) {
@@ -650,15 +664,13 @@ try {
                 [Math]::Abs($edge.Y - $presenter.ActualHeight / 2) -gt 1) {
                 throw "Worktree status $part should be centered and share the right edge at width $width."
             }
-            if ($statusRow.IsDetached -and ($status.Text -ne $detached.Revision -or
-                $choices.ItemTemplate.FindName('Revision', $presenter).Visibility -ne 'Collapsed')) {
-                throw 'A titled detached worktree should show its revision only in the status column.'
-            }
             $right = $edge.X
         }
     }
-    $rowType.GetProperty('Chats').SetValue($detachedRow, [Array]::CreateInstance($chatType, 0))
-    $presenter.UpdateLayout()
+    if ($choices.ItemTemplate.FindName('Chat', $presenter).Visibility -ne 'Collapsed' -or
+        $choices.ItemTemplate.FindName('ChatTitle', $presenter).Visibility -ne 'Collapsed') {
+        throw 'The worktree row must hide chat details.'
+    }
     if ($choices.ItemTemplate.FindName('Revision', $presenter).Visibility -ne 'Visible' -or $status.Text) {
         throw 'Without a chat title, the detached revision should remain the primary label.'
     }
@@ -671,44 +683,11 @@ try {
         $linkedBrowser.FindName('OpenWorktree').IsEnabled -or $linkedBrowser.FindName('DeleteItem').IsEnabled) {
         throw 'A linked current branch must be searchable and protected from switching to itself or deletion.'
     }
-    $currentRow = $linkedChoices.SelectedItem
-    $rowType.GetProperty('Chats').SetValue($currentRow, $chats)
-    $linkedBrowser.FindName('Filter').Text = 'Codex'
-    if ($linkedChoices.Items.Count -ne 1 -or $linkedChoices.SelectedItem -ne $currentRow -or
-        $linkedBrowser.FindName('SelectedAgent').DataContext -ne $chats[0] -or $linkedBrowser.FindName('OpenChatItem').Visibility -ne 'Visible' -or
-        $linkedBrowser.FindName('OtherChatsItem').Visibility -ne 'Visible') {
-        throw 'Searching for an agent must expose the current linked worktree and all its chat actions.'
-    }
     $emptyRoots = [Array]::CreateInstance($gitType, 0)
     $single = $pickerType.GetConstructors($instanceFlags)[0].Invoke([object[]]@($workspace, $emptyRoots, $defaultView))
     if ($single.FindName('Count').Text -ne '1 worktree' -or !$single.FindName('Worktrees').SelectedItem.IsCurrent -or
         $single.FindName('EmptyMessage').Visibility -ne 'Collapsed' -or $single.FindName('OpenWorktree').IsEnabled) {
         throw 'Repositories with only one worktree must still show the current row.'
-    }
-    $rowType.GetProperty('Chats').SetValue($rows[1], $chats)
-    $pickerType.GetMethod('ShowStatus', $instanceFlags).Invoke($picker, [object[]]@($rows, 'Checked'))
-    $picker.FindName('Filter').Text = 'COPILOT'
-    if ($choices.Items.Count -ne 1 -or $choices.SelectedItem.DisplayedChat.Name -ne 'Copilot' -or
-        $choices.SelectedItem.MoreChats -ne '+1' -or $picker.FindName('OpenChatItem').Visibility -ne 'Visible' -or
-        $picker.FindName('OtherChatsItem').Visibility -ne 'Visible') {
-        throw 'Chat actions and filtering should use all chats associated with the selected worktree.'
-    }
-    $picker.FindName('Filter').Text = 'EARLIER'
-    $picker.UpdateLayout()
-    if ($choices.Items.Count -ne 1 -or $choices.SelectedItem.DisplayedChat.Title -ne 'Earlier chat' -or
-        $picker.FindName('SelectedAgent').DataContext -ne $chats[1] -or $picker.FindName('OpenChatItem').Header -ne 'Open Copilot Chat') {
-        throw 'A title search must display and target the matching chat, including an older chat.'
-    }
-    $picker.FindName('Filter').Text = ''
-    if ($rows[1].DisplayedChat -ne $chats[0]) { throw 'Clearing search must restore the priority chat.' }
-    $picker.FindName('Filter').Text = 'WAITING'
-    if ($choices.Items.Count -ne 1 -or $choices.SelectedItem.DisplayedChat.StatusText -ne 'Waiting for input' -or
-        $picker.FindName('SelectedAgent').DataContext -ne $chats[0]) {
-        throw 'Activity filtering and the agent icon must refer to the displayed chat.'
-    }
-    $picker.FindName('Filter').Text = 'TOPIC/second'
-    if ($picker.FindName('OpenChatItem').Visibility -ne 'Collapsed' -or $picker.FindName('OtherChatsItem').Visibility -ne 'Collapsed') {
-        throw 'Selecting a worktree without a chat must hide the previous chat actions.'
     }
 
     $sortBy = $picker.FindName('SortBy')
@@ -717,35 +696,12 @@ try {
     $filter = $picker.FindName('Filter')
     $filter.Text = ''
     if ($direction.IsEnabled -or $direction.Visibility -ne 'Collapsed') { throw 'Default worktree order has no sort direction.' }
-    $older = [Array]::CreateInstance($chatType, 1)
-    $older[0] = $chats[1]
-    $rowType.GetProperty('Chats').SetValue($rows[2], $older)
-    $sortBy.Text = 'Last activity'
-    if (!$direction.IsEnabled -or $direction.Visibility -ne 'Visible' -or
-        $choices.Items[0] -ne $rows[1] -or $choices.Items[1] -ne $rows[2] -or !$choices.Items[2].IsCurrent) {
-        throw 'Sort activity newest first, followed by worktrees without chats.'
-    }
-    $direction.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
-    if ($choices.Items[0] -ne $rows[2] -or !$choices.Items[2].IsCurrent -or $choices.SelectedItem -ne $rows[1]) {
-        throw 'Reversing activity order must preserve selection and keep missing values last.'
-    }
-    $sortBy.Text = 'Chat title'
-    $groupBy.Text = 'Agent'
-    if ($choices.Items.Groups.Count -ne 3 -or $choices.Items.Groups[0].Name.Label -ne 'Codex' -or $choices.Items.Groups[2].Name.Label -ne 'No chat') {
-        throw 'Group by the displayed agent, leaving unassociated worktrees visible.'
-    }
-    $filter.Text = 'EARLIER'
-    if ($choices.Items.Groups.Count -ne 1 -or $choices.Items.Groups[0].Name.Label -ne 'GitHub Copilot' -or $choices.Items.Groups[0].ItemCount -ne 2) {
-        throw 'Group headers and counts must reflect search matches, including secondary chats.'
-    }
+    $groupBy.Text = 'PR status'
     $filter.Text = 'absent'
     if ($choices.Items.Groups.Count -or $choices.SelectedItem -or $picker.FindName('More').IsEnabled) {
         throw 'Empty grouped search must clear groups and actions.'
     }
     $filter.Text = ''
-    $groupBy.Text = 'Activity'
-    if ($choices.Items.Groups[0].Name.Label -ne 'Waiting for input') { throw 'Show chats needing attention first.' }
-    $groupBy.Text = 'PR status'
     $sortBy.Text = 'Branch'
     $direction.RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
     $pickerType.GetMethod('ShowStatus', $instanceFlags).Invoke($picker, [object[]]@($rows, 'Refreshed'))
@@ -802,7 +758,7 @@ try {
     $pickerType.GetMethod('ShowStatus', $instanceFlags).Invoke($picker, [object[]]@($rows, 'Refreshed'))
     if ($choices.SelectedItem -or $choices.Items.Groups[1].Name.IsExpanded) { throw 'Restore collapsed groups after clearing search and refreshing.' }
     $choices.Items.Groups[0].Name.IsExpanded = $true
-    $groupBy.Text = 'Agent'
+    $groupBy.Text = 'PR status'
     if (!$choices.Items.Groups[0].Name.IsExpanded) { throw 'Different grouping modes have independent expansion states.' }
     $groupBy.Text = 'Worktree type'
     $savedView = $pickerType.GetProperty('ViewSettings', $instanceFlags).GetValue($picker)
@@ -908,7 +864,7 @@ foreach ($width in @(800, 115, 800)) {
 # The bottom controls bar is arranged at its desired width.
 $dividerDoc = (Invoke-ConfigurationMethod $serializerType 'SerializePortable' $portable) | ConvertFrom-Json
 $dividerDoc.profiles[0].layouts.bottomControl[0].elements = @(
-    @{instanceId='agent'; elementId='agent-status'; overflowBehavior='Automatic'; settings=@{showText=$false}}
+    @{instanceId='worktrees'; elementId='show-git-worktrees'; overflowBehavior='Automatic'; settings=@{}}
     @{instanceId='first'; elementId='separator'; overflowBehavior='KeepVisible'; settings=@{}}
     @{instanceId='file'; elementId='file-label'; overflowBehavior='OverflowFirst'; settings=@{
         display='FileName'; doubleClickAction='OpenContainingFolder'; controlDoubleClickAction='OpenInExternalEditor'}}
@@ -1480,6 +1436,15 @@ Invoke-ConfigurationInstanceMethod $customLabel 'ShowCustomText' @('')
 if ($customLabel.Content -or $labelType.GetProperty('OverflowItem', $instanceFlags).GetValue($customLabel)) {
     throw 'Empty expansions must clear the label and overflow item.'
 }
+if (Invoke-ConfigurationMethod $catalog 'Find' 'agent-status') { throw 'Agent status must be unavailable.' }
+$chatType = $configurationAssembly.GetType('JPSoftworks.EditorBar.Helpers.WorktreeChat', $true)
+$chatCtor = $chatType.GetConstructors()[0]
+$chats = [Array]::CreateInstance($chatType, 2)
+$agents = $chatCtor.GetParameters()[0].ParameterType
+$chats[0] = $chatCtor.Invoke(@([Enum]::Parse($agents, 'Codex'), [Guid]::NewGuid(), [DateTimeOffset]::Now, 'Recent chat'))
+$chats[1] = $chatCtor.Invoke(@([Enum]::Parse($agents, 'Copilot'), [Guid]::NewGuid(), [DateTimeOffset]::Now.AddHours(-2), 'Earlier chat'))
+$chatState = $chatType.GetProperty('State', $instanceFlags)
+$chatState.SetValue($chats[0], [Enum]::Parse($chatState.PropertyType, 'Waiting'))
 $agentSettings = Invoke-ConfigurationMethod $catalog 'CreateDefaultSettings' 'agent-status'
 $agentElement = $elementConstructor.Invoke([object[]]@('sample-agent', 'agent-status', $overflowMode, $agentSettings))
 $agentLabel = $labelType.GetConstructors([Reflection.BindingFlags]'Public,NonPublic,Instance')[0].Invoke([object[]]@($agentElement))

@@ -16,6 +16,7 @@ using System.Windows.Input;
 using System.Windows.Threading;
 using Community.VisualStudio.Toolkit;
 using JPSoftworks.EditorBar.Commands;
+using JPSoftworks.EditorBar.Configuration;
 using JPSoftworks.EditorBar.Configuration.Persistence;
 using JPSoftworks.EditorBar.Helpers;
 using JPSoftworks.EditorBar.Helpers.VisualStudio;
@@ -29,10 +30,8 @@ namespace JPSoftworks.EditorBar.Dialogs;
 public partial class GitWorktreePicker : UserControl
 {
     private readonly DispatcherTimer _refresh = new() { Interval = TimeSpan.FromMinutes(5) };
-    private readonly DispatcherTimer _activity = new() { Interval = TimeSpan.FromSeconds(10) };
-    private ImmutableArray<string> _collapsed;
+    private readonly DispatcherTimer? _activity;
     private ImmutableArray<string> _searchCollapsed = ImmutableArray<string>.Empty;
-    private bool _descending;
     private bool _selectFirstOnLoad = true;
     private CancellationTokenSource? _activityCheck;
     private GitWorktreeStatus[] _rows;
@@ -41,51 +40,64 @@ public partial class GitWorktreePicker : UserControl
 
     internal GitWorktreePicker(GitRepository current, IReadOnlyList<GitRepository> peers, WorktreeViewSettings settings)
     {
-        this._collapsed = settings.CollapsedGroups;
+        this.ViewSettings = settings;
         this._rows = [new GitWorktreeStatus(current) { IsCurrent = true }, .. peers.Select(item => new GitWorktreeStatus(item))];
         this.InitializeComponent();
-        this.SortBy.ItemsSource = new SortOption[]
+        var sorts = new List<SortOption>
         {
             new(WorktreeSort.Default, "Default"),
             new(WorktreeSort.Branch, "Branch", row => row.Repository.BranchName),
             new(WorktreeSort.Path, "Path", row => row.Repository.Root),
-            new(WorktreeSort.ChatTitle, "Chat title", row => row.DisplayedChat?.Title),
-            new(WorktreeSort.LastActivity, "Last activity", row => row.DisplayedChat?.Updated, descending: true),
-            new(WorktreeSort.Agent, "Agent", row => row.DisplayedChat?.Name),
-            new(WorktreeSort.PullRequestNumber, "PR number", row => row.PullRequest?.Number, descending: true),
         };
-        this.GroupBy.ItemsSource = new GroupOption[]
+        var groups = new List<GroupOption> { new(WorktreeGroup.None, "None") };
+        if (FeatureFlags.AgentIntegration)
         {
-            new(WorktreeGroup.None, "None"),
-            new(WorktreeGroup.Agent, "Agent", row => row.DisplayedChat is { } chat ? (0, chat.App, chat.Name) : (1, "No chat", "None")),
-            new(WorktreeGroup.Activity, "Activity", row => row.DisplayedChat switch
+            this.FilterHint.Text = "Filter by branch, path, chat title, agent, activity or PR";
+            this.SortBy.ToolTip = "Sort worktrees within each group. Last activity uses the displayed chat's update time.";
+            this._activity = new DispatcherTimer { Interval = TimeSpan.FromSeconds(10) };
+            this._activity.Tick += (_, _) => this.RefreshActivityAsync().FireAndForget();
+            sorts.Add(new(WorktreeSort.ChatTitle, "Chat title", row => row.DisplayedChat?.Title));
+            sorts.Add(new(WorktreeSort.LastActivity, "Last activity", row => row.DisplayedChat?.Updated, descending: true));
+            sorts.Add(new(WorktreeSort.Agent, "Agent", row => row.DisplayedChat?.Name));
+            groups.Add(new(WorktreeGroup.Agent, "Agent", row => row.DisplayedChat is { } chat ? (0, chat.App, chat.Name) : (1, "No chat", "None")));
+            groups.Add(new(WorktreeGroup.Activity, "Activity", row => row.DisplayedChat switch
             {
                 { State: WorktreeChat.Activity.Waiting } chat => (0, chat.StatusText, chat.State.ToString()),
                 { State: WorktreeChat.Activity.Working } chat => (1, chat.StatusText, chat.State.ToString()),
                 { } chat => (2, chat.StatusText, chat.State.ToString()),
                 null => (3, "No chat", "None"),
-            }),
-            new(WorktreeGroup.PullRequestStatus, "PR status", row => row.IsDetached ? (2, "Detached HEAD", "Detached")
-                : row.PullRequest is { } pr ? (0, pr.State.ToString(), pr.State.ToString()) : (1, "No linked PR", "None")),
-            new(WorktreeGroup.WorktreeType, "Worktree type", row => row.IsDetached ? (2, "Detached HEAD", "Detached")
-                : row.Repository.IsMain ? (0, "Main worktree", "Main") : (1, "Linked branch", "Linked")),
-        };
-        this.SortBy.SelectedItem = this.SortBy.Items.Cast<SortOption>().Single(option => option.Id == settings.Sort);
-        this.GroupBy.SelectedItem = this.GroupBy.Items.Cast<GroupOption>().Single(option => option.Id == settings.Group);
-        this.SetDirection(settings.Descending);
-        this.SortBy.SelectionChanged += (_, _) =>
+            }));
+        }
+        else
         {
-            this.SetDirection(this.Sort.Descending);
+            this.Actions.Items.Remove(this.OpenChatItem);
+            this.Actions.Items.Remove(this.OtherChatsItem);
+        }
+
+        sorts.Add(new(WorktreeSort.PullRequestNumber, "PR number", row => row.PullRequest?.Number, descending: true));
+        groups.Add(new(WorktreeGroup.PullRequestStatus, "PR status", row => row.IsDetached ? (2, "Detached HEAD", "Detached")
+            : row.PullRequest is { } pr ? (0, pr.State.ToString(), pr.State.ToString()) : (1, "No linked PR", "None")));
+        groups.Add(new(WorktreeGroup.WorktreeType, "Worktree type", row => row.IsDetached ? (2, "Detached HEAD", "Detached")
+            : row.Repository.IsMain ? (0, "Main worktree", "Main") : (1, "Linked branch", "Linked")));
+        this.SortBy.ItemsSource = sorts;
+        this.GroupBy.ItemsSource = groups;
+        this.SortBy.SelectedItem = sorts.Find(option => option.Id == settings.Sort) ?? sorts[0];
+        this.GroupBy.SelectedItem = groups.Find(option => option.Id == settings.Group) ?? groups[0];
+        this.UpdateDirection();
+
+        // Keep unavailable preferences until the user changes that field.
+        this.SortBy.SelectionChanged += (_, _) => this.SetSort(this.Sort.Descending);
+        this.GroupBy.SelectionChanged += (_, _) =>
+        {
+            this.ViewSettings = this.ViewSettings with { Group = this.Group.Id };
             this.ApplyFilter(this.Selection);
         };
-        this.GroupBy.SelectionChanged += (_, _) => this.ApplyFilter(this.Selection);
         this._refresh.Tick += (_, _) => this.CheckStatusAsync(false).FireAndForget();
-        this._activity.Tick += (_, _) => this.RefreshActivityAsync().FireAndForget();
         this.Loaded += (_, _) => this.CheckStatusAsync(false, initial: true).FireAndForget();
         this.Unloaded += (_, _) =>
         {
             this._refresh.Stop();
-            this._activity.Stop();
+            this._activity?.Stop();
             this._activityCheck?.Cancel();
             this._check?.Cancel();
         };
@@ -109,7 +121,7 @@ public partial class GitWorktreePicker : UserControl
 
     internal GitRepository? Target { get; private set; }
 
-    internal WorktreeViewSettings ViewSettings => new(this.Sort.Id, this.Group.Id, this._descending) { CollapsedGroups = this._collapsed };
+    internal WorktreeViewSettings ViewSettings { get; private set; }
 
     internal bool? ShowModal()
     {
@@ -136,7 +148,7 @@ public partial class GitWorktreePicker : UserControl
         this.ApplyFilter();
     }
 
-    private ImmutableArray<string> CollapsedGroups => this.Filter.Text.Trim().Length == 0 ? this._collapsed : this._searchCollapsed;
+    private ImmutableArray<string> CollapsedGroups => this.Filter.Text.Trim().Length == 0 ? this.ViewSettings.CollapsedGroups : this._searchCollapsed;
 
     private GitRepository Current => this._rows[0].Repository;
 
@@ -146,15 +158,18 @@ public partial class GitWorktreePicker : UserControl
 
     private GroupOption Group => (GroupOption)this.GroupBy.SelectedItem;
 
-    private void SortDirection_OnClick(object sender, RoutedEventArgs e)
+    private void SortDirection_OnClick(object sender, RoutedEventArgs e) => this.SetSort(!this.ViewSettings.Descending);
+
+    private void SetSort(bool descending)
     {
-        this.SetDirection(!this._descending);
+        this.ViewSettings = this.ViewSettings with { Sort = this.Sort.Id, Descending = descending };
+        this.UpdateDirection();
         this.ApplyFilter(this.Selection);
     }
 
-    private void SetDirection(bool descending)
+    private void UpdateDirection()
     {
-        this._descending = descending;
+        var descending = this.Sort.Key != null && this.ViewSettings.Descending;
         this.DirectionIcon.RenderTransform = new System.Windows.Media.RotateTransform(descending ? 180 : 0);
         this.SortDirection.IsEnabled = this.Sort.Key != null;
         this.SortDirection.Visibility = this.SortDirection.IsEnabled ? Visibility.Visible : Visibility.Collapsed;
@@ -199,7 +214,7 @@ public partial class GitWorktreePicker : UserControl
 
         using var check = new CancellationTokenSource(TimeSpan.FromSeconds(30));
         this._refresh.Stop();
-        this._activity.Stop();
+        this._activity?.Stop();
         this._activityCheck?.Cancel();
         this._check = check;
         this.CheckStatus.IsEnabled = false;
@@ -224,10 +239,14 @@ public partial class GitWorktreePicker : UserControl
                 worktrees = [current, .. await current.GetOtherWorktreesAsync()];
             }
 
-            this._chats = await Task.Run(() => WorktreeChats.Find(worktrees, check.Token), check.Token);
+            if (FeatureFlags.AgentIntegration)
+            {
+                this._chats = await Task.Run(() => WorktreeChats.Find(worktrees, check.Token), check.Token);
+            }
+
             check.Token.ThrowIfCancellationRequested();
             this.ShowStatus(worktrees.Select(item => new GitWorktreeStatus(item)).ToArray(), this.Summary.Text);
-            this._activity.Start();
+            this._activity?.Start();
             var report = await Task.Run(() => GitWorktreeStatus.CheckAsync(worktrees, forceRefresh, check.Token), check.Token);
             check.Token.ThrowIfCancellationRequested();
             this.ShowStatus(report.Rows, report.Summary);
@@ -253,7 +272,7 @@ public partial class GitWorktreePicker : UserControl
             if (this.IsLoaded)
             {
                 this._refresh.Start();
-                this._activity.Start();
+                this._activity?.Start();
             }
         }
     }
@@ -370,7 +389,7 @@ public partial class GitWorktreePicker : UserControl
         {
             // Keep missing values last in either direction.
             var ordered = filtered.OrderBy(row => sort(row) == null);
-            filtered = this._descending ? ordered.ThenByDescending(sort) : ordered.ThenBy(sort);
+            filtered = this.ViewSettings.Descending ? ordered.ThenByDescending(sort) : ordered.ThenBy(sort);
         }
 
         // Stable ordering keeps the chosen sort within each group.
@@ -430,7 +449,7 @@ public partial class GitWorktreePicker : UserControl
         collapsed = expanded ? collapsed.Remove(key) : collapsed.Add(key);
         if (this.Filter.Text.Trim().Length == 0)
         {
-            this._collapsed = collapsed;
+            this.ViewSettings = this.ViewSettings with { CollapsedGroups = collapsed };
         }
         else
         {

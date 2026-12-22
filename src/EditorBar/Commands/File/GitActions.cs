@@ -7,6 +7,7 @@
 using System.IO;
 using System.Windows;
 using Community.VisualStudio.Toolkit;
+using JPSoftworks.EditorBar.Configuration;
 using JPSoftworks.EditorBar.Configuration.Persistence;
 using JPSoftworks.EditorBar.Dialogs;
 using JPSoftworks.EditorBar.Helpers;
@@ -24,6 +25,11 @@ internal static class GitActions
 
     internal static void OpenAgentChat(WorktreeChat chat)
     {
+        if (!FeatureFlags.AgentIntegration)
+        {
+            return;
+        }
+
         try
         {
             using var process = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(chat.Link) { UseShellExecute = true });

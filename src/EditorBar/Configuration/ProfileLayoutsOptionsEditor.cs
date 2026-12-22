@@ -225,7 +225,9 @@ internal sealed class ProfileLayoutsOptionsEditor
     internal string? SelectedElementId => this.TryFindSelectedElement(out var element, out _) ? element.ElementId : null;
 
     internal LayoutElementSettings? SelectedElementSettings =>
-        this.TryFindSelectedElement(out var element, out _) ? element.Settings : null;
+        this.TryFindSelectedElement(out var element, out _) && LayoutElementCatalog.Find(element.ElementId) != null
+            ? element.Settings
+            : null;
 
     internal bool HasSelectedAvailableElement =>
         FindDefinition(this.AvailableElements, this.ResolveSelectedAvailableElementId()) != null;
@@ -1089,7 +1091,7 @@ internal sealed class ProfileLayoutsOptionsEditor
                 definition != null,
                 row == this.SelectedRow && string.Equals(element.InstanceId, selectedInstanceId, StringComparison.Ordinal),
                 definition?.IsStructural == true,
-                definition?.IsIconButton == true || element.Settings is AgentStatusElementSettings { ShowText: false },
+                definition != null && (definition.IsIconButton || element.Settings is AgentStatusElementSettings { ShowText: false }),
                 RowItem.IsLinkedToPrevious(elements, index)));
         }
 

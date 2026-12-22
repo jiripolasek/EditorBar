@@ -310,7 +310,7 @@
                     VerticalAlignment="Center"
                     AutomationProperties.Name="Sort by"
                     Style="{StaticResource ViewChoice}"
-                    ToolTip="Sort worktrees within each group. Last activity uses the displayed chat's update time." />
+                    ToolTip="Sort worktrees within each group." />
                 <Button
                     x:Name="SortDirection"
                     Width="24"
@@ -367,12 +367,12 @@
                     x:Name="Filter"
                     Padding="30,4,6,4"
                     VerticalContentAlignment="Center"
-                    AutomationProperties.Name="Filter by branch, path, chat title, agent, activity or PR"
+                    AutomationProperties.Name="{Binding Text, ElementName=FilterHint}"
                     PreviewKeyDown="Filter_OnPreviewKeyDown"
                     Style="{StaticResource FluentTextBoxStyle}"
                     TextChanged="Filter_OnTextChanged" />
                 <imaging:CrispImage Margin="8,0,0,0" HorizontalAlignment="Left" IsHitTestVisible="False" Moniker="{x:Static catalog:KnownMonikers.Search}" />
-                <TextBlock Margin="31,0,4,0" VerticalAlignment="Center" IsHitTestVisible="False" Text="Filter by branch, path, chat title, agent, activity or PR">
+                <TextBlock x:Name="FilterHint" Margin="31,0,4,0" VerticalAlignment="Center" IsHitTestVisible="False" Text="Filter by branch, path or PR">
                     <TextBlock.Style>
                         <Style BasedOn="{StaticResource SecondaryText}" TargetType="TextBlock">
                             <Setter Property="Visibility" Value="Collapsed" />

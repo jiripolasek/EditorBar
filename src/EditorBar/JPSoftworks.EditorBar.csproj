@@ -104,6 +104,7 @@
     <Compile Include="Configuration\BreadcrumbStyle.cs" />
     <Compile Include="Configuration\BreadcrumbStyleChoices.cs" />
     <Compile Include="Configuration\EditorBarSurface.cs" />
+    <Compile Include="Configuration\FeatureFlags.cs" />
     <Compile Include="Configuration\FileLabelDisplay.cs" />
     <Compile Include="Configuration\ContextLabelSettings.cs" />
     <Compile Include="Configuration\CustomLabelElementSettings.cs" />

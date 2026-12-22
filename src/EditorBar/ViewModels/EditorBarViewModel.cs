@@ -133,7 +133,7 @@ internal class EditorBarViewModel : ObservableObject, IDisposable
 
         this.AgentChat = this.Repository
             .DistinctUntilChanged(repository => repository?.Root, StringComparer.OrdinalIgnoreCase)
-            .Select(repository => repository == null
+            .Select(repository => !FeatureFlags.AgentIntegration || repository == null
                 ? Observable.Return<WorktreeChat?>(null)
                 : WorktreeChatMonitor.Observe(repository)
                     .Catch<WorktreeChat?, Exception>(LabelUnavailable<WorktreeChat>)
