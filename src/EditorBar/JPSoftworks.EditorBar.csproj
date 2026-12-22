@@ -42,6 +42,8 @@
     <IncludeAssemblyInVSIXContainer>true</IncludeAssemblyInVSIXContainer>
     <IncludeDebugSymbolsInVSIXContainer>false</IncludeDebugSymbolsInVSIXContainer>
     <IncludeDebugSymbolsInLocalVSIXDeployment>true</IncludeDebugSymbolsInLocalVSIXDeployment>
+    <!-- Keep nested copies of the main command table out of include discovery. -->
+    <VSCTIncludeExclude>$(VSCTIncludeExclude);**\VSCommandTable.vsct</VSCTIncludeExclude>
     <CopyBuildOutputToOutputDirectory>true</CopyBuildOutputToOutputDirectory>
     <CopyOutputSymbolsToOutputDirectory>true</CopyOutputSymbolsToOutputDirectory>
     <StartAction>Program</StartAction>
@@ -863,6 +865,16 @@
   <Target Name="AfterBuild">
   </Target>
   -->
+  <!-- Prefer the experimental build over a machine-wide install of the same release. -->
+  <Target Name="SetExperimentalVsixVersion" AfterTargets="DetokenizeVsixManifestFile"
+          Condition="'$(Configuration)' == 'Debug' and '$(DeployExtension)' == 'true'
+                     and '$(CreateVsixContainer)' == 'true' and '$(VSSDKTargetPlatformRegRootSuffix)' != ''">
+    <ReadInfoFromVsixManifest VsixManifest="@(SourceVsixManifest)" ProjectName="$(ProjectName)">
+      <Output TaskParameter="VsixVersion" PropertyName="_EditorBarReleaseVersion" />
+    </ReadInfoFromVsixManifest>
+    <XmlPoke XmlInputPath="$(IntermediateVsixManifest)" Query="/*/*[local-name()='Metadata']/*[local-name()='Identity']/@Version"
+             Value="$(_EditorBarReleaseVersion).1" />
+  </Target>
   <!-- The toolkit compiles its own AssemblyInfo.cs from outside our .editorconfig tree. -->
   <Target Name="ConfigureToolkitAssemblyInfoRules" BeforeTargets="CoreCompile">
     <ItemGroup>
