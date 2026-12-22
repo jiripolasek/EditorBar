@@ -33,6 +33,7 @@ public partial class GitWorktreePicker : UserControl
     private ImmutableArray<string> _collapsed;
     private ImmutableArray<string> _searchCollapsed = ImmutableArray<string>.Empty;
     private bool _descending;
+    private bool _selectFirstOnLoad = true;
     private CancellationTokenSource? _activityCheck;
     private GitWorktreeStatus[] _rows;
     private CancellationTokenSource? _check;
@@ -101,7 +102,7 @@ public partial class GitWorktreePicker : UserControl
             this.OpenWorktree.IsDefault = true;
         }
 
-        this.ApplyFilter();
+        this.ApplyStatusFilter();
     }
 
     internal GitWorktreeAction Action { get; private set; }
@@ -245,6 +246,7 @@ public partial class GitWorktreePicker : UserControl
         }
         finally
         {
+            this._selectFirstOnLoad = false;
             this._check = null;
             this.Progress.Visibility = Visibility.Hidden;
             this.CheckStatus.IsEnabled = true;
@@ -295,7 +297,7 @@ public partial class GitWorktreePicker : UserControl
 
             if (changed && (this.Filter.Text.Trim().Length != 0 || this.Sort.Key != null || this.Group.Key != null))
             {
-                this.ApplyFilter(this.Selection);
+                this.ApplyStatusFilter();
             }
             else if (changed)
             {
@@ -333,7 +335,15 @@ public partial class GitWorktreePicker : UserControl
         this.Summary.Text = summary;
         rows[0].IsCurrent = true;
         this._rows = rows;
-        this.ApplyFilter(this.Selection);
+        this.ApplyStatusFilter();
+    }
+
+    private void ApplyStatusFilter()
+    {
+        // Rebinding raises SelectionChanged even while the initial order is still settling.
+        var selectFirst = this._selectFirstOnLoad && !this.Worktrees.IsKeyboardFocusWithin && !this.Actions.IsOpen;
+        this.ApplyFilter(selectFirst ? null : this.Selection);
+        this._selectFirstOnLoad = selectFirst;
     }
 
     private void PullRequest_OnClick(object sender, RoutedEventArgs e)
@@ -447,7 +457,11 @@ public partial class GitWorktreePicker : UserControl
         e.Handled = true;
     }
 
-    private void Worktrees_OnSelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e) => this.UpdateActions();
+    private void Worktrees_OnSelectionChanged(object sender, System.Windows.Controls.SelectionChangedEventArgs e)
+    {
+        this._selectFirstOnLoad = false;
+        this.UpdateActions();
+    }
 
     private void UpdateActions()
     {

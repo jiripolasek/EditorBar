@@ -604,6 +604,30 @@ try {
     $chats[0] = $chatCtor.Invoke(@([Enum]::Parse($agents, 'Codex'), [Guid]::NewGuid(), [DateTimeOffset]::Now, 'Recent chat'))
     $chats[1] = $chatCtor.Invoke(@([Enum]::Parse($agents, 'Copilot'), [Guid]::NewGuid(), [DateTimeOffset]::Now.AddHours(-2), 'Earlier chat'))
     $chatState = $chatType.GetProperty('State', $instanceFlags)
+    $chatState.SetValue($chats[0], [Enum]::Parse($chatState.PropertyType, 'Working'))
+    $browser.FindName('SortBy').Text = 'Last activity'
+    $browser.FindName('GroupBy').Text = 'Activity'
+    $activityView = $pickerType.GetProperty('ViewSettings', $instanceFlags).GetValue($browser)
+    $opening = $pickerType.GetConstructors($instanceFlags)[0].Invoke([object[]]@($workspace, $roots, $activityView))
+    $list = $opening.FindName('Worktrees')
+    if ($list.SelectedItem.Repository -ne $roots[0]) { throw 'Expected the first linked worktree before activity loads.' }
+    $activityRows = [Array]::CreateInstance($rowType, 3)
+    $activityRows[0] = $rowType.GetConstructors()[0].Invoke(@($workspace))
+    $activityRows[1] = $rowType.GetConstructors()[0].Invoke(@($roots[0]))
+    $activityRows[2] = $rowType.GetConstructors()[0].Invoke(@($roots[1]))
+    $rowType.GetProperty('Chats').SetValue($activityRows[2], $chats)
+    $showStatus = $pickerType.GetMethod('ShowStatus', $instanceFlags)
+    $showStatus.Invoke($opening, [object[]]@($activityRows, 'Chats loaded'))
+    if ($list.Items.Groups[0].Name.Label -ne 'Working' -or $list.SelectedItem -ne $activityRows[2]) {
+        throw 'Opening Worktrees must select the first visible alternative after activity loads.'
+    }
+    $list.SelectedItem = $activityRows[1]
+    $activityRows[1] = $rowType.GetConstructors()[0].Invoke(@($roots[0]))
+    $showStatus.Invoke($opening, [object[]]@($activityRows, 'Pull requests loaded'))
+    if ($list.SelectedItem -ne $activityRows[1]) {
+        throw 'Loading pull requests must preserve a worktree selected by the user.'
+    }
+
     $chatState.SetValue($chats[0], [Enum]::Parse($chatState.PropertyType, 'Waiting'))
     $detached = $gitType.GetConstructors($instanceFlags)[0].Invoke(@($gitRoot, $gitRoot, $gitMetadata, ('a' * 40)))
     $detachedRow = $rowType.GetConstructors()[0].Invoke(@($detached))
