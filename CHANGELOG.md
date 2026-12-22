@@ -1,5 +1,15 @@
 # Change Log
 
+## 5.1.0
+- [x] Added **Git > Browse Worktrees**. Switch worktrees, filter by branch or path, and see the status of linked GitHub pull requests. Editor Bar remembers your sort and grouping for each solution.
+- [x] Added **Git** to the file name's context menu. Copy the branch name or repository path, open a terminal at the repository root, or open and compare the file in another worktree.
+- [x] Added **Git branch**, **Git repository** and **Solution** labels. Use colors, icons or emoji to mark branches in a solution.
+- [x] Added **custom labels** with optional file, solution, Git and environment variables.
+- [x] Added a searchable Toolbox, undo and redo for layout edits, and presets for file names, relative paths and full paths.
+- [x] Added controls on the right of the horizontal scrollbar. You can repeat labels and actions on a row and group them with separators.
+- [x] Added breadcrumb styles, icon choices and top row colors for each layout. Adjacent breadcrumbs share a style but keep their own search settings.
+- [x] Fixed the initial selection in **Git Worktrees**. The dialog selects the first visible worktree other than the current one and keeps your selection when pull request details arrive.
+
 ## 5.0.0
 - [x] **Added separate Editor Bar layouts for different file types.**
 - [x] **Added stacked rows above or below the editor or next to the zoom control. Each row can have its own size.**

@@ -38,12 +38,13 @@
 - **[Quick actions](#quick-actions)**
   - Copy a full or relative path, or locate the file in Solution Explorer.
   - Open the file in your default or custom external editor, or open its folder in File Explorer or a terminal.
+  - Browse Git worktrees, check GitHub pull request status and compare the same file across branches.
   - Switch the active target framework for IntelliSense in multi-targeted projects.
 
 - **[Layouts and appearance](#stack-rows-for-any-file-type)**
   - [Assign layouts](#choose-a-layout-by-file-name-or-content-type) by extension, file name, wildcard pattern or Visual Studio content type.
-  - Stack **Normal** or **Compact** rows above or below the editor or beside the zoom control.
-  - Arrange breadcrumbs, file labels and actions. Choose which items move to the overflow menu first.
+  - Stack **Normal** or **Compact** rows above or below the editor, or place controls on either side of the horizontal scrollbar.
+  - Show the current Git branch, repository or solution alongside breadcrumbs and file actions. Choose which items move to the overflow menu first.
   - Set separate colors for light and dark editors.
 
 - **[Settings sync and backup](#sync-settings-across-devices)**
@@ -80,13 +81,15 @@ Editor Bar also recognizes C# 15 unions and extension indexers in compatible ver
 
 Right-click the file name to copy its full or relative path. Use the buttons on the right to locate the file in Solution Explorer, open it in another editor, or open its folder in File Explorer or a terminal.
 
+Choose **Git > Browse Worktrees** to switch worktrees or open a linked GitHub pull request. To compare the current file, right-click its name on the bar, choose **Git > Worktrees**, select another worktree and click **Compare**.
+
 If your project targets multiple frameworks, use the project breadcrumb to switch the active framework for IntelliSense.
 
 Right-click empty space on any row to open the **Options** menu. Position and display changes apply to the row you clicked.
 
 ## Stack rows for any file type
 
-In **Editor Bar 5.0**, you can choose how many rows to show in each layout and set their sizes independently.
+Choose the number and size of rows separately for each layout.
 
 In this C# example, the first row shows the file path and quick actions. A compact second row shows the current type and member.
 
@@ -94,7 +97,7 @@ In this C# example, the first row shows the file path and quick actions. A compa
 
 1. Open a `.cs` file and choose **View > Editor Bar > Options**.
 2. If the layout is shared, select **Customize .cs files** to make an independent copy.
-3. In **Editor bars**, select **Add row** on the top editor bar. Set the new row's **Size** to **Compact** and drag the **Structure** tile onto it. Leave **Location** on the first row.
+3. In **Editor bars**, open the menu on the top row and choose **Add row below**. Set the new row to **Compact** and drag **Code structure** onto it. Leave **Location breadcrumbs** on the first row.
 4. To use the same layout for C# scripts, open **File types** and change the `.cs` rule to `.cs, .csx`.
 5. Select **Apply**.
 
@@ -114,11 +117,11 @@ To **hide the bar in generated C# files**, choose **Layout actions > New layout*
 <details>
 <summary>More layout and appearance options</summary>
 
-- Place rows above the editor, below it, or beside the zoom control.
-- Drag items from the **Toolbox** to a row. Use **Flexible space** to push actions to the right.
+- Search the **Toolbox** and drag an item onto a row. Use **Separator** to group items and **Flexible space** to push actions to the right.
+- To show the branch and file together, add a **Custom label**, enter `$(GitBranch) - $(FileName)` in **Text** and turn on **Expand variables**.
 - Select a tile and set **Responsive overflow** in **Properties** to choose which items move into the overflow menu first.
 - Select **Location breadcrumbs** to choose Tree or List for filtered files and folders. Set **Show the filter box before typing** separately for Location breadcrumbs and Code structure.
-- Set separate colors for light and dark editors in **Appearance**.
+- In **Appearance**, choose a breadcrumb style and icons for each layout. Set separate colors for light and dark editors.
 
 </details>
 
@@ -137,6 +140,7 @@ Open **Tools > Options**, find **Keyboard** and search for `EditorBar.` to assig
 - `EditorBar.FocusProjectCrumb` focuses the project.
 - `EditorBar.FocusOutermostStructureCrumb` focuses the outermost structure breadcrumb.
 - `EditorBar.FocusInnermostCrumb` focuses the innermost breadcrumb with a list.
+- `EditorBar.BrowseGitWorktrees` opens the worktree browser.
 - `EditorBar.ToggleEditorBar` shows or hides the bar.
 
 The **View > Editor Bar** menu lets you toggle the bar, open **Options** or replay the **What's New** tour to compare C# and JSON layouts.
