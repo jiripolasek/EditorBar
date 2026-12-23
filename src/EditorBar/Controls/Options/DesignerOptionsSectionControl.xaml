@@ -672,7 +672,7 @@
                             CornerRadius="3"
                             Style="{StaticResource EditorControlPreviewStyle}"
                             Visibility="{Binding ScrollbarVisibility}">
-                            <Grid Margin="5,0">
+                            <Grid x:Name="ScrollbarGlyphs" Margin="5,0">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="10" />
                                     <ColumnDefinition Width="3*" />
@@ -747,6 +747,9 @@
                     </Grid>
                 </Border>
                 <DataTemplate.Triggers>
+                    <DataTrigger Binding="{Binding Source={x:Static SystemParameters.HighContrast}}" Value="False">
+                        <Setter TargetName="ScrollbarGlyphs" Property="Opacity" Value="0.7" />
+                    </DataTrigger>
                     <DataTrigger Binding="{Binding IsControlsRow}" Value="True">
                         <Setter TargetName="RowTitle" Property="FontSize" Value="12" />
                         <Setter TargetName="PlacementHint" Property="Visibility" Value="Collapsed" />

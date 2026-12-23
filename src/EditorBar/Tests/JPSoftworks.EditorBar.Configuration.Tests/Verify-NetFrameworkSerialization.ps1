@@ -1101,7 +1101,7 @@ foreach ($width in @(1278, 1222, 1000, 722, 1222)) {
         throw 'Right controls must not reserve space for zoom.'
     }
     $rightTrack = $rightRows.ItemTemplate.FindName('ScrollbarPreview', $rowPresenter)
-    foreach ($preview in @($zoom, $leftTrack, $rightTrack)) {
+    foreach ($preview in @($zoom, $leftTrack, $rightTrack, $leftTrack.Child, $rightTrack.Child)) {
         if ($preview.Opacity -le 0 -or ($preview.Opacity -eq 1) -ne [Windows.SystemParameters]::HighContrast) {
             throw 'Zoom and scrollbar previews should be faded except in high contrast.'
         }
