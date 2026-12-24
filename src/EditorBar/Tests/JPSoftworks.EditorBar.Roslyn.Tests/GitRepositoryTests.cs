@@ -4,6 +4,7 @@
 
 #nullable enable
 
+using System.Reactive.Concurrency;
 using JPSoftworks.EditorBar.Helpers;
 using Xunit;
 
@@ -161,6 +162,28 @@ public sealed class GitRepositoryTests : IDisposable
     }
 
     [Fact]
+    public void RenameDuringWatcherStartupRefreshesTheBranch()
+    {
+        var metadata = Path.Combine(this._root, ".git");
+        WriteHead(metadata, "ref: refs/heads/start");
+        var initial = GitRepository.Find(Path.Combine(this._root, "a.txt"))!;
+        var watcher = new ManualHeadWatcher(this._root);
+        var scheduler = new StartupScheduler(() =>
+        {
+            WriteHead(metadata, "ref: refs/heads/topic");
+            watcher.RenameHead();
+        });
+        var revisions = new List<string?>();
+        using var subscription = GitBranchMonitor.Observe(initial, () => watcher, scheduler)
+            .Subscribe(repository => revisions.Add(repository?.Revision));
+
+        scheduler.Start();
+
+        Assert.Equal(2, scheduler.Timers);
+        Assert.Equal(new[] { "start", "topic" }, revisions);
+    }
+
+    [Fact]
     public async Task WatcherTracksHeadReplacementInTheLinkedWorktree()
     {
         WriteHead(Path.Combine(this._root, ".git"), "ref: refs/heads/main");
@@ -285,6 +308,32 @@ public sealed class GitRepositoryTests : IDisposable
     {
         Directory.CreateDirectory(directory);
         File.WriteAllText(Path.Combine(directory, "HEAD"), head + "\n");
+    }
+
+    // Watch outside .git so real HEAD writes cannot trigger a second event.
+    private sealed class ManualHeadWatcher(string directory) : FileSystemWatcher(directory, "HEAD")
+    {
+        internal void RenameHead() =>
+            this.OnRenamed(new RenamedEventArgs(WatcherChangeTypes.Renamed, this.Path, "HEAD", "HEAD.lock"));
+    }
+
+    private sealed class StartupScheduler(Action rename) : HistoricalScheduler
+    {
+        internal int Timers { get; private set; }
+
+        public override IDisposable ScheduleAbsolute<TState>(
+            TState state,
+            DateTimeOffset dueTime,
+            Func<IScheduler, TState, IDisposable> action)
+        {
+            // Deliver the rename before Throttle has installed the startup timer.
+            if (++this.Timers == 1)
+            {
+                rename();
+            }
+
+            return base.ScheduleAbsolute(state, dueTime, action);
+        }
     }
 
     private sealed class TestProvider : IPullRequestProvider
