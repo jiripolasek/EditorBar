@@ -81,11 +81,13 @@ With [Visual Studio settings sync](https://learn.microsoft.com/en-us/visualstudi
 
 A schema upgrade can change the serialized settings without changing a preference. Compare local edits against the upgraded copy and check incoming history against the hash produced by the original writer. The private baseline holds a single hash when those match, `localHash:sharedHash` when they differ, and `pending:localHash` while waiting for first contact. The shared history always records the previous writer's hash.
 
-Editor Bar 5.1 writes schema 7 for local edits and manual exports. For automatic sync it first tries the 5.0 format (schema 6). It reads that candidate back, upgrades it, and compares the complete portable preferences with the original after normalizing the device's startup switch. Only an exact match and a layout supported by 5.0 qualify. This lets both versions edit shared settings such as layouts, colors and file rules.
+Editor Bar 5.1 reads the 5.0 format (schema 6) and writes schema 7 for every upload and manual export. Opening settings, upgrading or changing the startup switch alone leaves the shared copy alone. A pending 5.0 edit can still arrive until a 5.1 device publishes a change.
 
-Preferences such as custom breadcrumb styles, custom row backgrounds or repeated commands require schema 7. The 5.0 reader pauses when it receives that document. Its local edits stay on that device. Sync can resume after upgrading or receiving a compatible document again. Competing edits or a missing link in history require a choice under **Settings > Advanced**.
+When 5.1 replaces a schema 6 copy, a one-time status bar reminder asks you to update your other devices. A first upload to an empty store and later schema 7 edits stay quiet. A 5.0 device reports that it cannot read the synced settings. Its local edits stay on that device. On upgrade, an unchanged device receives the shared settings. Competing edits or a missing link in history require a choice under **Settings > Advanced**.
 
-Starting with 5.1, the first upload that needs schema 7 shows a status bar reminder to update Editor Bar on other devices. A PC that receives a newer format shows an update hint in the status bar and keeps the explanation under **Settings > Advanced** while paused. A damaged document gets a separate read error. The machine-local `RoamingPublishNotice` and `RoamingUpdateNotice` values remember the highest format shown for each hint across restarts. Neither value affects the sync baseline.
+Starting with 5.1, a newer schema pauses sync with an update hint. A damaged document gets a separate read error. The machine-local `RoamingPublishNotice` and `RoamingUpdateNotice` values remember the highest format shown for each hint across restarts. Neither value affects the sync baseline.
+
+Independent settings in [schema 7 extras](PERSISTENCE.md#new-document-format) stay in sync. **Settings > Advanced** explains when this version preserves settings it cannot use.
 
 See [cross-version sync rules and tests](../Tests/CrossVersion/README.md) before changing the portable format or sync behavior.
 

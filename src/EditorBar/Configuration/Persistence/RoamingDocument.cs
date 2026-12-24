@@ -17,7 +17,7 @@ namespace JPSoftworks.EditorBar.Configuration.Persistence;
 /// <summary>One portable document with a short history of content hashes for detecting offline edits.</summary>
 internal sealed class RoamingDocument
 {
-    private const int FirstRoamingSchema = VersionSixRoaming.Version;
+    private const int FirstRoamingSchema = 6;
     private const int HistoryLimit = 32;
     private const int MaxBytes = 512 * 1024;
     private readonly string[] _previous;
@@ -101,38 +101,14 @@ internal sealed class RoamingDocument
         return new RoamingDocument(settings, previous, sourceHash);
     }
 
-    internal string Write(RoamingDocument? previous) => this.PrepareUpload(previous).Payload;
-
-    internal (string Payload, RoamingDocument Published, int SchemaVersion) PrepareUpload(RoamingDocument? previous)
+    internal string Write(RoamingDocument? previous)
     {
         var history = previous == null
             ? Array.Empty<string>()
             : new[] { previous.SourceHash }.Concat(previous._previous).Distinct().Take(HistoryLimit).ToArray();
-        var canonical = SerializePreferences(this.Settings);
-        var document = Parse(canonical);
-        var candidate = VersionSixRoaming.TryCreate(document);
-        if (candidate != null)
-        {
-            try
-            {
-                var payload = Encode(candidate, history);
-                var restored = Read(payload);
-                if (SerializePreferences(restored.Settings) == canonical)
-                {
-                    return (payload, restored, VersionSixRoaming.Version);
-                }
-            }
-            catch (Exception exception) when (exception is InvalidDataException or JsonException or ConfigurationValidationException)
-            {
-                // A failed compatibility check must leave the complete current document available.
-            }
-        }
-
-        return (Encode(document, history), this, ConfigurationSchema.Portable);
-    }
-
-    private static string Encode(JObject document, string[] history)
-    {
+        var json = SerializePreferences(this.Settings);
+        var document = StrictJson.Parse(json);
+        StrictJson.PreserveFractionalNumbers(document, json);
         ((JObject)document["general"]!).Remove("enabled");
         document.Add("previous", new JArray(history));
         var payload = document.ToString(Formatting.None);
@@ -142,13 +118,6 @@ internal sealed class RoamingDocument
 
     private static string SerializePreferences(PortableConfiguration settings) =>
         ConfigurationJsonSerializer.SerializePortable(settings with { General = settings.General with { Enabled = true } });
-
-    private static JObject Parse(string json)
-    {
-        var document = StrictJson.Parse(json);
-        StrictJson.PreserveFractionalNumbers(document, json);
-        return document;
-    }
 
     private static void CheckSize(string payload)
     {

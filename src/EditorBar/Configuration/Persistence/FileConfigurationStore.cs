@@ -142,32 +142,35 @@ internal sealed class FileConfigurationStore : IConfigurationStore
         this.TryPruneRetainedState(previous.Generation, next.Generation, obsoleteBackup);
     }
 
-    internal static FileStream OpenRead(string path) => File.Open(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
-
-    internal static string? ReadOptional(string path)
+    internal static FileStream OpenRead(string path, FileShare share = FileShare.Read | FileShare.Delete)
     {
-        const int maxRetries = 10;
         for (var attempt = 0; ; attempt++)
         {
             try
             {
-                return ReadText(path);
+                return File.Open(path, FileMode.Open, FileAccess.Read, share);
             }
-            catch (DirectoryNotFoundException)
+            catch (IOException exception) when (exception.HResult == SharingViolation && attempt < 10)
             {
-                return null;
+                // A replacement may hold the incoming file exclusively for a moment.
+                Thread.Sleep(Math.Min(1 << attempt, 8));
             }
-            catch (FileNotFoundException)
-            {
-                return null;
-            }
-            catch (IOException exception) when (exception.HResult == SharingViolation && attempt < maxRetries)
-            {
-                // The incoming file can still be open exclusively during replacement.
-            }
+        }
+    }
 
-            // Check between successive saves, with at most 63 ms of delays.
-            Thread.Sleep(Math.Min(1 << attempt, 8));
+    internal static string? ReadOptional(string path)
+    {
+        try
+        {
+            return ReadText(path);
+        }
+        catch (DirectoryNotFoundException)
+        {
+            return null;
+        }
+        catch (FileNotFoundException)
+        {
+            return null;
         }
     }
 
@@ -259,7 +262,7 @@ internal sealed class FileConfigurationStore : IConfigurationStore
 
     private static string FileHash(string path)
     {
-        using var stream = OpenRead(path);
+        using var stream = OpenRead(path, FileShare.ReadWrite | FileShare.Delete);
         using var hash = SHA256.Create();
         return Convert.ToBase64String(hash.ComputeHash(stream));
     }

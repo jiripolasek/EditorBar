@@ -174,6 +174,7 @@ internal sealed class ProfilesOptionsSectionEditor
                     Name = CreateUniqueProfileName(latestProfiles, name ?? sourceName + " copy"),
                     InheritAppearance = sourceId == portable.DefaultProfileId ? AppearanceInheritance.All : latestSource.InheritAppearance,
                     Appearance = latestSource.Appearance.Copy(),
+                    Extras = null,
                 };
                 var result = portable with { Profiles = latestProfiles.Insert(sourceIndex + 1, duplicate) };
                 return assign == null ? result : assign(result, profileId);

@@ -64,6 +64,8 @@ internal sealed class AdvancedOptionsSectionEditor
         RoamingState.Disabled => "Sync is paused because settings sync is turned off in Visual Studio.",
         RoamingState.Waiting => "Sync starts when you save a change or Visual Studio delivers settings from another device.",
         RoamingState.Unpublished => "No synced copy is available yet. Your next change to portable settings will start sync.",
+        RoamingState.Current when this._coordinator.Draft.Portable.HasExtras =>
+            "Some synced settings require a newer version of Editor Bar. They are preserved but do not apply on this PC.",
         RoamingState.Current => "Saved settings match the Visual Studio copy on this PC.",
         RoamingState.Conflict when this._coordinator.IsDirty => "Apply or discard your edits before choosing which settings to sync.",
         RoamingState.Conflict => "Sync paused. This PC and Visual Studio have different settings. Choose which copy to keep.",

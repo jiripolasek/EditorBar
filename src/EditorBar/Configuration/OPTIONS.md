@@ -6,6 +6,8 @@ Editor Bar Settings opens on **Editor bars**. From a row, it selects that row an
 
 New layouts follow the default layout's **Appearance**. Select **Override** beside **Breadcrumbs**, **Row background** or **Breadcrumb colors** to customize just that section. It starts with a copy of the current settings. Clear **Override** to follow the default again. **Breadcrumbs** includes the style, icons and path separator. **Breadcrumb colors** includes both dark and light palettes.
 
+When you change the default layout, the former default keeps its own appearance. If you want the old layout to follow the new default, clear its **Override** boxes.
+
 In **Appearance**, choose the breadcrumb style for the selected layout. **Chevrons** is the initial default. **Tags** shows separate rounded labels with the same icons and colors. **Text** shows a plain path using the configured foreground colors. **Underline** adds a 2 px line in each breadcrumb's background color. In **Editor bars**, select **Location breadcrumbs** or **Code structure** and choose **Style** in **Properties**. **Inherit** follows the layout's style.
 
 A chain marks adjacent breadcrumb segments that share a style. **Linked to** names the other segment. The first explicit style in the trail wins. Joining segments preserves their separate choices until you change **Style**, which updates both together. Move them apart or insert a separator or flexible space to style them independently.

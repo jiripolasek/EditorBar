@@ -620,6 +620,78 @@ public sealed class FileConfigurationStoreTests : IDisposable
     }
 
     [Fact]
+    public void WindowsExportAllowsAnOpenWriterThatSharesReplacement()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        Directory.CreateDirectory(this._directory);
+        var path = Path.Combine(this._directory, "settings.json");
+        File.WriteAllBytes(path, [0xff, 0x80]);
+        using var writer = File.Open(path, FileMode.Open, FileAccess.Write, FileShare.ReadWrite | FileShare.Delete);
+        FileConfigurationStore.WritePortableFile(path, "updated");
+        Assert.Equal("updated", File.ReadAllText(path));
+        Assert.Empty(Directory.GetFiles(this._directory, "*.tmp"));
+    }
+
+    [Fact]
+    public void WindowsExportWaitsForABriefExclusiveLockBeforeHashing()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        Directory.CreateDirectory(this._directory);
+        var path = Path.Combine(this._directory, "settings.json");
+        File.WriteAllText(path, "original");
+        using var blocker = File.Open(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None);
+        using var ready = new ManualResetEventSlim();
+        var release = new Thread(() =>
+        {
+            ready.Set();
+            Thread.Sleep(20);
+            blocker.Dispose();
+        });
+        release.Start();
+        ready.Wait();
+        try
+        {
+            FileConfigurationStore.WritePortableFile(path, "updated");
+        }
+        finally
+        {
+            release.Join();
+        }
+
+        Assert.Equal("updated", File.ReadAllText(path));
+        Assert.Empty(Directory.GetFiles(this._directory, "*.tmp"));
+    }
+
+    [Fact]
+    public void WindowsExportLeavesAnExclusivelyLockedDestinationIntact()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        Directory.CreateDirectory(this._directory);
+        var path = Path.Combine(this._directory, "settings.json");
+        File.WriteAllText(path, "original");
+        using (File.Open(path, FileMode.Open, FileAccess.ReadWrite, FileShare.None))
+        {
+            var error = Assert.Throws<IOException>(() => FileConfigurationStore.WritePortableFile(path, "updated"));
+            Assert.Equal(unchecked((int)0x80070020), error.HResult);
+        }
+
+        Assert.Equal("original", File.ReadAllText(path));
+        Assert.Empty(Directory.GetFiles(this._directory, "*.tmp"));
+    }
+
+    [Fact]
     public void FailedExportPreservesTheExistingFileAndCleansUpTemporaryData()
     {
         Directory.CreateDirectory(this._directory);

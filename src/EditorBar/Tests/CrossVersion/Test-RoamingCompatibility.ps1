@@ -56,7 +56,10 @@ try {
     Invoke-RoamingTests $current 'CrossVersionRoamingTests'
     if (!(Test-Path -LiteralPath (Join-Path $exchange 'reply.json'))) { throw 'No response from the current version.' }
     Invoke-RoamingTests $old 'ReleasedRoamingTests.CheckCurrentReply'
-    if (!(Test-Path -LiteralPath (Join-Path $exchange 'returned.json'))) { throw 'No edit returned by the released version.' }
+    $published = Get-Content -LiteralPath (Join-Path $exchange 'published.json') -Raw | ConvertFrom-Json
+    $reply = Get-Content -LiteralPath (Join-Path $exchange 'reply.json') -Raw | ConvertFrom-Json
+    $response = if ($reply.schemaVersion -gt $published.schemaVersion) { 'paused-local.json' } else { 'returned.json' }
+    if (!(Test-Path -LiteralPath (Join-Path $exchange $response))) { throw "Missing $response from the released version." }
     Invoke-RoamingTests $current 'CrossVersionRoamingTests.UpgradeAloneDoesNotPublishAndARealEditRetainsTheReleasedHistory'
 }
 finally {

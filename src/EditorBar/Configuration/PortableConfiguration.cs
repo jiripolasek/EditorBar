@@ -16,6 +16,10 @@ internal sealed record PortableConfiguration(
     ImmutableArray<EditorBarProfile> Profiles,
     ImmutableArray<ProfileRule> Rules)
 {
+    public PortableExtras? Extras { get; init; }
+
+    internal bool HasExtras => this.Extras != null || this.Profiles.Any(profile => profile.Extras != null);
+
     internal EditorBarProfile GetProfile(string id)
     {
         foreach (var profile in this.Profiles)

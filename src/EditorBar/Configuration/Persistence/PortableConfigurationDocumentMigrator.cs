@@ -171,6 +171,7 @@ internal static class PortableConfigurationDocumentMigrator
 
     private static JObject UpgradeVersionSix(JObject document, JObject[]? popupDefaults)
     {
+        StrictJson.RequireProperties(document, "schemaVersion", "general", "defaultProfileId", "profiles", "rules");
         var serializer = StrictJson.CreateSerializer();
         var profiles = RequireArray(document["profiles"]);
         var defaultId = StrictJson.String(document["defaultProfileId"]);
@@ -180,6 +181,7 @@ internal static class PortableConfigurationDocumentMigrator
         for (var index = 0; index < profiles.Count; index++)
         {
             var profile = RequireObject(profiles[index]);
+            StrictJson.RequireProperties(profile, "id", "name", "appearance", "layouts");
             var appearance = RequireObject(profile["appearance"]);
             StrictJson.RequireProperties(appearance, "visualStyle", "darkColors", "lightColors");
             var style = StrictJson.String(appearance["visualStyle"]);
