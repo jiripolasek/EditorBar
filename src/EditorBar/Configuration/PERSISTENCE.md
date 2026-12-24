@@ -38,6 +38,11 @@ Editor Bar 5.0 writes portable schema 6. The same upgrade to schema 7 also updat
 - Preserve the top bar background in `appearance.row` and keep the theme edge visible. Use Chevrons, separator U+FE65 and `StyleDefault` icons. Each breadcrumb segment starts with `Inherit`.
 - The default layout owns all appearance sections. Other layouts inherit Breadcrumbs. They inherit Row background when the style matches the default and Breadcrumb colors when both palettes match.
 - Move the filtered results view from Code structure to Location on the same row and copy the filter box setting. A lone Code structure keeps its filter setting and its 5.0 search view in `standaloneSearchResultView`. A lone Location uses Tree and a hidden filter box, or the profile preferences for schema 1 and 2 imports.
+- Initialize `gitBranch.rules` to an empty list. All layouts share these rules.
+
+Solution rules stay in `.vs/EditorBar/<solution>.branches.json` and never sync. Both scopes store one `icon` per rule. Null inherits the next matching icon, an empty string hides it, and other values hold a shape or emoji.
+
+The worktree picker keeps sorting, grouping and collapsed groups in `.vs/EditorBar/<solution>.worktrees.json` using its own schema 1.
 
 Placement determines visibility from schema 5 onward. Settings belonging only to an omitted legacy element remain recoverable in the original migration source instead of making the element unexpectedly visible. The already-superseded `ShowPathRelativeToSolutionRoot` flag likewise remains only in that source rather than becoming a nonfunctional current option. Unavailable placed-element settings are retained as raw JSON objects for a future renderer/version. Hybrid prior-schema shapes, malformed documents, duplicate non-repeatable element types within a row, and unknown future versions are rejected rather than guessed. The next portable edit publishes the upgraded document atomically while retaining the previous generation. For schemas that supported sync, saving only machine settings or application state keeps the original portable bytes so the next startup can still recognize the last shared copy.
 
@@ -84,9 +89,9 @@ At startup the host uses `JPSoftworks.EditorBar/Configuration` under the package
 
 Migration writes each file to a same-directory, uniquely named temporary file and flushes with `Flush(true)`. Generation files and the first marker use a create-only rename. A pending backup may be atomically replaced only while no current marker exists; after commit it is immutable recovery data. Only a temporary file owned by that write may be cleaned up. The exclusive handle prevents competing migration/save operations; process termination releases it without stale-lock deletion. The original `migration.lock` filename remains the shared lock for both workflows.
 
-Readers allow another process to replace an open file while they finish reading the original.
+Readers allow another process to replace an open file while they finish reading the original. If a solution file briefly disappears while a writer holds its lock, readers retry before reporting an error. When Windows is still deleting the previous lock, writers retry creating it without deleting another writer's lock.
 
-Only Windows sharing violations (32) and failures to remove the replaced file (1175) trigger replacement retries. After delays of 5, 15 and 40 ms, each retry checks that the destination still matches the original and reuses the flushed temporary file. The writer keeps its lease. It never deletes the destination to work around a failed replacement.
+Only Windows sharing violations (32) and failures to remove the replaced file (1175) trigger replacement retries. After delays of 5, 15 and 40 ms, each retry checks that the destination still matches the original and reuses the flushed temporary file. The writer keeps its lease. Retries never repeat the global settings save or delete the destination.
 
 When exporting over an existing file, the initial hash and every retry read allow other programs to keep the file open for writing and replacement. Reads retry brief sharing violations. A changed destination stops the retry.
 

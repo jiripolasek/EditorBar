@@ -79,6 +79,25 @@ public sealed class PortableExtrasTests
     }
 
     [Fact]
+    public void EditingGlobalBranchRulesPreservesBothScopesOfExtrasAndSyncHistory()
+    {
+        var defaults = ConfigurationDefaults.CreatePortable();
+        var previous = new string('A', 64);
+        var incoming = FutureDocument(defaults);
+        var source = RoamingDocument.Read(ToPayload(incoming, previous));
+        var rule = new LabelStyleRule("feature/*", Color.Blue, "\u2605");
+        var rules = new ContextLabelSettings([rule]);
+
+        var edited = source.Settings.WithBranchRules(ContextLabelSettings.Empty, rules);
+        var payload = new RoamingDocument(edited).Write(source);
+
+        var expected = FutureDocument(defaults with { GitBranch = rules });
+        var originalHash = ConfigurationContentHash.Compute(incoming.ToString());
+        Assert.Equal(ToPayload(expected, originalHash, previous), payload);
+        Assert.Equal(rule, Assert.Single(RoamingDocument.Read(payload).Settings.GitBranch.Rules));
+    }
+
+    [Fact]
     public void EmptyAndMissingExtrasHaveOneRepresentationAndHash()
     {
         var defaults = ConfigurationDefaults.CreatePortable();

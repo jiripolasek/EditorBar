@@ -205,6 +205,7 @@ internal static class PortableConfigurationDocumentMigrator
             UpgradeLayouts(RequireObject(profile["layouts"]), serializer, popupDefaults?[index]);
         }
 
+        document.Add("gitBranch", JObject.FromObject(ContextLabelSettings.Empty, serializer));
         document["schemaVersion"] = 7;
         return document;
     }

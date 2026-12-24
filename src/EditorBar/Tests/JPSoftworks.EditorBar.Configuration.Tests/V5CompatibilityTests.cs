@@ -131,6 +131,7 @@ public sealed class V5CompatibilityTests
         var expected = JObject.Parse(source);
         Assert.Equal(6, (int)expected["schemaVersion"]!);
         expected["schemaVersion"] = 7;
+        expected["gitBranch"] = new JObject { ["rules"] = new JArray() };
         foreach (var profile in (JArray)expected["profiles"]!)
         {
             // The C# fixture has a custom palette.

@@ -113,7 +113,6 @@
     <Compile Include="Configuration\LayoutElement.cs" />
     <Compile Include="Configuration\LayoutElementCatalog.cs" />
     <Compile Include="Configuration\LayoutElementDefinition.cs" />
-    <Compile Include="Configuration\LabelIcon.cs" />
     <Compile Include="Configuration\LabelStyleRule.cs" />
     <Compile Include="Configuration\LayoutElementSettings.cs" />
     <Compile Include="Configuration\LayoutElementSummary.cs" />
@@ -327,6 +326,7 @@
     <Compile Include="Helpers\CodeAnalysis\RoslynCompatibilityHelper.cs" />
     <Compile Include="Helpers\IconIds.cs" />
     <Compile Include="Controls\ContextLabel.cs" />
+    <Compile Include="Controls\LabelSymbols.cs" />
     <Compile Include="Controls\LegacyFileLabel.xaml.cs">
       <DependentUpon>LegacyFileLabel.xaml</DependentUpon>
     </Compile>
@@ -521,6 +521,9 @@
     </Compile>
     <Compile Include="Controls\Options\ProfilesOptionsSectionControl.ProfileDetails.cs">
       <DependentUpon>ProfilesOptionsSectionControl.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Dialogs\LabelStylesEditor.Symbols.cs">
+      <DependentUpon>LabelStylesEditor.xaml</DependentUpon>
     </Compile>
     <Compile Include="Dialogs\LabelStylesEditor.xaml.cs">
       <DependentUpon>LabelStylesEditor.xaml</DependentUpon>

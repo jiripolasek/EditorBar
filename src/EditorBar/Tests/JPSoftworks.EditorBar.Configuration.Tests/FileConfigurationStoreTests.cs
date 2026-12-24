@@ -33,7 +33,9 @@ public sealed class FileConfigurationStoreTests : IDisposable
         var settings = new WorktreeViewSettings(WorktreeViewSettings.SortField.LastActivity, WorktreeViewSettings.GroupField.Activity, true);
         view.Save(settings);
         var path = Path.Combine(this._directory, ".vs", "EditorBar", "App.slnx.worktrees.json");
-        Assert.Contains("\"LastActivity\"", File.ReadAllText(path));
+        var document = StrictJson.Parse(File.ReadAllText(path));
+        Assert.Equal(1, (int?)document["schemaVersion"]);
+        Assert.Equal("LastActivity", (string?)document["view"]!["sort"]);
         Assert.Equal(settings, SolutionWorktreeView.Load(solution)!.Settings);
         Assert.Equal(WorktreeViewSettings.Default, SolutionWorktreeView.Load(Path.Combine(this._directory, "App.sln"))!.Settings);
         Assert.Equal(WorktreeViewSettings.Default, SolutionWorktreeView.Load(Path.Combine(this._directory, "App.slnf"))!.Settings);
@@ -46,21 +48,11 @@ public sealed class FileConfigurationStoreTests : IDisposable
     }
 
     [Fact]
-    public void WorktreeGroupsUpgradeExistingViewsAndRememberEachGroupingSeparately()
+    public void WorktreeGroupsRememberEachGroupingSeparately()
     {
         var solution = Path.Combine(this._directory, "App.slnx");
-        var path = Path.Combine(this._directory, ".vs", "EditorBar", "App.slnx.worktrees.json");
-        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
-        const string previous = """{"schemaVersion":1,"view":{"sort":"LastActivity","group":"Activity","descending":true}}""";
-        File.WriteAllText(path, previous);
-
         var view = SolutionWorktreeView.Load(solution)!;
-        Assert.Equal(WorktreeViewSettings.SortField.LastActivity, view.Settings.Sort);
-        Assert.Equal(WorktreeViewSettings.GroupField.Activity, view.Settings.Group);
-        Assert.True(view.Settings.Descending);
         Assert.Empty(view.Settings.CollapsedGroups);
-        Assert.Equal(previous, File.ReadAllText(path));
-
         view.Save(view.Settings with { CollapsedGroups = ["Activity.Finished", "Agent.None"] });
         var restored = SolutionWorktreeView.Load(solution)!;
         Assert.Equal(new[] { "Activity.Finished", "Agent.None" }, restored.Settings.CollapsedGroups);
@@ -69,8 +61,21 @@ public sealed class FileConfigurationStoreTests : IDisposable
         Assert.Empty(SolutionWorktreeView.Load(solution)!.Settings.CollapsedGroups);
     }
 
+    [Theory]
+    [InlineData("""{"schemaVersion":1,"view":{"sort":"LastActivity","group":"Activity","descending":true}}""")]
+    [InlineData("""{"schemaVersion":2,"view":{"sort":"LastActivity","group":"Activity","descending":true,"collapsedGroups":[]}}""")]
+    public void WorktreeViewRejectsIncompleteOrFutureDocuments(string json)
+    {
+        var solution = Path.Combine(this._directory, "App.slnx");
+        var path = Path.Combine(this._directory, ".vs", "EditorBar", "App.slnx.worktrees.json");
+        Directory.CreateDirectory(Path.GetDirectoryName(path)!);
+        File.WriteAllText(path, json);
+        Assert.Throws<InvalidDataException>(() => SolutionWorktreeView.Load(solution));
+        Assert.Equal(json, File.ReadAllText(path));
+    }
+
     [Fact]
-    public void WorktreeViewPreservesNewerOrInvalidSettings()
+    public void WorktreeViewPreservesInvalidSettingsOnConcurrentChange()
     {
         var solution = Path.Combine(this._directory, "App.sln");
         var view = SolutionWorktreeView.Load(solution)!;
@@ -94,8 +99,13 @@ public sealed class FileConfigurationStoreTests : IDisposable
         var marks = SolutionBranchMarks.Load(solution, repository);
         Assert.False(Directory.Exists(this._directory));
         Assert.Equal(Path.Combine(this._directory, ".vs", "EditorBar", "App.slnx.branches.json"), marks.FilePath);
-        var branch = new LabelStyleRule("feature/Case", System.Drawing.Color.Orange, LabelIcon.Flag, char.ConvertFromUtf32(0x1F680));
+        var branch = new LabelStyleRule("feature/Case", System.Drawing.Color.Orange, "\U0001F680");
         marks.Save(new ContextLabelSettings([branch]));
+        var saved = StrictJson.Parse(File.ReadAllText(marks.FilePath));
+        Assert.Equal(1, (int?)saved["schemaVersion"]);
+        var rule = saved["marks"]![0]!;
+        Assert.Equal(branch.Icon, (string?)rule["icon"]);
+        Assert.Null(rule["emoji"]);
 
         var restored = SolutionBranchMarks.Load(solution, repository.ToUpperInvariant());
         Assert.Equal(branch, restored.Find("feature/Case"));
@@ -105,7 +115,7 @@ public sealed class FileConfigurationStoreTests : IDisposable
         Assert.Null(SolutionBranchMarks.Load(Path.Combine(this._directory, "App.sln"), repository).Find(branch.Pattern));
         var otherMarks = SolutionBranchMarks.Load(solution, other);
         Assert.Empty(otherMarks.Settings.Rules);
-        var second = branch with { Icon = LabelIcon.Lock };
+        var second = branch with { Icon = "\U0001F512" };
         otherMarks.Save(new ContextLabelSettings([second]));
         var firstMarks = SolutionBranchMarks.Load(solution, repository);
         Assert.Equal(branch, firstMarks.Find(branch.Pattern));
@@ -116,12 +126,34 @@ public sealed class FileConfigurationStoreTests : IDisposable
     }
 
     [Fact]
+    public void OnlyGlobalBranchRulesRoamAcrossSolutionsUsingTheSameRepository()
+    {
+        const string branch = "feature/search";
+        var blue = LabelStyleRule.Default with { Pattern = "feature/*", Accent = System.Drawing.Color.Blue, Icon = "\u2605" };
+        var portable = ConfigurationDefaults.CreatePortable() with { GitBranch = new ContextLabelSettings([blue]) };
+        var green = LabelStyleRule.Default with { Pattern = blue.Pattern, Accent = System.Drawing.Color.Green };
+        var first = Path.Combine(this._directory, "App.slnx");
+        var second = Path.Combine(this._directory, "Tools.slnx");
+        SolutionBranchMarks.Load(first, "repo").Save(new ContextLabelSettings([green]));
+
+        var payload = new RoamingDocument(portable).Write(null);
+        var shared = RoamingDocument.Read(payload).Settings.GitBranch;
+        var app = SolutionBranchMarks.Load(first, "repo");
+        var tools = SolutionBranchMarks.Load(second, "repo");
+        Assert.Equal(blue, Assert.Single(shared.Rules));
+        Assert.Equal(green, Assert.Single(app.Settings.Rules));
+        Assert.Equal(green with { Icon = blue.Icon }, shared.MatchBranch(branch, app.Find(branch)));
+        Assert.Equal(blue, shared.MatchBranch(branch, tools.Find(branch)));
+        Assert.False(File.Exists(tools.FilePath));
+    }
+
+    [Fact]
     public void BranchPatternsAreOrderedWithinTheRepositoryAndExactNamesTakePriority()
     {
         var solution = Path.Combine(this._directory, "App.slnx");
-        var specific = LabelStyleRule.Default with { Pattern = "feature/*-cmdpal-*", Icon = LabelIcon.Flag };
-        var general = LabelStyleRule.Default with { Pattern = "feature/*", Icon = LabelIcon.Lock };
-        var exact = LabelStyleRule.Default with { Pattern = "feature/12-cmdpal-fix", Icon = LabelIcon.Bug };
+        var specific = LabelStyleRule.Default with { Pattern = "feature/*-cmdpal-*", Icon = "\U0001F6A9" };
+        var general = LabelStyleRule.Default with { Pattern = "feature/*", Icon = "\U0001F512" };
+        var exact = LabelStyleRule.Default with { Pattern = "feature/12-cmdpal-fix", Icon = "\U0001F41B" };
         var nested = LabelStyleRule.Default with { Pattern = "dev/jpolasek/b/*" };
         var release = LabelStyleRule.Default with { Pattern = "regex:^release/(v[0-9]+|stable)$" };
         SolutionBranchMarks.Load(solution, "repo").Save(new ContextLabelSettings([specific, general, exact, nested, release]));
@@ -147,26 +179,107 @@ public sealed class FileConfigurationStoreTests : IDisposable
     }
 
     [Fact]
-    public void BranchMarksResolveEachFieldWithoutCopyingFallbackValues()
+    public void BranchMarksResolveOneSymbolAndAnIndependentColorWithoutCopyingFallbackValues()
     {
         var solution = Path.Combine(this._directory, "App.slnx");
         var color = LabelStyleRule.Default with { Pattern = "feature/*", Accent = System.Drawing.Color.Green };
-        var icon = LabelStyleRule.Default with { Pattern = "regex:-cmdpal-", Icon = LabelIcon.Flag };
-        var exact = LabelStyleRule.Default with { Pattern = "feature/12-cmdpal-fix", Emoji = char.ConvertFromUtf32(0x1F680) };
-        var fallback = new LabelStyleRule("*", System.Drawing.Color.Red, LabelIcon.Lock, "!");
+        var icon = LabelStyleRule.Default with { Pattern = "regex:-cmdpal-", Icon = "\U0001F6A9" };
+        var exact = LabelStyleRule.Default with { Pattern = "feature/12-cmdpal-fix", Icon = "\U0001F680" };
+        var fallback = new LabelStyleRule("*", System.Drawing.Color.Red, "!");
         SolutionBranchMarks.Load(solution, "repo").Save(new ContextLabelSettings([color, icon, exact, fallback]));
 
         var restored = SolutionBranchMarks.Load(solution, "repo");
-        Assert.Equal(exact with { Accent = color.Accent, Icon = icon.Icon }, restored.Find(exact.Pattern));
-        Assert.Equal(color with { Icon = fallback.Icon, Emoji = fallback.Emoji }, restored.Find("feature/search"));
+        Assert.Equal(exact with { Accent = color.Accent }, restored.Find(exact.Pattern));
+        Assert.Equal(icon.Icon, restored.Find("feature/99-cmdpal-fix")!.Icon);
+        Assert.Equal(color with { Icon = fallback.Icon }, restored.Find("feature/search"));
         Assert.Equal(exact, restored.Settings.Rules[2]);
 
         var changed = color with { Accent = System.Drawing.Color.Blue };
-        var hidden = exact with { Pattern = "feature/13-cmdpal-fix", Icon = LabelIcon.None };
+        var hidden = exact with { Pattern = "feature/13-cmdpal-fix", Icon = string.Empty };
         restored.Save(new ContextLabelSettings([changed, icon, exact, hidden]));
         var updated = SolutionBranchMarks.Load(solution, "repo");
-        Assert.Equal(exact with { Accent = changed.Accent, Icon = icon.Icon }, updated.Find(exact.Pattern));
+        Assert.Equal(exact with { Accent = changed.Accent }, updated.Find(exact.Pattern));
         Assert.Equal(hidden with { Accent = changed.Accent }, updated.Find(hidden.Pattern));
+    }
+
+    [Fact]
+    public async Task CombinedBranchEditsCheckBothScopesBeforeWritingMarks()
+    {
+        var solution = Path.Combine(this._directory, "App.slnx");
+        var marks = SolutionBranchMarks.Load(solution, "repo");
+        var updated = new ContextLabelSettings([LabelStyleRule.Default with { Pattern = "main", Icon = "\U0001F512" }]);
+        var globalWrites = 0;
+        Task SaveGlobalAsync()
+        {
+            globalWrites++;
+            return Task.CompletedTask;
+        }
+
+        await marks.SaveWithGlobalAsync(marks.Settings, SaveGlobalAsync);
+        Assert.Equal(1, globalWrites);
+        Assert.False(Directory.Exists(this._directory));
+
+        await Assert.ThrowsAsync<ConfigurationConflictException>(() => marks.SaveWithGlobalAsync(
+            updated, () => throw new ConfigurationConflictException(ConfigurationScope.Portable)));
+        Assert.False(File.Exists(marks.FilePath));
+        await marks.SaveWithGlobalAsync(updated, SaveGlobalAsync);
+        Assert.Equal(2, globalWrites);
+
+        var stale = new ContextLabelSettings([LabelStyleRule.Default with { Pattern = "other" }]);
+        await Assert.ThrowsAsync<IOException>(() => marks.SaveWithGlobalAsync(stale, SaveGlobalAsync));
+        Assert.Equal(2, globalWrites);
+        Assert.Equal(updated.Rules[0], SolutionBranchMarks.Load(solution, "repo").Find("main"));
+    }
+
+    [Fact]
+    public void BranchPreviewInheritsGlobalRulesWithoutAddingSolutionRules()
+    {
+        const string branch = "feature/231-prepare-release";
+        var style = new LabelStyleRule("Feature/*", System.Drawing.Color.Blue, "!");
+        var globalRules = new ContextLabelSettings([style]);
+        var marks = SolutionBranchMarks.Load(Path.Combine(this._directory, "App.slnx"), "repo");
+
+        Assert.Equal(style, SolutionBranchMarks.Resolve(marks.Settings, branch, globalRules).Style);
+        Assert.Null(marks.Find(branch));
+        Assert.Empty(marks.Settings.Rules);
+
+        var pattern = LabelStyleRule.Default with { Pattern = "feature/*", Icon = "+" };
+        var exact = LabelStyleRule.Default with { Pattern = branch, Icon = string.Empty };
+        var draft = new ContextLabelSettings([pattern, exact]);
+        var preview = SolutionBranchMarks.Resolve(draft, branch, globalRules);
+        Assert.Equal(exact with { Accent = style.Accent }, preview.Style);
+        Assert.Equal(globalRules.MatchBranch(branch, SolutionBranchMarks.Resolve(draft, branch).Style), preview.Style);
+        Assert.Equal(new BranchStyleSource(style, true), preview.Accent);
+        Assert.Equal(new BranchStyleSource(exact, false), preview.Icon);
+        var inherited = SolutionBranchMarks.Resolve(new ContextLabelSettings([pattern]), branch, globalRules);
+        Assert.Equal(new BranchStyleSource(pattern, false), inherited.Icon);
+        Assert.Equal("+", inherited.Style!.Icon);
+        Assert.Equal(exact, draft.Rules[1]);
+    }
+
+    [Fact]
+    public void BranchPreviewIdentifiesTheWinningRuleEvenWhenPatternsAndValuesOverlap()
+    {
+        const string branch = "feature/231-prepare-release";
+        var exact = LabelStyleRule.Default with { Pattern = branch, Icon = "\u2605" };
+        var wildcard = exact with { Pattern = "feature/*" };
+        var globalRule = wildcard with { Accent = System.Drawing.Color.Blue };
+        var styles = new ContextLabelSettings([globalRule]);
+        var preview = SolutionBranchMarks.Resolve(new ContextLabelSettings([wildcard, exact]), branch, styles);
+
+        Assert.NotNull(preview.Style);
+        Assert.Equal(exact with { Accent = globalRule.Accent }, preview.Style);
+        Assert.Equal("\u2605", preview.Style.Icon);
+        Assert.Equal(new BranchStyleSource(globalRule, true), preview.Accent);
+        Assert.Equal(new BranchStyleSource(exact, false), preview.Icon);
+
+        var local = globalRule with { Icon = null };
+        var regex = local with { Pattern = "regex:^feature/" };
+        var reordered = SolutionBranchMarks.Resolve(new ContextLabelSettings([regex, local]), branch, styles);
+        Assert.Equal(new BranchStyleSource(regex, false), reordered.Accent);
+        Assert.Equal(new BranchStyleSource(globalRule, true), reordered.Icon);
+        Assert.Equal(new BranchStyleSource(local, false),
+            SolutionBranchMarks.Resolve(new ContextLabelSettings([local, regex]), branch, styles).Accent);
     }
 
     [Theory]
@@ -189,6 +302,11 @@ public sealed class FileConfigurationStoreTests : IDisposable
         foreach (var invalid in new[] { "", "topic name", "regex:", "regex:(" })
         {
             Assert.Throws<InvalidDataException>(() => marks.Save(new ContextLabelSettings([mark with { Pattern = invalid }])));
+        }
+
+        foreach (var invalidIcon in new[] { " ", "a\nb", "\u2028" })
+        {
+            Assert.Throws<InvalidDataException>(() => marks.Save(new ContextLabelSettings([mark with { Icon = invalidIcon }])));
         }
 
         Assert.Throws<InvalidDataException>(() => marks.Save(new ContextLabelSettings([mark, mark])));
@@ -535,6 +653,48 @@ public sealed class FileConfigurationStoreTests : IDisposable
     }
 
     [Fact]
+    public void ATemporaryGapDuringASolutionSaveIsNotAnEmptySettingsFile()
+    {
+        Directory.CreateDirectory(this._directory);
+        var path = Path.Combine(this._directory, "App.slnx.branches.json");
+        Assert.Null(new SolutionSettingsFile(path).Original);
+        using (File.Create(path + ".lock"))
+        {
+            Assert.Throws<FileNotFoundException>(() => new SolutionSettingsFile(path));
+        }
+
+        File.WriteAllText(path, "published");
+        Assert.Equal("published", new SolutionSettingsFile(path).Original);
+    }
+
+    [Fact]
+    public void WindowsWaitsForAPendingLockDeletionWithoutRemovingALiveLock()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        Directory.CreateDirectory(this._directory);
+        var path = Path.Combine(this._directory, "settings.json.lock");
+        const FileShare sharing = FileShare.ReadWrite | FileShare.Delete;
+        using var owner = new FileStream(path, FileMode.CreateNew, FileAccess.ReadWrite, sharing, 1, FileOptions.DeleteOnClose);
+        using var reader = File.Open(path, FileMode.Open, FileAccess.Read, sharing);
+        Assert.Throws<IOException>(() => SolutionSettingsFile.CreateLock(path, _ => Assert.Fail("The lock is still held.")));
+        owner.Dispose();
+
+        var waits = 0;
+        using var acquired = SolutionSettingsFile.CreateLock(path, _ =>
+        {
+            waits++;
+            reader.Dispose();
+        });
+
+        Assert.True(waits > 0);
+        Assert.True(acquired.CanWrite);
+    }
+
+    [Fact]
     public void WindowsReplacementReusesTheFlushedFileAfterAReaderLetsGo()
     {
         if (!OperatingSystem.IsWindows())
@@ -559,6 +719,34 @@ public sealed class FileConfigurationStoreTests : IDisposable
         Assert.True(checks > 0);
         Assert.Equal("second", File.ReadAllText(path));
         Assert.Empty(Directory.GetFiles(this._directory, "*.tmp"));
+    }
+
+    [Fact]
+    public async Task WindowsPersistentLockDoesNotReplayTheGlobalSaveOrLoseTheSolutionFile()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        var path = Path.Combine(this._directory, "App.slnx.branches.json");
+        new SolutionSettingsFile(path).Save("first");
+        var file = new SolutionSettingsFile(path);
+        var globalWrites = 0;
+        using (File.OpenRead(path))
+        {
+            await Assert.ThrowsAnyAsync<IOException>(() => file.SaveAsync("second", () =>
+            {
+                globalWrites++;
+                return Task.CompletedTask;
+            }));
+        }
+
+        Assert.Equal(1, globalWrites);
+        Assert.Equal("first", File.ReadAllText(path));
+        Assert.Single(Directory.GetFiles(this._directory));
+        file.Save("second");
+        Assert.Equal("second", File.ReadAllText(path));
     }
 
     [Fact]

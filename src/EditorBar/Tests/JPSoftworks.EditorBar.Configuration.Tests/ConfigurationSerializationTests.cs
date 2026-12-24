@@ -915,6 +915,48 @@ public sealed class ConfigurationSerializationTests
         Assert.Throws<InvalidDataException>(() => ConfigurationJsonSerializer.DeserializePortable(document.ToString()));
     }
 
+    [Fact]
+    public void EachLabelRuleStoresOneIconForInheritNoneShapesAndEmoji()
+    {
+        var icons = new string?[] { null, string.Empty, "\u2605", "\U0001F469\u200D\U0001F4BB" };
+        var rules = icons.Select(icon => LabelStyleRule.Default with { Icon = icon }).ToImmutableArray();
+        var portable = ConfigurationDefaults.CreatePortable() with { GitBranch = new ContextLabelSettings(rules) };
+        var json = ConfigurationJsonSerializer.SerializePortable(portable);
+        var stored = (JArray)JObject.Parse(json)["gitBranch"]!["rules"]!;
+        Assert.All(stored.Cast<JObject>(), rule =>
+        {
+            Assert.True(rule.ContainsKey("icon"));
+            Assert.False(rule.ContainsKey("emoji"));
+        });
+        var restored = ConfigurationJsonSerializer.DeserializePortable(json);
+        Assert.Equal(icons, restored.GitBranch.Rules.Select(rule => rule.Icon));
+    }
+
+    [Fact]
+    public void GlobalRulesAreRequiredOnlyInTheNewSchemaAndBelongOutsideLayouts()
+    {
+        var document = CreateVersionSixPortableDocument();
+        var upgraded = ConfigurationJsonSerializer.DeserializePortable(document.ToString());
+        Assert.Empty(upgraded.GitBranch.Rules);
+        document["gitBranch"] = new JObject { ["rules"] = new JArray() };
+        Assert.Throws<InvalidDataException>(() => ConfigurationJsonSerializer.DeserializePortable(document.ToString()));
+
+        var current = JObject.Parse(ConfigurationJsonSerializer.SerializePortable(upgraded));
+        var globalRules = current["gitBranch"]!;
+        current.Remove("gitBranch");
+        Assert.Throws<InvalidDataException>(() => ConfigurationJsonSerializer.DeserializePortable(current.ToString()));
+        current.Add("gitBranch", globalRules);
+        var elements = (JArray)current["profiles"]![0]!["layouts"]!["bottom"]![0]!["elements"]!;
+        elements.Add(new JObject
+        {
+            ["instanceId"] = "branch",
+            ["elementId"] = BuiltInElementIds.GitBranchLabel,
+            ["overflowBehavior"] = "Automatic",
+            ["settings"] = globalRules.DeepClone(),
+        });
+        Assert.Throws<InvalidDataException>(() => ConfigurationJsonSerializer.DeserializePortable(current.ToString()));
+    }
+
     private static bool IsBreadcrumb(JObject element) =>
         (string?)element["elementId"] is BuiltInElementIds.LocationBreadcrumbs or BuiltInElementIds.StructureBreadcrumbs;
 
@@ -937,6 +979,7 @@ public sealed class ConfigurationSerializationTests
     {
         var document = JObject.Parse(ConfigurationJsonSerializer.SerializePortable(ConfigurationDefaults.CreatePortable()));
         document["schemaVersion"] = 6;
+        document.Remove("gitBranch");
         var profile = (JObject)document["profiles"]![0]!;
         profile.Remove("inheritAppearance");
         var appearance = (JObject)profile["appearance"]!;

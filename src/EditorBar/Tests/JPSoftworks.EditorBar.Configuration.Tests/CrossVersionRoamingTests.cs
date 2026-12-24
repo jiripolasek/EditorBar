@@ -340,6 +340,34 @@ public sealed class CrossVersionRoamingTests
 
     [Theory]
     [MemberData(nameof(Releases))]
+    public async Task AnOldOfflineUploadCannotEraseCurrentBranchRules(string release)
+    {
+        var peer = new Release(release);
+        var device = await peer.UpgradeAsync();
+        var store = peer.SyncedStore();
+        using var sync = new RoamingSettings(device, store);
+        await sync.RefreshAsync();
+        var rule = LabelStyleRule.Default with { Pattern = "feature/*", Accent = Color.Blue };
+        await device.UpdatePortableAsync(p => p.WithBranchRules(ContextLabelSettings.Empty, new ContextLabelSettings([rule])));
+        await sync.RefreshAsync();
+        var published = Assert.Single(store.Uploads);
+        var baseline = store.Baseline;
+        var shared = RoamingDocument.Read(published);
+        Assert.True(shared.Follows(peer.Baseline));
+        Assert.Equal(rule, Assert.Single(shared.Settings.GitBranch.Rules));
+        Assert.Equal(ConfigurationSchema.Portable, (int)JObject.Parse(published)["schemaVersion"]!);
+
+        await store.DeliverAsync(peer.Edited);
+        await sync.RefreshAsync();
+        Assert.Equal(RoamingState.Conflict, sync.Status.State);
+        Assert.Equal(rule, Assert.Single(device.Current.Configuration.Portable.GitBranch.Rules));
+        Assert.Equal(peer.Edited, store.Payload);
+        Assert.Equal(baseline, store.Baseline);
+        Assert.Single(store.Uploads);
+    }
+
+    [Theory]
+    [MemberData(nameof(Releases))]
     public async Task RevertingANewPreferenceKeepsTheCurrentFormatAndBothVersionsInHistory(string release)
     {
         var peer = new Release(release);
