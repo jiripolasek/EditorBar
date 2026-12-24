@@ -44,11 +44,11 @@
 - **[Layouts and appearance](#stack-rows-for-any-file-type)**
   - [Assign layouts](#choose-a-layout-by-file-name-or-content-type) by extension, file name, wildcard pattern or Visual Studio content type.
   - Stack **Normal** or **Compact** rows above or below the editor, or place controls on either side of the horizontal scrollbar.
-  - Show the current Git branch, repository or solution alongside breadcrumbs and file actions. Choose which items move to the overflow menu first.
+  - Show the [current Git branch](#highlight-git-branches), repository or solution alongside breadcrumbs and file actions. Choose which items move to the overflow menu first.
   - Set separate colors for light and dark editors.
 
 - **[Settings sync and backup](#sync-settings-across-devices)**
-  - Sync layouts, file type rules and preferences through Visual Studio or transfer them as JSON.
+  - Sync layouts, file type rules, global branch rules and preferences through Visual Studio or transfer them as JSON.
   - Keep external tools and diagnostics settings separate on each device.
 
 - **[Visual Studio integration](#keyboard-shortcuts)**
@@ -79,9 +79,13 @@ Editor Bar also recognizes C# 15 unions and extension indexers in compatible ver
 
 ## Quick actions
 
-Right-click the file name to copy its full or relative path. Use the buttons on the right to locate the file in Solution Explorer, open it in another editor, or open its folder in File Explorer or a terminal.
+The file name segment can show the path relative to your project or solution. Right-click it to copy the full or relative path. In a Git repository, use the **Git** submenu to copy the branch name or open a terminal at the repository root.
 
-Choose **Git > Browse Worktrees** to switch worktrees or open a linked GitHub pull request. To compare the current file, right-click its name on the bar, choose **Git > Worktrees**, select another worktree and click **Compare**.
+![The context menu for Web\Services\Orders.cs on the bottom editor bar, with Git expanded to show branch, repository and worktree commands.](assets/file-label.png)
+
+The buttons on the right locate `Orders.cs` in Solution Explorer, open its folder in File Explorer or open a terminal there. You can also add buttons to open the file in your default or custom editor.
+
+Choose **Git > Browse Worktrees** in Visual Studio to switch worktrees or open a linked GitHub pull request. To compare the current file, right-click its name on the bar, choose **Git > Worktrees**, select another worktree and click **Compare**.
 
 If your project targets multiple frameworks, use the project breadcrumb to switch the active framework for IntelliSense.
 
@@ -98,10 +102,25 @@ In this C# example, the first row shows the file path and quick actions. A compa
 1. Open a `.cs` file and choose **View > Editor Bar > Options**.
 2. If the layout is shared, select **Customize .cs files** to make an independent copy.
 3. In **Editor bars**, open the menu on the top row and choose **Add row below**. Set the new row to **Compact** and drag **Code structure** onto it. Leave **Location breadcrumbs** on the first row.
-4. To use the same layout for C# scripts, open **File types** and change the `.cs` rule to `.cs, .csx`.
-5. Select **Apply**.
+4. Drag **Relative path** from the **Toolbox** onto the **Bottom editor bar**. Add **Flexible space** followed by **Locate in Solution Explorer**, **Open containing folder** and **Open terminal**.
+5. Select the file name segment. In **Properties**, set **Double-click** to **Open containing folder** and **Ctrl + double-click** to **Copy relative path**.
+6. To share the layout with C# scripts, open **File types** and change the `.cs` rule to `.cs, .csx`.
+7. Select **Apply**.
 
-![Editor Bar Settings with the C# layout shared by .cs and .csx files, Location on the first row and Structure on the second.](assets/editor-bar-settings.png)
+![Editor Bar Settings with the file name segment selected on the bottom bar. The Properties pane shows the display format and both double-click actions.](assets/editor-bar-settings.png)
+
+## Highlight Git branches
+
+Drag **Git branch** from the **Toolbox** onto a row and select **Apply**. Right-click the branch name to open **Git Branch Rules**, or right-click the file name and choose **Git > Branch Rules**.
+
+1. Choose **Add global rule**, enter `feature/*` and pick blue. This colors feature branches across all layouts and solutions.
+2. Choose **Add solution rule**, enter `feature/order-history` and pick the star under **Shapes**. Leave the color inherited.
+
+**Preview** shows which rule supplies each setting. The star comes from the solution rule and its blue color comes from the global rule. You can use an emoji in place of a shape. Select **OK** to save.
+
+Solution rules take priority for this repository and stay in the solution's `.vs` folder.
+
+![Git Branch Rules for Store.slnx. The preview shows a blue star for feature/order-history and identifies the two matching rules.](assets/branch-rules.png)
 
 ## Choose a layout by file name or content type
 
@@ -117,7 +136,7 @@ To **hide the bar in generated C# files**, choose **Layout actions > New layout*
 <details>
 <summary>More layout and appearance options</summary>
 
-- Search the **Toolbox** and drag an item onto a row. Use **Separator** to group items and **Flexible space** to push actions to the right.
+- Search the **Toolbox** and drag an item onto a row. Use **Separator** to group items and **Flexible space** to push actions to the right. Press <kbd>Ctrl</kbd>+<kbd>Z</kbd> to undo a layout edit or <kbd>Ctrl</kbd>+<kbd>Y</kbd> to redo it.
 - To show the branch and file together, add a **Custom label**, enter `$(GitBranch) - $(FileName)` in **Text** and turn on **Expand variables**.
 - Select a tile and set **Responsive overflow** in **Properties** to choose which items move into the overflow menu first.
 - Select **Location breadcrumbs** to choose Tree or List for filtered files and folders. Set **Show the filter box before typing** separately for Location breadcrumbs and Code structure.
@@ -129,7 +148,9 @@ To **hide the bar in generated C# files**, choose **Layout actions > New layout*
 
 On each device, sign in to Visual Studio with the same account and enable Visual Studio settings sync. In Editor Bar Settings, open **Settings > Advanced**, select **Sync my Editor Bar settings across devices** and choose **Apply**.
 
-Visual Studio syncs layouts, file type rules, colors and display preferences. Each device keeps its own external tools and diagnostics settings. You can turn Editor Bar and sync on or off separately on each device.
+Visual Studio syncs layouts, file type rules, global branch rules, colors and display preferences. Solution rules and worktree view preferences stay local. Each device keeps its own external tools, diagnostics and on/off settings for Editor Bar and sync.
+
+**Upgrading from 5.0?** Update Editor Bar on each device before editing synced settings. Version 5.1 can read 5.0 settings. Once 5.1 uploads a change, devices running 5.0 keep their local settings and pause sync until you update them.
 
 You can also import or export a JSON backup in **Settings > Advanced**.
 

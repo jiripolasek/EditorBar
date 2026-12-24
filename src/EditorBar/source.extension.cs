@@ -12,7 +12,7 @@ namespace JPSoftworks.EditorBar
         public const string Name = "Editor Bar";
         public const string Description = @"Adds intuitive breadcrumbs to help you navigate file paths and code structure with ease.";
         public const string Language = "en-US";
-        public const string Version = "5.0.0";
+        public const string Version = "5.1.0";
         public const string Author = "Jiří Polášek";
         public const string Tags = "breadcrumbs;external editor;open folder;parent folder;path;project;structure;text editor";
         public const bool IsPreview = false;

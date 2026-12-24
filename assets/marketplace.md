@@ -1,4 +1,4 @@
-**Editor Bar** adds file and code breadcrumbs to Visual Studio 2022 and 2026. See the path from your solution to the current file. As you move the cursor, the bar follows the current type or member in C# and VB&period;NET, or the current node in XML.
+**Editor Bar** adds file and code breadcrumbs to Visual Studio 2022 and 2026. Jump to a file or member, keep your Git branch in view or compare the same file across worktrees. Choose which breadcrumbs, labels and actions to show for each file type.
 
 ![Visual Studio 2026 with Editor Bar below the document tabs showing Find(int) in Orders.cs. Solution Explorer highlights Orders.cs in the Web project under Services.](screenshot.png)
 
@@ -8,6 +8,7 @@
   - Show the solution, project, folders and file name. Outside a solution, show the parent folder.
   - Follow the cursor to a type or member in **C#** and **VB&period;NET**, or a node in **XML**.
   - Browse child items and use context menus on breadcrumbs, including solution folders and folders opened without a solution.
+  - In narrow editors, scroll the path with the mouse wheel or click the ellipsis to search hidden breadcrumbs.
 
 - **File and member search**
   - Filter files, types and members by name or with `*` and `?` wildcards.
@@ -17,16 +18,17 @@
 - **Quick actions**
   - Copy a full or relative path, or locate the file in Solution Explorer.
   - Open the file in your default or custom external editor, or open its folder in File Explorer or a terminal.
+  - Browse Git worktrees, check GitHub pull request status and compare the same file across branches.
   - Switch the active target framework for IntelliSense in multi-targeted projects.
 
 - **Layouts and appearance**
   - Assign layouts by extension, file name, wildcard pattern or Visual Studio content type.
-  - Stack **Normal** or **Compact** rows above or below the editor or beside the zoom control.
-  - Arrange breadcrumbs, file labels and actions. Choose which items move to the overflow menu first.
+  - Stack **Normal** or **Compact** rows above or below the editor, or place controls on either side of the horizontal scrollbar.
+  - Show the current Git branch, repository or solution alongside breadcrumbs and file actions. Choose which items move to the overflow menu first.
   - Set separate colors for light and dark editors.
 
 - **Settings sync and backup**
-  - Sync layouts, file type rules and preferences through Visual Studio or transfer them as JSON.
+  - Sync layouts, file type rules, global branch rules and preferences through Visual Studio or transfer them as JSON.
   - Keep external tools and diagnostics settings separate on each device.
 
 - **Visual Studio integration**
@@ -52,13 +54,19 @@ Editor Bar also recognizes C# 15 unions and extension indexers in compatible ver
 
 ## Quick actions
 
-Right-click the file name to copy its full or relative path. Use the buttons on the bar to locate the file in Solution Explorer, open it in your default or custom editor, or open its folder in File Explorer or a terminal.
+The file name segment can show the path relative to your project or solution. Right-click it to copy the full or relative path. In a Git repository, use the **Git** submenu to copy the branch name or open a terminal at the repository root.
+
+![The context menu for Web\Services\Orders.cs on the bottom editor bar, with Git expanded to show branch, repository and worktree commands.](file-label.png)
+
+The buttons on the right locate `Orders.cs` in Solution Explorer, open its folder in File Explorer or open a terminal there. You can also add buttons to open the file in your default or custom editor.
+
+Choose **Git > Browse Worktrees** in Visual Studio to switch worktrees or open a linked GitHub pull request. To compare `Orders.cs` across worktrees, right-click the file name segment and choose **Git > Worktrees**. Select another worktree and click **Compare**.
 
 If your project targets multiple frameworks, use the project breadcrumb to switch the active framework for IntelliSense.
 
 Right-click empty space on any row to open the **Options** menu. Position and display changes apply to the row you clicked.
 
-## Customize your layout in 5.0
+## Customize your layout
 
 You can stack rows for any file type and set the size of each row independently.
 
@@ -68,11 +76,28 @@ In this C# example, the first row shows the file path and quick actions. A compa
 
 1. Open a C# file and choose **View > Editor Bar > Options**.
 2. If the layout is shared, select **Customize .cs files** to make an independent copy.
-3. In **Editor bars**, select **Add row** on the top editor bar. Set the new row's **Size** to **Compact** and drag the **Structure** tile onto it. Leave **Location** on the first row.
-4. To share the layout with C# scripts, open **File types** and change the `.cs` rule to `.cs, .csx`.
-5. Select **Apply**.
+3. In **Editor bars**, open the menu on the top row and choose **Add row below**. Set the new row to **Compact** and drag **Code structure** onto it. Leave **Location breadcrumbs** on the first row.
+4. Drag **Relative path** from the **Toolbox** onto the **Bottom editor bar**. Add **Flexible space** followed by **Locate in Solution Explorer**, **Open containing folder** and **Open terminal**.
+5. Select the file name segment. In **Properties**, set **Double-click** to **Open containing folder** and **Ctrl + double-click** to **Copy relative path**.
+6. To share the layout with C# scripts, open **File types** and change the `.cs` rule to `.cs, .csx`.
+7. Select **Apply**.
 
-![Editor Bar Settings showing the two-row layout shared by .cs and .csx files.](editor-bar-settings.png)
+![Editor Bar Settings with the file name segment selected on the bottom bar. The Properties pane shows the display format and both double-click actions.](editor-bar-settings.png)
+
+### Show the current Git branch
+
+Drag **Git branch** from the **Toolbox** onto a row and select **Apply**. Right-click the branch name to open **Git Branch Rules**, or right-click the file name and choose **Git > Branch Rules**.
+
+1. Choose **Add global rule**, enter `feature/*` and pick blue. This colors feature branches across all layouts and solutions.
+2. Choose **Add solution rule**, enter `feature/order-history` and pick the star under **Shapes**. Leave the color inherited.
+
+**Preview** shows which rule supplies each setting. The star comes from the solution rule and its blue color comes from the global rule. You can use an emoji in place of a shape. Select **OK** to save.
+
+Solution rules take priority for this repository and stay in the solution's `.vs` folder.
+
+![Git Branch Rules for Store.slnx. The preview shows a blue star for feature/order-history and identifies the two matching rules.](branch-rules.png)
+
+To show `feature/order-history - Orders.cs` in one segment, add a **Custom label**. In **Properties**, set **Text** to `$(GitBranch) - $(FileName)` and turn on **Expand variables**.
 
 ### Choose which files use a layout
 
@@ -82,30 +107,53 @@ To hide the bar in generated C# files, assign `*.Designer.cs, *.g.cs` to an empt
 
 ### Customize rows and save your settings
 
-- Stack rows above or below the editor or beside the zoom control. Drag items from the **Toolbox** and select a tile to edit its **Properties** and overflow priority.
-- Choose separate colors for light and dark editors in **Appearance**.
+- Search the **Toolbox** and drag a segment onto a row. Use **Separator** to group related actions. Press **Ctrl+Z** to undo a layout edit or **Ctrl+Y** to redo it.
+- Select a segment and set **Responsive overflow** in **Properties** to choose which items move to the overflow menu first.
+- In **Appearance**, choose a breadcrumb style and icons for each layout. Set separate colors for light and dark editors.
 - Import or export a JSON backup in **Settings > Advanced**.
 
-On each device, sign in to Visual Studio with the same account and enable Visual Studio settings sync. In Editor Bar Settings, open **Settings > Advanced**, select **Sync my Editor Bar settings across devices** and choose **Apply**. External tools, diagnostics and the Editor Bar on/off switch stay on each device.
+On each device, sign in to Visual Studio with the same account and enable Visual Studio settings sync. In Editor Bar Settings, open **Settings > Advanced**, select **Sync my Editor Bar settings across devices** and choose **Apply**. Global branch rules sync with your layouts. Solution rules, worktree view preferences, external tools, diagnostics and the Editor Bar on/off switch stay on each device.
+
+**Upgrading from 5.0?** Update Editor Bar on each device before editing synced settings. Version 5.1 can read 5.0 settings. Once 5.1 uploads a change, devices running 5.0 keep their local settings and pause sync until you update them.
 
 Open **View > Editor Bar > What's New** to compare C# and JSON layouts and see how to arrange rows.
 
 ## Changes
 
+### v5.1.0
+* **Added: Custom text segments can include file, solution, Git and environment variables.**
+* **Added: New segments show the current Git branch, repository and solution name.** Set a color and a shape or emoji for a branch name or pattern. The preview shows which global or solution rule supplies each one.
+* **Added: Choose Git > Browse Worktrees to switch between worktrees.** Filter by branch or path and check the status of linked GitHub pull requests. The dialog remembers your sort order and grouping for each solution.
+* Added: Right-click the file name segment and choose **Git > Worktrees** to open the same file in another worktree or compare the two copies.
+* Added: The **Git** submenu lets you copy the branch name or repository path and open a terminal at the repository root.
+* Added: The Toolbox is now searchable and includes presets for the file name, relative path and full path.
+* Added: You can undo and redo layout edits with Ctrl+Z and Ctrl+Y.
+* Added: You can place controls on either side of the horizontal scrollbar.
+* Added: You can repeat labels and actions on the same row. Use separators to group related items.
+* Added: Each layout can have its own breadcrumb style, icons and top row colors. Adjacent breadcrumbs share a style but keep separate search settings.
+* Changed: Editor Bar 5.1 reads synced settings from 5.0. After the first upload from 5.1, devices running 5.0 keep their local settings and pause sync until you update them.
+* Fixed: A brief file lock could prevent Editor Bar from saving settings.
+
 ### v5.0.0
-* **Added: Separate Editor Bar layouts for different file types.**
-* **Added: Support for stacking rows above or below the editor or next to the zoom control. Each row can have its own size.**
-* **Added: A standalone Editor Bar Settings window for customizing the active layout.**
-* Added: File name rules can combine extensions, exact names and wildcard patterns, such as `.cs, Dockerfile, appsettings*.json`. The first matching rule selects the layout. "All other files" is the fallback.
-* Added: Autocomplete for file extensions and Visual Studio content types. Press Ctrl+Space to see suggestions.
-* Added: Items can be dragged from the Toolbox onto a row. The Properties pane lets you edit each item and choose which items move to the overflow menu first.
-* Added: Right-clicking empty space on any row opens its Options menu.
-* Added: Optional settings sync through Visual Studio for layouts, file type rules, appearance and display preferences.
-* Added: JSON import and export for portable settings. External tools, diagnostics and application state stay on the local machine.
-* Added: Support for C# 15 unions and extension indexers in compatible versions of Visual Studio 2026.
+* **Added: Each file type can have its own Editor Bar layout.**
+* **Added: You can stack rows above or below the editor or next to the zoom control.** Each row can have its own size.
+* **Added: Editor Bar Settings now opens in a separate window.** Customize the active layout from **View > Editor Bar > Options** or **Tools > Options**.
+* Added: File name rules can combine extensions, exact names and wildcard patterns, such as `.cs, Dockerfile, appsettings*.json`. The first matching rule selects the layout. If no rule matches, Editor Bar uses **All other files**.
+* Added: Press Ctrl+Space to autocomplete file extensions and Visual Studio content types.
+* Added: Drag items from the Toolbox onto a row. Use the Properties pane to customize each item and choose which items move to the overflow menu first.
+* Added: Right-click empty space on a row to open its **Options** menu.
+* Added: You can scroll the path with the mouse wheel or a thin horizontal scrollbar. The action buttons stay in place.
+* Added: Click the ellipsis in the path to search hidden breadcrumbs or **More Editor Bar items** at the end of the row to search hidden actions.
+* Added: Editor Bar automatically backs up and migrates your existing settings on first use.
+* Added: Visual Studio can now sync your layouts, file type rules, appearance and display preferences across devices.
+* Added: You can import and export portable settings as JSON. External tools, diagnostics and application state stay on the local machine.
+* Added: Editor Bar recognizes C# 15 unions and extension indexers in compatible versions of Visual Studio 2026.
+* Changed: Adjacent Location and Structure breadcrumbs now form a single trail. Editor Bar shortens parameter lists first to keep the current file or member in view. Hover over a shortened signature to see it in full.
+* Changed: Keyboard shortcuts now select hidden breadcrumbs in the list. Press the Right arrow key to browse the selected breadcrumb's files or members.
 * Changed: The What's New tour now previews C# and JSON layouts and shows how to customize rows.
-* Changed: Row menu commands now apply to the current row in the active layout. Rows can only be moved to an empty position.
-* Changed: Editor Bar now backs up and migrates existing settings on first use.
+* Changed: Row menu commands now apply to the selected row in the active layout. You can move a row only to an empty position.
+* Fixed: Editor Bar could fail to load in Visual Studio 2022 version 17.4.
+* Fixed: Upgrading settings could report a conflict when the same color was stored by name and by value.
 * Fixed: Location breadcrumbs now skip solution folders that disappear during a refresh.
 
 ### v4.5.0
