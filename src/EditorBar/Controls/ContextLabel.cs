@@ -25,6 +25,8 @@ internal sealed class ContextLabel(LayoutElement element) : ContentPresenter
 
     internal LabelStyleRule? LocalMark { get; set; }
 
+    internal ContextLabelSettings GlobalBranchRules { get; set; } = ContextLabelSettings.Empty;
+
     internal ICommand? EditMarksCommand { get; set; }
 
     internal void ShowCustomText(string text)
@@ -94,10 +96,9 @@ internal sealed class ContextLabel(LayoutElement element) : ContentPresenter
             return;
         }
 
-        var settings = (ContextLabelSettings)element.Settings;
         var style = (element.ElementId == BuiltInElementIds.GitBranchLabel
-            ? settings.MatchBranch(name!, this.LocalMark)
-            : settings.Match(name!)) ?? LabelStyleRule.Default;
+            ? this.GlobalBranchRules.MatchBranch(name!, this.LocalMark)
+            : ((ContextLabelSettings)element.Settings).Match(name!)) ?? LabelStyleRule.Default;
         var title = LayoutElementCatalog.Find(element.ElementId)!.DisplayName;
         var button = new Button
         {
@@ -108,7 +109,7 @@ internal sealed class ContextLabel(LayoutElement element) : ContentPresenter
         AutomationProperties.SetName(button, $"{title} - {name}");
         if (this.EditMarksCommand is { } edit)
         {
-            const string help = "Click to open the Git menu. Right-click to edit solution branch marks.";
+            const string help = "Click to open the Git menu. Right-click to edit branch rules.";
             button.ToolTip += Environment.NewLine + help;
             AutomationProperties.SetHelpText(button, help);
             button.ContextMenuOpening += (_, args) =>
@@ -122,10 +123,10 @@ internal sealed class ContextLabel(LayoutElement element) : ContentPresenter
         this.Content = button;
         this.OverflowItem = new MemberListItemViewModel
         {
-            PrimaryName = (style.Emoji + " " + name).Trim(),
+            PrimaryName = string.IsNullOrEmpty(style.Icon) ? name! : $"{style.Icon} {name}",
             SecondaryName = title,
             SearchText = $"{title} {name} {path}",
-            ImageMoniker = GetIcon(element.ElementId, style.Icon),
+            ImageMoniker = style.Icon == null ? GetDefaultIcon(element.ElementId) : null,
             Command = command,
             ContextCommand = this.EditMarksCommand,
         };
@@ -138,7 +139,7 @@ internal sealed class ContextLabel(LayoutElement element) : ContentPresenter
             Orientation = Orientation.Horizontal,
             Margin = new Thickness(6, 0, 6, 0),
         };
-        if (style.Accent.A > 0 && !SystemParameters.HighContrast)
+        if (style.Accent.A > 0 && !SystemParameters.HighContrast && LabelSymbols.FindShape(style.Icon) == null)
         {
             panel.Children.Add(new Border
             {
@@ -150,27 +151,11 @@ internal sealed class ContextLabel(LayoutElement element) : ContentPresenter
             });
         }
 
-        if (style.Icon != LabelIcon.None)
+        if (LabelSymbols.Create(style.Icon, style.Accent.ToMediaColor(), elementId) is { } image)
         {
-            panel.Children.Add(new CrispImage
-            {
-                Moniker = GetIcon(elementId, style.Icon),
-                Margin = new Thickness(0, 0, 4, 0),
-                VerticalAlignment = VerticalAlignment.Center,
-            });
-        }
-
-        if (!string.IsNullOrWhiteSpace(style.Emoji))
-        {
-            panel.Children.Add(new TextBlock
-            {
-                Text = style.Emoji.Trim(),
-                FontFamily = new FontFamily("Segoe UI Emoji"),
-                Margin = new Thickness(0, 0, 4, 0),
-                VerticalAlignment = VerticalAlignment.Center,
-                MaxWidth = 48,
-                TextTrimming = TextTrimming.CharacterEllipsis,
-            });
+            image.Margin = new Thickness(0, 0, 4, 0);
+            image.VerticalAlignment = VerticalAlignment.Center;
+            panel.Children.Add(image);
         }
 
         var label = CreateTextBlock(name);
@@ -186,19 +171,10 @@ internal sealed class ContextLabel(LayoutElement element) : ContentPresenter
         VerticalAlignment = VerticalAlignment.Center,
     };
 
-    private static ImageMoniker GetIcon(string elementId, LabelIcon icon) => icon switch
+    internal static ImageMoniker GetDefaultIcon(string elementId) => elementId switch
     {
-        LabelIcon.None => default,
-        LabelIcon.Favorite => KnownMonikers.Favorite,
-        LabelIcon.Flag => KnownMonikers.Flag,
-        LabelIcon.Lock => KnownMonikers.Lock,
-        LabelIcon.Warning => KnownMonikers.StatusWarning,
-        LabelIcon.Bug => KnownMonikers.Bug,
-        LabelIcon.Branch => KnownMonikers.Branch,
-        LabelIcon.Repository => KnownMonikers.Repository,
-        LabelIcon.Solution => KnownMonikers.Solution,
-        _ when elementId == BuiltInElementIds.GitBranchLabel => KnownMonikers.Branch,
-        _ when elementId == BuiltInElementIds.GitRepositoryLabel => KnownMonikers.Repository,
+        BuiltInElementIds.GitBranchLabel => KnownMonikers.Branch,
+        BuiltInElementIds.GitRepositoryLabel => KnownMonikers.Repository,
         _ => KnownMonikers.Solution,
     };
 }

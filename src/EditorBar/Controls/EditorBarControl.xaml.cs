@@ -18,6 +18,7 @@ using System.Windows.Media;
 using JPSoftworks.EditorBar.Commands;
 using JPSoftworks.EditorBar.Commands.Abstractions;
 using JPSoftworks.EditorBar.Configuration;
+using JPSoftworks.EditorBar.Configuration.VisualStudio;
 using JPSoftworks.EditorBar.Helpers;
 using JPSoftworks.EditorBar.Helpers.Events;
 using JPSoftworks.EditorBar.Helpers.Presentation;
@@ -223,6 +224,7 @@ internal partial class EditorBarControl : IDisposable
         }
         else if (id == BuiltInElementIds.GitBranchLabel)
         {
+            label.GlobalBranchRules = ConfigurationHost.Current.Portable.GitBranch;
             this._viewModel.BranchLabel.Subscribe(state =>
             {
                 var repository = state.Repository;

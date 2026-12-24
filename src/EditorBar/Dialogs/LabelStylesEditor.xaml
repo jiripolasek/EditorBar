@@ -3,92 +3,257 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:controls="clr-namespace:JPSoftworks.EditorBar.Controls"
+    xmlns:imagingUI="clr-namespace:Microsoft.VisualStudio.PlatformUI;assembly=Microsoft.VisualStudio.Imaging"
     xmlns:platformUI="clr-namespace:Microsoft.VisualStudio.PlatformUI;assembly=Microsoft.VisualStudio.Shell.15.0"
     xmlns:shell="clr-namespace:Microsoft.VisualStudio.Shell;assembly=Microsoft.VisualStudio.Shell.15.0"
+    imagingUI:ImageThemingUtilities.ImageBackgroundColor="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBackgroundColorKey}}"
     Background="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBackgroundBrushKey}}"
     FontFamily="{DynamicResource {x:Static shell:VsFonts.EnvironmentFontFamilyKey}}"
     FontSize="{DynamicResource {x:Static shell:VsFonts.EnvironmentFontSizeKey}}"
-    Foreground="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowTextBrushKey}}">
+    Foreground="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowTextBrushKey}}"
+    UseLayoutRounding="True">
     <UserControl.Resources>
         <ResourceDictionary>
             <ResourceDictionary.MergedDictionaries>
                 <ResourceDictionary Source="/EditorBar;component/Controls/Options/OptionsFluentStyles.xaml" />
             </ResourceDictionary.MergedDictionaries>
+            <BooleanToVisibilityConverter x:Key="BooleanToVisibilityConverter" />
             <Style BasedOn="{StaticResource FluentButtonStyle}" TargetType="Button">
+                <Setter Property="MinWidth" Value="48" />
                 <Setter Property="Padding" Value="8,3" />
+            </Style>
+            <Style x:Key="RulePattern" TargetType="TextBlock">
+                <Setter Property="TextTrimming" Value="CharacterEllipsis" />
+                <Setter Property="ToolTip" Value="{Binding Text, RelativeSource={RelativeSource Self}}" />
+                <Setter Property="VerticalAlignment" Value="Center" />
+            </Style>
+            <Style x:Key="SymbolChoice" TargetType="RadioButton">
+                <Setter Property="GroupName" Value="LabelSymbol" />
+                <Setter Property="Foreground" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowTextBrushKey}}" />
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="BorderBrush" Value="Transparent" />
+                <Setter Property="Padding" Value="2" />
+                <Setter Property="Margin" Value="1" />
+                <Setter Property="Template">
+                    <Setter.Value>
+                        <ControlTemplate TargetType="RadioButton">
+                            <Border
+                                x:Name="Tile"
+                                Padding="{TemplateBinding Padding}"
+                                Background="{TemplateBinding Background}"
+                                BorderBrush="{TemplateBinding BorderBrush}"
+                                BorderThickness="1"
+                                CornerRadius="4">
+                                <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" RecognizesAccessKey="True" />
+                            </Border>
+                            <ControlTemplate.Triggers>
+                                <Trigger Property="IsMouseOver" Value="True">
+                                    <Setter TargetName="Tile" Property="Background" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.CommandBarMouseOverBackgroundBeginBrushKey}}" />
+                                </Trigger>
+                                <Trigger Property="IsChecked" Value="True">
+                                    <Setter TargetName="Tile" Property="Background" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.AccentPaleBrushKey}}" />
+                                    <Setter TargetName="Tile" Property="BorderBrush" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.SystemHighlightBrushKey}}" />
+                                </Trigger>
+                                <Trigger Property="IsKeyboardFocused" Value="True">
+                                    <Setter TargetName="Tile" Property="BorderBrush" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowTextBrushKey}}" />
+                                </Trigger>
+                                <Trigger Property="IsEnabled" Value="False">
+                                    <Setter TargetName="Tile" Property="Opacity" Value="0.5" />
+                                </Trigger>
+                            </ControlTemplate.Triggers>
+                        </ControlTemplate>
+                    </Setter.Value>
+                </Setter>
+            </Style>
+            <Style x:Key="SymbolMode" BasedOn="{StaticResource SymbolChoice}" TargetType="RadioButton">
+                <Setter Property="Padding" Value="9,4" />
+                <Setter Property="Background" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.CommandBarGradientBeginBrushKey}}" />
+                <Setter Property="BorderBrush" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.ControlOutlineBrushKey}}" />
             </Style>
         </ResourceDictionary>
     </UserControl.Resources>
-    <Grid Margin="18">
+    <Grid Margin="20,16,20,16">
         <Grid.RowDefinitions>
-            <RowDefinition Height="Auto" />
             <RowDefinition Height="*" />
             <RowDefinition Height="Auto" />
         </Grid.RowDefinitions>
-        <TextBlock x:Name="Instructions" Margin="0,0,0,14" TextWrapping="Wrap">
-            The first matching style wins. Use * for any text and ? for one character. Put * last to set a default.
-        </TextBlock>
-        <Grid Grid.Row="1">
+        <Grid>
             <Grid.ColumnDefinitions>
-                <ColumnDefinition Width="4*" MinWidth="235" />
+                <ColumnDefinition Width="4*" />
                 <ColumnDefinition Width="5*" />
             </Grid.ColumnDefinitions>
             <DockPanel>
-                <Button
-                    x:Name="AddCurrent"
-                    Margin="0,6,0,0"
-                    Click="Add_OnClick"
-                    Content="Add _current branch"
-                    DockPanel.Dock="Bottom"
-                    Visibility="Collapsed" />
-                <WrapPanel DockPanel.Dock="Bottom" Margin="0,8,0,0">
-                    <Button x:Name="Add" Click="Add_OnClick" Content="_Add" />
-                    <Button x:Name="Remove" Margin="5,0,0,0" Click="Remove_OnClick" Content="_Remove" />
-                    <Button x:Name="Up" Margin="12,0,0,0" Click="Move_OnClick" Content="_Up" />
-                    <Button x:Name="Down" Margin="5,0,0,0" Click="Move_OnClick" Content="_Down" />
-                </WrapPanel>
-                <Grid>
-                    <ListBox
-                        x:Name="Rules"
-                        AutomationProperties.Name="Label styles in priority order"
-                        DisplayMemberPath="Pattern"
-                        SelectionChanged="Rules_OnSelectionChanged"
-                        Style="{StaticResource FluentListBoxStyle}" />
-                    <TextBlock
-                        x:Name="Empty"
-                        Margin="12"
-                        VerticalAlignment="Center"
-                        Style="{StaticResource FluentHintTextStyle}"
-                        Text="Add a style to customize the label."
-                        TextAlignment="Center" />
-                </Grid>
+                <Button x:Name="AddCurrent" DockPanel.Dock="Bottom" Margin="0,6,0,0" Click="Add_OnClick" Content="Add _current branch" Visibility="Collapsed" />
+                <UniformGrid DockPanel.Dock="Bottom" Margin="-3,8,-3,0" Rows="1">
+                    <Button x:Name="Add" Margin="3,0" Click="Add_OnClick" Content="_Add rule" />
+                    <Button x:Name="AddGlobal" Margin="3,0" Click="Add_OnClick" Content="Add _global rule" Visibility="Collapsed" />
+                </UniformGrid>
+                <Border Padding="0" Background="{DynamicResource {x:Static platformUI:ThemedDialogColors.ListBoxBrushKey}}" Style="{StaticResource FluentSurfaceStyle}">
+                    <DockPanel>
+                        <Border
+                            DockPanel.Dock="Bottom"
+                            Padding="8"
+                            Background="{DynamicResource {x:Static platformUI:EnvironmentColors.CommandBarGradientBeginBrushKey}}"
+                            BorderBrush="{DynamicResource {x:Static platformUI:EnvironmentColors.ControlOutlineBrushKey}}"
+                            BorderThickness="0,1,0,0"
+                            CornerRadius="0,0,6,6">
+                            <DockPanel LastChildFill="False">
+                                <Button x:Name="Remove" Click="Remove_OnClick" Content="_Remove" />
+                                <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                                    <Button x:Name="Up" AutomationProperties.Name="Move rule up" Click="Move_OnClick" ToolTip="Move rule up">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Margin="0,0,5,0" VerticalAlignment="Center" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE74A;" />
+                                            <AccessText Text="_Up" />
+                                        </StackPanel>
+                                    </Button>
+                                    <Button x:Name="Down" Margin="6,0,0,0" AutomationProperties.Name="Move rule down" Click="Move_OnClick" ToolTip="Move rule down">
+                                        <StackPanel Orientation="Horizontal">
+                                            <TextBlock Margin="0,0,5,0" VerticalAlignment="Center" FontFamily="Segoe Fluent Icons, Segoe MDL2 Assets" Text="&#xE74B;" />
+                                            <AccessText Text="_Down" />
+                                        </StackPanel>
+                                    </Button>
+                                </StackPanel>
+                            </DockPanel>
+                        </Border>
+                        <TextBlock x:Name="Instructions" DockPanel.Dock="Bottom" Margin="12,10,12,12" Style="{StaticResource FluentHintTextStyle}">
+                            The first matching rule wins. Use * for any text and ? for one character. Put * last to set a default.
+                        </TextBlock>
+                        <Grid Margin="5">
+                            <ListBox
+                                x:Name="Rules"
+                                AutomationProperties.Name="Label rules in priority order"
+                                BorderThickness="0"
+                                ScrollViewer.CanContentScroll="False"
+                                SelectionChanged="Rules_OnSelectionChanged"
+                                Style="{StaticResource FluentListBoxStyle}">
+                                <ListBox.GroupStyle>
+                                    <GroupStyle>
+                                        <GroupStyle.HeaderTemplate>
+                                            <DataTemplate>
+                                                <StackPanel Margin="6,9,6,6">
+                                                    <TextBlock FontWeight="SemiBold" Text="{Binding Name.Title}" />
+                                                    <TextBlock Margin="0,2,0,0" Style="{StaticResource FluentHintTextStyle}" Text="{Binding Name.Description}" />
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </GroupStyle.HeaderTemplate>
+                                    </GroupStyle>
+                                </ListBox.GroupStyle>
+                                <ListBox.ItemTemplate>
+                                    <DataTemplate>
+                                        <DockPanel MinHeight="30" Margin="4,0">
+                                            <Border Width="4" Height="16" Margin="0,0,6,0" CornerRadius="2">
+                                                <Border.Background>
+                                                    <SolidColorBrush Color="{Binding Accent}" />
+                                                </Border.Background>
+                                            </Border>
+                                            <ContentPresenter Width="18" Margin="0,0,6,0" HorizontalAlignment="Center" VerticalAlignment="Center" Content="{Binding SymbolImage}" />
+                                            <TextBlock
+                                                DockPanel.Dock="Right"
+                                                Margin="6,0,0,0"
+                                                VerticalAlignment="Center"
+                                                Style="{StaticResource FluentHintTextStyle}"
+                                                Text="Suggested"
+                                                Visibility="{Binding IsSuggested, Converter={StaticResource BooleanToVisibilityConverter}}" />
+                                            <TextBlock Style="{StaticResource RulePattern}" Text="{Binding Pattern}" />
+                                        </DockPanel>
+                                    </DataTemplate>
+                                </ListBox.ItemTemplate>
+                            </ListBox>
+                            <TextBlock
+                                x:Name="Empty"
+                                Margin="12"
+                                VerticalAlignment="Center"
+                                Style="{StaticResource FluentHintTextStyle}"
+                                Text="Add a rule to customize the label."
+                                TextAlignment="Center" />
+                        </Grid>
+                    </DockPanel>
+                </Border>
             </DockPanel>
-            <ScrollViewer Grid.Column="1" Margin="20,0,0,0" VerticalScrollBarVisibility="Auto">
+            <ScrollViewer x:Name="DetailsScroll" Grid.Column="1" Margin="20,0,0,0" VerticalScrollBarVisibility="Auto">
                 <StackPanel x:Name="Details" DataContext="{Binding SelectedItem, ElementName=Rules}">
-                    <Label x:Name="PatternLabel" Padding="0,0,0,5" Content="_Name or pattern" Target="{Binding ElementName=Pattern}" />
+                    <Label x:Name="PatternLabel" Padding="0,0,0,6" Content="_Name or pattern" FontWeight="SemiBold" Target="{Binding ElementName=Pattern}" />
                     <TextBox x:Name="Pattern" Style="{StaticResource FluentTextBoxStyle}" Text="{Binding Pattern, UpdateSourceTrigger=PropertyChanged}" />
-                    <TextBlock x:Name="Example" Margin="0,4,0,12" Style="{StaticResource FluentHintTextStyle}" />
-                    <Label Padding="0,0,0,5" Content="_Icon" Target="{Binding ElementName=Icon}" />
-                    <ComboBox x:Name="Icon" SelectedItem="{Binding Icon, Mode=TwoWay}" Style="{StaticResource FluentComboBoxStyle}" />
-                    <Label Padding="0,12,0,5" Content="_Emoji" Target="{Binding ElementName=Emoji}" />
-                    <TextBox
-                        x:Name="Emoji"
-                        FontFamily="Segoe UI Emoji"
-                        Style="{StaticResource FluentTextBoxStyle}"
-                        Text="{Binding Emoji, UpdateSourceTrigger=PropertyChanged}" />
-                    <TextBlock x:Name="EmojiHint" Margin="0,4,0,12" Style="{StaticResource FluentHintTextStyle}" Text="Press Windows + . to choose an emoji." />
-                    <StackPanel Orientation="Horizontal">
-                        <controls:ColorButton Label="Accent color" SelectedColor="{Binding Accent, Mode=TwoWay}" />
-                        <Button Margin="8,0,0,0" Click="ClearColor_OnClick" Content="Clear color" />
+                    <TextBlock x:Name="Example" Margin="0,5,0,16" Style="{StaticResource FluentHintTextStyle}" />
+                    <TextBlock
+                        x:Name="GlobalHint"
+                        Margin="0,5,0,16"
+                        Style="{StaticResource FluentHintTextStyle}"
+                        Visibility="Collapsed" />
+                    <StackPanel Margin="0,0,0,16" KeyboardNavigation.DirectionalNavigation="Contained">
+                        <DockPanel Margin="0,0,0,6">
+                            <RadioButton x:Name="NoSymbol" Content="_None" DockPanel.Dock="Right" Style="{StaticResource SymbolMode}" ToolTip="Hide the icon" />
+                            <RadioButton x:Name="DefaultSymbol" DockPanel.Dock="Right" Margin="0,1,5,1" Style="{StaticResource SymbolMode}" />
+                            <Label Padding="0" VerticalAlignment="Center" Content="_Icons" FontWeight="SemiBold" Target="{Binding ElementName=DefaultSymbol}" />
+                        </DockPanel>
+                        <Border Padding="10,5,5,5" Style="{StaticResource FluentSurfaceStyle}">
+                            <Grid>
+                                <Grid.ColumnDefinitions>
+                                    <ColumnDefinition Width="Auto" />
+                                    <ColumnDefinition Width="*" />
+                                </Grid.ColumnDefinitions>
+                                <UniformGrid Margin="0,0,6,0" Columns="1">
+                                    <TextBlock VerticalAlignment="Center" Style="{StaticResource FluentHintTextStyle}" Text="Shapes" ToolTip="Shapes use the accent color" />
+                                    <TextBlock VerticalAlignment="Center" Style="{StaticResource FluentHintTextStyle}" Text="Emoji" />
+                                </UniformGrid>
+                                <UniformGrid x:Name="Symbols" Grid.Column="1" MinHeight="68" AutomationProperties.Name="Icons" Columns="8" />
+                            </Grid>
+                        </Border>
+                        <DockPanel x:Name="CustomRow" Margin="0,8,0,0" Visibility="Collapsed">
+                            <Label Padding="0,0,8,0" VerticalAlignment="Center" Content="_Emoji" Target="{Binding ElementName=CustomEmoji}" />
+                            <TextBox
+                                x:Name="CustomEmoji"
+                                Width="64"
+                                FontFamily="Segoe UI Emoji"
+                                Style="{StaticResource FluentTextBoxStyle}"
+                                TextChanged="CustomEmoji_OnTextChanged" />
+                            <TextBlock Margin="8,0,0,0" VerticalAlignment="Center" Style="{StaticResource FluentHintTextStyle}" Text="Paste or press Win + period." />
+                        </DockPanel>
                     </StackPanel>
-                    <TextBlock Margin="0,16,0,6" FontWeight="SemiBold" Text="Preview" />
-                    <Border Padding="6,8" Style="{StaticResource FluentSurfaceStyle}">
-                        <ContentPresenter x:Name="Preview" />
+                    <WrapPanel>
+                        <TextBlock Width="60" VerticalAlignment="Center" FontWeight="SemiBold" Text="Color" />
+                        <controls:ColorButton x:Name="AccentButton" Label="Choose color" SelectedColor="{Binding DisplayColor, Mode=TwoWay}" ToolTip="Choose an accent color" />
+                        <Button x:Name="ClearColor" Margin="8,0,0,0" Click="ClearColor_OnClick" Content="Clear color" />
+                    </WrapPanel>
+                    <TextBlock Margin="0,20,0,7" FontWeight="SemiBold" Text="Preview" />
+                    <Border Padding="12,10" Style="{StaticResource FluentSurfaceStyle}">
+                        <StackPanel>
+                            <ContentPresenter
+                                x:Name="Preview"
+                                Margin="-6,0,0,0"
+                                imagingUI:ImageThemingUtilities.ImageBackgroundColor="{DynamicResource {x:Static platformUI:EnvironmentColors.CommandBarGradientBeginColorKey}}"
+                                TextElement.Foreground="{DynamicResource {x:Static platformUI:EnvironmentColors.CommandBarTextActiveBrushKey}}" />
+                            <StackPanel x:Name="PreviewSources" Visibility="Collapsed">
+                                <Border Height="1" Margin="0,10,0,8" Background="{DynamicResource {x:Static platformUI:EnvironmentColors.ControlOutlineBrushKey}}" />
+                                <TextBlock x:Name="SampleHint" Margin="0,0,0,6" Style="{StaticResource FluentHintTextStyle}" Text="This sample uses only the selected rule." />
+                                <Grid>
+                                    <Grid.ColumnDefinitions>
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="Auto" />
+                                        <ColumnDefinition Width="*" />
+                                    </Grid.ColumnDefinitions>
+                                    <Grid.RowDefinitions>
+                                        <RowDefinition Height="Auto" />
+                                        <RowDefinition Height="Auto" />
+                                    </Grid.RowDefinitions>
+                                    <TextBlock Margin="0,0,14,5" FontWeight="SemiBold" Text="Color" />
+                                    <TextBlock x:Name="ColorScope" Grid.Column="1" Margin="0,0,12,5" Style="{StaticResource FluentHintTextStyle}" />
+                                    <TextBlock x:Name="ColorPattern" Grid.Column="2" Margin="0,0,0,5" Style="{StaticResource RulePattern}" />
+                                    <TextBlock x:Name="IconSourceLabel" Grid.Row="1" Margin="0,0,14,0" FontWeight="SemiBold" Text="Icon" />
+                                    <TextBlock x:Name="IconScope" Grid.Row="1" Grid.Column="1" Margin="0,0,12,0" Style="{StaticResource FluentHintTextStyle}" />
+                                    <TextBlock x:Name="IconPattern" Grid.Row="1" Grid.Column="2" Style="{StaticResource RulePattern}" />
+                                </Grid>
+                            </StackPanel>
+                        </StackPanel>
                     </Border>
+                    <TextBlock x:Name="OverrideHint" Margin="0,8,0,0" Style="{StaticResource FluentHintTextStyle}" Visibility="Collapsed">
+                        Choose <Bold>Add current branch</Bold> to override this rule in this solution only.
+                    </TextBlock>
                 </StackPanel>
             </ScrollViewer>
         </Grid>
-        <DockPanel Grid.Row="2" Margin="0,18,0,0">
+        <Border Grid.Row="1" Height="1" Margin="0,16,0,0" VerticalAlignment="Top" Background="{DynamicResource {x:Static platformUI:EnvironmentColors.ControlOutlineBrushKey}}" />
+        <DockPanel Grid.Row="1" Margin="0,30,0,0">
             <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
                 <Button x:Name="Save" MinWidth="80" Click="Save_OnClick" Content="OK" IsDefault="True" />
                 <Button MinWidth="80" Margin="8,0,0,0" Content="Cancel" IsCancel="True" />

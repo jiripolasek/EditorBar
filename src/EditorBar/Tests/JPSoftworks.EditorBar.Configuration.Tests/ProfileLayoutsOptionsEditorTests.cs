@@ -158,7 +158,6 @@ public sealed class ProfileLayoutsOptionsEditorTests
     }
 
     [Theory]
-    [InlineData(BuiltInElementIds.GitBranchLabel)]
     [InlineData(BuiltInElementIds.GitRepositoryLabel)]
     [InlineData(BuiltInElementIds.SolutionLabel)]
     public async Task LabelRulesAreOptionalOrderedAndPortable(string id)
@@ -171,9 +170,9 @@ public sealed class ProfileLayoutsOptionsEditorTests
         Assert.False(Assert.Single(editor.Elements).IsIconButton);
         Assert.Null(Assert.IsType<ContextLabelSettings>(editor.SelectedElementSettings).Match("main"));
 
-        var exact = new LabelStyleRule("main", System.Drawing.Color.Orange, LabelIcon.Lock, char.ConvertFromUtf32(0x1F512));
-        var wildcard = new LabelStyleRule("feature/?*", System.Drawing.Color.FromArgb(22, 160, 90), LabelIcon.Flag, "");
-        var fallback = LabelStyleRule.Default with { Icon = LabelIcon.None };
+        var exact = new LabelStyleRule("main", System.Drawing.Color.Orange, "\U0001F512");
+        var wildcard = new LabelStyleRule("feature/?*", System.Drawing.Color.FromArgb(22, 160, 90), "\u25C6");
+        var fallback = LabelStyleRule.Default with { Icon = string.Empty };
         editor.UpdateSelectedElementSettings<ContextLabelSettings>(_ => new ContextLabelSettings([exact, wildcard, fallback]));
 
         Assert.Empty(dialog.ValidationErrors);
@@ -189,29 +188,111 @@ public sealed class ProfileLayoutsOptionsEditorTests
     }
 
     [Fact]
-    public void BranchLayoutFillsMissingMarkFieldsInOrder()
+    public void GlobalBranchRulesFillMissingSolutionFieldsInOrder()
     {
         var color = LabelStyleRule.Default with { Pattern = "feature/*", Accent = System.Drawing.Color.Green };
-        var icon = LabelStyleRule.Default with { Pattern = "feature/special", Icon = LabelIcon.Flag };
-        var fallback = new LabelStyleRule("*", System.Drawing.Color.Red, LabelIcon.Warning, "!");
+        var icon = LabelStyleRule.Default with { Pattern = "feature/special", Icon = "\u2605" };
+        var fallback = new LabelStyleRule("*", System.Drawing.Color.Red, "!");
         var settings = new ContextLabelSettings([color, icon, fallback]);
-        var mark = LabelStyleRule.Default with { Pattern = icon.Pattern, Emoji = "+" };
+        var mark = LabelStyleRule.Default with { Pattern = icon.Pattern, Icon = "+" };
 
-        Assert.Equal(color with { Icon = icon.Icon, Emoji = fallback.Emoji }, settings.MatchBranch("FEATURE/special"));
-        Assert.Equal(mark with { Accent = color.Accent, Icon = icon.Icon }, settings.MatchBranch(icon.Pattern, mark));
+        Assert.Equal(color with { Icon = icon.Icon }, settings.MatchBranch("FEATURE/special"));
+        Assert.Equal(mark with { Accent = color.Accent }, settings.MatchBranch(icon.Pattern, mark));
         Assert.Equal(color, settings.Match(icon.Pattern));
     }
 
     [Fact]
-    public async Task InvalidLabelStylesPreventSaving()
+    public void GlobalPreviewOnlyAttributesFieldsThatRulesSet()
+    {
+        var blank = new LabelStyleRule("feature/*", System.Drawing.Color.Transparent, null);
+        var hidden = LabelStyleRule.Default with { Icon = string.Empty };
+        var settings = new ContextLabelSettings([blank, hidden, hidden with { Icon = "\u2605" }]);
+        var match = settings.ResolveBranch("FEATURE/search");
+
+        Assert.Null(match.Accent);
+        Assert.Equal(new BranchStyleSource(hidden, true), match.Icon);
+        Assert.Equal(string.Empty, match.Style!.Icon);
+        Assert.Equal(settings.MatchBranch("FEATURE/search"), match.Style);
+    }
+
+    [Fact]
+    public void ShapeInheritsAccentWhileNoneBlocksTheGlobalIcon()
+    {
+        var fallback = new LabelStyleRule("feature/*", System.Drawing.Color.Blue, "\U0001F680");
+        var settings = new ContextLabelSettings([fallback]);
+        var shape = new LabelStyleRule("feature/topic", System.Drawing.Color.Empty, "\u25C6");
+        Assert.Equal(shape with { Accent = fallback.Accent }, settings.MatchBranch(shape.Pattern, shape));
+        var none = shape with { Icon = string.Empty };
+        Assert.Equal(none with { Accent = fallback.Accent }, settings.MatchBranch(none.Pattern, none));
+        var inherit = shape with { Icon = null };
+        Assert.Equal(fallback with { Pattern = shape.Pattern }, settings.MatchBranch(inherit.Pattern, inherit));
+    }
+
+    [Fact]
+    public async Task GlobalBranchRulesAreSharedAcrossLabelsAndProfiles()
     {
         var context = await ServiceTestContext.CreateAsync();
         using var dialog = new OptionsDialogCoordinator(context.Service, context.Reports.Enqueue);
-        var editor = new ProfileLayoutsOptionsEditor(dialog.ProfilesEditor);
-        editor.AddElement(BuiltInElementIds.GitBranchLabel, BottomRow, 0);
-        var invalid = LabelStyleRule.Default with { Pattern = " ", Icon = (LabelIcon)999, Emoji = "a\nb" };
-        editor.UpdateSelectedElementSettings<ContextLabelSettings>(_ => new ContextLabelSettings([invalid]));
-        Assert.Equal(3, dialog.ValidationErrors.Length);
+        var designer = new ProfileLayoutsOptionsEditor(dialog.ProfilesEditor);
+        designer.AddElement(BuiltInElementIds.GitBranchLabel, BottomRow, 0);
+        var blue = LabelStyleRule.Default with { Pattern = "feature/*", Accent = System.Drawing.Color.Blue };
+        Assert.Empty(dialog.GlobalBranchRules.Rules);
+        Assert.IsType<NoLayoutElementSettings>(designer.SelectedElementSettings);
+        dialog.GlobalBranchRules = new ContextLabelSettings([blue]);
+        designer.AddElement(BuiltInElementIds.GitBranchLabel, BottomRow, 1);
+        await dialog.ApplyAsync();
+
+        var profile = context.Service.Current.Configuration.Portable.Profiles[0];
+        var original = context.Service.Current.Configuration.Portable.GitBranch;
+        Assert.Equal(blue, original.MatchBranch("feature/search"));
+        var other = context.CreateService();
+        await other.InitializeAsync();
+        await other.UpdatePortableAsync(current => current with
+        {
+            Profiles = current.Profiles.Add(profile with { Id = "copy", Name = "Copy" }),
+        });
+
+        var green = blue with { Accent = System.Drawing.Color.Green };
+        var styles = new ContextLabelSettings([green]);
+        await context.Service.UpdatePortableAsync(current => current.WithBranchRules(original, styles));
+        Assert.True(context.Changes.Last().RequiresRowRefresh());
+        var saved = (await other.RefreshAsync()).Configuration.Portable;
+        Assert.Equal(green, saved.GitBranch.MatchBranch("feature/search"));
+        Assert.Equal(2, saved.GetProfile("copy").Layouts.Bottom[0].Elements.Length);
+        Assert.All(saved.Profiles.SelectMany(item => item.Layouts.Bottom[0].Elements),
+            element => Assert.IsType<NoLayoutElementSettings>(element.Settings));
+        Assert.Same(saved, saved.WithBranchRules(original, styles));
+        Assert.Throws<ConfigurationConflictException>(() => saved.WithBranchRules(original, ContextLabelSettings.Empty));
+        Assert.Throws<ConfigurationConflictException>(() => ConfigurationDefaults.CreatePortable().WithBranchRules(original, styles));
+    }
+
+    [Fact]
+    public async Task RemovingTheLastLabelKeepsGlobalRulesAndCancelDiscardsEdits()
+    {
+        var context = await ServiceTestContext.CreateAsync();
+        using var dialog = new OptionsDialogCoordinator(context.Service, context.Reports.Enqueue);
+        var designer = new ProfileLayoutsOptionsEditor(dialog.ProfilesEditor);
+        designer.AddElement(BuiltInElementIds.GitBranchLabel, BottomRow, 0);
+        var rule = LabelStyleRule.Default with { Pattern = "release/*", Icon = "\u2605" };
+        dialog.GlobalBranchRules = new ContextLabelSettings([rule]);
+        designer.RemoveSelectedElement();
+        await dialog.ApplyAsync();
+        Assert.Empty(context.Service.Current.Configuration.Portable.Profiles[0].Layouts.Bottom[0].Elements);
+        dialog.GlobalBranchRules = ContextLabelSettings.Empty;
+        dialog.Cancel();
+        Assert.Equal(rule, Assert.Single(context.Service.Current.Configuration.Portable.GitBranch.Rules));
+    }
+
+    [Fact]
+    public async Task InvalidGlobalBranchRulesPreventSavingEvenWithoutLabels()
+    {
+        var context = await ServiceTestContext.CreateAsync();
+        using var dialog = new OptionsDialogCoordinator(context.Service, context.Reports.Enqueue);
+        var invalid = LabelStyleRule.Default with { Pattern = " ", Icon = "a\nb" };
+        dialog.GlobalBranchRules = new ContextLabelSettings([invalid]);
+        Assert.Equal(2, dialog.ValidationErrors.Length);
+        Assert.True(dialog.NavigateToFirstError());
+        Assert.Equal(OptionsSection.Designer, dialog.SelectedSection);
     }
 
     [Fact]
@@ -321,8 +402,7 @@ public sealed class ProfileLayoutsOptionsEditorTests
         Assert.Throws<InvalidDataException>(() => ConfigurationJsonSerializer.DeserializePortable(document.ToString()));
 
         settings.Remove("expandVariables");
-        var legacy = ConfigurationJsonSerializer.DeserializePortable(document.ToString());
-        Assert.Equal(new CustomLabelElementSettings(text), legacy.Profiles[0].Layouts.Bottom[0].Elements[1].Settings);
+        Assert.Throws<InvalidDataException>(() => ConfigurationJsonSerializer.DeserializePortable(document.ToString()));
     }
 
     [Theory]

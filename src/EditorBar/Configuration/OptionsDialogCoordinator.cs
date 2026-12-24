@@ -137,6 +137,12 @@ internal sealed class OptionsDialogCoordinator : IDisposable
 
     internal bool IsPortableDirty => this._session.IsPortableDirty;
 
+    internal ContextLabelSettings GlobalBranchRules
+    {
+        get => this.Draft.Portable.GitBranch;
+        set => this.UpdateDraft(draft => draft with { Portable = draft.Portable with { GitBranch = value } });
+    }
+
     internal SettingsSyncMode SavedSettingsSync => this._session.Baseline.Configuration.Machine.SettingsSync;
 
     internal bool IsSyncChangePending => this.Draft.Machine.SettingsSync != this.SavedSettingsSync;
@@ -322,7 +328,7 @@ internal sealed class OptionsDialogCoordinator : IDisposable
             return OptionsSection.General;
         }
 
-        if (IsProfileLayoutsPath(error.Path))
+        if (IsProfileLayoutsPath(error.Path) || IsPathOrChild(error.Path, "GitBranch"))
         {
             return OptionsSection.Designer;
         }

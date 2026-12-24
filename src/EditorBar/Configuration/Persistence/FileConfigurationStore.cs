@@ -158,19 +158,35 @@ internal sealed class FileConfigurationStore : IConfigurationStore
         }
     }
 
-    internal static string? ReadOptional(string path)
+    internal static string? ReadOptional(string path, string? writerLock = null)
     {
-        try
+        const int maxRetries = 10;
+        for (var attempt = 0; ; attempt++)
         {
-            return ReadText(path);
-        }
-        catch (DirectoryNotFoundException)
-        {
-            return null;
-        }
-        catch (FileNotFoundException)
-        {
-            return null;
+            try
+            {
+                return ReadText(path);
+            }
+            catch (DirectoryNotFoundException)
+            {
+                return null;
+            }
+            catch (FileNotFoundException)
+            {
+                // A solution reader can see a brief gap while another window replaces the file.
+                if (writerLock == null || (!File.Exists(writerLock) && !File.Exists(path)))
+                {
+                    return null;
+                }
+
+                if (attempt == maxRetries)
+                {
+                    throw;
+                }
+            }
+
+            // Check between successive saves, with at most 63 ms of delays.
+            Thread.Sleep(Math.Min(1 << attempt, 8));
         }
     }
 

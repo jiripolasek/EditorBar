@@ -564,8 +564,8 @@
 				<CommandFlag>NoKeyCustomize</CommandFlag>
 				<CommandFlag>NoCustomize</CommandFlag>
 				<Strings>
-					<ButtonText>Solution Branch &amp;Marks...</ButtonText>
-					<CommandName>Solution Branch Marks</CommandName>
+					<ButtonText>Branch Ru&amp;les...</ButtonText>
+					<CommandName>Git Branch Rules</CommandName>
 					<CanonicalName>EditorBar.EditBranchMarks</CanonicalName>
 					<LocCanonicalName>EditorBar.EditBranchMarks</LocCanonicalName>
 				</Strings>

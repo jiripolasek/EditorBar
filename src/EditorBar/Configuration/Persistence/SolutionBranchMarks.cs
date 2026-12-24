@@ -31,7 +31,7 @@ internal sealed class SolutionBranchMarks
             : ConfigurationJsonSerializer.Deserialize<Document>(this._file.Original, Version, Validate);
         this.Settings = new ContextLabelSettings(this._document.Marks
             .Where(this.IsCurrentRepository)
-            .Select(mark => new LabelStyleRule(mark.Branch, mark.Accent, mark.Icon, mark.Emoji))
+            .Select(mark => new LabelStyleRule(mark.Branch, mark.Accent, mark.Icon))
             .ToImmutableArray());
     }
 
@@ -44,17 +44,19 @@ internal sealed class SolutionBranchMarks
     internal static SolutionBranchMarks Load(string solutionPath, string repository) =>
         new(GetFilePath(solutionPath) ?? throw new ArgumentException("Expected a solution file.", nameof(solutionPath)), repository);
 
-    internal LabelStyleRule? Find(string? branch) => Resolve(this.Settings, branch);
+    internal LabelStyleRule? Find(string? branch) => Resolve(this.Settings, branch).Style;
 
-    internal static LabelStyleRule? Resolve(ContextLabelSettings settings, string? branch)
+    internal static BranchStyleMatch Resolve(ContextLabelSettings settings, string? branch, ContextLabelSettings? globalRules = null)
     {
         if (string.IsNullOrEmpty(branch))
         {
-            return null;
+            return default;
         }
 
         var exact = settings.Rules.FirstOrDefault(rule => rule.Pattern == branch);
-        return LabelStyleRule.Resolve(settings.Rules.Where(rule => rule != exact && Matches(rule.Pattern, branch!)), exact);
+        var match = new BranchStyleMatch(exact);
+        match.Apply(settings.Rules.Where(rule => rule != exact && Matches(rule.Pattern, branch!)), isGlobal: false);
+        return globalRules?.ResolveBranch(branch!, match) ?? match;
     }
 
     internal static bool IsRegex(string pattern) => pattern.StartsWith(RegexPrefix, StringComparison.Ordinal);
@@ -78,24 +80,32 @@ internal sealed class SolutionBranchMarks
 
     internal void Save(ContextLabelSettings settings)
     {
-        if (settings.Rules.SequenceEqual(this.Settings.Rules))
+        if (!settings.Rules.SequenceEqual(this.Settings.Rules))
         {
-            return;
+            this._file.Save(this.Serialize(settings));
         }
+    }
 
+    internal Task SaveWithGlobalAsync(ContextLabelSettings settings, Func<Task> saveGlobal) =>
+        settings.Rules.SequenceEqual(this.Settings.Rules)
+            ? saveGlobal()
+            : this._file.SaveAsync(this.Serialize(settings), saveGlobal);
+
+    private string Serialize(ContextLabelSettings settings)
+    {
         var marks = this._document.Marks.Where(mark => !this.IsCurrentRepository(mark))
-            .Concat(settings.Rules.Select(rule => new Mark(this._repository, rule.Pattern, rule.Accent, rule.Icon, rule.Emoji)))
+            .Concat(settings.Rules.Select(rule => new Mark(this._repository, rule.Pattern, rule.Accent, rule.Icon)))
             .ToImmutableArray();
         var updated = new Document(Version, marks);
         Validate(updated);
-        this._file.Save(ConfigurationJsonSerializer.Serialize(updated));
+        return ConfigurationJsonSerializer.Serialize(updated);
     }
 
     internal static string? PatternError(string? pattern)
     {
         if (pattern == null || string.IsNullOrWhiteSpace(pattern) || pattern.Any(char.IsControl))
         {
-            return "Enter a branch name or pattern for each mark.";
+            return "Enter a branch name or pattern for each solution rule.";
         }
 
         if (!IsRegex(pattern))
@@ -126,9 +136,9 @@ internal sealed class SolutionBranchMarks
         foreach (var mark in document.Marks)
         {
             if (mark == null || string.IsNullOrWhiteSpace(mark.Repository) || PatternError(mark.Branch) != null ||
-                mark.Emoji == null || mark.Emoji.Any(char.IsControl) || !Enum.IsDefined(typeof(LabelIcon), mark.Icon))
+                !LabelStyleRule.IsValidIcon(mark.Icon))
             {
-                throw new InvalidDataException("Invalid solution branch mark.");
+                throw new InvalidDataException("Invalid solution rule.");
             }
 
             if (!seen.TryGetValue(mark.Repository, out var branches))
@@ -138,7 +148,7 @@ internal sealed class SolutionBranchMarks
 
             if (!branches.Add(mark.Branch))
             {
-                throw new InvalidDataException("Duplicate solution branch mark.");
+                throw new InvalidDataException("Duplicate solution rule.");
             }
         }
     }
@@ -147,5 +157,5 @@ internal sealed class SolutionBranchMarks
 
     private sealed record Document(int SchemaVersion, ImmutableArray<Mark> Marks);
 
-    private sealed record Mark(string Repository, string Branch, Color Accent, LabelIcon Icon, string Emoji);
+    private sealed record Mark(string Repository, string Branch, Color Accent, string? Icon);
 }

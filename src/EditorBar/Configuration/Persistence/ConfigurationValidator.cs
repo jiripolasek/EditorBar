@@ -36,6 +36,7 @@ internal static class ConfigurationValidator
 
         errors.Check(configuration!.SchemaVersion == ConfigurationSchema.Portable, "SchemaVersion", "Unsupported portable settings schema.");
         errors.Check(configuration.General != null, "General", "General settings are required.");
+        ValidateLabelRules(configuration.GitBranch, "GitBranch", errors);
         errors.Check(!configuration.Profiles.IsDefaultOrEmpty, "Profiles", "At least one layout is required.");
         errors.Check(!configuration.Rules.IsDefault, "Rules", "The file type rules collection is required.");
         var profileIds = new HashSet<string>(StringComparer.Ordinal);
@@ -279,28 +280,8 @@ internal static class ConfigurationValidator
 
                 break;
 
-            case BuiltInElementIds.GitBranchLabel or BuiltInElementIds.GitRepositoryLabel or BuiltInElementIds.SolutionLabel:
-                if (element.Settings is not ContextLabelSettings label || label.Rules.IsDefault)
-                {
-                    errors.Check(false, path, "Label styles are required.");
-                    break;
-                }
-
-                for (var index = 0; index < label.Rules.Length; index++)
-                {
-                    var rule = label.Rules[index];
-                    var rulePath = IndexedPath(path + ".Rules", index);
-                    if (rule == null)
-                    {
-                        errors.Check(false, rulePath, "A label style is required.");
-                        continue;
-                    }
-
-                    errors.Check(!string.IsNullOrWhiteSpace(rule.Pattern), rulePath + ".Pattern", "Enter a name or pattern.");
-                    errors.CheckEnum(rule.Icon, rulePath + ".Icon");
-                    errors.Check(rule.Emoji != null && !rule.Emoji.Any(char.IsControl), rulePath + ".Emoji", "Use a single line of text.");
-                }
-
+            case BuiltInElementIds.GitRepositoryLabel or BuiltInElementIds.SolutionLabel:
+                ValidateLabelRules(element.Settings as ContextLabelSettings, path, errors);
                 break;
 
             case BuiltInElementIds.AgentStatus:
@@ -329,6 +310,29 @@ internal static class ConfigurationValidator
                     path,
                     "The settings must match the element type.");
                 break;
+        }
+    }
+
+    private static void ValidateLabelRules(ContextLabelSettings? label, string path, ValidationContext errors)
+    {
+        if (label == null || label.Rules.IsDefault)
+        {
+            errors.Check(false, path, "Label rules are required.");
+            return;
+        }
+
+        for (var index = 0; index < label.Rules.Length; index++)
+        {
+            var rule = label.Rules[index];
+            var rulePath = IndexedPath(path + ".Rules", index);
+            if (rule == null)
+            {
+                errors.Check(false, rulePath, "A label rule is required.");
+                continue;
+            }
+
+            errors.Check(!string.IsNullOrWhiteSpace(rule.Pattern), rulePath + ".Pattern", "Enter a name or pattern.");
+            errors.Check(LabelStyleRule.IsValidIcon(rule.Icon), rulePath + ".Icon", "Choose a shape or enter an emoji on one line.");
         }
     }
 
