@@ -40,7 +40,10 @@ internal sealed class ConfigurationRepository
 
     internal StoredConfiguration Save(StoredConfiguration current, EditorBarConfiguration proposal, CancellationToken cancellationToken)
     {
-        var portable = ConfigurationJsonSerializer.SerializePortable(proposal.Portable);
+        // A state or machine save must not discard the released sync identity before the first download.
+        var portable = current.PreUpgradePortable != null && ReferenceEquals(proposal.Portable, current.Snapshot.Configuration.Portable)
+            ? current.PreUpgradePortable
+            : ConfigurationJsonSerializer.SerializePortable(proposal.Portable);
         var machine = ConfigurationJsonSerializer.SerializeMachine(proposal.Machine);
         var state = ConfigurationJsonSerializer.SerializeState(proposal.State);
         var portableHash = ConfigurationContentHash.Compute(portable);

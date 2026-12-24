@@ -184,7 +184,7 @@ internal static class ConfigurationHost
                 await package.JoinableTaskFactory.SwitchToMainThreadAsync();
                 if (manager != null && Roaming == null && ReferenceEquals(service, _service))
                 {
-                    Roaming = new RoamingSettings(service, manager);
+                    Roaming = new RoamingSettings(service, manager, message => VS.StatusBar.ShowMessageAsync(message).FireAndForget());
                     Roaming.StatusChanged += OnRoamingStatusChanged;
                 }
             }

@@ -56,6 +56,24 @@ internal sealed class AdvancedOptionsSectionEditor
         }
     }
 
+    internal string GetSyncStatusText(RoamingState? state) => state switch
+    {
+        _ when this._coordinator.IsSyncChangePending => "Choose Apply or OK to save your sync preference on this device.",
+        _ when !this.SyncSettings => "Sync is off on this device. Your settings stay on this PC.",
+        RoamingState.Checking or RoamingState.LocalOnly => "Checking Visual Studio settings...",
+        RoamingState.Disabled => "Sync is paused because settings sync is turned off in Visual Studio.",
+        RoamingState.Waiting => "Sync starts when you save a change or Visual Studio delivers settings from another device.",
+        RoamingState.Unpublished => "No synced copy is available yet. Your next change to portable settings will start sync.",
+        RoamingState.Current => "Saved settings match the Visual Studio copy on this PC.",
+        RoamingState.Conflict when this._coordinator.IsDirty => "Apply or discard your edits before choosing which settings to sync.",
+        RoamingState.Conflict => "Sync paused. This PC and Visual Studio have different settings. Choose which copy to keep.",
+        RoamingState.UpdateRequired => "Settings sync paused. Another device is using a newer version of Editor Bar. " +
+            "Update Editor Bar on this PC to resume sync.\n\n" +
+            "Your local settings are safe. Changes you make here stay on this PC until sync resumes.",
+        RoamingState.Invalid => "Sync paused. Editor Bar could not read the synced settings. Your local settings are unchanged.",
+        _ => "Settings sync is unavailable. Reopen Editor Bar Settings to retry. Local settings still work.",
+    };
+
     internal string ExportPortable() =>
         ConfigurationJsonSerializer.SerializePortable(this._coordinator.Draft.Portable);
 

@@ -15,6 +15,7 @@ internal enum RoamingState
     Unpublished,
     Current,
     Conflict,
+    UpdateRequired,
     Invalid,
     Unavailable,
 }

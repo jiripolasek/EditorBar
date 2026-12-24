@@ -112,7 +112,7 @@ internal sealed class LayoutElementJsonConverter : JsonConverter
                 return Deserialize<FileLabelElementSettings>(settings, serializer);
 
             case BuiltInElementIds.StructureBreadcrumbs:
-                StrictJson.RequireProperties(settings, "showFilterBoxWhenEmpty", "breadcrumbStyle");
+                StrictJson.RequireProperties(settings, "showFilterBoxWhenEmpty", "breadcrumbStyle", "standaloneSearchResultView");
                 return Deserialize<StructureBreadcrumbElementSettings>(settings, serializer);
 
             default:

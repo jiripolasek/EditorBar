@@ -4,11 +4,8 @@
 
 #nullable enable
 
-using System.Collections.Concurrent;
-using System.ComponentModel;
 using JPSoftworks.EditorBar.Configuration.Persistence;
 using JPSoftworks.EditorBar.Dialogs;
-using Microsoft.VisualStudio.Settings;
 using Xunit;
 
 namespace JPSoftworks.EditorBar.Configuration.Tests;
@@ -22,8 +19,8 @@ public sealed class RoamingSettingsTests
         var b = await FreshAsync();
         await b.UpdatePortableAsync(p => p with { General = p.General with { Enabled = false } });
         var before = b.Current.Configuration;
-        var first = new Manager();
-        var second = new Manager();
+        var first = new TestSettingsManager();
+        var second = new TestSettingsManager();
         first.Peer = second;
         second.Peer = first;
         using var source = new RoamingSettings(a.Service, first);
@@ -72,7 +69,7 @@ public sealed class RoamingSettingsTests
     public async Task FirstDownloadCanArriveAfterStartupAndAfterRestart()
     {
         var service = await FreshAsync();
-        var manager = new Manager();
+        var manager = new TestSettingsManager();
         using (var first = new RoamingSettings(service, manager))
         {
             await first.RefreshAsync();
@@ -102,7 +99,7 @@ public sealed class RoamingSettingsTests
     {
         var service = await FreshAsync();
         await RenameAsync(service, "Existing");
-        var manager = new Manager();
+        var manager = new TestSettingsManager();
         using var roaming = new RoamingSettings(service, manager);
         await roaming.RefreshAsync();
         Assert.Equal(RoamingState.Unpublished, roaming.Status.State);
@@ -129,7 +126,7 @@ public sealed class RoamingSettingsTests
     {
         var service = await FreshAsync();
         await RenameAsync(service, "Existing");
-        var manager = new Manager();
+        var manager = new TestSettingsManager();
         using (var roaming = new RoamingSettings(service, manager))
         {
             await roaming.RefreshAsync();
@@ -154,7 +151,7 @@ public sealed class RoamingSettingsTests
     {
         var service = await FreshAsync();
         await RenameAsync(service, "Existing");
-        var manager = new Manager();
+        var manager = new TestSettingsManager();
         using var roaming = new RoamingSettings(service, manager);
         await roaming.RefreshAsync();
         var context = UpgradeTour();
@@ -180,7 +177,7 @@ public sealed class RoamingSettingsTests
             await RenameAsync(service, "Existing");
         }
 
-        var manager = new Manager { Enabled = false };
+        var manager = new TestSettingsManager { Enabled = false };
         var context = UpgradeTour();
         using var roaming = new RoamingSettings(service, manager);
         await service.UpdateMachineAsync(machine => context.ApplySyncChoice(machine, true));
@@ -205,7 +202,7 @@ public sealed class RoamingSettingsTests
     public async Task AdvancedCanCancelOrApplySyncAlongsideEditsAndKeepsTheChoiceOnRestart()
     {
         var service = await FreshAsync();
-        var manager = new Manager { Payload = Shared("Common") };
+        var manager = new TestSettingsManager { Payload = Shared("Common") };
         using (var roaming = new RoamingSettings(service, manager))
         {
             await roaming.RefreshAsync();
@@ -260,7 +257,7 @@ public sealed class RoamingSettingsTests
         var snapshot = service.Current;
         var context = UpgradeTour();
         await service.UpdateMachineAsync(machine => context.ApplySyncChoice(machine, false));
-        var manager = new Manager { Payload = Shared("Other device") };
+        var manager = new TestSettingsManager { Payload = Shared("Other device") };
         using var roaming = new RoamingSettings(service, manager);
         await roaming.RefreshAsync();
         var incoming = ServiceTestContext.RenameProfile(snapshot.Configuration.Portable, "Already queued");
@@ -277,7 +274,7 @@ public sealed class RoamingSettingsTests
     public async Task ConcurrentUploadsPauseEvenWhenVisualStudioAcceptedEachLocalWrite()
     {
         var service = await FreshAsync();
-        var manager = new Manager { Payload = Shared("Common") };
+        var manager = new TestSettingsManager { Payload = Shared("Common") };
         var common = RoamingDocument.Read(manager.Payload);
         using var roaming = new RoamingSettings(service, manager);
         await roaming.RefreshAsync();
@@ -295,7 +292,7 @@ public sealed class RoamingSettingsTests
         await dialog.ResolveRoamingAsync(roaming.Status, useSynced: false);
         Assert.Equal(2, manager.Uploads.Count());
         var resolved = RoamingDocument.Read(manager.Payload!);
-        Assert.True(resolved.Follows(RoamingDocument.Read(theirs).Hash));
+        Assert.True(resolved.Follows(RoamingDocument.Read(theirs).SourceHash));
         Assert.Equal("Mine", resolved.Settings.Profiles[0].Name);
         Assert.Equal(RoamingState.Current, roaming.Status.State);
     }
@@ -304,7 +301,7 @@ public sealed class RoamingSettingsTests
     public async Task DisabledVisualStudioSyncSkipsBothDirectionsAndRechecksWhenEnabled()
     {
         var service = await FreshAsync();
-        var manager = new Manager { Enabled = false, Payload = Shared("Remote") };
+        var manager = new TestSettingsManager { Enabled = false, Payload = Shared("Remote") };
         using var roaming = new RoamingSettings(service, manager);
         await roaming.RefreshAsync();
         Assert.Equal(RoamingState.Disabled, roaming.Status.State);
@@ -329,7 +326,7 @@ public sealed class RoamingSettingsTests
     public async Task UnsavedDraftSurvivesAConflictingIncomingChange()
     {
         var service = await FreshAsync();
-        var manager = new Manager();
+        var manager = new TestSettingsManager();
         using var roaming = new RoamingSettings(service, manager);
         await roaming.RefreshAsync();
         using var dialog = new OptionsDialogCoordinator(service, _ => { }, roaming: roaming);
@@ -351,16 +348,20 @@ public sealed class RoamingSettingsTests
     public async Task UnreadableUnexpectedOrOversizedPayloadsLeaveLocalSettingsAndBaselineAlone()
     {
         var service = await FreshAsync();
-        var manager = new Manager();
-        using var roaming = new RoamingSettings(service, manager);
+        var manager = new TestSettingsManager();
+        var notices = new List<string>();
+        using var roaming = new RoamingSettings(service, manager, notices.Add);
         await roaming.RefreshAsync();
         var original = service.Current.Revision;
         var valid = Shared("New");
+        var version = "\"schemaVersion\":" + StrictJson.Parse(valid)["schemaVersion"];
         var invalid = new[]
         {
             "{",
             "{}",
-            valid.Replace("\"schemaVersion\":" + ConfigurationSchema.Portable, "\"schemaVersion\":999"),
+            valid.Replace(version, "\"schemaVersion\":\"999\""),
+            valid.Replace(version, "\"schemaVersion\":2147483648"),
+            valid.Replace(version, "\"schemaVersion\":999").Replace("\"previous\":[]", "\"previous\":[\"bad\"]"),
             valid.Replace("\"general\":{", "\"general\":{\"enabled\":false,"),
             valid.Replace("\"previous\":[]", "\"previous\":[\"bad\"]"),
             new string(' ', 512 * 1024) + valid,
@@ -375,6 +376,10 @@ public sealed class RoamingSettingsTests
             Assert.Equal(original, service.Current.Revision);
         }
 
+        using var dialog = new OptionsDialogCoordinator(service, _ => { }, roaming: roaming);
+        var editor = new AdvancedOptionsSectionEditor(dialog);
+        Assert.DoesNotContain("Update Editor Bar", editor.GetSyncStatusText(roaming.Status.State));
+        Assert.Empty(notices);
         Assert.Single(manager.Writes);
         Assert.Empty(manager.Uploads);
         await manager.DeliverAsync(valid);
@@ -386,7 +391,7 @@ public sealed class RoamingSettingsTests
     public async Task FailedUploadDoesNotFailTheLocalSaveAndRetriesFromTheSameBaseline()
     {
         var service = await FreshAsync();
-        var manager = new Manager { Payload = Shared("Synced") };
+        var manager = new TestSettingsManager { Payload = Shared("Synced") };
         using var roaming = new RoamingSettings(service, manager);
         await roaming.RefreshAsync();
         var baseline = manager.Baseline;
@@ -401,14 +406,14 @@ public sealed class RoamingSettingsTests
         manager.FailWrites = false;
         await roaming.RefreshAsync();
         Assert.Single(manager.Uploads);
-        Assert.Equal(PortableHash(service), manager.Baseline);
+        AssertSyncedBaseline(service, manager);
     }
 
     [Fact]
     public async Task IntermediateEditsCanBeSkippedAndOldHistoryIsBounded()
     {
         var service = await FreshAsync();
-        var manager = new Manager { Payload = Shared("Initial") };
+        var manager = new TestSettingsManager { Payload = Shared("Initial") };
         using var roaming = new RoamingSettings(service, manager);
         await roaming.RefreshAsync();
 
@@ -416,13 +421,13 @@ public sealed class RoamingSettingsTests
         manager.Payload = EditOffline(manager.Payload, "Edit", 3);
         await roaming.RefreshAsync();
         Assert.Equal("Edit 2", Name(service));
-        var baseline = PortableHash(service);
-        Assert.Equal(baseline, manager.Baseline);
+        var baseline = manager.Baseline;
+        var sharedHash = AssertSyncedBaseline(service, manager);
 
         var atLimit = RoamingDocument.Read(EditOffline(manager.Payload, "Later", 32));
-        Assert.True(atLimit.Follows(baseline));
+        Assert.True(atLimit.Follows(sharedHash));
         manager.Payload = Shared("One more edit", atLimit);
-        Assert.False(RoamingDocument.Read(manager.Payload).Follows(baseline));
+        Assert.False(RoamingDocument.Read(manager.Payload).Follows(sharedHash));
         await roaming.RefreshAsync();
         Assert.Equal(RoamingState.Conflict, roaming.Status.State);
         Assert.Equal("Edit 2", Name(service));
@@ -446,6 +451,15 @@ public sealed class RoamingSettingsTests
     private static Task<ConfigurationService> FreshAsync() => InMemoryConfigurationFactory.CreateAsync(_ => { });
 
     private static string Name(ConfigurationService service) => service.Current.Configuration.Portable.Profiles[0].Name;
+
+    private static string AssertSyncedBaseline(ConfigurationService service, TestSettingsManager manager)
+    {
+        var local = PortableHash(service);
+        var shared = RoamingDocument.Read(manager.Payload!);
+        Assert.Equal(local, shared.Hash);
+        Assert.Equal(local == shared.SourceHash ? local : local + ":" + shared.SourceHash, manager.Baseline);
+        return shared.SourceHash;
+    }
 
     private static string PortableHash(ConfigurationService service) => new RoamingDocument(service.Current.Configuration.Portable).Hash;
 
@@ -475,105 +489,6 @@ public sealed class RoamingSettingsTests
         finally
         {
             service.Changed -= Check;
-        }
-    }
-
-    private sealed class Manager : ISettingsManager
-    {
-        private readonly Subset _portable = new();
-        private readonly Subset _enabled = new();
-
-        internal bool Subscribed => this._portable.Subscribed || this._enabled.Subscribed;
-
-        internal Manager? Peer { get; set; }
-
-        internal bool FailWrites { get; set; }
-
-        internal bool? Enabled { get; set; }
-
-        internal string? Payload { get; set; }
-
-        internal string? Baseline { get; private set; }
-
-        internal ConcurrentQueue<(string Key, string Value, bool Local)> Writes { get; } = new();
-
-        internal IEnumerable<string> Uploads => this.Writes.Where(item => !item.Local).Select(item => item.Value);
-
-        internal Task DeliverAsync(string value)
-        {
-            this.Payload = value;
-            return this._portable.NotifyAsync(RoamingSettings.PortableKey);
-        }
-
-        internal Task ChangeEnabledAsync(bool enabled)
-        {
-            this.Enabled = enabled;
-            return this._enabled.NotifyAsync(RoamingSettings.EnabledKey);
-        }
-
-        public async Task SetValueAsync(string name, object value, bool isMachineLocal)
-        {
-            if (this.FailWrites)
-            {
-                throw new IOException();
-            }
-
-            var text = (string)value;
-            this.Writes.Enqueue((name, text, isMachineLocal));
-            if (isMachineLocal)
-            {
-                Assert.Equal(RoamingSettings.BaselineKey, name);
-                this.Baseline = text;
-                return;
-            }
-
-            Assert.Equal(RoamingSettings.PortableKey, name);
-            await this.DeliverAsync(text);
-            if (this.Peer != null)
-            {
-                await this.Peer.DeliverAsync(text);
-            }
-        }
-
-        public GetValueResult TryGetValue<T>(string name, out T value)
-        {
-            object? result = name switch
-            {
-                RoamingSettings.EnabledKey => this.Enabled,
-                RoamingSettings.PortableKey => this.Payload,
-                RoamingSettings.BaselineKey => this.Baseline,
-                _ => throw new InvalidOperationException(name),
-            };
-
-            value = result == null ? default! : (T)result;
-            return result == null ? GetValueResult.Missing : GetValueResult.Success;
-        }
-
-        public ISettingsSubset GetSubset(string namePattern) => namePattern switch
-        {
-            RoamingSettings.PortableKey => this._portable,
-            RoamingSettings.EnabledKey => this._enabled,
-            _ => throw new InvalidOperationException(namePattern),
-        };
-
-        public string[] NamesStartingWith(string prefix) => throw new NotSupportedException();
-
-        public T GetValueOrDefault<T>(string name, T defaultValue = default!) => throw new NotSupportedException();
-
-        public ISettingsList GetOrCreateList(string name, bool isMachineLocal) => throw new NotSupportedException();
-
-        public void SetSharedStore(IAsyncStringStorage store) => throw new NotSupportedException();
-
-        public void SetOnlineStore(IAsyncStringStorage store) => throw new NotSupportedException();
-
-        private sealed class Subset : ISettingsSubset
-        {
-            public event PropertyChangedAsyncEventHandler? SettingChangedAsync;
-
-            internal bool Subscribed => this.SettingChangedAsync != null;
-
-            internal Task NotifyAsync(string key) =>
-                this.SettingChangedAsync?.Invoke(this, new PropertyChangedEventArgs(key)) ?? Task.CompletedTask;
         }
     }
 }

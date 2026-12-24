@@ -5,7 +5,9 @@
 #nullable enable
 
 using System;
+using System.Collections.Generic;
 using System.ComponentModel;
+using System.Globalization;
 using System.IO;
 using System.Threading;
 using System.Threading.Tasks;
@@ -22,11 +24,15 @@ internal sealed class RoamingSettings : IDisposable
     internal const string BaselineKey = "JPSoftworks.EditorBar.RoamingBaseline";
     internal const string EnabledKey = "Microsoft.VisualStudio.RoamingEnabled";
 
+    private const string UpdateNoticeKey = "JPSoftworks.EditorBar.RoamingUpdateNotice";
+    private const string PublishNoticeKey = "JPSoftworks.EditorBar.RoamingPublishNotice";
     private const string Pending = "pending:";
     private static readonly Lazy<string> DefaultHash = new(() => new RoamingDocument(ConfigurationDefaults.CreatePortable()).Hash);
 
     private readonly ConfigurationService _service;
     private readonly ISettingsManager _manager;
+    private readonly Action<string>? _showNotice;
+    private readonly Dictionary<string, int> _notices = new(StringComparer.Ordinal);
     private readonly ISettingsSubset _portable;
     private readonly ISettingsSubset _enabled;
     private readonly SemaphoreSlim _gate = new(1, 1);
@@ -35,9 +41,10 @@ internal sealed class RoamingSettings : IDisposable
     private int _refreshQueued;
     private volatile RoamingStatus _status = new(RoamingState.Checking);
 
-    internal RoamingSettings(ConfigurationService service, ISettingsManager manager)
+    internal RoamingSettings(ConfigurationService service, ISettingsManager manager, Action<string>? showNotice = null)
     {
         this._service = service;
+        this._showNotice = showNotice;
         this._manager = manager;
         var initial = service.Current.Configuration.Portable;
         this._initialHash = new Lazy<string>(() => new RoamingDocument(initial).Hash);
@@ -143,29 +150,44 @@ internal sealed class RoamingSettings : IDisposable
         var payload = this.Read(PortableKey);
         var saved = this.Read(BaselineKey);
         var pending = saved == null || saved.StartsWith(Pending, StringComparison.Ordinal);
-        var baseline = saved == null ? this._initialHash.Value : pending ? saved.Substring(Pending.Length) : saved;
-        ConfigurationJsonSerializer.ValidateHash(baseline);
+        var baseline = ReadBaseline(saved == null ? this._initialHash.Value : pending ? saved.Substring(Pending.Length) : saved);
+        var unchanged = local.Hash == baseline.Local || snapshot.PreUpgradeRoamingHash == baseline.Local ||
+            snapshot.PreUpgradeRoamingHash == baseline.Shared;
 
-        RoamingDocument? shared;
-        try
+        RoamingDocument? shared = null;
+        if (payload != null)
         {
-            shared = payload == null ? null : RoamingDocument.Read(payload);
-        }
-        catch (Exception exception) when (exception is InvalidDataException or JsonException or ConfigurationValidationException)
-        {
-            return new RoamingStatus(RoamingState.Invalid);
+            int schema;
+            try
+            {
+                shared = RoamingDocument.ReadIfSupported(payload, out schema);
+            }
+            catch (Exception exception) when (exception is InvalidDataException or JsonException or ConfigurationValidationException or OverflowException)
+            {
+                return new RoamingStatus(RoamingState.Invalid);
+            }
+
+            if (shared == null)
+            {
+                await this.ShowNoticeOnceAsync(
+                    UpdateNoticeKey,
+                    schema,
+                    "Editor Bar sync paused. Update Editor Bar on this PC to resume sync.").ConfigureAwait(false);
+                return new RoamingStatus(RoamingState.UpdateRequired);
+            }
         }
 
         // A decision applies only to the two copies the user was shown.
         var confirmed = expected?.State == RoamingState.Conflict && expected == this._status &&
-            expected.LocalHash == local.Hash && expected.SharedHash == shared?.Hash;
+            expected.LocalHash == local.Hash && expected.SharedHash == shared?.SourceHash;
         var shareExisting = pending && mode == SettingsSyncMode.Enabled && local.Hash != DefaultHash.Value;
-        if (shared == null && !shareExisting && local.Hash == baseline)
+        if (shared == null && !shareExisting && unchanged)
         {
             // A missing value at startup can precede the first download.
-            if (saved == null)
+            var waiting = pending ? Pending + local.Hash : FormatBaseline(local.Hash, baseline.Shared);
+            if (saved != waiting)
             {
-                await this.WriteAsync(BaselineKey, Pending + local.Hash, token).ConfigureAwait(false);
+                await this.WriteAsync(BaselineKey, waiting, token).ConfigureAwait(false);
             }
 
             return local.Hash == DefaultHash.Value
@@ -173,14 +195,15 @@ internal sealed class RoamingSettings : IDisposable
                 : new RoamingStatus(RoamingState.Unpublished, local.Hash);
         }
 
-        var hash = local.Hash;
+        var agreed = shared ?? local;
+        int? publishedSchema = null;
         if (local.Hash != shared?.Hash)
         {
-            var canPublish = shared == null || (!pending && shared.Hash == baseline);
-            var canReceive = local.Hash == baseline && (pending ? local.Hash == DefaultHash.Value : shared?.Follows(baseline) == true);
+            var canPublish = shared == null || (!pending && shared.SourceHash == baseline.Shared);
+            var canReceive = unchanged && (pending ? local.Hash == DefaultHash.Value : shared?.Follows(baseline.Shared) == true);
             if (!confirmed && !canPublish && !canReceive)
             {
-                return new RoamingStatus(RoamingState.Conflict, local.Hash, shared?.Hash);
+                return new RoamingStatus(RoamingState.Conflict, local.Hash, shared?.SourceHash);
             }
 
             if (shared != null && (confirmed ? useSynced : canReceive))
@@ -196,7 +219,6 @@ internal sealed class RoamingSettings : IDisposable
                     return new RoamingStatus(RoamingState.LocalOnly);
                 }
 
-                hash = shared.Hash;
                 if (!confirmed && !token.IsCancellationRequested)
                 {
                     this.SettingsReceived?.Invoke(this, EventArgs.Empty);
@@ -204,6 +226,8 @@ internal sealed class RoamingSettings : IDisposable
             }
             else
             {
+                var upload = local.PrepareUpload(shared);
+
                 // Check for a newer commit from another VS window before publishing.
                 var latest = await this._service.RefreshAsync(token).ConfigureAwait(false);
                 if (latest.Revision != snapshot.Revision || !this.StillCurrent(payload, saved))
@@ -211,16 +235,68 @@ internal sealed class RoamingSettings : IDisposable
                     return new RoamingStatus(RoamingState.Checking);
                 }
 
-                await this.WriteAsync(PortableKey, local.Write(shared), token).ConfigureAwait(false);
+                await this.WriteAsync(PortableKey, upload.Payload, token).ConfigureAwait(false);
+                agreed = upload.Published;
+                publishedSchema = upload.SchemaVersion;
             }
         }
 
-        if (saved != hash)
+        var next = FormatBaseline(agreed.Hash, agreed.SourceHash);
+        if (saved != next)
         {
-            await this.WriteAsync(BaselineKey, hash, token).ConfigureAwait(false);
+            await this.WriteAsync(BaselineKey, next, token).ConfigureAwait(false);
+        }
+
+        if (publishedSchema == 7)
+        {
+            await this.ShowNoticeOnceAsync(
+                PublishNoticeKey,
+                publishedSchema.Value,
+                "These settings require Editor Bar 5.1 or later. Update Editor Bar on your other devices to keep them in sync.").ConfigureAwait(false);
         }
 
         return new RoamingStatus(RoamingState.Current);
+    }
+
+    private async Task ShowNoticeOnceAsync(string key, int schema, string message)
+    {
+        if (this._showNotice == null || this._shutdown.IsCancellationRequested)
+        {
+            return;
+        }
+
+        try
+        {
+            if (!this._notices.TryGetValue(key, out var shown))
+            {
+                int.TryParse(this.Read(key), NumberStyles.None, CultureInfo.InvariantCulture, out shown);
+                this._notices[key] = shown;
+            }
+
+            if (schema > shown)
+            {
+                this._notices[key] = schema;
+                this._showNotice(message);
+                await this._manager.SetValueAsync(key, schema.ToString(CultureInfo.InvariantCulture), isMachineLocal: true).ConfigureAwait(false);
+            }
+        }
+        catch (Exception)
+        {
+            // A status bar or notice storage failure must not change the sync result.
+        }
+    }
+
+    // Keep both identities locally while Visual Studio still holds an older document.
+    private static string FormatBaseline(string local, string shared) => local == shared ? local : local + ":" + shared;
+
+    private static (string Local, string Shared) ReadBaseline(string value)
+    {
+        var separator = value.IndexOf(':');
+        var local = separator < 0 ? value : value.Substring(0, separator);
+        var shared = separator < 0 ? value : value.Substring(separator + 1);
+        ConfigurationJsonSerializer.ValidateHash(local);
+        ConfigurationJsonSerializer.ValidateHash(shared);
+        return (local, shared);
     }
 
     private bool StillCurrent(string? payload, string? baseline)

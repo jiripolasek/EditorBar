@@ -443,6 +443,124 @@ public sealed class FileConfigurationStoreTests : IDisposable
         Assert.Equal("existing recovery data", File.ReadAllText(path));
     }
 
+    [Theory]
+    [InlineData(unchecked((int)0x80070020))]
+    [InlineData(unchecked((int)0x80070497))]
+    public void TransientReplacementRevalidatesBeforeEachRetry(int error)
+    {
+        var attempts = 0;
+        var checks = 0;
+        FileConfigurationStore.ReplaceWithRetry(
+            () =>
+            {
+                Assert.Equal(attempts, checks);
+                if (++attempts < 3)
+                {
+                    throw new IOException("Busy", error);
+                }
+            },
+            () => checks++);
+
+        Assert.Equal(3, attempts);
+        Assert.Equal(2, checks);
+    }
+
+    [Theory]
+    [InlineData(unchecked((int)0x80070020), 4)]
+    [InlineData(unchecked((int)0x80070497), 4)]
+    [InlineData(unchecked((int)0x80070498), 1)]
+    [InlineData(unchecked((int)0x80070499), 1)]
+    [InlineData(unchecked((int)0x80070005), 1)]
+    [InlineData(unchecked((int)0x80070070), 1)]
+    public void ReplacementBoundsTransientRetriesAndSurfacesOtherErrorsImmediately(int error, int expectedAttempts)
+    {
+        var failure = new IOException("Replace failed", error);
+        var attempts = 0;
+        var checks = 0;
+        var actual = Assert.Throws<IOException>(() => FileConfigurationStore.ReplaceWithRetry(
+            () =>
+            {
+                attempts++;
+                throw failure;
+            },
+            () => checks++));
+
+        Assert.Same(failure, actual);
+        Assert.Equal(expectedAttempts, attempts);
+        Assert.Equal(expectedAttempts - 1, checks);
+    }
+
+    [Theory]
+    [InlineData("other")]
+    [InlineData(null)]
+    public void AChangedOrRemovedMarkerStopsTheRetry(string? interveningEdit)
+    {
+        var store = new FileConfigurationStore(this._directory);
+        using var lease = store.AcquireWriteLock();
+        var path = Path.Combine(this._directory, "current.json");
+        File.WriteAllText(path, "first");
+        var attempts = 0;
+        Assert.Throws<InvalidDataException>(() => FileConfigurationStore.ReplaceWithRetry(
+            () =>
+            {
+                attempts++;
+                if (interveningEdit == null)
+                {
+                    File.Delete(path);
+                }
+                else
+                {
+                    File.WriteAllText(path, interveningEdit);
+                }
+
+                throw new IOException("Busy", unchecked((int)0x80070497));
+            },
+            () => ConfigurationStoreReader.RequireEqual(store.ReadCommit(), "first")));
+
+        Assert.Equal(1, attempts);
+        Assert.Equal(interveningEdit, store.ReadCommit());
+    }
+
+    [Fact]
+    public void AnOpenSettingsReaderCanFinishReadingTheOldCopyAfterReplacement()
+    {
+        Directory.CreateDirectory(this._directory);
+        var path = Path.Combine(this._directory, "settings.json");
+        FileConfigurationStore.WritePortableFile(path, "first");
+        using var reader = new StreamReader(FileConfigurationStore.OpenRead(path));
+        FileConfigurationStore.WritePortableFile(path, "second");
+
+        Assert.Equal("first", reader.ReadToEnd());
+        Assert.Equal("second", FileConfigurationStore.ReadOptional(path));
+    }
+
+    [Fact]
+    public void WindowsReplacementReusesTheFlushedFileAfterAReaderLetsGo()
+    {
+        if (!OperatingSystem.IsWindows())
+        {
+            return;
+        }
+
+        Directory.CreateDirectory(this._directory);
+        var path = Path.Combine(this._directory, "settings.json");
+        File.WriteAllText(path, "first");
+        using var blocker = File.OpenRead(path);
+        var checks = 0;
+        FileConfigurationStore.WriteFile(path, "second", () =>
+        {
+            blocker.Dispose();
+            checks++;
+            var staged = Assert.Single(Directory.GetFiles(this._directory, "*.tmp"));
+            Assert.Equal("second", File.ReadAllText(staged));
+            Assert.Equal("first", File.ReadAllText(path));
+        });
+
+        Assert.True(checks > 0);
+        Assert.Equal("second", File.ReadAllText(path));
+        Assert.Empty(Directory.GetFiles(this._directory, "*.tmp"));
+    }
+
     [Fact]
     public async Task WindowsSharingFailureRetainsTheHeadAndAnArchivedHeadIsReusableOnRetry()
     {

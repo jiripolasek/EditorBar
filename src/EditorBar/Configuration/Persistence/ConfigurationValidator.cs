@@ -268,7 +268,15 @@ internal static class ConfigurationValidator
                 break;
 
             case BuiltInElementIds.StructureBreadcrumbs:
-                errors.Check(element.Settings is StructureBreadcrumbElementSettings, path, "Choose Code structure settings.");
+                if (element.Settings is StructureBreadcrumbElementSettings structure)
+                {
+                    errors.CheckEnum(structure.StandaloneSearchResultView, path + ".StandaloneSearchResultView");
+                }
+                else
+                {
+                    errors.Check(false, path, "Choose Code structure settings.");
+                }
+
                 break;
 
             case BuiltInElementIds.GitBranchLabel or BuiltInElementIds.GitRepositoryLabel or BuiltInElementIds.SolutionLabel:
