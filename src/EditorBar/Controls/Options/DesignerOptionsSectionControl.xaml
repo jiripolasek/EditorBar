@@ -675,7 +675,7 @@
                             CornerRadius="3"
                             Style="{StaticResource EditorControlPreviewStyle}"
                             Visibility="{Binding ScrollbarVisibility}">
-                            <Grid Margin="5,0">
+                            <Grid x:Name="ScrollbarGlyphs" Margin="5,0">
                                 <Grid.ColumnDefinitions>
                                     <ColumnDefinition Width="10" />
                                     <ColumnDefinition Width="3*" />
@@ -750,6 +750,9 @@
                     </Grid>
                 </Border>
                 <DataTemplate.Triggers>
+                    <DataTrigger Binding="{Binding Source={x:Static SystemParameters.HighContrast}}" Value="False">
+                        <Setter TargetName="ScrollbarGlyphs" Property="Opacity" Value="0.7" />
+                    </DataTrigger>
                     <DataTrigger Binding="{Binding IsControlsRow}" Value="True">
                         <Setter TargetName="RowTitle" Property="FontSize" Value="12" />
                         <Setter TargetName="PlacementHint" Property="Visibility" Value="Collapsed" />
@@ -1104,13 +1107,13 @@
                             </StackPanel>
 
                             <StackPanel Visibility="{Binding HasSelectedContextLabel, Converter={StaticResource BooleanToVisibilityConverter}}">
-                                <TextBlock Style="{StaticResource SectionLabelStyle}" Text="Label styles" />
-                                <TextBlock Style="{StaticResource HintTextStyle}" Text="Match names to colors, icons and emoji." />
+                                <TextBlock Style="{StaticResource SectionLabelStyle}" Text="Label rules" />
+                                <TextBlock Style="{StaticResource HintTextStyle}" Text="Set colors and icons by name or pattern." />
                                 <Button
                                     Margin="0,8,0,0"
                                     HorizontalAlignment="Left"
                                     Click="EditLabelStyles_OnClick"
-                                    Content="Edit styles..."
+                                    Content="{Binding EditRulesLabel}"
                                     Style="{StaticResource FluentButtonStyle}" />
                                 <Border Height="1" Margin="0,16,0,12" Background="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBorderBrushKey}}" />
                             </StackPanel>

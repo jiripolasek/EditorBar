@@ -40,7 +40,7 @@ internal sealed class ConfigurationRepository
 
     internal StoredConfiguration Save(StoredConfiguration current, EditorBarConfiguration proposal, CancellationToken cancellationToken)
     {
-        var portable = ConfigurationJsonSerializer.SerializePortable(proposal.Portable);
+        var portable = SerializeForSave(current, proposal.Portable);
         var machine = ConfigurationJsonSerializer.SerializeMachine(proposal.Machine);
         var state = ConfigurationJsonSerializer.SerializeState(proposal.State);
         var portableHash = ConfigurationContentHash.Compute(portable);
@@ -108,5 +108,33 @@ internal sealed class ConfigurationRepository
         }
 
         throw new IOException("The configuration marker was not replaced; the previous configuration remains current.");
+    }
+
+    private static string SerializeForSave(StoredConfiguration current, PortableConfiguration proposal)
+    {
+        var baseline = current.Snapshot.Configuration.Portable;
+        if (current.PreUpgradePortable is not { } original)
+        {
+            return ConfigurationJsonSerializer.SerializePortable(proposal);
+        }
+
+        if (ReferenceEquals(proposal, baseline))
+        {
+            return original;
+        }
+
+        // A device-only startup change must keep the original sync identity across restarts.
+        var updated = ConfigurationJsonSerializer.SerializePortable(proposal);
+        var enabled = proposal.General.Enabled;
+        var toggled = baseline with { General = baseline.General with { Enabled = enabled } };
+        if (updated != ConfigurationJsonSerializer.SerializePortable(toggled))
+        {
+            return updated;
+        }
+
+        var document = StrictJson.Parse(original);
+        StrictJson.PreserveFractionalNumbers(document, original);
+        document["general"]!["enabled"] = enabled;
+        return document.ToString();
     }
 }

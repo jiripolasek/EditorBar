@@ -66,12 +66,6 @@ internal sealed class LayoutElementJsonConverter : JsonConverter
         switch (elementId)
         {
             case BuiltInElementIds.CustomLabel:
-                if (settings.Count == 1)
-                {
-                    StrictJson.RequireProperties(settings, "text");
-                    return new CustomLabelElementSettings(StrictJson.String(settings["text"]));
-                }
-
                 StrictJson.RequireProperties(settings, "text", "expandVariables");
                 return Deserialize<CustomLabelElementSettings>(settings, serializer);
 
@@ -89,7 +83,7 @@ internal sealed class LayoutElementJsonConverter : JsonConverter
                     "breadcrumbStyle");
                 return Deserialize<LocationBreadcrumbElementSettings>(settings, serializer);
 
-            case BuiltInElementIds.GitBranchLabel or BuiltInElementIds.GitRepositoryLabel or BuiltInElementIds.SolutionLabel:
+            case BuiltInElementIds.GitRepositoryLabel or BuiltInElementIds.SolutionLabel:
                 StrictJson.RequireProperties(settings, "rules");
                 return Deserialize<ContextLabelSettings>(settings, serializer);
 
@@ -112,7 +106,7 @@ internal sealed class LayoutElementJsonConverter : JsonConverter
                 return Deserialize<FileLabelElementSettings>(settings, serializer);
 
             case BuiltInElementIds.StructureBreadcrumbs:
-                StrictJson.RequireProperties(settings, "showFilterBoxWhenEmpty", "breadcrumbStyle");
+                StrictJson.RequireProperties(settings, "showFilterBoxWhenEmpty", "breadcrumbStyle", "standaloneSearchResultView");
                 return Deserialize<StructureBreadcrumbElementSettings>(settings, serializer);
 
             default:
@@ -138,7 +132,7 @@ internal sealed class LayoutElementJsonConverter : JsonConverter
                 serializer.Serialize(writer, location);
                 return;
 
-            case BuiltInElementIds.GitBranchLabel or BuiltInElementIds.GitRepositoryLabel or BuiltInElementIds.SolutionLabel
+            case BuiltInElementIds.GitRepositoryLabel or BuiltInElementIds.SolutionLabel
                 when element.Settings is ContextLabelSettings label:
                 serializer.Serialize(writer, label);
                 return;

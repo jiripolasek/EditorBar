@@ -43,10 +43,11 @@ internal static class ConfigurationStoreReader
         var machine = ReadAndVerify(store, commit.Generation, ConfigurationScope.Machine, commit.MachineHash);
         var state = ReadAndVerify(store, commit.Generation, ConfigurationScope.ApplicationState, commit.ApplicationStateHash);
         var configuration = new EditorBarConfiguration(
-            ConfigurationJsonSerializer.DeserializePortable(portable),
+            ConfigurationJsonSerializer.ReadPortable(portable, out var preUpgradeHash),
             ConfigurationJsonSerializer.DeserializeMachine(machine),
             ConfigurationJsonSerializer.DeserializeState(state));
-        return new StoredConfiguration(commitJson, commit, new ConfigurationSnapshot(commit.Generation, configuration));
+        var snapshot = new ConfigurationSnapshot(commit.Generation, configuration) { PreUpgradeRoamingHash = preUpgradeHash };
+        return new StoredConfiguration(commitJson, commit, snapshot, preUpgradeHash == null ? null : portable);
     }
 
     internal static void ValidateLegacyBackup(IConfigurationStore store, ConfigurationCommit commit)

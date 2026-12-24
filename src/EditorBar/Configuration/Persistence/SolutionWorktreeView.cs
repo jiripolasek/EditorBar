@@ -4,13 +4,11 @@
 
 #nullable enable
 
-using Newtonsoft.Json.Linq;
-
 namespace JPSoftworks.EditorBar.Configuration.Persistence;
 
 internal sealed class SolutionWorktreeView
 {
-    private const int Version = 2;
+    private const int Version = 1;
 
     private readonly SolutionSettingsFile _file;
 
@@ -19,7 +17,7 @@ internal sealed class SolutionWorktreeView
         this._file = new SolutionSettingsFile(path);
         this.Settings = this._file.Original == null
             ? WorktreeViewSettings.Default
-            : ConfigurationJsonSerializer.Deserialize<Document>(this._file.Original, Version, Validate, Upgrade).View;
+            : ConfigurationJsonSerializer.Deserialize<Document>(this._file.Original, Version, Validate).View;
     }
 
     internal WorktreeViewSettings Settings { get; }
@@ -37,15 +35,6 @@ internal sealed class SolutionWorktreeView
         var document = new Document(Version, settings);
         Validate(document);
         this._file.Save(ConfigurationJsonSerializer.Serialize(document));
-    }
-
-    private static void Upgrade(JObject document)
-    {
-        if (StrictJson.Int32(document["schemaVersion"]) == 1 && document["view"] is JObject view)
-        {
-            view.Add("collapsedGroups", new JArray());
-            document["schemaVersion"] = Version;
-        }
     }
 
     private static void Validate(Document document) =>

@@ -5,9 +5,9 @@
 #nullable enable
 
 using System.Collections.Immutable;
-using System.Collections.ObjectModel;
 using System.Windows;
 using System.Windows.Controls;
+using System.Windows.Data;
 using System.Windows.Media;
 using JPSoftworks.EditorBar.Configuration;
 using JPSoftworks.EditorBar.Configuration.Persistence;
@@ -20,10 +20,15 @@ namespace JPSoftworks.EditorBar.Dialogs;
 
 public partial class LabelStylesEditor : UserControl
 {
-    private readonly ObservableCollection<Rule> _rules = [];
+    internal const string BranchRulesTitle = "Git Branch Rules";
+
+    private readonly List<Rule> _rules = [];
+    private readonly List<Rule> _globalRules = [];
     private readonly string _elementId;
     private readonly string _sample;
     private bool _solutionMode;
+    private RuleGroup? _solutionGroup;
+    private RuleGroup? _globalGroup;
     private string? _branch;
 
     internal LabelStylesEditor(string elementId, ContextLabelSettings settings)
@@ -38,59 +43,96 @@ public partial class LabelStylesEditor : UserControl
         };
         if (elementId == BuiltInElementIds.GitBranchLabel)
         {
-            this.Instructions.Text = "Each color, icon and emoji comes from the first matching style that sets it. " +
-                "Use * for any text and ? for one character. Put specific patterns first.";
-            this.Example.Text = "For example, main, release/* or Detached HEAD*";
-            this.EmojiHint.Text = "Press Windows + . to choose an emoji. Blank emoji, Default icon and cleared color inherit from other matches.";
-            this.Icon.ToolTip = "Default inherits the icon. None hides it.";
+            this.PatternLabel.Content = "_Branch name or pattern";
+            this.Add.Content = "_Add global rule";
+            this.Empty.Text = "Add a global rule for a branch name or pattern.";
+            this.Instructions.Text = "Global rules apply to every Git branch label. Solution rules take priority.";
+            this.Example.Text = "Case-insensitive. Use * for any text and ? for one character.\nTry main or feature/*.";
         }
         else
         {
             this.Example.Text = $"For example, {this._sample} or Sample*";
         }
 
-        this.Icon.ItemsSource = Enum.GetValues(typeof(LabelIcon));
+        this.InitializeSymbols();
         foreach (var rule in settings.Rules)
         {
-            this._rules.Add(new Rule(rule, this.Refresh));
+            this._rules.Add(new Rule(rule, this));
         }
 
-        this.Rules.ItemsSource = this._rules;
-        this.Rules.SelectedIndex = this._rules.Count == 0 ? -1 : 0;
-        this.Refresh();
+        this.ShowRules(this._rules.FirstOrDefault());
     }
 
-    internal ContextLabelSettings Settings => new(this._rules.Select(rule => rule.Value).ToImmutableArray());
+    internal ContextLabelSettings Settings => new(this._rules
+        .Where(rule => !rule.IsSuggested)
+        .Select(rule => rule.Value).ToImmutableArray());
 
-    internal static LabelStylesEditor ForSolution(SolutionBranchMarks marks, string solution, string root, string? branch)
+    internal ContextLabelSettings GlobalRules => new(this._globalRules.Select(rule => rule.Value).ToImmutableArray());
+
+    private List<Rule> SelectedGroup => this.Rules.SelectedItem is Rule { IsGlobal: true } ? this._globalRules : this._rules;
+
+    internal static LabelStylesEditor ForSolution(
+        SolutionBranchMarks marks, string solution, string root, string? branch, ContextLabelSettings globalRules)
     {
         var editor = new LabelStylesEditor(BuiltInElementIds.GitBranchLabel, marks.Settings) { _solutionMode = true, _branch = branch };
-        editor.Instructions.Text = $"Branch marks for {solution} in {root}. Saved locally in .vs. " +
-            "Each color, icon and emoji comes from the exact branch first, then matching patterns in order, then layout styles.";
-        editor.Instructions.ToolTip = marks.FilePath;
-        editor.PatternLabel.Content = "_Branch name or pattern";
-        editor.Example.Text = "Case-sensitive. Use * for any text (including /) and ? for one character. " +
-            "Try feature/*-cmdpal-* or regex:^release/[0-9]+$";
-        editor.Empty.Text = "Add a branch name or pattern to mark branches in this solution.";
-        System.Windows.Automation.AutomationProperties.SetName(editor.Rules, "Branch marks in priority order");
+        editor.Instructions.Text = "Solution rules take priority. Global rules fill in a missing color or icon.";
+        editor.Instructions.ToolTip = $"Repository folder{Environment.NewLine}{root}{Environment.NewLine}{Environment.NewLine}" +
+            $"Solution rules file{Environment.NewLine}{marks.FilePath}";
+        editor.PreviewSources.ToolTip = "A solution rule for the exact branch takes priority. " +
+            "Other matching rules fill in a missing color or icon in list order.";
+        editor.GlobalHint.Text = editor.Example.Text;
+        editor.Example.Text = "Case-sensitive. Use * for any text and ? for one character.\n" +
+            "Try feature/* or regex:^release/[0-9]+$";
+        editor.Example.ToolTip = "The * wildcard also matches / in branch names.";
+        System.Windows.Automation.AutomationProperties.SetName(editor.Rules, "Solution rules and global rules in priority order");
+        editor._solutionGroup = new RuleGroup("Solution rules", $"This repository in {solution}");
+        editor._globalGroup = new RuleGroup("Global rules", "All repositories and solutions");
+        editor._globalRules.AddRange(globalRules.Rules.Select(rule => new Rule(rule, editor, isGlobal: true)));
+        editor.Add.Content = "_Add solution rule";
+        editor.AddGlobal.Visibility = Visibility.Visible;
+
+        var current = editor._rules.FirstOrDefault() ?? editor._globalRules.FirstOrDefault();
         if (branch != null)
         {
             editor.AddCurrent.ToolTip = branch;
-            var match = marks.Find(branch);
-            var current = match == null ? editor.AddRule(branch) : editor._rules.First(rule => rule.Pattern == match.Pattern);
-            editor.Rules.SelectedItem = current;
-            editor.Rules.ScrollIntoView(current);
+
+            // Opening a branch must not target a shared rule for editing by default.
+            current = marks.Find(branch) is { } mark
+                ? editor._rules.First(rule => rule.Pattern == mark.Pattern)
+                : editor.AddRule(branch, suggested: true);
         }
 
-        editor.Refresh();
+        editor.ShowRules(current);
         return editor;
     }
 
-    private Rule AddRule(string branch)
+    private void ShowRules(Rule? selected)
     {
-        var value = this._solutionMode ? LabelStyleRule.Default with { Pattern = branch } : LabelStyleRule.Default;
-        var rule = new Rule(value, this.Refresh);
-        this._rules.Add(rule);
+        var view = new ListCollectionView(this._rules.Concat(this._globalRules).ToList());
+        if (this._globalGroup != null)
+        {
+            view.GroupDescriptions.Add(new PropertyGroupDescription(nameof(Rule.Group))
+            {
+                GroupNames = { this._solutionGroup, this._globalGroup },
+            });
+        }
+
+        this.Rules.ItemsSource = view;
+        this.Rules.SelectedItem = selected;
+        if (selected != null)
+        {
+            this.Rules.ScrollIntoView(selected);
+        }
+
+        this.Refresh();
+    }
+
+    private Rule AddRule(string branch, bool isGlobal = false, bool suggested = false)
+    {
+        var value = this._elementId == BuiltInElementIds.GitBranchLabel ? LabelStyleRule.Default with { Pattern = branch } : LabelStyleRule.Default;
+        var rule = new Rule(value, this, isGlobal, suggested);
+        var group = isGlobal ? this._globalRules : this._rules;
+        group.Add(rule);
         return rule;
     }
 
@@ -99,11 +141,12 @@ public partial class LabelStylesEditor : UserControl
         ThreadHelper.ThrowIfNotOnUIThread();
         var dialog = new ThemedDialogWindow
         {
-            Title = this._solutionMode ? "Solution Branch Marks" : LayoutElementCatalog.Find(this._elementId)!.DisplayName + " styles",
-            Width = 690,
-            Height = this._solutionMode ? 580 : 510,
+            Title = this._solutionMode ? BranchRulesTitle : this._elementId == BuiltInElementIds.GitBranchLabel
+                ? "Global Git Branch Rules" : LayoutElementCatalog.Find(this._elementId)!.DisplayName + " rules",
+            Width = 760,
+            Height = this._elementId == BuiltInElementIds.GitBranchLabel ? 550 : 470,
             MinWidth = 570,
-            MinHeight = 340,
+            MinHeight = 380,
             ShowInTaskbar = false,
             WindowStartupLocation = WindowStartupLocation.CenterOwner,
             Content = this,
@@ -113,28 +156,29 @@ public partial class LabelStylesEditor : UserControl
 
     private void Add_OnClick(object sender, RoutedEventArgs e)
     {
-        var rule = this.AddRule(sender == this.AddCurrent ? this._branch! : string.Empty);
-        this.Rules.SelectedItem = rule;
-        this.Rules.ScrollIntoView(rule);
+        this._rules.RemoveAll(item => item.IsSuggested);
+        var rule = this.AddRule(sender == this.AddCurrent ? this._branch! : string.Empty, sender == this.AddGlobal);
+        this.ShowRules(rule);
         this.Pattern.Focus();
         this.Pattern.SelectAll();
     }
 
     private void Remove_OnClick(object sender, RoutedEventArgs e)
     {
-        var index = this.Rules.SelectedIndex;
-        this._rules.RemoveAt(index);
-        this.Rules.SelectedIndex = Math.Min(index, this._rules.Count - 1);
+        var group = this.SelectedGroup;
+        var index = group.IndexOf((Rule)this.Rules.SelectedItem);
+        group.RemoveAt(index);
+        var next = group.ElementAtOrDefault(index) ?? group.LastOrDefault();
+        this.ShowRules(next ?? this._rules.FirstOrDefault() ?? this._globalRules.FirstOrDefault());
     }
 
     private void Move_OnClick(object sender, RoutedEventArgs e)
     {
-        var index = this.Rules.SelectedIndex;
+        var group = this.SelectedGroup;
+        var index = group.IndexOf((Rule)this.Rules.SelectedItem);
         var target = index + (sender == this.Up ? -1 : 1);
-        this._rules.Move(index, target);
-        this.Rules.SelectedIndex = target;
-        this.Rules.ScrollIntoView(this._rules[target]);
-        this.Refresh();
+        (group[index], group[target]) = (group[target], group[index]);
+        this.ShowRules(group[target]);
     }
 
     private void ClearColor_OnClick(object sender, RoutedEventArgs e)
@@ -147,16 +191,25 @@ public partial class LabelStylesEditor : UserControl
 
     private void Save_OnClick(object sender, RoutedEventArgs e) => Window.GetWindow(this)!.DialogResult = true;
 
-    private void Rules_OnSelectionChanged(object sender, SelectionChangedEventArgs e) => this.Refresh();
+    private void Rules_OnSelectionChanged(object sender, SelectionChangedEventArgs e)
+    {
+        this.SelectSymbol(this.Rules.SelectedItem as Rule);
+        this.Refresh();
+    }
 
     private void Refresh()
     {
-        var index = this.Rules.SelectedIndex;
         var selected = this.Rules.SelectedItem as Rule;
-        this.Empty.Visibility = this._rules.Count == 0 ? Visibility.Visible : Visibility.Collapsed;
+        var group = this.SelectedGroup;
+        var index = selected == null ? -1 : group.IndexOf(selected);
+        var isGlobal = selected?.IsGlobal == true;
+        this.Empty.Visibility = this.Rules.HasItems || this._globalGroup != null ? Visibility.Collapsed : Visibility.Visible;
         this.Details.IsEnabled = this.Remove.IsEnabled = selected != null;
+        this.ClearColor.Visibility = selected?.Accent.A > 0 ? Visibility.Visible : Visibility.Collapsed;
+        this.GlobalHint.Visibility = isGlobal ? Visibility.Visible : Visibility.Collapsed;
+        this.Example.Visibility = isGlobal ? Visibility.Collapsed : Visibility.Visible;
         this.Up.IsEnabled = index > 0;
-        this.Down.IsEnabled = index >= 0 && index < this._rules.Count - 1;
+        this.Down.IsEnabled = index >= 0 && index < group.Count - 1;
         if (this._solutionMode)
         {
             this.AddCurrent.Visibility = this._branch != null && !this._rules.Any(rule => rule.Pattern.Trim() == this._branch)
@@ -174,35 +227,45 @@ public partial class LabelStylesEditor : UserControl
                 }
             }
 
+            if (this._globalRules.Any(rule => string.IsNullOrWhiteSpace(rule.Pattern)))
+            {
+                error ??= "Enter a pattern for each global rule.";
+            }
+
             this.Save.IsEnabled = error == null;
             this.Message.Text = error ?? string.Empty;
         }
         else
         {
             this.Save.IsEnabled = this._rules.All(rule => !string.IsNullOrWhiteSpace(rule.Pattern));
-            this.Message.Text = !this.Save.IsEnabled ? "Enter a pattern for each style."
+            this.Message.Text = !this.Save.IsEnabled ? "Enter a pattern for each rule."
                 : this._elementId != BuiltInElementIds.GitBranchLabel && this._rules.Take(this._rules.Count - 1).Any(rule => rule.Pattern.Trim() == "*")
-                    ? "Styles after * will never match."
+                    ? "Rules after * will never match."
                     : string.Empty;
         }
 
+        this.PreviewSources.Visibility = Visibility.Collapsed;
         if (selected == null)
         {
             this.Preview.Content = null;
+            this.OverrideHint.Visibility = Visibility.Collapsed;
             return;
         }
 
         var sample = selected.Pattern.Trim();
-        var resolvePreview = this._elementId == BuiltInElementIds.GitBranchLabel && this.Save.IsEnabled;
-        if (this._solutionMode && this.Save.IsEnabled && this._branch != null && SolutionBranchMarks.Matches(sample, this._branch))
+        var selectedRuleOnly = false;
+        var canOverride = false;
+        if (this._solutionMode && this.Save.IsEnabled && this._branch != null &&
+            (isGlobal ? ProfileResolver.MatchesFileName(sample, this._branch) : SolutionBranchMarks.Matches(sample, this._branch)))
         {
             sample = this._branch;
+            canOverride = isGlobal && this.AddCurrent.Visibility == Visibility.Visible;
         }
-        else if (this._solutionMode && SolutionBranchMarks.IsRegex(sample))
+        else if (this._solutionMode && !isGlobal && SolutionBranchMarks.IsRegex(sample))
         {
             // A sample name may match unrelated rules instead of this expression.
             sample = this._sample;
-            resolvePreview = false;
+            selectedRuleOnly = true;
         }
         else if (sample.Length == 0 || sample == "*")
         {
@@ -211,24 +274,63 @@ public partial class LabelStylesEditor : UserControl
 
         sample = sample.Replace("*", "sample").Replace("?", "1");
         var preview = selected.Value;
-        if (resolvePreview)
+        BranchStyleSource? iconSource = null;
+        if (this._elementId == BuiltInElementIds.GitBranchLabel && this.Save.IsEnabled)
         {
-            var settings = this.Settings;
-            var resolved = this._solutionMode
-                ? SolutionBranchMarks.Resolve(settings, sample)
-                : settings.MatchBranch(sample);
-            preview = resolved ?? preview;
+            var match = selectedRuleOnly ? new BranchStyleMatch(preview)
+                : this._solutionMode ? SolutionBranchMarks.Resolve(this.Settings, sample, this.GlobalRules)
+                : this.Settings.ResolveBranch(sample);
+            preview = match.Style ?? preview;
+            iconSource = match.Icon;
+            this.ShowPreviewSources(match, selectedRuleOnly);
         }
 
+        var color = preview.Accent.ToMediaColor();
+        foreach (var rule in this._rules.Concat(this._globalRules))
+        {
+            var suppliesIcon = iconSource is { } source && (!this._solutionMode || rule.IsGlobal == source.IsGlobal) &&
+                rule.Pattern == source.Rule.Pattern && rule.Icon == source.Rule.Icon;
+            rule.SetPreviewColor(rule == selected || suppliesIcon ? color : default);
+        }
+
+        this.UpdateShapeColor(color);
+        this.AccentButton.Label = selected.Accent.A == 0 && color.A > 0 ? "Inherited" : "Choose color";
+        this.OverrideHint.Visibility = canOverride ? Visibility.Visible : Visibility.Collapsed;
         this.Preview.Content = ContextLabel.CreateContent(this._elementId, sample, preview);
+
+        if (this.CustomRow.Visibility == Visibility.Visible && string.IsNullOrWhiteSpace(this.CustomEmoji.Text))
+        {
+            this.Save.IsEnabled = false;
+            this.Message.Text = "Enter an emoji or choose another icon.";
+        }
     }
 
-    private sealed class Rule(LabelStyleRule value, Action refresh) : ObservableObject
+    private void ShowPreviewSources(BranchStyleMatch match, bool selectedRuleOnly)
     {
+        this.SampleHint.Visibility = selectedRuleOnly ? Visibility.Visible : Visibility.Collapsed;
+        this.ColorScope.Text = match.Accent is { } accent ? Describe(accent) : "Not set";
+        this.ColorPattern.Text = match.Accent?.Rule.Pattern ?? string.Empty;
+        this.IconScope.Text = match.Icon is { } icon ? Describe(icon) : "Branch default";
+        this.IconPattern.Text = match.Icon?.Rule.Pattern ?? string.Empty;
+        this.IconSourceLabel.Text = match.Icon?.Rule.Icon == string.Empty ? "Icon hidden" : "Icon";
+        this.PreviewSources.Visibility = Visibility.Visible;
+
+        static string Describe(BranchStyleSource source) => source.IsGlobal ? "Global rule" : "Solution rule";
+    }
+
+    private sealed record RuleGroup(string Title, string Description);
+
+    private sealed class Rule(LabelStyleRule value, LabelStylesEditor editor, bool isGlobal = false, bool suggested = false) : ObservableObject
+    {
+        private readonly LabelStyleRule _original = value;
         private string _pattern = value.Pattern;
-        private LabelIcon _icon = value.Icon;
-        private string _emoji = value.Emoji;
+        private string? _icon = value.Icon;
         private Color _accent = value.Accent.ToMediaColor();
+        private Color _previewColor;
+
+        public bool IsGlobal { get; } = isGlobal;
+
+        public RuleGroup? Group => this.IsGlobal ? editor._globalGroup : editor._solutionGroup;
 
         public string Pattern
         {
@@ -237,32 +339,22 @@ public partial class LabelStylesEditor : UserControl
             {
                 if (this.SetProperty(ref this._pattern, value))
                 {
-                    refresh();
+                    editor.Refresh();
                 }
             }
         }
 
-        public LabelIcon Icon
+        [DependsOnProperty(nameof(Icon))]
+        [DependsOnProperty(nameof(DisplayColor))]
+        public FrameworkElement? SymbolImage => LabelSymbols.Create(this.Icon, this.DisplayColor);
+
+        public string? Icon
         {
             get => this._icon;
             set
             {
-                if (this.SetProperty(ref this._icon, value))
-                {
-                    refresh();
-                }
-            }
-        }
-
-        public string Emoji
-        {
-            get => this._emoji;
-            set
-            {
-                if (this.SetProperty(ref this._emoji, value))
-                {
-                    refresh();
-                }
+                this.SetProperty(ref this._icon, value);
+                editor.Refresh();
             }
         }
 
@@ -273,15 +365,31 @@ public partial class LabelStylesEditor : UserControl
             {
                 if (this.SetProperty(ref this._accent, value))
                 {
-                    refresh();
+                    editor.Refresh();
                 }
             }
         }
 
-        internal LabelStyleRule Value => new(
-            this.Pattern.Trim(),
-            this.Accent.A == 0 ? System.Drawing.Color.Empty : this.Accent.ToDrawingColor(),
-            this.Icon,
-            this.Emoji.Trim());
+        [DependsOnProperty(nameof(Accent))]
+        public Color DisplayColor
+        {
+            get => this.Accent.A > 0 ? this.Accent : this._previewColor;
+            set => this.Accent = value;
+        }
+
+        internal void SetPreviewColor(Color color) => this.SetProperty(ref this._previewColor, color, nameof(this.DisplayColor));
+
+        [DependsOnProperty(nameof(Pattern))]
+        [DependsOnProperty(nameof(Icon))]
+        [DependsOnProperty(nameof(Accent))]
+        public bool IsSuggested => suggested && this.Value == this._original;
+
+        internal LabelStyleRule Value => this._original with
+        {
+            Icon = this.Icon,
+            Pattern = this.Pattern == this._original.Pattern ? this.Pattern : this.Pattern.Trim(),
+            Accent = this.Accent == this._original.Accent.ToMediaColor() ? this._original.Accent :
+                this.Accent.A == 0 ? System.Drawing.Color.Empty : this.Accent.ToDrawingColor(),
+        };
     }
 }

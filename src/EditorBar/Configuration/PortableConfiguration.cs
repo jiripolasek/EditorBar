@@ -6,6 +6,7 @@
 
 using System;
 using System.Collections.Immutable;
+using System.Linq;
 
 namespace JPSoftworks.EditorBar.Configuration;
 
@@ -16,6 +17,27 @@ internal sealed record PortableConfiguration(
     ImmutableArray<EditorBarProfile> Profiles,
     ImmutableArray<ProfileRule> Rules)
 {
+    public ContextLabelSettings GitBranch { get; init; } = ContextLabelSettings.Empty;
+
+    public PortableExtras? Extras { get; init; }
+
+    internal bool HasExtras => this.Extras != null || this.Profiles.Any(profile => profile.Extras != null);
+
+    internal PortableConfiguration WithBranchRules(ContextLabelSettings original, ContextLabelSettings updated)
+    {
+        if (this.GitBranch.Rules.SequenceEqual(updated.Rules))
+        {
+            return this;
+        }
+
+        if (!this.GitBranch.Rules.SequenceEqual(original.Rules))
+        {
+            throw new ConfigurationConflictException(ConfigurationScope.Portable);
+        }
+
+        return this with { GitBranch = updated };
+    }
+
     internal EditorBarProfile GetProfile(string id)
     {
         foreach (var profile in this.Profiles)

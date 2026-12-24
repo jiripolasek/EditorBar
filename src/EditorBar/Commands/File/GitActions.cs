@@ -9,6 +9,7 @@ using System.Windows;
 using Community.VisualStudio.Toolkit;
 using JPSoftworks.EditorBar.Configuration;
 using JPSoftworks.EditorBar.Configuration.Persistence;
+using JPSoftworks.EditorBar.Configuration.VisualStudio;
 using JPSoftworks.EditorBar.Dialogs;
 using JPSoftworks.EditorBar.Helpers;
 using JPSoftworks.EditorBar.Helpers.VisualStudio;
@@ -42,35 +43,58 @@ internal static class GitActions
 
     internal static async Task EditBranchMarksAsync(GitRepository repository)
     {
+        var globalSaved = false;
         try
         {
             var solution = (await VS.Solutions.GetCurrentSolutionAsync())?.FullPath;
-            if (SolutionBranchMarks.GetFilePath(solution) == null)
-            {
-                await VS.StatusBar.ShowMessageAsync("Open a saved solution to use local branch marks.");
-                return;
-            }
-
-            var marks = await Task.Run(() => SolutionBranchMarks.Load(solution!, repository.GetCommonDirectory()));
+            var marks = SolutionBranchMarks.GetFilePath(solution) == null ? null
+                : await Task.Run(() => SolutionBranchMarks.Load(solution!, repository.GetCommonDirectory()));
+            var service = ConfigurationHost.IsReady ? ConfigurationHost.Service : await ConfigurationHost.GetRefreshedServiceAsync();
             await ThreadHelper.JoinableTaskFactory!.SwitchToMainThreadAsync();
-            var editor = LabelStylesEditor.ForSolution(marks, Path.GetFileName(solution!), repository.Root, repository.BranchName);
+            var original = service.Current.Configuration.Portable.GitBranch;
+            var editor = marks == null
+                ? new LabelStylesEditor(BuiltInElementIds.GitBranchLabel, original)
+                : LabelStylesEditor.ForSolution(marks, Path.GetFileName(solution!), repository.Root, repository.BranchName, original);
             if (editor.ShowModal() != true)
             {
                 return;
             }
 
             var settings = editor.Settings;
-            await Task.Run(() => marks.Save(settings));
+            var global = marks == null ? settings : editor.GlobalRules;
+            async Task SaveGlobalAsync()
+            {
+                await service.UpdatePortableAsync(current => current.WithBranchRules(original, global));
+                globalSaved = true;
+            }
+
+            if (!global.Rules.SequenceEqual(original.Rules))
+            {
+                await Task.Run(() => marks == null ? SaveGlobalAsync() : marks.SaveWithGlobalAsync(settings, SaveGlobalAsync));
+            }
+            else if (marks != null)
+            {
+                await Task.Run(() => marks.Save(settings));
+            }
+
             await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
             BranchMarksChanged?.Invoke(null, EventArgs.Empty);
-            await VS.StatusBar.ShowMessageAsync("Solution branch marks updated for the Git branch label.");
+            await VS.StatusBar.ShowMessageAsync("Git branch rules updated.");
+        }
+        catch (ConfigurationConflictException)
+        {
+            await VS.MessageBox.ShowWarningAsync(
+                LabelStylesEditor.BranchRulesTitle,
+                "Global branch rules changed while you were editing. Reopen the dialog to review the latest rules.");
         }
         catch (Exception ex)
         {
             await ex.LogAsync();
             await VS.MessageBox.ShowErrorAsync(
-                "Solution Branch Marks",
-                "Could not read or save branch marks. Check the solution's .vs folder and reopen the editor to retry.");
+                LabelStylesEditor.BranchRulesTitle,
+                globalSaved
+                    ? "Global rules were saved, but solution rules could not be saved. Check the solution's .vs folder and reopen the dialog."
+                    : "Could not read or save branch rules. Reopen the dialog to retry.");
         }
     }
 

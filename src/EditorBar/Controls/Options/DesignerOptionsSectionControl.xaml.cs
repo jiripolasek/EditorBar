@@ -225,13 +225,33 @@ public partial class DesignerOptionsSectionControl
     public bool HasSelectedLayoutElement => this.LayoutsEditor.HasSelectedElement;
 
     /// <summary>Gets a value indicating whether the selected label supports name-based styles.</summary>
-    public bool HasSelectedContextLabel => this.LayoutsEditor.SelectedElementSettings is ContextLabelSettings;
+    public bool HasSelectedContextLabel => this.LayoutsEditor.SelectedElementId == BuiltInElementIds.GitBranchLabel ||
+        this.LayoutsEditor.SelectedElementSettings is ContextLabelSettings;
+
+    /// <summary>Gets the command label for the selected rule scope.</summary>
+    public string EditRulesLabel => this.LayoutsEditor.SelectedElementId == BuiltInElementIds.GitBranchLabel
+        ? "Edit global rules..." : "Edit rules...";
 
     private void EditLabelStyles_OnClick(object sender, RoutedEventArgs e)
     {
         ThreadHelper.ThrowIfNotOnUIThread();
-        if (this.LayoutsEditor.SelectedElementId is not { } id ||
-            this.LayoutsEditor.SelectedElementSettings is not ContextLabelSettings settings)
+        if (this.LayoutsEditor.SelectedElementId is not { } id)
+        {
+            return;
+        }
+
+        if (id == BuiltInElementIds.GitBranchLabel)
+        {
+            var global = new LabelStylesEditor(id, this.Coordinator.GlobalBranchRules);
+            if (global.ShowModal() == true)
+            {
+                this.Coordinator.GlobalBranchRules = global.Settings;
+            }
+
+            return;
+        }
+
+        if (this.LayoutsEditor.SelectedElementSettings is not ContextLabelSettings settings)
         {
             return;
         }
@@ -1164,6 +1184,7 @@ public partial class DesignerOptionsSectionControl
             nameof(this.HasSelectedAgentStatusSettings),
             nameof(this.SelectedAgentShowText),
             nameof(this.HasSelectedContextLabel),
+            nameof(this.EditRulesLabel),
             nameof(this.SelectedLocationShowSolutionRoot),
             nameof(this.SelectedLocationShowSolutionFolders),
             nameof(this.SelectedLocationShowProject),

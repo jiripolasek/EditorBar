@@ -22,32 +22,40 @@ internal static class GitBranchMonitor
                 return Observable.Return<GitRepository?>(null);
             }
 
-            return WatchHead(initial.GitDirectory)
-                .Throttle(TimeSpan.FromMilliseconds(100))
-                .Select(_ => GitRepository.Find(filePath))
-                .StartWith(initial)
-                .DistinctUntilChanged(repository => (repository?.Root, repository?.Revision));
+            return Observe(
+                initial,
+                () => new FileSystemWatcher(initial.GitDirectory, "HEAD") { NotifyFilter = NotifyFilters.FileName | NotifyFilters.LastWrite },
+                Scheduler.Default);
         }).SubscribeOn(TaskPoolScheduler.Default);
 
-    private static IObservable<Unit> WatchHead(string directory) =>
+    internal static IObservable<GitRepository?> Observe(
+        GitRepository initial,
+        Func<FileSystemWatcher> createWatcher,
+        IScheduler scheduler) =>
         Observable.Using(
-            () => new FileSystemWatcher(directory, "HEAD") { NotifyFilter = NotifyFilters.FileName | NotifyFilters.LastWrite },
+            createWatcher,
             watcher => Observable.Create<Unit>(observer =>
             {
-                void Changed(object sender, FileSystemEventArgs args) => observer.OnNext(Unit.Default);
+                // A rename can arrive while Throttle is scheduling the initial refresh.
+                var changes = Observer.Synchronize(observer, preventReentrancy: true);
+                void Changed(object? sender, EventArgs args) => changes.OnNext(Unit.Default);
 
                 watcher.Changed += Changed;
                 watcher.Created += Changed;
                 watcher.Deleted += Changed;
                 watcher.Renamed += Changed;
-                watcher.Error += (_, _) => observer.OnNext(Unit.Default);
+                watcher.Error += Changed;
                 watcher.EnableRaisingEvents = true;
 
                 // Catch a checkout between the initial read and enabling the watcher.
-                observer.OnNext(Unit.Default);
+                changes.OnNext(Unit.Default);
                 return System.Reactive.Disposables.Disposable.Empty;
             }))
             .Catch<Unit, Exception>(ex => ex is IOException or UnauthorizedAccessException or ArgumentException
                 ? Observable.Empty<Unit>()
-                : Observable.Throw<Unit>(ex));
+                : Observable.Throw<Unit>(ex))
+            .Throttle(TimeSpan.FromMilliseconds(100), scheduler)
+            .Select(_ => GitRepository.Find(initial.FilePath))
+            .StartWith(initial)
+            .DistinctUntilChanged(repository => (repository?.Root, repository?.Revision));
 }

@@ -172,6 +172,28 @@ function Invoke-ConfigurationMethod([Type] $Type, [string] $Name, [object] $Valu
     $Type.GetMethod($Name, $staticFlags).Invoke($null, [object[]]@($Value.PSObject.BaseObject))
 }
 
+$roamingType = $configurationAssembly.GetType('JPSoftworks.EditorBar.Configuration.Persistence.RoamingDocument', $true)
+foreach ($release in Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'Fixtures\Roaming') -Directory) {
+    $payload = [IO.File]::ReadAllText((Join-Path $release.FullName 'published.json'))
+    $edited = [IO.File]::ReadAllText((Join-Path $release.FullName 'edited.json'))
+    $next = $edited | ConvertFrom-Json
+    $received = Invoke-ConfigurationMethod $roamingType 'Read' $payload
+    $original = $roamingType.GetProperty('SourceHash', $instanceFlags).GetValue($received)
+    if (!$original -or $original -cne $next.previous[0]) {
+        throw "The packaged reader lost the $($release.Name) roaming history."
+    }
+
+    $updated = Invoke-ConfigurationMethod $roamingType 'Read' $edited
+    $sent = $roamingType.GetMethod('Write', $instanceFlags).Invoke($updated, [object[]]@($received))
+    $upload = $sent | ConvertFrom-Json
+    $restored = Invoke-ConfigurationMethod $roamingType 'Read' $sent
+    $hash = $roamingType.GetProperty('Hash', $instanceFlags)
+    if ($upload.schemaVersion -ne 7 -or $upload.previous[0] -cne $original -or
+        $hash.GetValue($restored) -cne $hash.GetValue($updated)) {
+        throw "The packaged writer failed to upgrade $($release.Name) preferences and preserve the original history."
+    }
+}
+
 $localValues = New-Object 'System.Collections.Generic.Dictionary[string,object]'
 $profileValues = New-Object 'System.Collections.Generic.Dictionary[string,object]'
 $localValues['Version'] = 9
@@ -226,8 +248,26 @@ foreach ($scope in @('Portable', 'Machine')) {
         throw "The $scope fresh-install defaults did not round-trip under .NET Framework."
     }
     if ($scope -eq 'Portable') {
+        $v5Json = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'Fixtures\v5\portable.json'))
+        $fromV5 = Invoke-ConfigurationMethod $serializerType 'DeserializePortable' $v5Json
+        if ($fromV5.SchemaVersion -ne 7 -or $fromV5.Profiles.Length -ne 2 -or $fromV5.GitBranch.Rules.Length -ne 0) {
+            throw 'The Editor Bar 5.0 export must upgrade from schema 6 to 7 and keep both layouts.'
+        }
+
+        $future = $defaultsJson | ConvertFrom-Json
+        $future | Add-Member -NotePropertyName extras -NotePropertyValue ([ordered]@{ z = 'futureNumber'; a = $true })
+        $future.profiles[0] | Add-Member -NotePropertyName extras -NotePropertyValue ([ordered]@{ nested = @{ value = 42 } })
+        $number = '0.123456789012345678901234567890'
+        $futureJson = ($future | ConvertTo-Json -Depth 64).Replace('"futureNumber"', $number)
+        $preserved = Invoke-ConfigurationMethod $serializerType 'DeserializePortable' $futureJson
+        $saved = Invoke-ConfigurationMethod $serializerType 'SerializePortable' $preserved
+        if (!$saved.Contains($number) -or ($saved | ConvertFrom-Json).profiles[0].extras.nested.value -ne 42) {
+            throw 'The .NET Framework serializer lost future settings or changed their digits.'
+        }
+
         $versionOne = $defaultsJson | ConvertFrom-Json
         $versionOne.schemaVersion = 1
+        $versionOne.PSObject.Properties.Remove('gitBranch')
         foreach ($profile in $versionOne.profiles) {
             $profile.PSObject.Properties.Remove('inheritAppearance')
             $profile.appearance.PSObject.Properties.Remove('defaultBreadcrumbStyle')
@@ -869,7 +909,7 @@ $dividerDoc.profiles[0].layouts.bottomControl[0].elements = @(
     @{instanceId='file'; elementId='file-label'; overflowBehavior='OverflowFirst'; settings=@{
         display='FileName'; doubleClickAction='OpenContainingFolder'; controlDoubleClickAction='OpenInExternalEditor'}}
     @{instanceId='second'; elementId='separator'; overflowBehavior='KeepVisible'; settings=@{}}
-    @{instanceId='branch'; elementId='git-branch-label'; overflowBehavior='Automatic'; settings=@{rules=@()}}
+    @{instanceId='branch'; elementId='git-branch-label'; overflowBehavior='Automatic'; settings=@{}}
 )
 $dividerSettings = Invoke-ConfigurationMethod $serializerType 'DeserializePortable' ($dividerDoc | ConvertTo-Json -Depth 50)
 $dividerLayout = $layoutType.GetConstructors($instanceFlags)[0].Invoke([object[]]@($dividerSettings.Profiles[0].Layouts.BottomControl[0], $machine.PSObject.BaseObject))
@@ -1081,7 +1121,7 @@ foreach ($width in @(1278, 1222, 1000, 722, 1222)) {
         throw 'Right controls must not reserve space for zoom.'
     }
     $rightTrack = $rightRows.ItemTemplate.FindName('ScrollbarPreview', $rowPresenter)
-    foreach ($preview in @($zoom, $leftTrack, $rightTrack)) {
+    foreach ($preview in @($zoom, $leftTrack, $rightTrack, $leftTrack.Child, $rightTrack.Child)) {
         if ($preview.Opacity -le 0 -or ($preview.Opacity -eq 1) -ne [Windows.SystemParameters]::HighContrast) {
             throw 'Zoom and scrollbar previews should be faded except in high contrast.'
         }
@@ -1326,13 +1366,18 @@ foreach ($showEdge in $true, $false) {
     }
 }
 
-# Exercise the compiled label style editor and the same presenter used by real rows.
+# Exercise the compiled label rule editor and the same presenter used by real rows.
+function Select-LabelIcon($editor, [string] $name) {
+    $choice = $editor.FindName('Symbols').Children | Where-Object { $_.ToolTip -ceq $name }
+    $choice.IsChecked = $true
+}
+
 $styleEditorType = $configurationAssembly.GetType('JPSoftworks.EditorBar.Dialogs.LabelStylesEditor', $true)
 $labelType = $configurationAssembly.GetType('JPSoftworks.EditorBar.Controls.ContextLabel', $true)
-$elementType = $configurationAssembly.GetType('JPSoftworks.EditorBar.Configuration.LayoutElement', $true)
 $catalog = $configurationAssembly.GetType('JPSoftworks.EditorBar.Configuration.LayoutElementCatalog', $true)
+$elementType = $configurationAssembly.GetType('JPSoftworks.EditorBar.Configuration.LayoutElement', $true)
 $labelId = 'git-branch-label'
-$initialStyles = Invoke-ConfigurationMethod $catalog 'CreateDefaultSettings' $labelId
+$initialStyles = $portable.GitBranch
 $styleEditor = $styleEditorType.GetConstructors($instanceFlags)[0].Invoke([object[]]@($labelId, $initialStyles))
 $styleEditor.Measure([Windows.Size]::new(670, 460))
 $styleEditor.Arrange([Windows.Rect]::new(0, 0, 670, 460))
@@ -1341,33 +1386,45 @@ $click = [Windows.Controls.Button]::ClickEvent
 $styleEditor.FindName('Add').RaiseEvent([Windows.RoutedEventArgs]::new($click))
 $styleEditor.UpdateLayout()
 $styleEditor.FindName('Pattern').Text = 'feature/*'
-$styleEditor.FindName('Emoji').Text = [char]::ConvertFromUtf32(0x1F680)
-$styleEditor.FindName('Icon').SelectedIndex = 1
+Select-LabelIcon $styleEditor 'Star'
+$styleEditor.FindName('NoSymbol').IsChecked = $true
+if ($styleEditor.FindName('Rules').SelectedItem.Icon -cne '' -or $styleEditor.FindName('IconSourceLabel').Text -cne 'Icon hidden') {
+    throw 'None must hide the selected shape and block icon inheritance.'
+}
+$styleEditor.FindName('DefaultSymbol').IsChecked = $true
+if ($null -ne $styleEditor.FindName('Rules').SelectedItem.Icon -or $styleEditor.FindName('IconScope').Text -cne 'Branch default') {
+    throw 'Inherit must clear the explicit icon choice.'
+}
+Select-LabelIcon $styleEditor 'Rocket'
 $styleEditor.FindName('Rules').SelectedItem.Accent = [Windows.Media.Colors]::Orange
 $styleEditor.UpdateLayout()
 $labelSettings = $styleEditorType.GetProperty('Settings', $instanceFlags).GetValue($styleEditor)
 $rule = $labelSettings.Rules[0]
-if ($rule.Pattern -cne 'feature/*' -or $rule.Emoji -cne [char]::ConvertFromUtf32(0x1F680) -or
-    $rule.Icon -ne 'None' -or $rule.Accent.ToArgb() -ne [Drawing.Color]::Orange.ToArgb()) {
-    throw "The style editor must retain the pattern, icon, emoji and color. Got $rule."
+if ($rule.Pattern -cne 'feature/*' -or $rule.Icon -cne [char]::ConvertFromUtf32(0x1F680) -or
+    $rule.Accent.ToArgb() -ne [Drawing.Color]::Orange.ToArgb()) {
+    throw "The rule editor must retain the pattern, icon and color. Got $rule."
 }
 $styleEditor.FindName('Add').RaiseEvent([Windows.RoutedEventArgs]::new($click))
 $styleEditor.UpdateLayout()
+if ($styleEditor.FindName('Save').IsEnabled) { throw 'New global rules must require an explicit pattern.' }
+$styleEditor.FindName('Pattern').Text = '*'
 $styleEditor.FindName('Up').RaiseEvent([Windows.RoutedEventArgs]::new($click))
 $styleEditor.UpdateLayout()
 $reordered = $styleEditorType.GetProperty('Settings', $instanceFlags).GetValue($styleEditor)
 if ($reordered.Rules[0].Pattern -ne '*' -or $reordered.Rules[1].Pattern -ne 'feature/*' -or $styleEditor.FindName('Message').Text) {
-    throw 'A catch-all branch style can still inherit missing fields from later matches.'
+    throw 'A catch-all branch rule can still inherit missing fields from later matches.'
 }
 $styleEditor.FindName('Remove').RaiseEvent([Windows.RoutedEventArgs]::new($click))
 $styleEditor.UpdateLayout()
 if ($styleEditor.FindName('Pattern').Text -cne 'feature/*' -or $styleEditor.FindName('Message').Text) {
-    throw 'Removing a style must restore the remaining selection and preview.'
+    throw 'Removing a rule must restore the remaining selection and preview.'
 }
 $elementConstructor = $elementType.GetConstructors() | Where-Object { $_.GetParameters().Count -eq 4 }
 $overflowMode = [Enum]::Parse($elementConstructor.GetParameters()[2].ParameterType, 'Automatic')
-$labelElement = $elementConstructor.Invoke([object[]]@('sample', $labelId, $overflowMode, $labelSettings))
+$newElement = $elementType.GetConstructors($instanceFlags) | Where-Object { $_.GetParameters().Count -eq 3 }
+$labelElement = $newElement.Invoke(@('sample', $labelId, [Type]::Missing))
 $label = $labelType.GetConstructors([Reflection.BindingFlags]'Public,NonPublic,Instance')[0].Invoke([object[]]@($labelElement))
+$labelType.GetProperty('GlobalBranchRules', $instanceFlags).SetValue($label, $labelSettings)
 $setLabel = $labelType.GetMethod('Update', $instanceFlags)
 $labelSize = [Windows.Size]::new([double]::PositiveInfinity, 22)
 $message = 'Build_1 & <test> ' * 10
@@ -1387,7 +1444,7 @@ if ($customLabel.Content -isnot [Windows.Controls.TextBlock] -or $customLabel.Co
 $naturalWidth = $customLabel.DesiredSize.Width
 $labelDoc = (Invoke-ConfigurationMethod $serializerType 'SerializePortable' $portable) | ConvertFrom-Json
 $labelDoc.profiles[0].layouts.bottom[0].elements = @(
-    @{instanceId='sample-custom'; elementId='custom-label'; overflowBehavior='Automatic'; settings=@{text=$message}}
+    @{instanceId='sample-custom'; elementId='custom-label'; overflowBehavior='Automatic'; settings=@{text=$message; expandVariables=$false}}
     @{instanceId='sample-terminal'; elementId='open-terminal'; overflowBehavior='KeepVisible'; settings=@{}}
 )
 $labelSettingsForRow = Invoke-ConfigurationMethod $serializerType 'DeserializePortable' ($labelDoc | ConvertTo-Json -Depth 50)
@@ -1523,66 +1580,113 @@ $label.Measure($labelSize)
 $entry = $labelType.GetProperty('OverflowItem', $instanceFlags).GetValue($label)
 if ($label.Content.Command -ne $menuCommand -or $entry.Command -ne $menuCommand -or
     $entry.ContextCommand -ne $marksCommand -or !$label.Content.ToolTip.Contains('Git menu')) {
-    throw 'The branch label and overflow item must expose the Git menu and solution marks.'
+    throw 'The branch label and overflow item must expose the Git menu and branch rules.'
 }
 if ($label.DesiredSize.Width -le 0 -or $label.DesiredSize.Width -gt 300 -or !$entry.SearchText.Contains($longBranch) -or
-    !$label.Content.ToolTip.Contains($longBranch) -or $label.Content.Content.Children.Text -notcontains $rule.Emoji) {
+    !$label.Content.ToolTip.Contains($longBranch) -or $label.Content.Content.Children.Text -notcontains $rule.Icon) {
     throw 'The branch label must trim visually while retaining the complete branch in its tooltip and overflow.'
 }
 $marksType = $configurationAssembly.GetType('JPSoftworks.EditorBar.Configuration.Persistence.SolutionBranchMarks', $true)
 $solutionPath = [IO.Path]::Combine($smokeDirectory, 'Example.slnx')
 $local = $marksType.GetMethod('Load', $staticFlags).Invoke($null, @($solutionPath, $gitMetadata))
-$localEditor = $styleEditorType.GetMethod('ForSolution', $staticFlags).Invoke($null, @($local, 'Example.slnx', $gitRoot, $longBranch))
+$forSolution = $styleEditorType.GetMethod('ForSolution', $staticFlags)
+$localEditor = $forSolution.Invoke($null, @($local, 'Example.slnx', $gitRoot, $longBranch, $labelSettings))
 $localEditor.Measure([Windows.Size]::new(670, 460))
 $localEditor.Arrange([Windows.Rect]::new(0, 0, 670, 460))
 $localEditor.UpdateLayout()
-$localRule = $styleEditorType.GetProperty('Settings', $instanceFlags).GetValue($localEditor).Rules[0]
-if ($localRule.Pattern -cne $longBranch -or $localRule.Icon -ne 'Default' -or !$localRule.Accent.IsEmpty -or [IO.Directory]::Exists($smokeDirectory)) {
-    throw 'Opening the solution editor must suggest a mark for the exact branch without writing anything.'
+if ($localEditor.FindName('Pattern').Text -cne $longBranch -or !$localEditor.FindName('DefaultSymbol').IsChecked -or
+    !$localEditor.FindName('Rules').SelectedItem.IsSuggested -or
+    $localEditor.FindName('ColorScope').Text -cne 'Global rule' -or $localEditor.FindName('ColorPattern').Text -cne 'feature/*' -or
+    $styleEditorType.GetProperty('Settings', $instanceFlags).GetValue($localEditor).Rules.Length -ne 0 -or [IO.Directory]::Exists($smokeDirectory)) {
+    throw 'Opening the editor must suggest a solution rule without changing or hiding the matching global rule.'
 }
 $localEditor.FindName('Pattern').Text = 'feature/*'
 $localEditor.FindName('Rules').SelectedItem.Accent = [Windows.Media.Colors]::Green
-if (!$localEditor.FindName('Save').IsEnabled -or $localEditor.FindName('Preview').Content.Children.Text -notcontains $longBranch) {
-    throw 'Wildcard marks should preview the matching current branch.'
+if ($localEditor.FindName('Rules').SelectedItem.IsSuggested -or !$localEditor.FindName('Save').IsEnabled -or
+    $localEditor.FindName('Preview').Content.Children.Text -notcontains $longBranch) {
+    throw 'Editing a suggestion should create a solution rule and preview the matching current branch.'
 }
 $localEditor.FindName('Add').RaiseEvent([Windows.RoutedEventArgs]::new($click))
 $localEditor.UpdateLayout()
 $localEditor.FindName('Pattern').Text = 'feature/*'
-if ($localEditor.FindName('Save').IsEnabled) { throw 'Duplicate wildcard marks should be rejected.' }
+if ($localEditor.FindName('Save').IsEnabled) { throw 'Duplicate solution rules should be rejected.' }
 $localEditor.FindName('Pattern').Text = 'regex:('
 if ($localEditor.FindName('Save').IsEnabled -or !$localEditor.FindName('Message').Text) {
     throw 'Invalid regular expressions should prevent saving with a visible error.'
 }
 $localEditor.FindName('Pattern').Text = 'regex:^feature/.*-cmdpal-'
-$localEditor.FindName('Emoji').Text = '!'
+Select-LabelIcon $localEditor 'Custom emoji'
+$localEditor.FindName('CustomEmoji').Text = '!'
 if ($localEditor.FindName('Preview').Content.Children.Text -notcontains '!') {
-    throw 'An unmatched regular expression must preview its own mark instead of unrelated sample matches.'
+    throw 'An unmatched regular expression must preview its own rule.'
 }
-$localEditor.FindName('Emoji').Text = ''
+$localEditor.FindName('DefaultSymbol').IsChecked = $true
 if (!$localEditor.FindName('Save').IsEnabled -or $localEditor.FindName('Up').Visibility -ne 'Visible') {
     throw 'Valid regular expressions should be accepted and the priority buttons available.'
 }
 $localEditor.FindName('Up').RaiseEvent([Windows.RoutedEventArgs]::new($click))
 $localEditor.UpdateLayout()
 $localSettings = $styleEditorType.GetProperty('Settings', $instanceFlags).GetValue($localEditor)
+$localRule = $localSettings.Rules[1]
+$globalEditor = $forSolution.Invoke($null, @($local, 'Example.slnx', $gitRoot, $longBranch, $labelSettings))
+$globalEditor.Measure([Windows.Size]::new(670, 460))
+$globalEditor.Arrange([Windows.Rect]::new(0, 0, 670, 460))
+$globalEditor.UpdateLayout()
+$globalEditor.FindName('AddGlobal').RaiseEvent([Windows.RoutedEventArgs]::new($click))
+$globalEditor.UpdateLayout()
+if ($globalEditor.FindName('Save').IsEnabled) { throw 'A new global rule must start with an empty pattern.' }
+$globalEditor.FindName('Pattern').Text = 'release/*'
+Select-LabelIcon $globalEditor 'Star'
+$globalRules = $styleEditorType.GetProperty('GlobalRules', $instanceFlags).GetValue($globalEditor).Rules
+if (!$globalEditor.FindName('Save').IsEnabled -or $globalEditor.FindName('Rules').Items.Count -ne 2 -or
+    $globalRules.Length -ne 2 -or $globalRules[0].Pattern -cne 'feature/*' -or $globalRules[1].Pattern -cne 'release/*' -or
+    $globalRules[1].Icon -cne [string][char]0x2605 -or
+    $globalEditor.FindName('IconScope').Text -cne 'Global rule' -or
+    $styleEditorType.GetProperty('Settings', $instanceFlags).GetValue($globalEditor).Rules.Length -ne 0) {
+    throw 'Adding a global rule must drop the untouched suggestion without creating a solution rule.'
+}
 try {
     $marksType.GetMethod('Save', $instanceFlags).Invoke($local, @($localSettings))
     $savedMarks = $marksType.GetMethod('Load', $staticFlags).Invoke($null, @($solutionPath, $gitMetadata))
-    $again = $styleEditorType.GetMethod('ForSolution', $staticFlags).Invoke($null, @($savedMarks, 'Example.slnx', $gitRoot, 'feature/12-cmdpal-test'))
-    if ($again.FindName('Rules').Items.Count -ne 2 -or $again.FindName('Rules').SelectedItem.Pattern -cne 'regex:^feature/.*-cmdpal-') {
-        throw 'Reopening marks must select the first matching pattern without adding an exact override.'
+    $again = $forSolution.Invoke($null, @($savedMarks, 'Example.slnx', $gitRoot, 'feature/12-cmdpal-test', $labelSettings))
+    $rulesList = $again.FindName('Rules')
+    if ($rulesList.Items.Count -ne 3 -or $rulesList.SelectedItem.Pattern -cne 'regex:^feature/.*-cmdpal-') {
+        throw 'Reopening rules must select the first matching pattern without adding an exact override.'
     }
     $again.Measure([Windows.Size]::new(670, 530))
     $again.Arrange([Windows.Rect]::new(0, 0, 670, 530))
     $again.UpdateLayout()
+    $groups = $rulesList.Items.Groups.Name.Title -join ','
+    if ($groups -cne 'Solution rules,Global rules' -or $again.FindName('PreviewSources').Visibility -ne 'Visible' -or
+        $again.FindName('ColorScope').Text -cne 'Solution rule' -or $again.FindName('ColorPattern').Text -cne 'feature/*' -or
+        $again.FindName('IconScope').Text -cne 'Global rule' -or $again.FindName('IconPattern').Text -cne 'feature/*') {
+        throw 'The preview must identify each rule and its scope, even when both patterns are identical.'
+    }
     if ($again.FindName('AddCurrent').Visibility -ne 'Visible') { throw 'Offer an explicit override for the current branch.' }
     $again.FindName('AddCurrent').RaiseEvent([Windows.RoutedEventArgs]::new($click))
     $again.UpdateLayout()
-    $again.FindName('Emoji').Text = '+'
+    Select-LabelIcon $again 'Custom emoji'
+    $again.FindName('CustomEmoji').Text = '+'
     $again.UpdateLayout()
     $override = $styleEditorType.GetProperty('Settings', $instanceFlags).GetValue($again).Rules[2]
     $preview = $again.FindName('Preview').Content
-    if ($override.Pattern -cne 'feature/12-cmdpal-test' -or !$override.Accent.IsEmpty -or $override.Icon -ne 'Default' -or
+    foreach ($width in 750, 558, 750) {
+        $again.Measure([Windows.Size]::new($width, 508))
+        $again.Arrange([Windows.Rect]::new(0, 0, $width, 508))
+        $again.UpdateLayout()
+        $add = $again.FindName('Add')
+        $addGlobal = $again.FindName('AddGlobal')
+        $details = $again.FindName('DetailsScroll')
+        $origin = [Windows.Point]::new(0, 0)
+        $rightEdge = $details.TranslatePoint($origin, $again).X + $details.ActualWidth
+        if ($rightEdge -gt $again.ActualWidth - $again.Content.Margin.Right + 1 -or
+            $add.TranslatePoint($origin, $again).Y -ne $addGlobal.TranslatePoint($origin, $again).Y -or
+            [Math]::Abs($add.ActualWidth - $addGlobal.ActualWidth) -gt 1 -or $details.ScrollableWidth -gt 0 -or
+            $again.FindName('Symbols').ActualWidth -lt 160 -or $again.FindName('IconPattern').ActualWidth -le 0) {
+            throw "Rule actions, icon choices and preview sources must fit at width $width."
+        }
+    }
+    if ($override.Pattern -cne 'feature/12-cmdpal-test' -or !$override.Accent.IsEmpty -or $override.Icon -cne '+' -or
         $again.FindName('AddCurrent').Visibility -ne 'Collapsed' -or $preview.Children.Text -notcontains '+' -or
         (![Windows.SystemParameters]::HighContrast -and $preview.Children[0].Background.Color -ne [Windows.Media.Colors]::Green)) {
         throw 'Preview inherited color with a branch-specific emoji without copying the color into the override.'
@@ -1597,10 +1701,10 @@ finally {
 $markProperty = $labelType.GetProperty('LocalMark', $instanceFlags)
 $markProperty.SetValue($label, $localRule)
 $setLabel.Invoke($label, [object[]]@($longBranch, 'C:\src\example', $null))
-if ($label.Content.Content.Children.Text -notcontains $rule.Emoji) { throw 'An unset solution emoji should inherit the branch layout emoji.' }
+if ($label.Content.Content.Children.Text -notcontains $rule.Icon) { throw 'A solution rule without an icon should inherit the global icon.' }
 $markProperty.SetValue($label, $null)
 $setLabel.Invoke($label, [object[]]@($longBranch, 'C:\src\example', $null))
-if ($label.Content.Content.Children.Text -notcontains $rule.Emoji) { throw 'Removing a mark must restore the layout style.' }
+if ($label.Content.Content.Children.Text -notcontains $rule.Icon) { throw 'Removing a solution rule must restore the global rule.' }
 $setLabel.Invoke($label, [object[]]@($null, $null, $null))
 $label.Measure($labelSize)
 if ($label.DesiredSize.Width -ne 0 -or $null -ne $labelType.GetProperty('OverflowItem', $instanceFlags).GetValue($label)) {
@@ -2177,4 +2281,4 @@ Assert-TrailIcons $lastTrail 'Store'
 Assert-TrailIcons $shortTrail 'Store.cs'
 
 [AppDomain]::CurrentDomain.remove_AssemblyResolve($dependencyResolver)
-Write-Output 'PASS: built VSIX assembly on .NET Framework; codec/color identity, legacy decoding, portable v1 upgrade, fresh-install defaults, aggregate validation, preference-only draft, atomic save/reload, bounded head history, WPF breadcrumb icons and popup preferences, row resize/overflow, grouped bottom controls, wide and narrow designer panes, dark/light rules and color picker themes, and composed WPF options-shell/General/Profiles/Designer/Matching/Integrations/Advanced construction.'
+Write-Output 'PASS: built VSIX assembly on .NET Framework; codec/color identity, legacy decoding, portable v1 upgrade, cross-version roaming history, fresh-install defaults, aggregate validation, preference-only draft, atomic save/reload, bounded head history, WPF breadcrumb icons and popup preferences, row resize/overflow, grouped bottom controls, wide and narrow designer panes, dark/light rules and color picker themes, and composed WPF options-shell/General/Profiles/Designer/Matching/Integrations/Advanced construction.'

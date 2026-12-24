@@ -6,6 +6,8 @@ Editor Bar Settings opens on **Editor bars**. From a row, it selects that row an
 
 New layouts follow the default layout's **Appearance**. Select **Override** beside **Breadcrumbs**, **Row background** or **Breadcrumb colors** to customize just that section. It starts with a copy of the current settings. Clear **Override** to follow the default again. **Breadcrumbs** includes the style, icons and path separator. **Breadcrumb colors** includes both dark and light palettes.
 
+When you change the default layout, the former default keeps its own appearance. If you want the old layout to follow the new default, clear its **Override** boxes.
+
 In **Appearance**, choose the breadcrumb style for the selected layout. **Chevrons** is the initial default. **Tags** shows separate rounded labels with the same icons and colors. **Text** shows a plain path using the configured foreground colors. **Underline** adds a 2 px line in each breadcrumb's background color. In **Editor bars**, select **Location breadcrumbs** or **Code structure** and choose **Style** in **Properties**. **Inherit** follows the layout's style.
 
 A chain marks adjacent breadcrumb segments that share a style. **Linked to** names the other segment. The first explicit style in the trail wins. Joining segments preserves their separate choices until you change **Style**, which updates both together. Move them apart or insert a separator or flexible space to style them independently.
@@ -84,6 +86,12 @@ In the Designer, **Bottom controls bar** groups **Left** and **Right** on separa
 Each location can hold multiple rows. Open the row menu to **Add row below** or **Duplicate row**. A duplicate copies the density and settings with fresh row and element IDs. Drag a grip or use Move row up and Move row down to reorder within the group. Reordering keeps each row intact. Remove row deletes a sibling. The last slot at each location remains available as a drop target and segment picker when cleared. Empty slots keep their density.
 
 Select a Toolbox heading to collapse or expand the category. Use **...** next to Toolbox or right-click a category heading for **Expand all** or **Collapse all**. During search these commands affect only the matching groups until the search changes. Editor Bar remembers these choices locally across layouts, even if you cancel pending layout edits. Searching opens matching groups temporarily. Clearing the search restores the previous state. Small icons on the right distinguish labels, buttons, and breadcrumb dropdowns. Hover over a tool to see its type and description. Search by name, category, type ("label", "button", or "dropdown"), or an alias such as "divider". Press Esc to clear the search. The Toolbox and Properties stay visible together. When space is tight, both move below the rows. Drag the divider to adjust their height. Drag a tool to a row. To pick a destination from a menu, click the tool or press Enter while it has focus. Select a tile in a row to see its settings in Properties. Expand **Advanced** for responsive overflow.
+
+Right-click **Git branch** to open **Git Branch Rules**. Use **Add solution rule** for this repository in the current solution. These rules stay in the solution's `.vs` folder. Use **Add global rule** to apply a rule to every Git branch label across all layouts and solutions. You can also select a Git branch label in the Designer and choose **Edit global rules**.
+
+Under **Icons**, choose a shape or an emoji. Shapes use the accent as their fill. Emoji show the accent beside them. Choose **...** in the **Emoji** row to paste an emoji or use the Windows emoji picker. **Inherit** uses the next matching icon or the default branch icon. **None** hides the icon.
+
+**Preview** shows which rule supplies the color and which supplies the icon. Each uses the exact solution rule first, then matching solution patterns in order, then matching global rules in order. A solution rule can give one branch a star and inherit blue from a global `feature/*` rule.
 
 Drag **Custom label** from **Layout** onto a row and enter a single line in **Properties** under **Text**. You can add or duplicate several labels on the same row and edit each message independently. Labels use the available width and shorten as the bar narrows. Hover over a shortened label to read the full message.
 

@@ -58,7 +58,7 @@ internal static class LayoutElementCatalog
             BuiltInElementIds.GitBranchLabel,
             "Git branch",
             "feature/search",
-            "Show the current branch. Click to open the Git menu. Right-click to mark a branch for this solution.",
+            "Show the current branch. Click to open the Git menu. Right-click to edit branch rules.",
             LayoutOverflowBehavior.Automatic),
         new(
             BuiltInElementIds.GitRepositoryLabel,
@@ -260,7 +260,7 @@ internal static class LayoutElementCatalog
             true,
             true),
         BuiltInElementIds.StructureBreadcrumbs => new StructureBreadcrumbElementSettings(),
-        BuiltInElementIds.GitBranchLabel or BuiltInElementIds.GitRepositoryLabel or BuiltInElementIds.SolutionLabel =>
+        BuiltInElementIds.GitRepositoryLabel or BuiltInElementIds.SolutionLabel =>
             new ContextLabelSettings(ImmutableArray<LabelStyleRule>.Empty),
         BuiltInElementIds.AgentStatus => new AgentStatusElementSettings(ShowText: true),
         BuiltInElementIds.FileLabel => new FileLabelElementSettings(
