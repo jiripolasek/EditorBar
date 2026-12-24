@@ -9,4 +9,5 @@ namespace JPSoftworks.EditorBar.Configuration.Persistence;
 internal sealed record StoredConfiguration(
     string CommitJson,
     ConfigurationCommit Commit,
-    ConfigurationSnapshot Snapshot);
+    ConfigurationSnapshot Snapshot,
+    string? PreUpgradePortable);

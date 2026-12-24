@@ -111,20 +111,7 @@ public partial class AdvancedOptionsSectionControl
         var conflict = this.SyncSettings && state == RoamingState.Conflict;
         this.SyncActions.Visibility = conflict ? Visibility.Visible : Visibility.Collapsed;
         this.SyncActions.IsEnabled = !this.Coordinator.IsDirty && !this.Coordinator.IsBusy;
-        this.SyncStatus.Text = state switch
-        {
-            _ when this.Coordinator.IsSyncChangePending => "Choose Apply or OK to save your sync preference on this device.",
-            _ when !this.SyncSettings => "Sync is off on this device. Your settings stay on this PC.",
-            RoamingState.Checking or RoamingState.LocalOnly => "Checking Visual Studio settings...",
-            RoamingState.Disabled => "Sync is paused because settings sync is turned off in Visual Studio.",
-            RoamingState.Waiting => "Sync starts when you save a change or Visual Studio delivers settings from another device.",
-            RoamingState.Unpublished => "No synced copy is available yet. Your next change to portable settings will start sync.",
-            RoamingState.Current => "Saved settings match the Visual Studio copy on this PC.",
-            RoamingState.Conflict when this.Coordinator.IsDirty => "Apply or discard your edits before choosing which settings to sync.",
-            RoamingState.Conflict => "Sync paused. This PC and Visual Studio have different settings. Choose which copy to keep.",
-            RoamingState.Invalid => "Sync paused. This version of Editor Bar cannot read the synced settings. Your local settings are unchanged.",
-            _ => "Settings sync is unavailable. Reopen Editor Bar Settings to retry. Local settings still work.",
-        };
+        this.SyncStatus.Text = this.Editor.GetSyncStatusText(state);
     }
 
     private void KeepLocalButton_OnClick(object sender, RoutedEventArgs e) => this.ResolveSyncAsync(false).FireAndForget();

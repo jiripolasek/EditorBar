@@ -24,7 +24,9 @@ internal static class ConfigurationJsonSerializer
         return Serialize(value);
     }
 
-    internal static PortableConfiguration DeserializePortable(string json)
+    internal static PortableConfiguration DeserializePortable(string json) => ReadPortable(json, out _);
+
+    internal static PortableConfiguration ReadPortable(string json, out string? preUpgradeRoamingHash)
     {
         if (json == null)
         {
@@ -35,6 +37,7 @@ internal static class ConfigurationJsonSerializer
         {
             var source = StrictJson.Parse(json);
             StrictJson.PreserveFractionalNumbers(source, json);
+            preUpgradeRoamingHash = RoamingDocument.PreUpgradeHash(source);
             var document = PortableConfigurationDocumentMigrator.Upgrade(source);
             return DeserializeDocument<PortableConfiguration>(document, ConfigurationSchema.Portable, ConfigurationValidator.Validate);
         }

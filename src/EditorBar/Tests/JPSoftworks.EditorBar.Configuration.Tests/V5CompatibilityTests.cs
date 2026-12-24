@@ -62,6 +62,7 @@ public sealed class V5CompatibilityTests
                 Assert.Equal(DisplayStyle.Normal, row.Density);
                 var members = Assert.IsType<StructureBreadcrumbElementSettings>(row.Elements[0].Settings);
                 Assert.True(members.ShowFilterBoxWhenEmpty);
+                Assert.Equal(MemberTreeSearchResultView.List, members.StandaloneSearchResultView);
                 Assert.Equal(BuiltInElementIds.Options, row.Elements[^1].ElementId);
             });
     }
@@ -129,7 +130,7 @@ public sealed class V5CompatibilityTests
     {
         var expected = JObject.Parse(source);
         Assert.Equal(6, (int)expected["schemaVersion"]!);
-        expected["schemaVersion"] = ConfigurationSchema.Portable;
+        expected["schemaVersion"] = 7;
         foreach (var profile in (JArray)expected["profiles"]!)
         {
             // The C# fixture has a custom palette.
@@ -167,6 +168,7 @@ public sealed class V5CompatibilityTests
                     }
                     else
                     {
+                        settings["standaloneSearchResultView"] = settings["searchResultViewDefault"]!;
                         settings.Remove("searchResultViewDefault");
                     }
                 }
@@ -174,6 +176,7 @@ public sealed class V5CompatibilityTests
         }
 
         Assert.True(JToken.DeepEquals(expected, JObject.Parse(exported)));
+        Assert.Equal(exported, ConfigurationJsonSerializer.SerializePortable(ConfigurationJsonSerializer.DeserializePortable(exported)));
     }
 
     private static string ReadFixture(string name) =>

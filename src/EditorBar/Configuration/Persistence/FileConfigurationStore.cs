@@ -6,7 +6,9 @@
 
 using System;
 using System.IO;
+using System.Security.Cryptography;
 using System.Text;
+using System.Threading;
 
 namespace JPSoftworks.EditorBar.Configuration.Persistence;
 
@@ -15,6 +17,8 @@ namespace JPSoftworks.EditorBar.Configuration.Persistence;
 /// </summary>
 internal sealed class FileConfigurationStore : IConfigurationStore
 {
+    private const int SharingViolation = unchecked((int)0x80070020);
+    private static readonly int[] ReplaceDelays = [5, 15, 40];
     private static readonly Encoding Utf8 = new UTF8Encoding(false, true);
     private readonly string _directory;
 
@@ -53,17 +57,23 @@ internal sealed class FileConfigurationStore : IConfigurationStore
 
     public void ReplaceLegacyBackup(string expectedContents, string contents)
     {
-        if (this.ReadCommit() != null)
+        var path = Path.Combine(this._directory, "legacy-backup.json");
+
+        void CheckBackup()
         {
-            throw new InvalidOperationException("A committed migration backup is immutable.");
+            if (this.ReadCommit() != null)
+            {
+                throw new InvalidOperationException("A committed migration backup is immutable.");
+            }
+
+            ConfigurationStoreReader.RequireEqual(ReadOptional(path), expectedContents);
         }
 
-        var path = Path.Combine(this._directory, "legacy-backup.json");
-        ConfigurationStoreReader.RequireEqual(ReadOptional(path), expectedContents);
-        WriteFile(path, contents, replace: true);
+        CheckBackup();
+        WriteFile(path, contents, CheckBackup);
     }
 
-    public string ReadDocument(string generation, ConfigurationScope scope) => File.ReadAllText(this.DocumentPath(generation, scope), Utf8);
+    public string ReadDocument(string generation, ConfigurationScope scope) => ReadText(this.DocumentPath(generation, scope));
 
     public void WriteDocument(string generation, ConfigurationScope scope, string contents)
     {
@@ -125,32 +135,75 @@ internal sealed class FileConfigurationStore : IConfigurationStore
             obsoleteBackup = Path.Combine(historyDirectory, "before-" + previous.PortableHash + ".editorbar.json");
         }
 
-        WriteFile(Path.Combine(this._directory, "current.json"), contents, replace: true);
+        WriteFile(
+            Path.Combine(this._directory, "current.json"),
+            contents,
+            () => ConfigurationStoreReader.RequireEqual(this.ReadCommit(), expectedContents));
         this.TryPruneRetainedState(previous.Generation, next.Generation, obsoleteBackup);
     }
 
+    internal static FileStream OpenRead(string path) => File.Open(path, FileMode.Open, FileAccess.Read, FileShare.Read | FileShare.Delete);
+
     internal static string? ReadOptional(string path)
     {
-        // File.Exists would turn access/IO errors into false, incorrectly treating damaged settings as a fresh install.
-        try
+        const int maxRetries = 10;
+        for (var attempt = 0; ; attempt++)
         {
-            return File.ReadAllText(path, Utf8);
-        }
-        catch (FileNotFoundException)
-        {
-            return null;
-        }
-        catch (DirectoryNotFoundException)
-        {
-            return null;
+            try
+            {
+                return ReadText(path);
+            }
+            catch (DirectoryNotFoundException)
+            {
+                return null;
+            }
+            catch (FileNotFoundException)
+            {
+                return null;
+            }
+            catch (IOException exception) when (exception.HResult == SharingViolation && attempt < maxRetries)
+            {
+                // The incoming file can still be open exclusively during replacement.
+            }
+
+            // Check between successive saves, with at most 63 ms of delays.
+            Thread.Sleep(Math.Min(1 << attempt, 8));
         }
     }
 
-    internal static void WritePortableFile(string path, string contents) => WriteFile(path, contents, replace: File.Exists(path));
+    internal static void WritePortableFile(string path, string contents)
+    {
+        if (!File.Exists(path))
+        {
+            WriteNewFile(path, contents);
+            return;
+        }
 
-    private static void WriteNewFile(string path, string contents) => WriteFile(path, contents, replace: false);
+        // A user-selected export destination can contain arbitrary bytes.
+        var original = FileHash(path);
+        WriteFile(path, contents, () => ConfigurationStoreReader.RequireEqual(FileHash(path), original));
+    }
 
-    private static void WriteFile(string path, string contents, bool replace)
+    internal static void ReplaceWithRetry(Action replace, Action revalidate)
+    {
+        const int unableToRemoveReplaced = unchecked((int)0x80070497);
+        for (var attempt = 0; ; attempt++)
+        {
+            try
+            {
+                replace();
+                return;
+            }
+            catch (IOException exception) when (attempt < ReplaceDelays.Length && exception.HResult is SharingViolation or unableToRemoveReplaced)
+            {
+                // Only retry failures that leave both names intact.
+                Thread.Sleep(ReplaceDelays[attempt]);
+                revalidate();
+            }
+        }
+    }
+
+    internal static void WriteFile(string path, string contents, Action? revalidate)
     {
         var temporaryPath = path + "." + Guid.NewGuid().ToString("N") + ".tmp";
         var ownsTemporaryFile = false;
@@ -164,13 +217,13 @@ internal sealed class FileConfigurationStore : IConfigurationStore
                 stream.Flush(true);
             }
 
-            if (replace)
+            if (revalidate == null)
             {
-                File.Replace(temporaryPath, path, null);
+                File.Move(temporaryPath, path);
             }
             else
             {
-                File.Move(temporaryPath, path);
+                ReplaceWithRetry(() => File.Replace(temporaryPath, path, null), revalidate);
             }
 
             ownsTemporaryFile = false;
@@ -193,6 +246,22 @@ internal sealed class FileConfigurationStore : IConfigurationStore
                 // Do not mask the original operation failure with cleanup failure.
             }
         }
+    }
+
+    private static void WriteNewFile(string path, string contents) => WriteFile(path, contents, revalidate: null);
+
+    private static string ReadText(string path)
+    {
+        using var stream = OpenRead(path);
+        using var reader = new StreamReader(stream, Utf8);
+        return reader.ReadToEnd();
+    }
+
+    private static string FileHash(string path)
+    {
+        using var stream = OpenRead(path);
+        using var hash = SHA256.Create();
+        return Convert.ToBase64String(hash.ComputeHash(stream));
     }
 
     private string DocumentPath(string generation, ConfigurationScope scope)

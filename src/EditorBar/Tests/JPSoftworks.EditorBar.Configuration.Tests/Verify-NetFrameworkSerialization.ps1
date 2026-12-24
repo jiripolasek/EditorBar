@@ -172,6 +172,24 @@ function Invoke-ConfigurationMethod([Type] $Type, [string] $Name, [object] $Valu
     $Type.GetMethod($Name, $staticFlags).Invoke($null, [object[]]@($Value.PSObject.BaseObject))
 }
 
+$roamingType = $configurationAssembly.GetType('JPSoftworks.EditorBar.Configuration.Persistence.RoamingDocument', $true)
+foreach ($release in Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'Fixtures\Roaming') -Directory) {
+    $payload = [IO.File]::ReadAllText((Join-Path $release.FullName 'published.json'))
+    $next = [IO.File]::ReadAllText((Join-Path $release.FullName 'edited.json')) | ConvertFrom-Json
+    $received = Invoke-ConfigurationMethod $roamingType 'Read' $payload
+    $original = $roamingType.GetProperty('SourceHash', $instanceFlags).GetValue($received)
+    if (!$original -or $original -cne $next.previous[0]) {
+        throw "The packaged reader lost the $($release.Name) roaming history."
+    }
+
+    if ($next.schemaVersion -eq 6) {
+        $sent = $roamingType.GetMethod('Write', $instanceFlags).Invoke($received, [object[]]@($null))
+        if ($sent -cne $payload.TrimEnd()) {
+            throw "The packaged writer changed a compatible $($release.Name) roaming document."
+        }
+    }
+}
+
 $localValues = New-Object 'System.Collections.Generic.Dictionary[string,object]'
 $profileValues = New-Object 'System.Collections.Generic.Dictionary[string,object]'
 $localValues['Version'] = 9
@@ -226,6 +244,12 @@ foreach ($scope in @('Portable', 'Machine')) {
         throw "The $scope fresh-install defaults did not round-trip under .NET Framework."
     }
     if ($scope -eq 'Portable') {
+        $v5Json = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'Fixtures\v5\portable.json'))
+        $fromV5 = Invoke-ConfigurationMethod $serializerType 'DeserializePortable' $v5Json
+        if ($fromV5.SchemaVersion -ne 7 -or $fromV5.Profiles.Length -ne 2) {
+            throw 'The Editor Bar 5.0 export must upgrade from schema 6 to 7 and keep both layouts.'
+        }
+
         $versionOne = $defaultsJson | ConvertFrom-Json
         $versionOne.schemaVersion = 1
         foreach ($profile in $versionOne.profiles) {
@@ -2188,4 +2212,4 @@ Assert-TrailIcons $lastTrail 'Store'
 Assert-TrailIcons $shortTrail 'Store.cs'
 
 [AppDomain]::CurrentDomain.remove_AssemblyResolve($dependencyResolver)
-Write-Output 'PASS: built VSIX assembly on .NET Framework; codec/color identity, legacy decoding, portable v1 upgrade, fresh-install defaults, aggregate validation, preference-only draft, atomic save/reload, bounded head history, WPF breadcrumb icons and popup preferences, row resize/overflow, grouped bottom controls, wide and narrow designer panes, dark/light rules and color picker themes, and composed WPF options-shell/General/Profiles/Designer/Matching/Integrations/Advanced construction.'
+Write-Output 'PASS: built VSIX assembly on .NET Framework; codec/color identity, legacy decoding, portable v1 upgrade, cross-version roaming history, fresh-install defaults, aggregate validation, preference-only draft, atomic save/reload, bounded head history, WPF breadcrumb icons and popup preferences, row resize/overflow, grouped bottom controls, wide and narrow designer panes, dark/light rules and color picker themes, and composed WPF options-shell/General/Profiles/Designer/Matching/Integrations/Advanced construction.'
