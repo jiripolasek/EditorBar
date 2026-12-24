@@ -159,7 +159,6 @@
     <Compile Include="Configuration\Persistence\LayoutElementJsonConverter.cs" />
     <Compile Include="Configuration\Persistence\PortableConfigurationDocumentMigrator.cs" />
     <Compile Include="Configuration\Persistence\RoamingDocument.cs" />
-    <Compile Include="Configuration\Persistence\VersionSixRoaming.cs" />
     <Compile Include="Configuration\Persistence\StrictJson.cs" />
     <Compile Include="Configuration\Persistence\StoredConfiguration.cs" />
     <Compile Include="Configuration\PortableConfiguration.cs" />
@@ -168,6 +167,7 @@
     <Compile Include="Configuration\OptionsSection.cs" />
     <Compile Include="Configuration\OptionsSectionDefinition.cs" />
     <Compile Include="Configuration\PortableConfigurationTransfer.cs" />
+    <Compile Include="Configuration\PortableExtras.cs" />
     <Compile Include="Configuration\ProfileColorField.cs" />
     <Compile Include="Configuration\ProfileColorPalette.cs" />
     <Compile Include="Configuration\ProfileDeletionBlockReason.cs" />

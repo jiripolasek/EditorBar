@@ -175,18 +175,22 @@ function Invoke-ConfigurationMethod([Type] $Type, [string] $Name, [object] $Valu
 $roamingType = $configurationAssembly.GetType('JPSoftworks.EditorBar.Configuration.Persistence.RoamingDocument', $true)
 foreach ($release in Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'Fixtures\Roaming') -Directory) {
     $payload = [IO.File]::ReadAllText((Join-Path $release.FullName 'published.json'))
-    $next = [IO.File]::ReadAllText((Join-Path $release.FullName 'edited.json')) | ConvertFrom-Json
+    $edited = [IO.File]::ReadAllText((Join-Path $release.FullName 'edited.json'))
+    $next = $edited | ConvertFrom-Json
     $received = Invoke-ConfigurationMethod $roamingType 'Read' $payload
     $original = $roamingType.GetProperty('SourceHash', $instanceFlags).GetValue($received)
     if (!$original -or $original -cne $next.previous[0]) {
         throw "The packaged reader lost the $($release.Name) roaming history."
     }
 
-    if ($next.schemaVersion -eq 6) {
-        $sent = $roamingType.GetMethod('Write', $instanceFlags).Invoke($received, [object[]]@($null))
-        if ($sent -cne $payload.TrimEnd()) {
-            throw "The packaged writer changed a compatible $($release.Name) roaming document."
-        }
+    $updated = Invoke-ConfigurationMethod $roamingType 'Read' $edited
+    $sent = $roamingType.GetMethod('Write', $instanceFlags).Invoke($updated, [object[]]@($received))
+    $upload = $sent | ConvertFrom-Json
+    $restored = Invoke-ConfigurationMethod $roamingType 'Read' $sent
+    $hash = $roamingType.GetProperty('Hash', $instanceFlags)
+    if ($upload.schemaVersion -ne 7 -or $upload.previous[0] -cne $original -or
+        $hash.GetValue($restored) -cne $hash.GetValue($updated)) {
+        throw "The packaged writer failed to upgrade $($release.Name) preferences and preserve the original history."
     }
 }
 
@@ -248,6 +252,17 @@ foreach ($scope in @('Portable', 'Machine')) {
         $fromV5 = Invoke-ConfigurationMethod $serializerType 'DeserializePortable' $v5Json
         if ($fromV5.SchemaVersion -ne 7 -or $fromV5.Profiles.Length -ne 2) {
             throw 'The Editor Bar 5.0 export must upgrade from schema 6 to 7 and keep both layouts.'
+        }
+
+        $future = $defaultsJson | ConvertFrom-Json
+        $future | Add-Member -NotePropertyName extras -NotePropertyValue ([ordered]@{ z = 'futureNumber'; a = $true })
+        $future.profiles[0] | Add-Member -NotePropertyName extras -NotePropertyValue ([ordered]@{ nested = @{ value = 42 } })
+        $number = '0.123456789012345678901234567890'
+        $futureJson = ($future | ConvertTo-Json -Depth 64).Replace('"futureNumber"', $number)
+        $preserved = Invoke-ConfigurationMethod $serializerType 'DeserializePortable' $futureJson
+        $saved = Invoke-ConfigurationMethod $serializerType 'SerializePortable' $preserved
+        if (!$saved.Contains($number) -or ($saved | ConvertFrom-Json).profiles[0].extras.nested.value -ne 42) {
+            throw 'The .NET Framework serializer lost future settings or changed their digits.'
         }
 
         $versionOne = $defaultsJson | ConvertFrom-Json

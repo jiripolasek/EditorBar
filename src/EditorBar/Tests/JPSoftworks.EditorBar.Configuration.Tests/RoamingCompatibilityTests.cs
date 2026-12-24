@@ -4,6 +4,7 @@
 
 #nullable enable
 
+using System.Drawing;
 using JPSoftworks.EditorBar.Configuration.Persistence;
 using JPSoftworks.EditorBar.Options;
 using Newtonsoft.Json.Linq;
@@ -14,30 +15,28 @@ namespace JPSoftworks.EditorBar.Configuration.Tests;
 public sealed class RoamingCompatibilityTests
 {
     [Fact]
-    public void FirstUploadUsesTheReleasedFormatWithoutChangingExportOrLocalPreferences()
+    public void FirstUploadUsesTheCurrentFormatWithoutChangingExportOrLocalPreferences()
     {
         var settings = ConfigurationDefaults.CreatePortable();
         var original = ConfigurationJsonSerializer.SerializePortable(settings);
-        var upload = new RoamingDocument(settings).PrepareUpload(null);
+        var document = new RoamingDocument(settings);
+        var payload = document.Write(null);
 
-        Assert.Equal(6, (int)JObject.Parse(upload.Payload)["schemaVersion"]!);
+        Assert.Equal(7, (int)JObject.Parse(payload)["schemaVersion"]!);
         Assert.Equal(7, (int)JObject.Parse(original)["schemaVersion"]!);
         Assert.Equal(original, ConfigurationJsonSerializer.SerializePortable(settings));
-        Assert.Equal(original, ConfigurationJsonSerializer.SerializePortable(RoamingDocument.Read(upload.Payload).Settings));
-        Assert.Equal(RoamingDocument.Read(upload.Payload).SourceHash, upload.Published.SourceHash);
+        Assert.Equal(original, ConfigurationJsonSerializer.SerializePortable(RoamingDocument.Read(payload).Settings));
+        Assert.Equal(document.Hash, RoamingDocument.Read(payload).SourceHash);
     }
 
     [Fact]
-    public void ReleasedLayoutsColorsAndSearchSettingsRoundTripExactly()
+    public void ReleasedLayoutsColorsAndSearchSettingsSurviveTheUpgrade()
     {
         var json = File.ReadAllText(Path.Combine(AppContext.BaseDirectory, "Fixtures", "v5", "portable.json"));
-        var source = StrictJson.Parse(json);
-        ((JObject)source["general"]!).Remove("enabled");
-        source.Add("previous", new JArray());
         var settings = ConfigurationJsonSerializer.DeserializePortable(json);
         var converted = new RoamingDocument(settings).Write(null);
 
-        Assert.Equal(source.ToString(), StrictJson.Parse(converted).ToString());
+        Assert.Equal(7, (int)StrictJson.Parse(converted)["schemaVersion"]!);
         Assert.Equal(ConfigurationJsonSerializer.SerializePortable(settings),
             ConfigurationJsonSerializer.SerializePortable(RoamingDocument.Read(converted).Settings));
     }
@@ -52,7 +51,7 @@ public sealed class RoamingCompatibilityTests
     [InlineData("branch-label")]
     [InlineData("custom-label")]
     [InlineData("unknown")]
-    public void UnrepresentableSettingsStayIntactInTheCurrentFormat(string feature)
+    public void CurrentSettingsRoundTripWithoutLosingPreferences(string feature)
     {
         var defaults = ConfigurationDefaults.CreatePortable();
         var profile = defaults.Profiles[0];
@@ -103,6 +102,107 @@ public sealed class RoamingCompatibilityTests
     }
 
     [Fact]
+    public async Task LinkedLayoutsKeepTheirLinksAndStoredAppearance()
+    {
+        var context = await ServiceTestContext.CreateAsync();
+        using var dialog = new OptionsDialogCoordinator(context.Service, context.Reports.Enqueue);
+        var profiles = dialog.ProfilesEditor;
+        var details = new ProfileDetailsOptionsEditor(profiles);
+        var first = profiles.CreateProfile();
+        var previous = new RoamingDocument(dialog.Draft.Portable);
+        profiles.TrySelectProfile(profiles.DefaultProfile.Id);
+        details.SetColor(EditorColorMode.Dark, ProfileColorField.ProjectBackground, Color.OrangeRed);
+        details.SetColor(EditorColorMode.Light, ProfileColorField.FileBreadcrumbForeground, Color.MidnightBlue);
+        details.VisualStyle = VisualStyle.FullRowToolWindow;
+        var second = profiles.CreateProfile();
+        var local = dialog.Draft.Portable;
+        var original = ConfigurationJsonSerializer.SerializePortable(local);
+        var document = new RoamingDocument(local);
+        var upload = document.Write(previous);
+        var received = RoamingDocument.Read(upload);
+        Assert.Equal(document.Hash, received.Hash);
+        Assert.True(received.Follows(previous.SourceHash));
+        foreach (var id in new[] { first, second })
+        {
+            var linked = received.Settings.GetProfile(id);
+            Assert.Equal(AppearanceInheritance.All, linked.InheritAppearance);
+            var effective = received.Settings.GetAppearance(linked);
+            Assert.Equal(Color.OrangeRed, effective.DarkColors.ProjectBackground);
+            Assert.Equal(Color.MidnightBlue, effective.LightColors.FileBreadcrumbForeground);
+            Assert.Equal(VisualStyle.FullRowToolWindow, effective.Row.Background);
+        }
+
+        Assert.Equal(original, ConfigurationJsonSerializer.SerializePortable(received.Settings));
+        Assert.Equal(original, ConfigurationJsonSerializer.SerializePortable(local));
+    }
+
+    [Fact]
+    public async Task ChangingTheDefaultKeepsTheOldLayoutIndependentUntilItIsLinked()
+    {
+        var context = await ServiceTestContext.CreateAsync();
+        using var dialog = new OptionsDialogCoordinator(context.Service, context.Reports.Enqueue);
+        var profiles = dialog.ProfilesEditor;
+        var original = profiles.DefaultProfile.Id;
+        var promoted = profiles.CreateProfile();
+        profiles.SetDefaultProfile(promoted);
+        var independent = new RoamingDocument(dialog.Draft.Portable);
+        var restored = RoamingDocument.Read(independent.Write(null)).Settings;
+        Assert.Equal(promoted, restored.DefaultProfileId);
+        Assert.Equal(AppearanceInheritance.None, restored.GetProfile(original).InheritAppearance);
+
+        profiles.TrySelectProfile(original);
+        var details = new ProfileDetailsOptionsEditor(profiles);
+        details.InheritAppearance = AppearanceInheritance.All;
+        var linked = new RoamingDocument(dialog.Draft.Portable).Write(independent);
+        Assert.Equal(AppearanceInheritance.All, RoamingDocument.Read(linked).Settings.GetProfile(original).InheritAppearance);
+    }
+
+    [Fact]
+    public async Task EqualColorsDoNotSilentlyTurnAnExplicitOverrideIntoALink()
+    {
+        var context = await ServiceTestContext.CreateAsync();
+        using var dialog = new OptionsDialogCoordinator(context.Service, context.Reports.Enqueue);
+        var id = dialog.ProfilesEditor.CreateProfile();
+        var details = new ProfileDetailsOptionsEditor(dialog.ProfilesEditor);
+        details.InheritAppearance = AppearanceInheritance.All with { BreadcrumbColors = false };
+        var upload = new RoamingDocument(dialog.Draft.Portable).Write(null);
+        Assert.False(RoamingDocument.Read(upload).Settings.GetProfile(id).InheritAppearance.BreadcrumbColors);
+    }
+
+    [Theory]
+    [InlineData(MemberTreeSearchResultView.Tree)]
+    [InlineData(MemberTreeSearchResultView.List)]
+    [InlineData(MemberTreeSearchResultView.RememberLastUsed)]
+    public void LocationOwnsTheViewWhenAddedToAFormerStructureOnlyRow(MemberTreeSearchResultView view)
+    {
+        var original = ConfigurationDefaults.CreatePortable();
+        var profile = original.Profiles[0];
+        var row = profile.Layouts.Top[0];
+        var location = row.Elements.Single(e => e.ElementId == BuiltInElementIds.LocationBreadcrumbs);
+        var structure = row.Elements.Single(e => e.ElementId == BuiltInElementIds.StructureBreadcrumbs);
+        var standalone = (StructureBreadcrumbElementSettings)structure.Settings;
+        var filter = (LocationBreadcrumbElementSettings)location.Settings;
+        var elements = row.Elements.Replace(structure, structure with
+        {
+            Settings = standalone with { StandaloneSearchResultView = MemberTreeSearchResultView.List },
+        }).Replace(location, location with
+        {
+            Settings = filter with { SearchResultViewDefault = view, ShowFilterBoxWhenEmpty = standalone.ShowFilterBoxWhenEmpty },
+        });
+        var layouts = profile.Layouts with { Top = [row with { Elements = elements }] };
+        var settings = original with { Profiles = [profile with { Layouts = layouts }] };
+        var local = new RoamingDocument(settings);
+        var upload = local.Write(null);
+        var received = RoamingDocument.Read(upload);
+        Assert.Equal(local.Hash, received.Hash);
+        var restoredElements = received.Settings.Profiles[0].Layouts.Top[0].Elements;
+        var savedStructure = restoredElements.Single(e => e.ElementId == structure.ElementId);
+        Assert.Equal(MemberTreeSearchResultView.List, Assert.IsType<StructureBreadcrumbElementSettings>(savedStructure.Settings).StandaloneSearchResultView);
+        var restored = restoredElements.Single(e => e.ElementId == location.ElementId);
+        Assert.Equal(view, Assert.IsType<LocationBreadcrumbElementSettings>(restored.Settings).SearchResultViewDefault);
+    }
+
+    [Fact]
     public void RenamingAProfilePreservesAnOldStructureOnlySearchView()
     {
         var path = Path.Combine(AppContext.BaseDirectory, "Fixtures", "Roaming", "v5.0.0", "published.json");
@@ -114,9 +214,10 @@ public sealed class RoamingCompatibilityTests
 
         var previous = RoamingDocument.Read(released.ToString());
         var renamed = ServiceTestContext.RenameProfile(previous.Settings, "Renamed");
-        var payload = StrictJson.Parse(new RoamingDocument(renamed).Write(previous));
-        released["profiles"]![0]!["name"] = "Renamed";
-        released["previous"] = new JArray(previous.SourceHash);
-        Assert.Equal(released.ToString(), payload.ToString());
+        var received = RoamingDocument.Read(new RoamingDocument(renamed).Write(previous));
+        Assert.True(received.Follows(previous.SourceHash));
+        Assert.Equal("Renamed", received.Settings.Profiles[0].Name);
+        var saved = received.Settings.Profiles[0].Layouts.Top[0].Elements.Single(e => e.ElementId == BuiltInElementIds.StructureBreadcrumbs);
+        Assert.Equal(MemberTreeSearchResultView.List, Assert.IsType<StructureBreadcrumbElementSettings>(saved.Settings).StandaloneSearchResultView);
     }
 }

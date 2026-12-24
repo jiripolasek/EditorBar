@@ -154,13 +154,13 @@ internal sealed class RoamingSettings : IDisposable
         var unchanged = local.Hash == baseline.Local || snapshot.PreUpgradeRoamingHash == baseline.Local ||
             snapshot.PreUpgradeRoamingHash == baseline.Shared;
 
+        var sharedSchema = 0;
         RoamingDocument? shared = null;
         if (payload != null)
         {
-            int schema;
             try
             {
-                shared = RoamingDocument.ReadIfSupported(payload, out schema);
+                shared = RoamingDocument.ReadIfSupported(payload, out sharedSchema);
             }
             catch (Exception exception) when (exception is InvalidDataException or JsonException or ConfigurationValidationException or OverflowException)
             {
@@ -171,7 +171,7 @@ internal sealed class RoamingSettings : IDisposable
             {
                 await this.ShowNoticeOnceAsync(
                     UpdateNoticeKey,
-                    schema,
+                    sharedSchema,
                     "Editor Bar sync paused. Update Editor Bar on this PC to resume sync.").ConfigureAwait(false);
                 return new RoamingStatus(RoamingState.UpdateRequired);
             }
@@ -196,7 +196,6 @@ internal sealed class RoamingSettings : IDisposable
         }
 
         var agreed = shared ?? local;
-        int? publishedSchema = null;
         if (local.Hash != shared?.Hash)
         {
             var canPublish = shared == null || (!pending && shared.SourceHash == baseline.Shared);
@@ -226,7 +225,7 @@ internal sealed class RoamingSettings : IDisposable
             }
             else
             {
-                var upload = local.PrepareUpload(shared);
+                var upload = local.Write(shared);
 
                 // Check for a newer commit from another VS window before publishing.
                 var latest = await this._service.RefreshAsync(token).ConfigureAwait(false);
@@ -235,9 +234,15 @@ internal sealed class RoamingSettings : IDisposable
                     return new RoamingStatus(RoamingState.Checking);
                 }
 
-                await this.WriteAsync(PortableKey, upload.Payload, token).ConfigureAwait(false);
-                agreed = upload.Published;
-                publishedSchema = upload.SchemaVersion;
+                await this.WriteAsync(PortableKey, upload, token).ConfigureAwait(false);
+                agreed = local;
+                if (sharedSchema == 6)
+                {
+                    await this.ShowNoticeOnceAsync(
+                        PublishNoticeKey,
+                        ConfigurationSchema.Portable,
+                        "These settings require Editor Bar 5.1 or later. Update Editor Bar on your other devices to keep them in sync.").ConfigureAwait(false);
+                }
             }
         }
 
@@ -245,14 +250,6 @@ internal sealed class RoamingSettings : IDisposable
         if (saved != next)
         {
             await this.WriteAsync(BaselineKey, next, token).ConfigureAwait(false);
-        }
-
-        if (publishedSchema == 7)
-        {
-            await this.ShowNoticeOnceAsync(
-                PublishNoticeKey,
-                publishedSchema.Value,
-                "These settings require Editor Bar 5.1 or later. Update Editor Bar on your other devices to keep them in sync.").ConfigureAwait(false);
         }
 
         return new RoamingStatus(RoamingState.Current);

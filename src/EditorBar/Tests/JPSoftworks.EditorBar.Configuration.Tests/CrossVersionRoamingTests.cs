@@ -4,7 +4,9 @@
 
 #nullable enable
 
+using System.Drawing;
 using JPSoftworks.EditorBar.Configuration.Persistence;
+using JPSoftworks.EditorBar.Options;
 using Newtonsoft.Json.Linq;
 using Xunit;
 
@@ -27,25 +29,49 @@ public sealed class CrossVersionRoamingTests
         Assert.Empty(store.Uploads);
         Assert.Equal(peer.Published, store.Payload);
 
-        await RenameAsync(device, "Edited on new PC");
+        using var dialog = new OptionsDialogCoordinator(device, _ => { });
+        var profiles = new ProfilesOptionsSectionEditor(dialog, () => "linked");
+        profiles.RenameSelectedProfile("Edited on new PC");
+        profiles.CreateProfile();
+        profiles.TrySelectProfile(profiles.DefaultProfile.Id);
+        var details = new ProfileDetailsOptionsEditor(profiles);
+        details.SetColor(EditorColorMode.Dark, ProfileColorField.ProjectBackground, Color.OrangeRed);
+        await dialog.ApplyAsync();
         await sync.RefreshAsync();
         Assert.Equal(RoamingState.Current, sync.Status.State);
         var reply = Assert.Single(store.Uploads);
         var document = RoamingDocument.Read(reply);
         Assert.Equal("Edited on new PC", document.Settings.Profiles[0].Name);
+        Assert.Equal(AppearanceInheritance.All, document.Settings.GetProfile("linked").InheritAppearance);
+        Assert.Equal(document.Hash, new RoamingDocument(device.Current.Configuration.Portable).Hash);
         Assert.True(document.Follows(peer.Baseline));
         Assert.False(device.Current.Configuration.Portable.General.Enabled);
         Assert.DoesNotContain("\"enabled\"", reply);
-        Assert.Equal(6, (int)JObject.Parse(reply)["schemaVersion"]!);
+        Assert.Equal(ConfigurationSchema.Portable, (int)JObject.Parse(reply)["schemaVersion"]!);
         var returned = peer.Exchange(reply);
         if (returned != null)
         {
+            if (peer.Schema < ConfigurationSchema.Portable)
+            {
+                var upgraded = await peer.UpgradeAsync(returned);
+                var pausedStore = peer.SyncedStore();
+                pausedStore.Payload = reply;
+                using var resumed = new RoamingSettings(upgraded, pausedStore);
+                await resumed.RefreshAsync();
+                Assert.Equal(RoamingState.Conflict, resumed.Status.State);
+                Assert.Equal("Edited while paused", Name(upgraded));
+                Assert.Equal(reply, pausedStore.Payload);
+                Assert.Empty(pausedStore.Uploads);
+                return;
+            }
+
             await store.DeliverAsync(returned);
             await sync.RefreshAsync();
             Assert.Equal(RoamingState.Current, sync.Status.State);
             Assert.Equal("Edited on new PC", Name(device));
             Assert.True(device.Current.Configuration.Portable.General.DisplayInBlame);
             Assert.False(device.Current.Configuration.Portable.General.Enabled);
+            Assert.Equal(AppearanceInheritance.All, device.Current.Configuration.Portable.GetProfile("linked").InheritAppearance);
             Assert.Single(store.Uploads);
         }
     }
@@ -198,6 +224,56 @@ public sealed class CrossVersionRoamingTests
 
     [Theory]
     [MemberData(nameof(Releases))]
+    public async Task TogglingEnabledBeforeTheFirstDownloadKeepsTheReleasedBaseline(string release)
+    {
+        var peer = new Release(release);
+        foreach (var delayed in new[] { false, true })
+        {
+            var device = await peer.UpgradeAsync();
+            var store = peer.SyncedStore();
+            store.Enabled = false;
+            store.Payload = delayed ? null : peer.Edited;
+            using var sync = new RoamingSettings(device, store);
+            await sync.RefreshAsync();
+            Assert.Equal(RoamingState.Disabled, sync.Status.State);
+            await device.UpdatePortableAsync(p => p with { General = p.General with { Enabled = true } });
+            await device.RefreshAsync();
+            await store.ChangeEnabledAsync(true);
+            await sync.RefreshAsync();
+            if (delayed)
+            {
+                Assert.Empty(store.Uploads);
+                Assert.Equal(RoamingState.Unpublished, sync.Status.State);
+                await store.DeliverAsync(peer.Edited);
+                await sync.RefreshAsync();
+            }
+
+            Assert.Equal(RoamingState.Current, sync.Status.State);
+            Assert.True(device.Current.Configuration.Portable.General.Enabled);
+            Assert.Equal("Edited on old PC", Name(device));
+            Assert.Empty(store.Uploads);
+        }
+    }
+
+    [Theory]
+    [MemberData(nameof(Releases))]
+    public async Task ARealEditAlongsideTheStartupSwitchStillPublishes(string release)
+    {
+        var peer = new Release(release);
+        var device = await peer.UpgradeAsync();
+        await device.UpdatePortableAsync(p => ServiceTestContext.RenameProfile(
+            p with { General = p.General with { Enabled = true } }, "Real edit"));
+        var store = peer.SyncedStore();
+        using var sync = new RoamingSettings(device, store);
+        await sync.RefreshAsync();
+        var sent = RoamingDocument.Read(Assert.Single(store.Uploads));
+        Assert.Equal("Real edit", sent.Settings.Profiles[0].Name);
+        Assert.True(sent.Follows(peer.Baseline));
+        Assert.True(device.Current.Configuration.Portable.General.Enabled);
+    }
+
+    [Theory]
+    [MemberData(nameof(Releases))]
     public async Task EnablingSyncAfterAnUpgradeOnlyReceivesTheRemoteEdit(string release)
     {
         var peer = new Release(release);
@@ -264,7 +340,7 @@ public sealed class CrossVersionRoamingTests
 
     [Theory]
     [MemberData(nameof(Releases))]
-    public async Task RemovingTheLastNewPreferenceRestoresCompatibilityAndKeepsBothVersionsInHistory(string release)
+    public async Task RevertingANewPreferenceKeepsTheCurrentFormatAndBothVersionsInHistory(string release)
     {
         var peer = new Release(release);
         var device = await peer.UpgradeAsync();
@@ -277,17 +353,16 @@ public sealed class CrossVersionRoamingTests
         Assert.Equal(ConfigurationSchema.Portable, (int)JObject.Parse(extended)["schemaVersion"]!);
 
         await device.UpdatePortableAsync(p => ServiceTestContext.RenameProfile(
-            WithStyle(p, BreadcrumbStyle.Chevrons), "Compatible again"));
+            WithStyle(p, BreadcrumbStyle.Chevrons), "Reverted"));
         await sync.RefreshAsync();
         Assert.Equal(RoamingState.Current, sync.Status.State);
-        var resumed = store.Payload!;
-        Assert.Equal(6, (int)JObject.Parse(resumed)["schemaVersion"]!);
-        var restored = RoamingDocument.Read(resumed);
+        var reverted = store.Payload!;
+        Assert.Equal(ConfigurationSchema.Portable, (int)JObject.Parse(reverted)["schemaVersion"]!);
+        var restored = RoamingDocument.Read(reverted);
         Assert.True(restored.Follows(peer.Baseline));
         Assert.True(restored.Follows(RoamingDocument.Read(extended).SourceHash));
         Assert.Equal(BreadcrumbStyle.Chevrons, restored.Settings.Profiles[0].Appearance.DefaultBreadcrumbStyle);
         Assert.Equal(2, store.Uploads.Count());
-        peer.SendFormatChanges(extended, resumed);
     }
 
     [Theory]
@@ -398,21 +473,38 @@ public sealed class CrossVersionRoamingTests
     }
 
     [Fact]
-    public async Task OnlyTheFirstSuccessfulPublishRequiringANewerReaderShowsAHint()
+    public async Task FreshUploadsAndCurrentFormatEditsNeverShowThePublishingHint()
     {
         var device = await InMemoryConfigurationFactory.CreateAsync(_ => { });
         var store = new TestSettingsManager { Enabled = true };
         var notices = new List<string>();
+        using var sync = new RoamingSettings(device, store, notices.Add);
+        await sync.RefreshAsync();
+        await RenameAsync(device, "First upload");
+        await sync.RefreshAsync();
+        Assert.Equal(7, (int)JObject.Parse(Assert.Single(store.Uploads))["schemaVersion"]!);
+        await device.UpdatePortableAsync(p => WithStyle(p, BreadcrumbStyle.Underline));
+        await sync.RefreshAsync();
+        Assert.Equal(2, store.Uploads.Count());
+        Assert.Empty(notices);
+        Assert.All(store.Writes.Where(write => write.Local), write => Assert.Equal(RoamingSettings.BaselineKey, write.Key));
+    }
+
+    [Fact]
+    public async Task OnlyTheFirstSuccessfulReplacementOfAFiveZeroCopyShowsAHint()
+    {
+        var peer = new Release("v5.0.0");
+        var device = await peer.UpgradeAsync();
+        var store = peer.SyncedStore();
+        var notices = new List<string>();
         using (var sync = new RoamingSettings(device, store, notices.Add))
         {
             await sync.RefreshAsync();
-            await RenameAsync(device, "Compatible");
-            await sync.RefreshAsync();
-            Assert.Equal(6, (int)JObject.Parse(Assert.Single(store.Uploads))["schemaVersion"]!);
+            Assert.Empty(store.Uploads);
             Assert.Empty(notices);
 
             store.FailWrites = true;
-            await device.UpdatePortableAsync(p => WithStyle(p, BreadcrumbStyle.Underline));
+            await RenameAsync(device, "First portable edit");
             await sync.RefreshAsync();
             Assert.Equal(RoamingState.Unavailable, sync.Status.State);
             Assert.Empty(notices);
@@ -429,6 +521,11 @@ public sealed class CrossVersionRoamingTests
 
         using var restarted = new RoamingSettings(device, store, notices.Add);
         await restarted.RefreshAsync();
+        await store.DeliverAsync(peer.Edited);
+        await restarted.RefreshAsync();
+        Assert.Equal(RoamingState.Conflict, restarted.Status.State);
+        await restarted.ResolveAsync(restarted.Status, useSynced: false);
+        Assert.Equal(RoamingState.Current, restarted.Status.State);
         await RenameAsync(device, "After restart");
         await restarted.RefreshAsync();
         Assert.Equal("After restart", RoamingDocument.Read(store.Payload!).Settings.Profiles[0].Name);
@@ -463,17 +560,19 @@ public sealed class CrossVersionRoamingTests
 
         internal string Edited { get; } = Load(tag, "edited.json");
 
+        internal int Schema => (int)JObject.Parse(this.Published)["schemaVersion"]!;
+
         internal string Baseline => (string)JObject.Parse(this.Edited)["previous"]![0]!;
 
         internal TestSettingsManager SyncedStore() =>
             new() { Enabled = true, Baseline = this.Baseline, Payload = this.Published };
 
-        internal async Task<ConfigurationService> UpgradeAsync()
+        internal async Task<ConfigurationService> UpgradeAsync(string? pausedLocal = null)
         {
             var context = await ServiceTestContext.CreateAsync(enabled: false);
             var store = context.Store;
             var commit = ConfigurationJsonSerializer.DeserializeCommit(store.Commit!);
-            var local = Load(tag, "local.json");
+            var local = pausedLocal ?? Load(tag, "local.json");
             store.Documents[(commit.Generation, ConfigurationScope.Portable)] = local;
             store.Commit = ConfigurationJsonSerializer.SerializeCommit(commit with { PortableHash = ConfigurationContentHash.Compute(local) });
 
@@ -486,15 +585,6 @@ public sealed class CrossVersionRoamingTests
         private string? ExchangeDirectory { get; } =
             Environment.GetEnvironmentVariable("EDITORBAR_ROAMING_TEST_DIR") is { } path && Path.GetFileName(path) == tag ? path : null;
 
-        internal void SendFormatChanges(string extended, string resumed)
-        {
-            if (this.ExchangeDirectory != null)
-            {
-                File.WriteAllText(Path.Combine(this.ExchangeDirectory, "extended.json"), extended);
-                File.WriteAllText(Path.Combine(this.ExchangeDirectory, "resumed.json"), resumed);
-            }
-        }
-
         internal string? Exchange(string reply)
         {
             var exchange = this.ExchangeDirectory;
@@ -504,7 +594,7 @@ public sealed class CrossVersionRoamingTests
             }
 
             var outbound = Path.Combine(exchange, "reply.json");
-            var inbound = Path.Combine(exchange, "returned.json");
+            var inbound = Path.Combine(exchange, this.Schema < ConfigurationSchema.Portable ? "paused-local.json" : "returned.json");
             if (!File.Exists(inbound))
             {
                 File.WriteAllText(outbound, reply);

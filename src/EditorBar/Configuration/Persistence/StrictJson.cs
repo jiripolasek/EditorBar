@@ -40,6 +40,7 @@ internal static class StrictJson
         serializer.Converters.Add(new ConfigurationColorConverter());
         serializer.Converters.Add(new LegacyStoredValueConverter());
         serializer.Converters.Add(new LayoutElementJsonConverter());
+        serializer.Converters.Add(new PortableExtras.Converter());
         return serializer;
     }
 
@@ -65,7 +66,7 @@ internal static class StrictJson
         var line = string.Empty;
         foreach (var token in document.Descendants().Where(item => item.Type == JTokenType.Float).ToArray())
         {
-            if (!token.Ancestors().OfType<JProperty>().Any(property => property.Name == "settings"))
+            if (!token.Ancestors().OfType<JProperty>().Any(property => property.Name is "settings" or "extras"))
             {
                 throw new JsonSerializationException("Unexpected fractional value.");
             }
@@ -155,6 +156,12 @@ internal static class StrictJson
         protected override JsonProperty CreateProperty(MemberInfo member, MemberSerialization memberSerialization)
         {
             var property = base.CreateProperty(member, memberSerialization);
+
+            if (property.PropertyType == typeof(PortableExtras))
+            {
+                property.NullValueHandling = NullValueHandling.Ignore;
+                return property;
+            }
 
             // The wire format is a complete document, not a patch. Null strings are deliberately retained.
             property.Required = property.PropertyType == typeof(string) ? Required.AllowNull : Required.Always;

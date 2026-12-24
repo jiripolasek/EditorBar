@@ -37,13 +37,19 @@ Editor Bar 5.0 writes portable schema 6. The same upgrade to schema 7 also updat
 
 - Preserve the top bar background in `appearance.row` and keep the theme edge visible. Use Chevrons, separator U+FE65 and `StyleDefault` icons. Each breadcrumb segment starts with `Inherit`.
 - The default layout owns all appearance sections. Other layouts inherit Breadcrumbs. They inherit Row background when the style matches the default and Breadcrumb colors when both palettes match.
-- Move the filtered results view from Code structure to Location on the same row and copy the filter box setting. A lone Code structure keeps its filter setting and its 5.0 search view in `standaloneSearchResultView` for lossless sync. A lone Location uses Tree and a hidden filter box, or the profile preferences for schema 1 and 2 imports.
+- Move the filtered results view from Code structure to Location on the same row and copy the filter box setting. A lone Code structure keeps its filter setting and its 5.0 search view in `standaloneSearchResultView`. A lone Location uses Tree and a hidden filter box, or the profile preferences for schema 1 and 2 imports.
 
 Placement determines visibility from schema 5 onward. Settings belonging only to an omitted legacy element remain recoverable in the original migration source instead of making the element unexpectedly visible. The already-superseded `ShowPathRelativeToSolutionRoot` flag likewise remains only in that source rather than becoming a nonfunctional current option. Unavailable placed-element settings are retained as raw JSON objects for a future renderer/version. Hybrid prior-schema shapes, malformed documents, duplicate non-repeatable element types within a row, and unknown future versions are rejected rather than guessed. The next portable edit publishes the upgraded document atomically while retaining the previous generation. For schemas that supported sync, saving only machine settings or application state keeps the original portable bytes so the next startup can still recognize the last shared copy.
 
 The codec uses the already-resolved Newtonsoft.Json 13.0.3 version as an explicit dependency. It uses its own serializer settings, never another extension's process-global defaults. It does not deserialize CLR type names.
 
-Documents are complete snapshots, not patches: all fields must be present, null strings are preserved, and scalar JSON types must match. Missing fields, null structural objects, invalid enums/references/identities, duplicate property names, unsupported schemas, and unknown JSON fields fail closed. This first version does not merge unknown new-format fields and write them back: it refuses the document so it cannot silently discard them. Unknown raw legacy keys and unavailable layout element IDs are retained.
+Documents are complete snapshots. Required fields must be present, null strings are preserved, and scalar JSON types must match. Invalid references, ambiguous names, unknown fields and unsupported versions fail closed. Unknown legacy keys remain in the backup.
+
+Schema 7 permits an optional `extras` object at the root and on each layout (`profiles[i]`). Missing and empty objects are equivalent. Writers omit both. A nonempty object participates in the portable hash. Retain its property order, nested values and exact fractional digits through local saves, exports and sync. Interpret future features separately from the serialized settings so that both versions compute the same hash.
+
+Use `extras` only for independent preferences an older reader can safely ignore. Never use it to override an existing setting, extend an enum, or target a row, toolbar item or rule. New toolbar item types already carry their own opaque settings. Changes to known item settings or existing choices require a new schema.
+
+Renaming a layout, changing its appearance or resetting its rows keeps its extras. A new or duplicated layout starts without extras. Deleting a layout removes its extras. Import replaces both scopes and Reset All clears them.
 
 Colors have an explicit kind: `empty`, `known` (including system colors, identified by name), `named`, or `argb`. This keeps `Color.Empty`, transparent ARGB, named colors, and system colors distinct.
 
@@ -82,13 +88,15 @@ Readers allow another process to replace an open file while they finish reading 
 
 Only Windows sharing violations (32) and failures to remove the replaced file (1175) trigger replacement retries. After delays of 5, 15 and 40 ms, each retry checks that the destination still matches the original and reuses the flushed temporary file. The writer keeps its lease. It never deletes the destination to work around a failed replacement.
 
+When exporting over an existing file, the initial hash and every retry read allow other programs to keep the file open for writing and replacement. Reads retry brief sharing violations. A changed destination stops the retry.
+
 ## Ordinary saves
 
 `ConfigurationRepository` uses the same codec, hashes, lease, and generation structure. Ordinary reads and saves do not depend on the legacy recovery backup:
 
 1. Load and validate the current committed generation under the lease. Never remigrate during an ordinary read or save.
 2. The service validates/merges the edit against its baseline and the latest documents. Unedited scopes retain the latest values; conflicting edits to the same document are rejected.
-3. Write and verify all three documents in a new immutable generation. Keep the original portable bytes for an unchanged, upgraded scope. Equal contents are a no-op.
+3. Write and verify all three documents in a new immutable generation. An unchanged portable document keeps its original bytes. If only the startup switch changes before a portable edit, update `general.enabled` in the original schema so the sync baseline survives a restart. Equal contents are a no-op.
 4. Revalidate the staged generation and check cancellation before the commit boundary.
 5. Compare the expected marker, archive it create-only as `history/<old generation>.json`, and verify the archive. An identical archive from an interrupted attempt is reusable; a different one is an error.
 6. When the portable hash changes, save and verify the previous portable document in `history/before-<new portable hash>.editorbar.json`. Keying the copy by the new hash keeps the active recovery copy intact if the marker replacement fails.

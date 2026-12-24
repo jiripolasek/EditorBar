@@ -11,4 +11,7 @@ internal sealed record EditorBarProfile(
     string Name,
     AppearanceConfiguration Appearance,
     EditorBarLayouts Layouts,
-    AppearanceInheritance InheritAppearance = default);
+    AppearanceInheritance InheritAppearance = default)
+{
+    public PortableExtras? Extras { get; init; }
+}
