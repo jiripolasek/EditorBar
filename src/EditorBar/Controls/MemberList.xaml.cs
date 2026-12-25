@@ -209,7 +209,6 @@ public partial class MemberList : UserControl
     {
         try
         {
-            var view = this._collectionViewSource.View;
             var shouldReturnFocusToList = string.IsNullOrEmpty(this.FilterTextBox!.Text);
 
             if (shouldReturnFocusToList)
@@ -218,7 +217,6 @@ public partial class MemberList : UserControl
             }
 
             this.UpdateFilterPredicate();
-            view?.Refresh();
 
             if (shouldReturnFocusToList)
             {
