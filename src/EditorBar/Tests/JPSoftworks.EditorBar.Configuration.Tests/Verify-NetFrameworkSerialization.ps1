@@ -2339,6 +2339,11 @@ Set-MemberFilter $memberList 'terminal'
 if ($listBox.Items.Count -ne 1 -or $listBox.Items[0] -ne $actionItem) {
     throw 'Filtering More must include editor commands.'
 }
+Set-MemberFilter $memberList '*missing'
+Set-MemberFilter $memberList '   '
+if ($listBox.Items.Count -ne $entries.Length -or $memberList.FindName('FilteredPlaceholder').Visibility -ne 'Collapsed') {
+    throw 'Replacing a miss with whitespace must remove the filter and the no-matches placeholder.'
+}
 Set-MemberFilter $memberList 'Build_1'
 if ($listBox.Items.Count -ne 1 -or $listBox.Items[0] -ne $customEntry) {
     throw 'Filtering More must find a custom label by its message.'
