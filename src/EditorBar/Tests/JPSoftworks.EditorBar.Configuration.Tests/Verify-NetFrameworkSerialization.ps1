@@ -2308,17 +2308,90 @@ $memberList.UpdateLayout()
 if ($stripe.Background -eq $folder.Foreground -or $outline.BorderBrush -eq $folder.Foreground -or $fill.Opacity -ne 1) {
     throw 'Changing selection must restore the original breadcrumb fill.'
 }
-$memberList.FindName('FilterTextBox').Text = 'Controls'
+
+function Set-MemberFilter($control, [string]$text) {
+    $view = $control.FindName('ListBox').ItemsSource
+    $resets = [ref]0
+    $handler = [Collections.Specialized.NotifyCollectionChangedEventHandler] {
+        param($sender, $change)
+        if ($change.Action -eq 'Reset') { $resets.Value++ }
+    }
+    $changed = [Collections.Specialized.INotifyCollectionChanged].GetEvent('CollectionChanged')
+    $changed.AddEventHandler($view, $handler)
+    try {
+        $control.Dispatcher.Invoke([Windows.Threading.DispatcherPriority]::Normal, [Action]{
+            $control.FindName('FilterTextBox').Text = $text
+        })
+        $control.Dispatcher.Invoke([Windows.Threading.DispatcherPriority]::Loaded, [Action]{})
+    } finally {
+        $changed.RemoveEventHandler($view, $handler)
+    }
+    if ($resets.Value -ne 1) {
+        throw "Changing the member filter to '$text' reset the view $($resets.Value) times instead of once."
+    }
+}
+
+Set-MemberFilter $memberList 'Controls'
 if ($listBox.Items.Count -ne 1 -or $listBox.Items[0] -ne $folder) {
     throw 'Filtering hidden breadcrumbs must keep the original matching folder.'
 }
-$memberList.FindName('FilterTextBox').Text = 'terminal'
+Set-MemberFilter $memberList 'terminal'
 if ($listBox.Items.Count -ne 1 -or $listBox.Items[0] -ne $actionItem) {
     throw 'Filtering More must include editor commands.'
 }
-$memberList.FindName('FilterTextBox').Text = 'Build_1'
+Set-MemberFilter $memberList '*missing'
+Set-MemberFilter $memberList '   '
+if ($listBox.Items.Count -ne $entries.Length -or $memberList.FindName('FilteredPlaceholder').Visibility -ne 'Collapsed') {
+    throw 'Replacing a miss with whitespace must remove the filter and the no-matches placeholder.'
+}
+Set-MemberFilter $memberList 'Build_1'
 if ($listBox.Items.Count -ne 1 -or $listBox.Items[0] -ne $customEntry) {
     throw 'Filtering More must find a custom label by its message.'
+}
+Set-MemberFilter $memberList ''
+if ($listBox.Items.Count -ne $entries.Length -or $listBox.SelectedItem -ne $actionItem) {
+    throw 'Clearing the overflow filter must restore all rows and select the first item.'
+}
+
+$separator = [JPSoftworks.EditorBar.ViewModels.SeparatorListItemViewModel]::new()
+$symbols = [JPSoftworks.EditorBar.Controls.MemberList]::new(
+    [JPSoftworks.EditorBar.ViewModels.MemberListItemViewModel[]]@($separator, $actionItem, $customEntry))
+$symbolList = $symbols.FindName('ListBox')
+Set-MemberFilter $symbols 'term*'
+if ($symbolList.Items.Count -ne 1 -or $symbolList.SelectedItem -ne $actionItem) {
+    throw 'Filtering members must skip separators and select the matching item.'
+}
+Set-MemberFilter $symbols '*missing'
+if ($symbolList.Items.Count -ne 0 -or $symbolList.SelectedIndex -ne -1 -or
+    $symbols.FindName('EmptyPlaceholder').Visibility -ne 'Collapsed' -or
+    $symbols.FindName('FilteredPlaceholder').Visibility -ne 'Visible') {
+    throw 'A filter with no matches must clear selection and show only the no-matches placeholder.'
+}
+Set-MemberFilter $symbols ''
+if ($symbolList.Items.Count -ne 3 -or $symbolList.SelectedItem -ne $actionItem -or
+    $symbols.FindName('FilteredPlaceholder').Visibility -ne 'Collapsed' -or
+    $symbols.FindName('FilterTextBox').Visibility -ne 'Collapsed') {
+    throw 'Clearing the filter must restore the list and select the first non-separator.'
+}
+
+# Retype before the deferred focus change from Clear runs.
+$symbols.Dispatcher.Invoke([Windows.Threading.DispatcherPriority]::Normal, [Action]{
+    $inputBox = $symbols.FindName('FilterTextBox')
+    $inputBox.Text = 'term'
+    $inputBox.Clear()
+    $inputBox.Text = '*'
+    $symbolList.SelectedItem = $customEntry
+})
+$symbols.Dispatcher.Invoke([Windows.Threading.DispatcherPriority]::Loaded, [Action]{})
+if ($symbolList.SelectedItem -ne $customEntry) {
+    throw 'Clearing and immediately retyping must preserve the selection in the new results.'
+}
+
+$emptyMembers = [JPSoftworks.EditorBar.Controls.MemberList]::new()
+Set-MemberFilter $emptyMembers 'missing'
+if ($emptyMembers.FindName('EmptyPlaceholder').Visibility -ne 'Visible' -or
+    $emptyMembers.FindName('FilteredPlaceholder').Visibility -ne 'Collapsed') {
+    throw 'An empty source must keep its empty-list placeholder when filtered.'
 }
 
 # Shared models can have different inline icons in a file row and a combined row.

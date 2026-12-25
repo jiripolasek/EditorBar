@@ -209,7 +209,6 @@ public partial class MemberList : UserControl
     {
         try
         {
-            var view = this._collectionViewSource.View;
             var shouldReturnFocusToList = string.IsNullOrEmpty(this.FilterTextBox!.Text);
 
             if (shouldReturnFocusToList)
@@ -218,12 +217,16 @@ public partial class MemberList : UserControl
             }
 
             this.UpdateFilterPredicate();
-            view?.Refresh();
 
             if (shouldReturnFocusToList)
             {
-                // Return focus only after the refreshed view is in place, otherwise selection can be cleared again.
+                // Wait for the view to settle, but leave a new search alone.
                 await Task.Yield();
+                if (!string.IsNullOrEmpty(this.FilterTextBox.Text))
+                {
+                    return;
+                }
+
                 this.ListBox!.Focus();
                 this.SelectFirstItemForFocusedList();
             }
@@ -389,7 +392,8 @@ public partial class MemberList : UserControl
             return;
         }
 
-        if (this.FilterTextBox?.Text is not { Length: > 0 } filterText)
+        var filterText = this.FilterTextBox!.Text;
+        if (string.IsNullOrWhiteSpace(filterText))
         {
             this._filterMatcher = null;
             view.Filter = null;
@@ -424,7 +428,6 @@ public partial class MemberList : UserControl
 
         var view = this._collectionViewSource.View;
         var hasVisibleItems = view != null && !view.IsEmpty;
-        var filterActive = !string.IsNullOrWhiteSpace(this.FilterTextBox?.Text);
 
         if (!hasAnySourceItem)
         {
@@ -432,7 +435,7 @@ public partial class MemberList : UserControl
             this.EmptyPlaceholder!.Visibility = Visibility.Visible;
             this.FilteredPlaceholder!.Visibility = Visibility.Collapsed;
         }
-        else if (filterActive && !hasVisibleItems)
+        else if (this._filterMatcher != null && !hasVisibleItems)
         {
             // Filter removed all
             this.EmptyPlaceholder!.Visibility = Visibility.Collapsed;
