@@ -157,13 +157,15 @@ internal static class LayoutElementCatalog
             "Open the settings menu. You can also right-click empty space on the bar.",
             LayoutOverflowBehavior.KeepVisible));
 
-    private static readonly ImmutableArray<LayoutElementDefinition> ToolboxItems = CreateToolboxItems().ToImmutableArray();
+    internal static ImmutableArray<LayoutElementDefinition> All { get; } = FeatureFlags.AgentIntegration
+        ? Definitions
+        : Definitions.RemoveAll(definition => definition.ElementId == BuiltInElementIds.AgentStatus);
 
-    internal static ImmutableArray<LayoutElementDefinition> All => Definitions;
+    private static readonly ImmutableArray<LayoutElementDefinition> ToolboxItems = CreateToolboxItems().ToImmutableArray();
 
     private static IEnumerable<LayoutElementDefinition> CreateToolboxItems()
     {
-        foreach (var definition in Definitions)
+        foreach (var definition in All)
         {
             if (definition.ElementId != BuiltInElementIds.FileLabel)
             {
@@ -204,7 +206,7 @@ internal static class LayoutElementCatalog
 
     internal static bool CanRepeat(string elementId) =>
         elementId is not (BuiltInElementIds.FlexibleSpace or BuiltInElementIds.LocationBreadcrumbs or BuiltInElementIds.StructureBreadcrumbs)
-        && Find(elementId) != null;
+        && Definitions.Any(definition => definition.ElementId == elementId);
 
     internal static LayoutElementDefinition? Find(string? elementId)
     {
@@ -213,7 +215,7 @@ internal static class LayoutElementCatalog
             return null;
         }
 
-        foreach (var definition in Definitions)
+        foreach (var definition in All)
         {
             if (string.Equals(definition.ElementId, elementId, System.StringComparison.Ordinal))
             {

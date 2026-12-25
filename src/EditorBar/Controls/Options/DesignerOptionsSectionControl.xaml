@@ -548,6 +548,9 @@
                     <Setter TargetName="TileIcon" Property="Width" Value="26" />
                     <Setter TargetName="TileIcon" Property="HorizontalAlignment" Value="Left" />
                 </DataTrigger>
+                <DataTrigger Binding="{Binding IsAvailable}" Value="False">
+                    <Setter TargetName="TileIcon" Property="Visibility" Value="Collapsed" />
+                </DataTrigger>
                 <DataTrigger Binding="{Binding IsIconButton}" Value="True">
                     <Setter TargetName="TileText" Property="Visibility" Value="Collapsed" />
                 </DataTrigger>

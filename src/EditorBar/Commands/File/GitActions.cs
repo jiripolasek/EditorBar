@@ -26,6 +26,11 @@ internal static class GitActions
 
     internal static void OpenAgentChat(WorktreeChat chat)
     {
+        if (!FeatureFlags.AgentIntegration)
+        {
+            return;
+        }
+
         try
         {
             using var process = System.Diagnostics.Process.Start(new System.Diagnostics.ProcessStartInfo(chat.Link) { UseShellExecute = true });

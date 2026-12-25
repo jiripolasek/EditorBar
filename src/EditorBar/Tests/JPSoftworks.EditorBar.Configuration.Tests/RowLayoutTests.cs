@@ -40,7 +40,7 @@ public sealed class RowLayoutTests
             separator,
             Element(BuiltInElementIds.FileLabel),
             separator,
-            Element(BuiltInElementIds.AgentStatus, LayoutOverflowBehavior.OverflowFirst),
+            Element(BuiltInElementIds.GitBranchLabel, LayoutOverflowBehavior.OverflowFirst),
             separator,
             Element(BuiltInElementIds.Options),
             separator);

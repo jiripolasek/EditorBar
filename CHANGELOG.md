@@ -1,26 +1,40 @@
 # Change Log
 
+## 5.1.0
+- [x] **Added: Custom text segments can include file, solution, Git and environment variables.**
+- [x] **Added: New segments show the current Git branch, repository and solution name.** Set a color and a shape or emoji for a branch name or pattern. The preview shows which global or solution rule supplies each one.
+- [x] **Added: Choose Git > Browse Worktrees to switch between worktrees.** Filter by branch or path and check the status of linked GitHub pull requests. The dialog remembers your sort order and grouping for each solution.
+- [x] Added: Right-click the file name segment and choose **Git > Worktrees** to open the same file in another worktree or compare the two copies.
+- [x] Added: The **Git** submenu lets you copy the branch name or repository path and open a terminal at the repository root.
+- [x] Added: The Toolbox is now searchable and includes presets for the file name, relative path and full path.
+- [x] Added: You can undo and redo layout edits with Ctrl+Z and Ctrl+Y.
+- [x] Added: You can place controls on either side of the horizontal scrollbar.
+- [x] Added: You can repeat labels and actions on the same row. Use separators to group related items.
+- [x] Added: Each layout can have its own breadcrumb style, icons and top row colors. Adjacent breadcrumbs share a style but keep separate search settings.
+- [x] Changed: Editor Bar 5.1 reads synced settings from 5.0. After the first upload from 5.1, devices running 5.0 keep their local settings and pause sync until you update them.
+- [x] Fixed: A brief file lock could prevent Editor Bar from saving settings.
+
 ## 5.0.0
-- [x] **Added separate Editor Bar layouts for different file types.**
-- [x] **Added stacked rows above or below the editor or next to the zoom control. Each row can have its own size.**
-- [x] **Added a standalone Editor Bar Settings window for customizing the active layout.** Open it from View > Editor Bar > Options or Tools > Options.
-- [x] Added file name rules that combine extensions, exact names and wildcard patterns, such as `.cs, Dockerfile, appsettings*.json`. The first matching rule selects the layout. "All other files" is the fallback.
-- [x] Added autocomplete for file extensions and Visual Studio content types. Press Ctrl+Space to see suggestions.
-- [x] Added drag and drop from the Toolbox onto a row. Use the Properties pane to edit each item and choose which items move to the overflow menu first.
-- [x] Added an Options menu to each row. Right-click empty space on the row to open it.
-- [x] Added horizontal scrolling with the mouse wheel or a thin scrollbar so you can read the full path without moving the action buttons.
-- [x] Added search for hidden breadcrumbs and actions. Click the ellipsis in the path or **More Editor Bar items** at the end of the row.
-- [x] Added automatic backup and migration of existing settings on first use.
-- [x] Added optional settings sync through Visual Studio for layouts, file type rules, appearance and display preferences.
-- [x] Added JSON import and export for portable settings. External tools, diagnostics and application state stay on the local machine.
-- [x] Added support for C# 15 unions and extension indexers in compatible versions of Visual Studio 2026.
-- [x] Joined adjacent Location and Structure breadcrumbs into one trail. Editor Bar shortens parameter lists first to keep the current file or member in view. Hover over a shortened signature to see it in full.
-- [x] Updated keyboard shortcuts to select hidden breadcrumbs in the list. Press Right to browse the selected breadcrumb's files or members.
-- [x] Updated the What's New tour to preview C# and JSON layouts and show how to customize rows.
-- [x] Changed row menu commands to apply to the current row in the active layout. Rows can only move to an empty position.
-- [x] Fixed an issue that could prevent Editor Bar from loading in Visual Studio 2022 version 17.4.
-- [x] Fixed false conflicts when upgrading settings that stored the same color by name and by value.
-- [x] Fixed location breadcrumbs to skip solution folders that disappear during a refresh.
+- [x] **Added: Each file type can have its own Editor Bar layout.**
+- [x] **Added: You can stack rows above or below the editor or next to the zoom control.** Each row can have its own size.
+- [x] **Added: Editor Bar Settings now opens in a separate window.** Customize the active layout from **View > Editor Bar > Options** or **Tools > Options**.
+- [x] Added: File name rules can combine extensions, exact names and wildcard patterns, such as `.cs, Dockerfile, appsettings*.json`. The first matching rule selects the layout. If no rule matches, Editor Bar uses **All other files**.
+- [x] Added: Press Ctrl+Space to autocomplete file extensions and Visual Studio content types.
+- [x] Added: Drag items from the Toolbox onto a row. Use the Properties pane to customize each item and choose which items move to the overflow menu first.
+- [x] Added: Right-click empty space on a row to open its **Options** menu.
+- [x] Added: You can scroll the path with the mouse wheel or a thin horizontal scrollbar. The action buttons stay in place.
+- [x] Added: Click the ellipsis in the path to search hidden breadcrumbs or **More Editor Bar items** at the end of the row to search hidden actions.
+- [x] Added: Editor Bar automatically backs up and migrates your existing settings on first use.
+- [x] Added: Visual Studio can now sync your layouts, file type rules, appearance and display preferences across devices.
+- [x] Added: You can import and export portable settings as JSON. External tools, diagnostics and application state stay on the local machine.
+- [x] Added: Editor Bar recognizes C# 15 unions and extension indexers in compatible versions of Visual Studio 2026.
+- [x] Changed: Adjacent Location and Structure breadcrumbs now form a single trail. Editor Bar shortens parameter lists first to keep the current file or member in view. Hover over a shortened signature to see it in full.
+- [x] Changed: Keyboard shortcuts now select hidden breadcrumbs in the list. Press the Right arrow key to browse the selected breadcrumb's files or members.
+- [x] Changed: The What's New tour now previews C# and JSON layouts and shows how to customize rows.
+- [x] Changed: Row menu commands now apply to the selected row in the active layout. You can move a row only to an empty position.
+- [x] Fixed: Editor Bar could fail to load in Visual Studio 2022 version 17.4.
+- [x] Fixed: Upgrading settings could report a conflict when the same color was stored by name and by value.
+- [x] Fixed: Location breadcrumbs now skip solution folders that disappear during a refresh.
 
 ## 4.5.0
 - [x] **Added: Editor Bar can now be placed next to the zoom control and horizontal scrollbar.**
