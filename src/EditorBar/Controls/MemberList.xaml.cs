@@ -220,8 +220,13 @@ public partial class MemberList : UserControl
 
             if (shouldReturnFocusToList)
             {
-                // Return focus only after the refreshed view is in place, otherwise selection can be cleared again.
+                // Wait for the view to settle, but leave a new search alone.
                 await Task.Yield();
+                if (!string.IsNullOrEmpty(this.FilterTextBox.Text))
+                {
+                    return;
+                }
+
                 this.ListBox!.Focus();
                 this.SelectFirstItemForFocusedList();
             }

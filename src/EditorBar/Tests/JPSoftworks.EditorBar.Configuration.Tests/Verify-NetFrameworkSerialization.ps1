@@ -2368,6 +2368,20 @@ if ($symbolList.Items.Count -ne 3 -or $symbolList.SelectedItem -ne $actionItem -
     $symbols.FindName('FilterTextBox').Visibility -ne 'Collapsed') {
     throw 'Clearing the filter must restore the list and select the first non-separator.'
 }
+
+# Retype before the deferred focus change from Clear runs.
+$symbols.Dispatcher.Invoke([Windows.Threading.DispatcherPriority]::Normal, [Action]{
+    $inputBox = $symbols.FindName('FilterTextBox')
+    $inputBox.Text = 'term'
+    $inputBox.Clear()
+    $inputBox.Text = '*'
+    $symbolList.SelectedItem = $customEntry
+})
+$symbols.Dispatcher.Invoke([Windows.Threading.DispatcherPriority]::Loaded, [Action]{})
+if ($symbolList.SelectedItem -ne $customEntry) {
+    throw 'Clearing and immediately retyping must preserve the selection in the new results.'
+}
+
 $emptyMembers = [JPSoftworks.EditorBar.Controls.MemberList]::new()
 Set-MemberFilter $emptyMembers 'missing'
 if ($emptyMembers.FindName('EmptyPlaceholder').Visibility -ne 'Visible' -or
