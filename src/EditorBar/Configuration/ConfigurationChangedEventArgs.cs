@@ -42,7 +42,8 @@ internal sealed class ConfigurationChangedEventArgs : EventArgs
                 ? element with { Settings = breadcrumb with { ShowFilterBoxWhenEmpty = false } }
                 : element;
 
-        static ImmutableArray<SurfaceLayout> Rows(ImmutableArray<SurfaceLayout> rows) =>
+        static ImmutableArray<TRow> Rows<TRow>(ImmutableArray<TRow> rows)
+            where TRow : SurfaceLayout =>
             rows.Select(row => row with { Elements = row.Elements.Select(ForComparison).ToImmutableArray() }).ToImmutableArray();
 
         var profiles = portable.Profiles.Select(profile => profile with
@@ -53,6 +54,7 @@ internal sealed class ConfigurationChangedEventArgs : EventArgs
                 Bottom = Rows(profile.Layouts.Bottom),
                 BottomControl = Rows(profile.Layouts.BottomControl),
                 BottomControlRight = Rows(profile.Layouts.BottomControlRight),
+                StatusBar = Rows(profile.Layouts.StatusBar),
             },
         });
         return ConfigurationJsonSerializer.SerializePortable(portable with { Profiles = profiles.ToImmutableArray() });

@@ -236,12 +236,12 @@ internal sealed class RoamingSettings : IDisposable
 
                 await this.WriteAsync(PortableKey, upload, token).ConfigureAwait(false);
                 agreed = local;
-                if (sharedSchema == 6)
+                if (shared != null && sharedSchema < ConfigurationSchema.Portable)
                 {
                     await this.ShowNoticeOnceAsync(
                         PublishNoticeKey,
                         ConfigurationSchema.Portable,
-                        "These settings require Editor Bar 5.1 or later. Update Editor Bar on your other devices to keep them in sync.").ConfigureAwait(false);
+                        "To keep these settings in sync, update Editor Bar on your other devices to a version newer than 5.1.").ConfigureAwait(false);
                 }
             }
         }

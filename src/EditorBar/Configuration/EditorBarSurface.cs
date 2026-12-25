@@ -15,4 +15,5 @@ internal enum EditorBarSurface
     Bottom,
     BottomControl,
     BottomControlRight,
+    StatusBar,
 }

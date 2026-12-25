@@ -9,7 +9,7 @@ using JPSoftworks.EditorBar.Options;
 
 namespace JPSoftworks.EditorBar.Configuration;
 
-internal sealed record SurfaceLayout(
+internal record SurfaceLayout(
     string Id,
     DisplayStyle Density,
     ImmutableArray<LayoutElement> Elements)

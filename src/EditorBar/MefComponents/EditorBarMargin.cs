@@ -171,7 +171,8 @@ internal class EditorBarMargin : IWpfTextViewMargin
             }
 
             var general = ConfigurationHost.IsReady ? ConfigurationHost.Current.Portable.General : null;
-            this.Enabled = this._editorBarControl.Refresh(general is { Enabled: true } && this.IsSupported(general));
+            this._session.IsSupported = general is { Enabled: true } && this.IsSupported(general);
+            this.Enabled = this._editorBarControl.Refresh(this._session.IsSupported);
         }
         catch (Exception exception)
         {

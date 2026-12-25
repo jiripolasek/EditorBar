@@ -21,11 +21,12 @@ For a check against the actual released reader, run this from `src/EditorBar` on
 
 ```powershell
 .\Tests\CrossVersion\Test-RoamingCompatibility.ps1 -Release v5.0.0
+.\Tests\CrossVersion\Test-RoamingCompatibility.ps1 -Release v5.1.0
 ```
 
-The script compiles the tagged configuration code in a temporary directory and compares its local file and two uploads with the recorded samples. The current version reads the shared copy, renames a layout, adds a linked layout and changes the default colors. Version 5.0 must pause when it receives schema 7 and keep the shared copy and baseline intact. The script makes an edit on the paused device and opens that saved file with the current reader. It must ask which copy to keep. A released reader that supports the current schema must instead return an edit without an echo.
+The script compiles the tagged configuration code in a temporary directory and compares its local file and two uploads with the recorded samples. The current version reads the shared copy, renames a layout, adds a linked layout and changes the default colors. Versions 5.0 and 5.1 must pause sync when they receive schema 8 and keep the shared copy and baseline intact. The script makes an edit on the paused device and opens that saved file with the current reader. It must ask which copy to keep. A released reader that supports the current schema must instead return an edit without an echo.
 
-`PortableExtrasTests` simulates a future schema 7 writer with nested extras, unusual property order and precise decimals. It checks hashes and history through edits, duplication, resets and restart. After 5.1 ships, also test future settings against its tagged reader. All settings are synthetic. The test leaves installed extensions and Visual Studio accounts alone.
+`PortableExtrasTests` simulates a future writer using the current schema with nested extras, unusual property order and precise decimals. It checks hashes and history through edits, duplication, resets and restart. When testing additions to schema 7, also check that the tagged 5.1 reader preserves them. All settings are synthetic. The test leaves installed extensions and Visual Studio accounts alone.
 
 ## Add a released version
 

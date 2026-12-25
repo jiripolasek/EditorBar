@@ -215,6 +215,9 @@ public partial class DesignerOptionsSectionControl
     /// <summary>Gets the rows below the scrollbar.</summary>
     public IEnumerable BottomRows => this.GetRows(EditorBarSurface.Bottom);
 
+    /// <summary>Gets the compact row for the active document in the IDE status bar.</summary>
+    public IEnumerable StatusRows => this.GetRows(EditorBarSurface.StatusBar);
+
     private IEnumerable GetRows(EditorBarSurface surface) =>
         this.LayoutsEditor.Rows.Where(key => key.Surface == surface).Select(key => new DesignerRow(this.LayoutsEditor, key)).ToArray();
 
@@ -455,20 +458,35 @@ public partial class DesignerOptionsSectionControl
         }
     }
 
-    private void Density_OnClick(object sender, RoutedEventArgs e)
+    private void RowOption_OnClick(object sender, RoutedEventArgs e)
     {
         ThreadHelper.ThrowIfNotOnUIThread();
         var button = (Button)sender;
         var row = (DesignerRow)button.DataContext;
         var menu = new ContextMenu { PlacementTarget = button, Placement = PlacementMode.Bottom };
-        foreach (var choice in SurfaceDensityOptions)
+        if (row.Placement is { } placement)
         {
-            var item = new MenuItem { Header = choice.DisplayName, IsChecked = row.Density == choice.Value };
-            item.Click += (_, _) => this.ExecuteRowAction(() => this.LayoutsEditor.SetRowDensity(row.Key, choice.Value));
-            menu.Items.Add(item);
+            foreach (StatusBarPlacement choice in Enum.GetValues(typeof(StatusBarPlacement)))
+            {
+                AddChoice(choice.ToString(), placement == choice, () => this.LayoutsEditor.SetStatusBarPlacement(row.Key, choice));
+            }
+        }
+        else
+        {
+            foreach (var choice in SurfaceDensityOptions)
+            {
+                AddChoice(choice.DisplayName, row.Density == choice.Value, () => this.LayoutsEditor.SetRowDensity(row.Key, choice.Value));
+            }
         }
 
         menu.IsOpen = true;
+
+        void AddChoice(string name, bool selected, Action apply)
+        {
+            var item = new MenuItem { Header = name, IsChecked = selected };
+            item.Click += (_, _) => this.ExecuteRowAction(apply);
+            menu.Items.Add(item);
+        }
     }
 
     private void ChooseSegment_OnClick(object sender, RoutedEventArgs e)
@@ -534,8 +552,12 @@ public partial class DesignerOptionsSectionControl
         var add = new MenuItem { Header = "Add segment" };
         this.AddSegmentChoices(add, source);
         menu.Items.Add(add);
-        AddAction("Add row below", () => this._revealRow = editor.AddRowBelow(source));
-        AddAction("Duplicate row", () => this._revealRow = editor.DuplicateRow(source));
+        if (source.Surface != EditorBarSurface.StatusBar)
+        {
+            AddAction("Add row below", () => this._revealRow = editor.AddRowBelow(source));
+            AddAction("Duplicate row", () => this._revealRow = editor.DuplicateRow(source));
+        }
+
         if (count > 1)
         {
             AddAction("Move row up", () => editor.ReorderRow(source, index - 1), index > 0);
@@ -1142,7 +1164,7 @@ public partial class DesignerOptionsSectionControl
     private void RaiseDesignerProperties()
     {
         ThreadHelper.ThrowIfNotOnUIThread();
-        this.RaisePropertyChanged(nameof(this.TopRows), nameof(this.LeftRows), nameof(this.RightRows), nameof(this.BottomRows));
+        this.RaisePropertyChanged(nameof(this.TopRows), nameof(this.LeftRows), nameof(this.RightRows), nameof(this.BottomRows), nameof(this.StatusRows));
         this.RaiseSelectionProperties();
     }
 
@@ -1223,6 +1245,7 @@ public partial class DesignerOptionsSectionControl
                 EditorBarSurface.BottomControl => "Between zoom and the horizontal scrollbar",
                 EditorBarSurface.BottomControlRight => "To the right of the horizontal scrollbar",
                 EditorBarSurface.Bottom => "Below the horizontal scrollbar",
+                EditorBarSurface.StatusBar => "One compact row for the active editor",
                 _ => null,
             } : null;
             var status = editor.GetRowStatus(key);
@@ -1230,6 +1253,7 @@ public partial class DesignerOptionsSectionControl
             var elements = editor.GetElements(key);
             this.Elements = elements;
             this.Density = editor.GetRowDensity(key);
+            this.Placement = editor.GetStatusBarPlacement(key);
         }
 
         public LayoutRowKey Key { get; }
@@ -1254,7 +1278,11 @@ public partial class DesignerOptionsSectionControl
 
         public string ActionsLabel => this.Title + " actions";
 
-        public string SizeLabel => this.Title + " size";
+        public string RowOptionLabel => this.Title + (this.Placement.HasValue ? " placement" : " size");
+
+        public string RowOptionValue => this.Placement?.ToString() ?? this.Density.ToString();
+
+        public StatusBarPlacement? Placement { get; }
 
         public bool CanReorder { get; }
 

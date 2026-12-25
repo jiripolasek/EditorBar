@@ -40,6 +40,29 @@ public sealed class EditorBarRowTests
     }
 
     [Fact]
+    public void MovingAllControlsToTheStatusBarKeepsTheSettingsButtonAndUsesTheDestinationSize()
+    {
+        var settings = ConfigurationDefaults.CreatePortable();
+        var top = new EditorBarRow(settings.DefaultProfileId, new LayoutRowKey(EditorBarSurface.Top, "top"));
+        var status = new EditorBarRow(settings.DefaultProfileId, new LayoutRowKey(EditorBarSurface.StatusBar, "status-bar"));
+        var elements = top.Find(settings)!.Elements;
+        Assert.True(top.CanMoveTo(settings, EditorBarSurface.StatusBar));
+
+        settings = top.MoveTo(settings, EditorBarSurface.StatusBar);
+        Assert.Empty(top.Find(settings)!.Elements);
+        Assert.Equal(elements, status.Find(settings)!.Elements);
+        Assert.True(settings.Profiles[0].Layouts.HasRequiredOptionsAccess);
+        Assert.False(status.CanChangeDensity);
+        Assert.Same(settings, status.SetDensity(settings, DisplayStyle.Normal));
+        Assert.Equal(DisplayStyle.Compact, status.Find(settings)!.Density);
+
+        settings = status.MoveTo(settings, EditorBarSurface.Top);
+        Assert.Equal(elements, top.Find(settings)!.Elements);
+        Assert.Equal(DisplayStyle.Normal, top.Find(settings)!.Density);
+        Assert.False(status.Find(settings)!.IsDisplayed);
+    }
+
+    [Fact]
     public async Task MenuOpenedBeforeAnotherInstancePopulatedTheTargetCannotOverwriteIt()
     {
         var context = await ServiceTestContext.CreateAsync();
@@ -65,7 +88,7 @@ public sealed class EditorBarRowTests
     }
 
     [Fact]
-    public async Task AppliedProfileDrivesAllFourRowsAndCommandsPersistAcrossViews()
+    public async Task AppliedProfileDrivesAllSurfacesAndCommandsPersistAcrossViews()
     {
         var context = await ServiceTestContext.CreateAsync();
         var original = context.Service.Current.Configuration.Portable.Profiles[0];
@@ -81,6 +104,7 @@ public sealed class EditorBarRowTests
                 Bottom = [layouts.Bottom[0] with { Elements = [structure with { InstanceId = "second" }] }],
                 BottomControl = [layouts.BottomControl[0] with { Elements = [structure with { InstanceId = "third" }] }],
                 BottomControlRight = [layouts.BottomControlRight[0] with { Elements = [structure with { InstanceId = "fourth" }] }],
+                StatusBar = [layouts.StatusBar[0] with { Elements = [structure with { InstanceId = "status" }] }],
             },
         };
         dialog.UpdateDraft(draft => draft with
@@ -108,6 +132,7 @@ public sealed class EditorBarRowTests
         Assert.False(row.CanMoveTo(other.Current.Configuration.Portable, EditorBarSurface.Top));
         Assert.False(row.CanMoveTo(other.Current.Configuration.Portable, EditorBarSurface.BottomControl));
         Assert.False(row.CanMoveTo(other.Current.Configuration.Portable, EditorBarSurface.BottomControlRight));
+        Assert.False(row.CanMoveTo(other.Current.Configuration.Portable, EditorBarSurface.StatusBar));
         await other.UpdatePortableAsync(current => row.SetDensity(row.SetFilterVisibility(current, "second", true), DisplayStyle.Compact));
         await context.Service.RefreshAsync();
         Assert.True(context.Changes.Last().RequiresRowRefresh());

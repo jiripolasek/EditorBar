@@ -31,7 +31,8 @@ internal static class ConfigurationDefaults
                 ImmutableArray.Create(CreateLayout("top", true)),
                 ImmutableArray.Create(CreateLayout("bottom", false)),
                 ImmutableArray.Create(CreateLayout("bottom-control", false)),
-                ImmutableArray.Create(CreateLayout("bottom-control-right", false))))),
+                ImmutableArray.Create(CreateLayout("bottom-control-right", false)),
+                ImmutableArray.Create(StatusBarLayout.Empty)))),
         ImmutableArray<ProfileRule>.Empty);
 
     internal static MachineConfiguration CreateMachine() => new(

@@ -10,6 +10,7 @@ using System.Collections.Immutable;
 using System.Globalization;
 using System.IO;
 using System.Linq;
+using JPSoftworks.EditorBar.Options;
 
 namespace JPSoftworks.EditorBar.Configuration.Persistence;
 
@@ -167,6 +168,11 @@ internal static class ConfigurationValidator
                     continue;
                 }
 
+                if (location == EditorBarSurface.StatusBar)
+                {
+                    errors.Check(rows.Length == 1 && rows[0]?.Density == DisplayStyle.Compact, locationPath, "The status bar requires one compact row.");
+                }
+
                 for (var index = 0; index < rows.Length; index++)
                 {
                     var row = rows[index];
@@ -179,6 +185,11 @@ internal static class ConfigurationValidator
 
                     errors.Check(!string.IsNullOrWhiteSpace(row!.Id) && rowIds.Add(row.Id), rowPath + ".Id", "Row IDs must be nonempty and unique in a layout.");
                     errors.CheckEnum(row.Density, rowPath + ".Density");
+                    if (row is StatusBarLayout statusBar)
+                    {
+                        errors.CheckEnum(statusBar.Placement, rowPath + ".Placement");
+                    }
+
                     ValidateElements(row.Elements, rowPath + ".Elements", instanceIds, errors);
                 }
             }

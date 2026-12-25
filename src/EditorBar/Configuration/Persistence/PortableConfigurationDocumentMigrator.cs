@@ -39,6 +39,7 @@ internal static class PortableConfigurationDocumentMigrator
                 4 => UpgradeVersionFour(document),
                 5 => UpgradeVersionFive(document),
                 6 => UpgradeVersionSix(document, popupDefaults),
+                7 => UpgradeVersionSeven(document),
                 _ => throw new InvalidDataException("Unsupported configuration document schema. Original data must be retained."),
             };
 
@@ -210,33 +211,59 @@ internal static class PortableConfigurationDocumentMigrator
         return document;
     }
 
+    private static JObject UpgradeVersionSeven(JObject document)
+    {
+        foreach (var token in RequireArray(document["profiles"]))
+        {
+            var layouts = RequireObject(RequireObject(token)["layouts"]);
+            StrictJson.RequireProperties(layouts, "top", "bottom", "bottomControl", "bottomControlRight");
+            var row = AddEmptyRow(layouts, "statusBar", "status-bar", DisplayStyle.Compact);
+            row.Add("placement", nameof(StatusBarPlacement.Right));
+        }
+
+        document["schemaVersion"] = 8;
+        return document;
+    }
+
     private static void UpgradeLayouts(JObject layouts, JsonSerializer serializer, JObject? popupDefaults)
     {
         StrictJson.RequireProperties(layouts, "top", "bottom", "bottomControl");
+        foreach (var surface in layouts.Properties())
+        {
+            foreach (var token in RequireArray(surface.Value))
+            {
+                UpgradeBreadcrumbs(RequireArray(RequireObject(token)["elements"]), serializer, popupDefaults);
+            }
+        }
+
+        AddEmptyRow(layouts, "bottomControlRight", "bottom-control-right", DisplayStyle.Normal);
+    }
+
+    private static JObject AddEmptyRow(JObject layouts, string name, string baseId, DisplayStyle density)
+    {
         var ids = new HashSet<string>(System.StringComparer.Ordinal);
         foreach (var surface in layouts.Properties())
         {
             foreach (var token in RequireArray(surface.Value))
             {
-                var row = RequireObject(token);
-                ids.Add(StrictJson.String(row["id"]));
-                UpgradeBreadcrumbs(RequireArray(row["elements"]), serializer, popupDefaults);
+                ids.Add(StrictJson.String(RequireObject(token)["id"]));
             }
         }
 
-        const string baseId = "bottom-control-right";
         var id = baseId;
         for (var suffix = 2; ids.Contains(id); suffix++)
         {
             id = baseId + "-" + suffix.ToString(System.Globalization.CultureInfo.InvariantCulture);
         }
 
-        layouts.Add("bottomControlRight", new JArray(new JObject
+        var empty = new JObject
         {
             ["id"] = id,
-            ["density"] = "Normal",
+            ["density"] = density.ToString(),
             ["elements"] = new JArray(),
-        }));
+        };
+        layouts.Add(name, new JArray(empty));
+        return empty;
     }
 
     private static void UpgradeBreadcrumbs(JArray elements, JsonSerializer serializer, JObject? profileDefaults = null)

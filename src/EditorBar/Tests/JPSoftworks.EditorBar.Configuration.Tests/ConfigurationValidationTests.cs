@@ -112,7 +112,8 @@ public sealed class ConfigurationValidationTests
                     [new SurfaceLayout("top", DisplayStyle.Normal, [new LayoutElement("location", BuiltInElementIds.LocationBreadcrumbs)])],
                     [new SurfaceLayout("bottom", DisplayStyle.Normal, [])],
                     [new SurfaceLayout("bottom-control", DisplayStyle.Normal, [])],
-                    [new SurfaceLayout("bottom-control-right", DisplayStyle.Normal, [])]),
+                    [new SurfaceLayout("bottom-control-right", DisplayStyle.Normal, [])],
+                    [StatusBarLayout.Empty]),
             },
             "duplicate-instance" => profile with { Layouts = profile.Layouts with { BottomControl = [profile.Layouts.Top[0] with { Id = "other" }] } },
             "duplicate-element-type" => profile with

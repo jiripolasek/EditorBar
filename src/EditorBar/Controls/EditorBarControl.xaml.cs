@@ -121,6 +121,22 @@ internal partial class EditorBarControl : IDisposable
         }
     }
 
+    internal static Border CreateSeparator()
+    {
+        var separator = new Border
+        {
+            Width = 1,
+            Height = 14,
+            HorizontalAlignment = HorizontalAlignment.Center,
+            VerticalAlignment = VerticalAlignment.Center,
+            Opacity = 0.3,
+            IsHitTestVisible = false,
+            SnapsToDevicePixels = true,
+        };
+        separator.SetResourceReference(Border.BackgroundProperty, EnvironmentColors.ToolWindowTextBrushKey);
+        return separator;
+    }
+
     private FrameworkElement CreateElement(RowItem item)
     {
         var element = item.Element;
@@ -128,17 +144,7 @@ internal partial class EditorBarControl : IDisposable
         {
             case BuiltInElementIds.FlexibleSpace:
             case BuiltInElementIds.Separator:
-                var separator = new Border
-                {
-                    Width = 1,
-                    Height = 14,
-                    HorizontalAlignment = HorizontalAlignment.Center,
-                    VerticalAlignment = VerticalAlignment.Center,
-                    Opacity = 0.3,
-                    IsHitTestVisible = false,
-                };
-                separator.SetResourceReference(Border.BackgroundProperty, Microsoft.VisualStudio.PlatformUI.EnvironmentColors.ToolWindowTextBrushKey);
-                return separator;
+                return CreateSeparator();
             case BuiltInElementIds.LocationBreadcrumbs:
             case BuiltInElementIds.StructureBreadcrumbs:
                 var appearance = this._viewModel.Profile.Appearance;
@@ -304,7 +310,8 @@ internal partial class EditorBarControl : IDisposable
     {
         var action = this.GetAction(element);
         var button = CreateButton(action.Title, action.Icon, action.Command);
-        if (element.ElementId is BuiltInElementIds.LocateInSolutionExplorer or BuiltInElementIds.DebugInformation or BuiltInElementIds.OpenDefaultEditor)
+        if (this._row.Surface != EditorBarSurface.StatusBar &&
+            element.ElementId is BuiltInElementIds.LocateInSolutionExplorer or BuiltInElementIds.DebugInformation or BuiltInElementIds.OpenDefaultEditor)
         {
             button.PreviewGotKeyboardFocus += this.UIElement_OnPreviewGotKeyboardFocus;
         }
@@ -415,6 +422,15 @@ internal partial class EditorBarControl : IDisposable
                     this._viewModel.Profile.Appearance.Row,
                     EditorAppearanceHelper.GetCurrentMode(this._textView),
                     this._textView.Background);
+                break;
+
+            case EditorBarSurface.StatusBar:
+                this.SetBinding(BackgroundProperty, new Binding(nameof(Panel.Background))
+                {
+                    RelativeSource = new RelativeSource(RelativeSourceMode.FindAncestor, typeof(DockPanel), 1),
+                    TargetNullValue = Brushes.Transparent,
+                });
+                this.BorderThickness = new Thickness(0);
                 break;
 
             case EditorBarSurface.Bottom:

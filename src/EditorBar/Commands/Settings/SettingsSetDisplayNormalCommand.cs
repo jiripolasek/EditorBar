@@ -22,7 +22,7 @@ internal sealed class SettingsSetDisplayNormalCommand
         var row = this.ActiveContext?.Row;
         var settings = ConfigurationHost.IsReady ? ConfigurationHost.Current.Portable : null;
         this.Command.Checked = row != null && settings != null && row.Find(settings)?.Density == DisplayStyle.Normal;
-        this.Command.Enabled = row != null && settings != null && row.Find(settings)?.HasElements == true;
+        this.Command.Enabled = row?.CanChangeDensity == true && settings != null && row.Find(settings)?.HasElements == true;
     }
 
     protected override Task ExecuteCoreAsync(SettingsMenuContext context) =>

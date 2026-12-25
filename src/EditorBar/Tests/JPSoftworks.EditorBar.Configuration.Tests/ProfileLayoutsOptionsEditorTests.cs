@@ -18,6 +18,7 @@ public sealed class ProfileLayoutsOptionsEditorTests
     private static readonly LayoutRowKey BottomRow = new(EditorBarSurface.Bottom, "bottom");
     private static readonly LayoutRowKey BottomControlRow = new(EditorBarSurface.BottomControl, "bottom-control");
     private static readonly LayoutRowKey RightRow = new(EditorBarSurface.BottomControlRight, "bottom-control-right");
+    private static readonly LayoutRowKey StatusRow = new(EditorBarSurface.StatusBar, "status-bar");
 
     [Fact]
     public async Task DesignerListsRowsInEditorOrderAndPreservesEachStack()
@@ -25,13 +26,87 @@ public sealed class ProfileLayoutsOptionsEditorTests
         var context = await ServiceTestContext.CreateAsync();
         using var dialog = new OptionsDialogCoordinator(context.Service, context.Reports.Enqueue);
         var editor = new ProfileLayoutsOptionsEditor(dialog.ProfilesEditor);
-        Assert.Equal([TopRow, BottomControlRow, RightRow, BottomRow], editor.Rows);
+        Assert.Equal([TopRow, BottomControlRow, RightRow, BottomRow, StatusRow], editor.Rows);
 
         var top = editor.AddRowBelow(TopRow);
         var bottom = editor.AddRowBelow(BottomRow);
         var controls = editor.AddRowBelow(BottomControlRow);
         editor.ReorderRow(controls, 0);
-        Assert.Equal([TopRow, top, controls, BottomControlRow, RightRow, BottomRow, bottom], editor.Rows);
+        Assert.Equal([TopRow, top, controls, BottomControlRow, RightRow, BottomRow, bottom, StatusRow], editor.Rows);
+    }
+
+    [Fact]
+    public async Task StatusBarKeepsOneCompactRowAndPersistsLinkedBreadcrumbs()
+    {
+        var context = await ServiceTestContext.CreateAsync();
+        using var dialog = new OptionsDialogCoordinator(context.Service, context.Reports.Enqueue);
+        var editor = new ProfileLayoutsOptionsEditor(dialog.ProfilesEditor);
+        Assert.False(editor.RowHasElements(StatusRow));
+        Assert.Equal("Status bar", editor.GetRowDisplayName(StatusRow));
+        Assert.Throws<InvalidOperationException>(() => editor.AddRowBelow(StatusRow));
+        Assert.Throws<InvalidOperationException>(() => editor.DuplicateRow(StatusRow));
+        editor.SetRowDensity(StatusRow, DisplayStyle.Normal);
+        Assert.Equal(DisplayStyle.Compact, editor.GetRowDensity(StatusRow));
+
+        editor.AddElement(BuiltInElementIds.LocationBreadcrumbs, StatusRow, 0);
+        editor.AddElement(BuiltInElementIds.StructureBreadcrumbs, StatusRow, 1);
+        editor.SelectedBreadcrumbStyle = BreadcrumbStyle.Underline;
+        editor.AddElement(BuiltInElementIds.FileLabel, StatusRow, 2);
+        editor.ClearRow(StatusRow);
+        Assert.False(editor.IsRowDisplayed(StatusRow));
+        editor.Undo();
+        Assert.True(editor.IsRowDisplayed(StatusRow));
+        await dialog.ApplyAsync();
+
+        var service = context.CreateService();
+        await service.InitializeAsync();
+        var layouts = service.Current.Configuration.Portable.Profiles.Single().Layouts;
+        var saved = layouts.GetRow(StatusRow);
+        Assert.Equal(DisplayStyle.Compact, saved.Density);
+        Assert.Equal(3, saved.Elements.Length);
+        Assert.Equal(BreadcrumbStyle.Underline, RowItem.At(saved.Elements, 0).TrailStyle);
+        Assert.IsType<FileLabelElementSettings>(saved.Elements[2].Settings);
+        Assert.Equal(BreadcrumbStyle.Inherit, RowItem.At(layouts.Top[0].Elements, 0).TrailStyle);
+    }
+
+    [Fact]
+    public async Task StatusBarPlacementIsIndependentPerLayoutAndSurvivesEditsAndReload()
+    {
+        var context = await ServiceTestContext.CreateAsync();
+        using var dialog = new OptionsDialogCoordinator(context.Service, context.Reports.Enqueue);
+        var profiles = dialog.ProfilesEditor;
+        var editor = new ProfileLayoutsOptionsEditor(profiles);
+        Assert.Equal(StatusBarPlacement.Right, editor.GetStatusBarPlacement(StatusRow));
+        Assert.Null(editor.GetStatusBarPlacement(TopRow));
+        editor.SetStatusBarPlacement(TopRow, StatusBarPlacement.Left);
+        Assert.Null(editor.GetStatusBarPlacement(TopRow));
+        Assert.Throws<ArgumentOutOfRangeException>(() => editor.SetStatusBarPlacement(StatusRow, (StatusBarPlacement)99));
+
+        editor.SetStatusBarPlacement(StatusRow, StatusBarPlacement.Center);
+        Assert.True(editor.CanResetRow(StatusRow));
+        editor.ResetRow(StatusRow);
+        Assert.Equal(StatusBarPlacement.Right, editor.GetStatusBarPlacement(StatusRow));
+        editor.Undo();
+        Assert.Equal(StatusBarPlacement.Center, editor.GetStatusBarPlacement(StatusRow));
+        editor.AddElement(BuiltInElementIds.StructureBreadcrumbs, StatusRow, 0);
+
+        var second = profiles.CreateProfile();
+        Assert.Equal(StatusBarPlacement.Right, editor.GetStatusBarPlacement(StatusRow));
+        editor.SetStatusBarPlacement(StatusRow, StatusBarPlacement.Left);
+        editor.AddElement(BuiltInElementIds.FileLabel, StatusRow, 0);
+        editor.ClearRow(StatusRow);
+        Assert.Equal(StatusBarPlacement.Left, editor.GetStatusBarPlacement(StatusRow));
+        await dialog.ApplyAsync();
+
+        var service = context.CreateService();
+        await service.InitializeAsync();
+        var saved = service.Current.Configuration.Portable;
+        var firstRow = saved.Profiles.Single(p => p.Id == saved.DefaultProfileId).Layouts.StatusBar[0];
+        var secondRow = saved.Profiles.Single(p => p.Id == second).Layouts.StatusBar[0];
+        Assert.Equal(StatusBarPlacement.Center, firstRow.Placement);
+        Assert.Equal(BuiltInElementIds.StructureBreadcrumbs, Assert.Single(firstRow.Elements).ElementId);
+        Assert.Equal(StatusBarPlacement.Left, secondRow.Placement);
+        Assert.Empty(secondRow.Elements);
     }
 
     [Fact]
@@ -643,6 +718,27 @@ public sealed class ProfileLayoutsOptionsEditorTests
         Assert.True(layouts.Bottom[0].IsDisplayed);
         Assert.Equal(BottomRow, editor.SelectedRow);
         Assert.Equal(moved.InstanceId, editor.SelectedElementInstanceId);
+        Assert.Empty(context.Store.Writes);
+    }
+
+    [Fact]
+    public async Task MovingABreadcrumbIntoAndOutOfTheStatusBarPreservesItsSettings()
+    {
+        var context = await ServiceTestContext.CreateAsync();
+        using var dialog = new OptionsDialogCoordinator(context.Service, context.Reports.Enqueue);
+        var editor = new ProfileLayoutsOptionsEditor(dialog.ProfilesEditor);
+        var original = dialog.ProfilesEditor.SelectedProfile!.Layouts.Top[0].Elements;
+        var location = original[0];
+        var index = editor.GetDropInsertionIndex(StatusRow, 0, location.ElementId, location.InstanceId);
+
+        Assert.True(editor.CanMoveElement(location.InstanceId, StatusRow, index));
+        editor.MoveElement(location.InstanceId, StatusRow, index);
+        Assert.Equal(location, Assert.Single(dialog.ProfilesEditor.SelectedProfile!.Layouts.StatusBar[0].Elements));
+        Assert.Equal(StatusRow, editor.SelectedRow);
+
+        editor.MoveElement(location.InstanceId, TopRow, 0);
+        Assert.False(editor.IsRowDisplayed(StatusRow));
+        Assert.Equal(original.ToArray(), dialog.ProfilesEditor.SelectedProfile!.Layouts.Top[0].Elements.ToArray());
         Assert.Empty(context.Store.Writes);
     }
 

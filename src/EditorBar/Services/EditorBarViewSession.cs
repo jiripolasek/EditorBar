@@ -17,7 +17,7 @@ using Microsoft.VisualStudio.Threading;
 
 namespace JPSoftworks.EditorBar.Services;
 
-/// <summary>Shares the active profile, workspace and structure provider across a view's margins.</summary>
+/// <summary>Shares the active profile, workspace and structure provider across a view's editor bars.</summary>
 internal sealed class EditorBarViewSession : IDisposable
 {
     private readonly IWpfTextView _view;
@@ -34,12 +34,17 @@ internal sealed class EditorBarViewSession : IDisposable
         this._factory = factory;
         this._providers = providers;
         view.Closed += this.OnClosed;
+        view.GotAggregateFocus += this.OnFocus;
         view.TextBuffer.ContentTypeChanged += this.OnContentTypeChanged;
         ConfigurationHost.SettingsChanged += this.OnSettingsChanged;
         this.Resolve();
     }
 
+    internal static event Action<IWpfTextView>? Focused;
+
     internal event EventHandler? Changed;
+
+    internal bool IsSupported { get; set; }
 
     internal EditorBarProfile? Profile { get; private set; }
 
@@ -115,6 +120,7 @@ internal sealed class EditorBarViewSession : IDisposable
 
         this._disposed = true;
         this._view.Closed -= this.OnClosed;
+        this._view.GotAggregateFocus -= this.OnFocus;
         this._view.TextBuffer.ContentTypeChanged -= this.OnContentTypeChanged;
         ConfigurationHost.SettingsChanged -= this.OnSettingsChanged;
         if (this._document != null)
@@ -127,6 +133,8 @@ internal sealed class EditorBarViewSession : IDisposable
     }
 
     private void OnClosed(object sender, EventArgs e) => this.Dispose();
+
+    private void OnFocus(object sender, EventArgs e) => Focused?.Invoke(this._view);
 
     private void OnFileAction(object sender, TextDocumentFileActionEventArgs e)
     {

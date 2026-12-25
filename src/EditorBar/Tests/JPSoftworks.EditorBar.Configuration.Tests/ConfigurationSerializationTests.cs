@@ -616,6 +616,7 @@ public sealed class ConfigurationSerializationTests
         var savedLayouts = (JObject)saved["profiles"]![0]!["layouts"]!;
         savedLayouts.Remove("bottomControlRight");
         Assert.Throws<InvalidDataException>(() => ConfigurationJsonSerializer.DeserializePortable(saved.ToString()));
+        savedLayouts.Remove("statusBar");
         RestoreVersionSixBreadcrumbSettings(saved);
         Assert.True(JToken.DeepEquals(original, savedLayouts));
     }
@@ -630,7 +631,7 @@ public sealed class ConfigurationSerializationTests
         var upgraded = first.Profiles.Single().Layouts;
 
         Assert.Equal(ConfigurationSchema.Portable, first.SchemaVersion);
-        Assert.Equal(["top", "bottom", "bottom-control", "bottom-control-right"], upgraded.AllRows.Select(r => r.Id));
+        Assert.Equal(["top", "bottom", "bottom-control", "bottom-control-right", "status-bar"], upgraded.AllRows.Select(r => r.Id));
         Assert.Equal(DisplayStyle.Compact, Assert.Single(upgraded.Bottom).Density);
         Assert.Empty(upgraded.Bottom[0].Elements);
         Assert.Equal(ConfigurationDefaults.CreatePortable().Profiles[0].Layouts.Top[0].Elements.ToArray(), upgraded.Top[0].Elements.ToArray());
@@ -656,12 +657,12 @@ public sealed class ConfigurationSerializationTests
         extra["id"] = "extra";
         rows.Add(extra);
         var upgraded = ConfigurationJsonSerializer.DeserializePortable(document.ToString());
-        Assert.Equal(7, upgraded.SchemaVersion);
+        Assert.Equal(ConfigurationSchema.Portable, upgraded.SchemaVersion);
         Assert.Equal(BreadcrumbIconMode.StyleDefault, upgraded.Profiles.Single().Appearance.BreadcrumbIcons.Mode);
         Assert.Equal(BreadcrumbStyle.Chevrons, upgraded.Profiles.Single().Appearance.DefaultBreadcrumbStyle);
         Assert.Equal("\uFE65", upgraded.Profiles.Single().Appearance.BreadcrumbSeparator);
         var layouts = upgraded.Profiles.Single().Layouts;
-        Assert.Equal(5, layouts.AllRows.Count());
+        Assert.Equal(6, layouts.AllRows.Count());
         Assert.All(layouts.AllElements.Select(element => element.Settings).OfType<BreadcrumbElementSettings>(),
             settings => Assert.Equal(BreadcrumbStyle.Inherit, settings.BreadcrumbStyle));
     }
@@ -960,6 +961,91 @@ public sealed class ConfigurationSerializationTests
     private static bool IsBreadcrumb(JObject element) =>
         (string?)element["elementId"] is BuiltInElementIds.LocationBreadcrumbs or BuiltInElementIds.StructureBreadcrumbs;
 
+    [Fact]
+    public void VersionSevenAddsAnEmptyStatusBarToEachLayoutAndKeepsExistingRows()
+    {
+        var document = CreateVersionSevenPortableDocument();
+        var profiles = (JArray)document["profiles"]!;
+        var second = (JObject)profiles[0]!.DeepClone();
+        second["id"] = "code";
+        second["name"] = "Code";
+        second["layouts"]!["top"]![0]!["id"] = "status-bar";
+        second["layouts"]!["bottom"]![0]!["id"] = "status-bar-2";
+        profiles.Add(second);
+
+        var upgraded = ConfigurationJsonSerializer.DeserializePortable(document.ToString());
+        Assert.Equal("status-bar", Assert.Single(upgraded.Profiles[0].Layouts.StatusBar).Id);
+        Assert.Equal("status-bar-3", Assert.Single(upgraded.Profiles[1].Layouts.StatusBar).Id);
+        Assert.All(upgraded.Profiles, profile =>
+        {
+            var row = Assert.Single(profile.Layouts.StatusBar);
+            Assert.Equal(StatusBarPlacement.Right, row.Placement);
+            Assert.Equal(DisplayStyle.Compact, row.Density);
+            Assert.Empty(row.Elements);
+        });
+
+        var saved = JObject.Parse(ConfigurationJsonSerializer.SerializePortable(upgraded));
+        foreach (var layouts in saved.SelectTokens("profiles[*].layouts").Cast<JObject>())
+        {
+            layouts.Remove("statusBar");
+        }
+
+        Assert.True(JToken.DeepEquals(profiles, saved["profiles"]));
+    }
+
+    [Fact]
+    public void PopulatedStatusRowRoundTripsWithRightPlacement()
+    {
+        var settings = ConfigurationDefaults.CreatePortable();
+        var top = new EditorBarRow(settings.DefaultProfileId, new LayoutRowKey(EditorBarSurface.Top, "top"));
+        var moved = top.MoveTo(settings, EditorBarSurface.StatusBar);
+        var expected = ConfigurationJsonSerializer.SerializePortable(moved);
+        var restored = ConfigurationJsonSerializer.DeserializePortable(expected);
+
+        Assert.Equal(StatusBarPlacement.Right, restored.Profiles[0].Layouts.StatusBar[0].Placement);
+        Assert.Equal(expected, ConfigurationJsonSerializer.SerializePortable(restored));
+    }
+
+    [Theory]
+    [InlineData("missing")]
+    [InlineData("empty")]
+    [InlineData("stacked")]
+    [InlineData("normal")]
+    [InlineData("mixed")]
+    [InlineData("missing-placement")]
+    [InlineData("invalid-placement")]
+    [InlineData("margin-placement")]
+    public void StatusBarRequiresOneCompactRowOnlyInCurrentDocuments(string damage)
+    {
+        var document = JObject.Parse(ConfigurationJsonSerializer.SerializePortable(ConfigurationDefaults.CreatePortable()));
+        var layouts = (JObject)document["profiles"]![0]!["layouts"]!;
+        var rows = (JArray)layouts["statusBar"]!;
+        switch (damage)
+        {
+            case "missing": layouts.Remove("statusBar"); break;
+            case "empty": rows.Clear(); break;
+            case "stacked":
+                rows.Add(rows[0]!.DeepClone());
+                rows[1]!["id"] = "other";
+                break;
+            case "normal": rows[0]!["density"] = "Normal"; break;
+            case "mixed": document["schemaVersion"] = 7; break;
+            case "missing-placement": ((JObject)rows[0]!).Remove("placement"); break;
+            case "invalid-placement": rows[0]!["placement"] = "Floating"; break;
+            case "margin-placement": layouts["top"]![0]!["placement"] = "Left"; break;
+        }
+
+        Assert.Throws<InvalidDataException>(() => ConfigurationJsonSerializer.DeserializePortable(document.ToString()));
+    }
+
+    private static JObject CreateVersionSevenPortableDocument()
+    {
+        var document = JObject.Parse(ConfigurationJsonSerializer.SerializePortable(ConfigurationDefaults.CreatePortable()));
+        document["schemaVersion"] = 7;
+        ((JObject)document["profiles"]![0]!["layouts"]!).Remove("statusBar");
+        return document;
+    }
+
     private static void RestoreVersionSixBreadcrumbSettings(JObject document)
     {
         foreach (var element in GetLayoutElements(document).Where(IsBreadcrumb))
@@ -977,7 +1063,7 @@ public sealed class ConfigurationSerializationTests
 
     private static JObject CreateVersionSixPortableDocument()
     {
-        var document = JObject.Parse(ConfigurationJsonSerializer.SerializePortable(ConfigurationDefaults.CreatePortable()));
+        var document = CreateVersionSevenPortableDocument();
         document["schemaVersion"] = 6;
         document.Remove("gitBranch");
         var profile = (JObject)document["profiles"]![0]!;

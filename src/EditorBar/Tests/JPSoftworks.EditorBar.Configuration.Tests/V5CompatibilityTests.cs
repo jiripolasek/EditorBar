@@ -130,7 +130,7 @@ public sealed class V5CompatibilityTests
     {
         var expected = JObject.Parse(source);
         Assert.Equal(6, (int)expected["schemaVersion"]!);
-        expected["schemaVersion"] = 7;
+        expected["schemaVersion"] = ConfigurationSchema.Portable;
         expected["gitBranch"] = new JObject { ["rules"] = new JArray() };
         foreach (var profile in (JArray)expected["profiles"]!)
         {
@@ -154,6 +154,13 @@ public sealed class V5CompatibilityTests
             {
                 ["id"] = "bottom-control-right",
                 ["density"] = "Normal",
+                ["elements"] = new JArray(),
+            });
+            profile["layouts"]!["statusBar"] = new JArray(new JObject
+            {
+                ["id"] = "status-bar",
+                ["placement"] = "Right",
+                ["density"] = "Compact",
                 ["elements"] = new JArray(),
             });
             foreach (var element in profile.SelectTokens("layouts.*[*].elements[*]"))
