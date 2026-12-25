@@ -15,6 +15,8 @@ internal sealed record EditorBarRow(string ProfileId, LayoutRowKey Key)
 {
     internal EditorBarSurface Surface => this.Key.Surface;
 
+    internal bool CanChangeDensity => this.Surface != EditorBarSurface.StatusBar;
+
     internal SurfaceLayout? Find(PortableConfiguration settings) =>
         settings.Profiles.FirstOrDefault(profile => profile.Id == this.ProfileId)?.Layouts.FindRow(this.Key);
 
@@ -42,7 +44,7 @@ internal sealed record EditorBarRow(string ProfileId, LayoutRowKey Key)
         this.Update(settings, layouts =>
         {
             var row = layouts.GetRow(this.Key);
-            return row.HasElements ? layouts.WithRow(this.Key, row with { Density = density }) : layouts;
+            return this.CanChangeDensity && row.HasElements ? layouts.WithRow(this.Key, row with { Density = density }) : layouts;
         });
 
     internal PortableConfiguration SetFilterVisibility(PortableConfiguration settings, string instanceId, bool visible) =>

@@ -44,6 +44,7 @@
 - **[Layouts and appearance](#stack-rows-for-any-file-type)**
   - [Assign layouts](#choose-a-layout-by-file-name-or-content-type) by extension, file name, wildcard pattern or Visual Studio content type.
   - Stack **Normal** or **Compact** rows above or below the editor, or place controls on either side of the horizontal scrollbar.
+  - Follow the active editor with one **Compact** row in the Visual Studio status bar.
   - Show the [current Git branch](#highlight-git-branches), repository or solution alongside breadcrumbs and file actions. Choose which items move to the overflow menu first.
   - Set separate colors for light and dark editors.
 
@@ -137,6 +138,7 @@ To **hide the bar in generated C# files**, choose **Layout actions > New layout*
 <summary>More layout and appearance options</summary>
 
 - Search the **Toolbox** and drag an item onto a row. Use **Separator** to group items and **Flexible space** to push actions to the right. Press <kbd>Ctrl</kbd>+<kbd>Z</kbd> to undo a layout edit or <kbd>Ctrl</kbd>+<kbd>Y</kbd> to redo it.
+- Drag **Code structure** or another segment to **Status bar** to follow the active editor. Choose **Left**, **Center** or **Right** in the row header. Clear the row to hide it.
 - To show the branch and file together, add a **Custom label**, enter `$(GitBranch) - $(FileName)` in **Text** and turn on **Expand variables**.
 - Select a tile and set **Responsive overflow** in **Properties** to choose which items move into the overflow menu first.
 - Select **Location breadcrumbs** to choose Tree or List for filtered files and folders. Set **Show the filter box before typing** separately for Location breadcrumbs and Code structure.
@@ -150,7 +152,7 @@ On each device, sign in to Visual Studio with the same account and enable Visual
 
 Visual Studio syncs layouts, file type rules, global branch rules, colors and display preferences. Solution rules and worktree view preferences stay local. Each device keeps its own external tools, diagnostics and on/off settings for Editor Bar and sync.
 
-**Upgrading from 5.0?** Update Editor Bar on each device before editing synced settings. Version 5.1 can read 5.0 settings. Once 5.1 uploads a change, devices running 5.0 keep their local settings and pause sync until you update them.
+**Upgrading from 5.0 or 5.1?** Update Editor Bar on each device before editing synced settings. Once this version uploads a change, devices running 5.0 or 5.1 keep their local settings and pause sync until you update them.
 
 You can also import or export a JSON backup in **Settings > Advanced**.
 

@@ -600,12 +600,13 @@
                         <DockPanel Grid.ColumnSpan="3" Margin="0,0,0,7">
                             <StackPanel Margin="6,0,0,0" DockPanel.Dock="Right" Orientation="Horizontal">
                                 <Button
-                                    AutomationProperties.Name="{Binding SizeLabel}"
-                                    Click="Density_OnClick"
+                                    x:Name="RowOptionButton"
+                                    AutomationProperties.Name="{Binding RowOptionLabel}"
+                                    Click="RowOption_OnClick"
                                     Style="{StaticResource TextButtonStyle}"
-                                    ToolTip="{Binding SizeLabel}">
+                                    ToolTip="{Binding RowOptionLabel}">
                                     <StackPanel Orientation="Horizontal">
-                                        <TextBlock Text="{Binding Density}" />
+                                        <TextBlock Text="{Binding RowOptionValue}" />
                                         <Path Margin="7,0,0,0" VerticalAlignment="Center" Data="M0,0 L4,4 8,0" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
                                     </StackPanel>
                                 </Button>
@@ -925,6 +926,7 @@
                                 <ItemsControl x:Name="RightControls" ItemsSource="{Binding RightRows}" Style="{StaticResource RowStack}" />
                             </StackPanel>
                             <ItemsControl ItemsSource="{Binding BottomRows}" Style="{StaticResource RowStack}" />
+                            <ItemsControl x:Name="StatusBarRows" ItemsSource="{Binding StatusRows}" Style="{StaticResource RowStack}" />
                         </StackPanel>
                     </ScrollViewer>
                 </Grid>

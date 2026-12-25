@@ -11,17 +11,18 @@ using System.Linq;
 
 namespace JPSoftworks.EditorBar.Configuration;
 
-/// <summary>Each location keeps an ordered stack with at least one drop target.</summary>
+/// <summary>Each location keeps at least one drop target. The status bar holds one compact row.</summary>
 internal sealed record EditorBarLayouts(
     ImmutableArray<SurfaceLayout> Top,
     ImmutableArray<SurfaceLayout> Bottom,
     ImmutableArray<SurfaceLayout> BottomControl,
-    ImmutableArray<SurfaceLayout> BottomControlRight)
+    ImmutableArray<SurfaceLayout> BottomControlRight,
+    ImmutableArray<StatusBarLayout> StatusBar)
 {
     internal static readonly ImmutableArray<EditorBarSurface> Locations =
-        ImmutableArray.Create(EditorBarSurface.Top, EditorBarSurface.Bottom, EditorBarSurface.BottomControl, EditorBarSurface.BottomControlRight);
+        ImmutableArray.Create(EditorBarSurface.Top, EditorBarSurface.Bottom, EditorBarSurface.BottomControl, EditorBarSurface.BottomControlRight, EditorBarSurface.StatusBar);
 
-    internal IEnumerable<SurfaceLayout> AllRows => this.Top.Concat(this.Bottom).Concat(this.BottomControl).Concat(this.BottomControlRight);
+    internal IEnumerable<SurfaceLayout> AllRows => Locations.SelectMany(location => this.GetRows(location));
 
     internal IEnumerable<LayoutRowKey> RowKeys =>
         Locations.SelectMany(location => this.GetRows(location).Select(row => new LayoutRowKey(location, row.Id)));
@@ -43,6 +44,7 @@ internal sealed record EditorBarLayouts(
         EditorBarSurface.Bottom => this.Bottom,
         EditorBarSurface.BottomControl => this.BottomControl,
         EditorBarSurface.BottomControlRight => this.BottomControlRight,
+        EditorBarSurface.StatusBar => ImmutableArray<SurfaceLayout>.CastUp(this.StatusBar),
         _ => throw new ArgumentOutOfRangeException(nameof(location)),
     };
 
@@ -52,6 +54,7 @@ internal sealed record EditorBarLayouts(
         EditorBarSurface.Bottom => this with { Bottom = rows },
         EditorBarSurface.BottomControl => this with { BottomControl = rows },
         EditorBarSurface.BottomControlRight => this with { BottomControlRight = rows },
+        EditorBarSurface.StatusBar => this with { StatusBar = rows.Cast<StatusBarLayout>().ToImmutableArray() },
         _ => throw new ArgumentOutOfRangeException(nameof(location)),
     };
 

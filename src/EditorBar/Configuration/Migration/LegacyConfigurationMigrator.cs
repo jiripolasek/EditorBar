@@ -205,7 +205,8 @@ internal static class LegacyConfigurationMigrator
                 ImmutableArray.Create(CreateLayout("top", selectedPosition == BarPosition.Top, density, values)),
                 ImmutableArray.Create(CreateLayout("bottom", selectedPosition == BarPosition.Bottom, density, values)),
                 ImmutableArray.Create(CreateLayout("bottom-control", selectedPosition == BarPosition.BottomControl, density, values)),
-                ImmutableArray.Create(CreateLayout("bottom-control-right", false, density, values))));
+                ImmutableArray.Create(CreateLayout("bottom-control-right", false, density, values)),
+                ImmutableArray.Create(StatusBarLayout.Empty)));
 
         return new EditorBarConfiguration(
             new PortableConfiguration(

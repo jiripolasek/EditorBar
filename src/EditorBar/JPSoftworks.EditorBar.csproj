@@ -188,6 +188,7 @@
     <Compile Include="Configuration\ProfileLayoutsOptionsEditor.cs" />
     <Compile Include="Configuration\ProfilesOptionsSectionEditor.cs" />
     <Compile Include="Configuration\SettingsSyncMode.cs" />
+    <Compile Include="Configuration\StatusBarLayout.cs" />
     <Compile Include="Configuration\SurfaceLayout.cs" />
     <Compile Include="Configuration\StructureBreadcrumbElementSettings.cs" />
     <Compile Include="Configuration\TerminalPresetCatalog.cs" />
@@ -249,6 +250,7 @@
     <Compile Include="Commands\Settings\SettingsSetPositionBottomCommand.cs" />
     <Compile Include="Commands\Settings\SettingsSetPositionBottomControlCommand.cs" />
     <Compile Include="Commands\Settings\SettingsSetPositionBottomControlRightCommand.cs" />
+    <Compile Include="Commands\Settings\SettingsSetPositionStatusBarCommand.cs" />
     <Compile Include="Commands\Settings\SettingsSetDisplayNormalCommand.cs" />
     <Compile Include="Commands\Settings\SettingsSetDisplayCompactCommand.cs" />
     <Compile Include="Commands\Settings\SettingsOpenOptionsCommand.cs" />
@@ -373,6 +375,7 @@
     <Compile Include="Commands\File\OpenInDefaultEditorCommand.cs" />
     <Compile Include="Commands\File\OpenInExternalEditorCommand.cs" />
     <Compile Include="Commands\General\ToggleEditorBarCommand.cs" />
+    <Compile Include="Controls\StatusBarHost.cs" />
     <Compile Include="Controls\ChevronButton.cs" />
     <Compile Include="Controls\ColorButton.xaml.cs">
       <DependentUpon>ColorButton.xaml</DependentUpon>

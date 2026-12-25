@@ -868,6 +868,18 @@
 				</Strings>
 			</Button>
 
+			<Button guid="EditorBarCmdSet" id="EditorBarSettings_PositionStatusBarCommand" priority="0x0400" type="Button">
+				<Parent guid="EditorBarCmdSet" id="EditorBarSettingsMenu_PositionSubMenuGroup" />
+				<CommandFlag>NoKeyCustomize</CommandFlag>
+				<CommandFlag>NoCustomize</CommandFlag>
+				<Strings>
+					<ButtonText>Status bar</ButtonText>
+					<CommandName>Position: Status bar</CommandName>
+					<CanonicalName>EditorBar.Settings.PositionStatusBar</CanonicalName>
+					<LocCanonicalName>EditorBar.Settings.PositionStatusBar</LocCanonicalName>
+				</Strings>
+			</Button>
+
 			<Button guid="EditorBarCmdSet" id="EditorBarSettings_DisplayNormalCommand" priority="0x0100" type="Button">
 				<Parent guid="EditorBarCmdSet" id="EditorBarSettingsMenu_DisplayModeSubMenuGroup" />
 				<CommandFlag>NoKeyCustomize</CommandFlag>
@@ -1227,6 +1239,7 @@
 			<IDSymbol name="EditorBarSettings_PositionBottomCommand" value="0x8023" />
 			<IDSymbol name="EditorBarSettings_PositionBottomControlCommand" value="0x8027" />
 			<IDSymbol name="EditorBarSettings_PositionBottomControlRightCommand" value="0x8028" />
+			<IDSymbol name="EditorBarSettings_PositionStatusBarCommand" value="0x8029" />
 			<IDSymbol name="EditorBarSettings_DisplayNormalCommand" value="0x8024" />
 			<IDSymbol name="EditorBarSettings_DisplayCompactCommand" value="0x8025" />
 			<IDSymbol name="EditorBarSettings_OpenOptionsCommand" value="0x8026" />

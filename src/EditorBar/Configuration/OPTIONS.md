@@ -83,7 +83,11 @@ The Designer lists bars in the order they appear in Visual Studio. The **Top edi
 
 In the Designer, **Bottom controls bar** groups **Left** and **Right** on separate full-width rows. The 100% sample and scrollbar previews show where each side sits in Visual Studio. Use the scrollbar below a long row to reach more segments.
 
-Each location can hold multiple rows. Open the row menu to **Add row below** or **Duplicate row**. A duplicate copies the density and settings with fresh row and element IDs. Drag a grip or use Move row up and Move row down to reorder within the group. Reordering keeps each row intact. Remove row deletes a sibling. The last slot at each location remains available as a drop target and segment picker when cleared. Empty slots keep their density.
+The **Status bar** has one compact row for the active editor. It starts empty. Drag a segment such as **Code structure** there, or move an entire row with **Position** > **Status bar**.
+
+Open the placement menu beside **Status bar** to choose **Left** before the status message, **Center** in the available space, or **Right** (the default) before the native indicators. Separators appear automatically where the row meets Visual Studio messages or controls. On narrow windows, the centered row shifts right to leave room for messages. The row hides when space is too tight.
+
+The editor margins can hold multiple rows. Open the row menu to **Add row below** or **Duplicate row**. A duplicate copies the density and settings with fresh row and element IDs. Drag a grip or use Move row up and Move row down to reorder within the group. Reordering keeps each row intact. Remove row deletes a sibling. The last slot at each location remains available as a drop target and segment picker when cleared. Empty slots keep their density.
 
 Select a Toolbox heading to collapse or expand the category. Use **...** next to Toolbox or right-click a category heading for **Expand all** or **Collapse all**. During search these commands affect only the matching groups until the search changes. Editor Bar remembers these choices locally across layouts, even if you cancel pending layout edits. Searching opens matching groups temporarily. Clearing the search restores the previous state. Small icons on the right distinguish labels, buttons, and breadcrumb dropdowns. Hover over a tool to see its type and description. Search by name, category, type ("label", "button", or "dropdown"), or an alias such as "divider". Press Esc to clear the search. The Toolbox and Properties stay visible together. When space is tight, both move below the rows. Drag the divider to adjust their height. Drag a tool to a row. To pick a destination from a menu, click the tool or press Enter while it has focus. Select a tile in a row to see its settings in Properties. Expand **Advanced** for responsive overflow.
 
@@ -129,7 +133,7 @@ Invalid drafts remain available for correction. The shared persistence validator
 
 **Reset row** in a row's menu restores its default size and contents for that location. Top rows get the standard set of elements. The bottom editor bar and both controls bars start empty. A row keeps the last Editor Bar options button if other rows still need it. The row stays in place and the other rows keep their settings.
 
-In Editor bars, choose **Reset all rows** from the **...** menu beside Layout to restore the selected layout's rows at all four locations. Appearance, other layouts, file type rules, general preferences, and machine integrations stay unchanged.
+In Editor bars, choose **Reset all rows** from the **...** menu beside Layout to restore the selected layout's rows at every location. Appearance, other layouts, file type rules, general preferences, and machine integrations stay unchanged.
 
 `ConfigurationDefaults` reserves current product defaults for fresh installs independently of the frozen legacy migration catalog. Its initial values match the current product defaults, including color identity and the classic top-only layout. Migration of existing installations uses the frozen historical defaults.
 

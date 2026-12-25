@@ -22,8 +22,8 @@ public sealed class RoamingCompatibilityTests
         var document = new RoamingDocument(settings);
         var payload = document.Write(null);
 
-        Assert.Equal(7, (int)JObject.Parse(payload)["schemaVersion"]!);
-        Assert.Equal(7, (int)JObject.Parse(original)["schemaVersion"]!);
+        Assert.Equal(ConfigurationSchema.Portable, (int)JObject.Parse(payload)["schemaVersion"]!);
+        Assert.Equal(ConfigurationSchema.Portable, (int)JObject.Parse(original)["schemaVersion"]!);
         Assert.Equal(original, ConfigurationJsonSerializer.SerializePortable(settings));
         Assert.Equal(original, ConfigurationJsonSerializer.SerializePortable(RoamingDocument.Read(payload).Settings));
         Assert.Equal(document.Hash, RoamingDocument.Read(payload).SourceHash);
@@ -36,7 +36,7 @@ public sealed class RoamingCompatibilityTests
         var settings = ConfigurationJsonSerializer.DeserializePortable(json);
         var converted = new RoamingDocument(settings).Write(null);
 
-        Assert.Equal(7, (int)StrictJson.Parse(converted)["schemaVersion"]!);
+        Assert.Equal(ConfigurationSchema.Portable, (int)StrictJson.Parse(converted)["schemaVersion"]!);
         Assert.Equal(ConfigurationJsonSerializer.SerializePortable(settings),
             ConfigurationJsonSerializer.SerializePortable(RoamingDocument.Read(converted).Settings));
     }

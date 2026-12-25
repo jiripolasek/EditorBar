@@ -9,7 +9,9 @@ using System.Windows;
 using System.Windows.Controls;
 using System.Windows.Controls.Primitives;
 using System.Windows.Input;
+using System.Windows.Interop;
 using JPSoftworks.EditorBar.ViewModels;
+using Microsoft.VisualStudio.Language.Intellisense;
 using Microsoft.VisualStudio.PlatformUI;
 using Microsoft.VisualStudio.Shell;
 
@@ -23,6 +25,8 @@ public partial class MemberListPopup : Popup
     private static readonly AsyncLocal<MemberListPopup?> CurrentMenuInteractionPopupHolder = new();
     private int _suspendAutoCloseCount;
     private MemberListPopup? _submenu;
+    private IWpfKeyboardTrackingService? _keyboard;
+    private bool _tracking;
     private int _overflowIndex = -1;
 
     public static readonly DependencyProperty ContentProperty = DependencyProperty.Register(
@@ -91,7 +95,7 @@ public partial class MemberListPopup : Popup
                 crumb.Command?.Execute(null);
                 if (crumb.CanHaveChildren)
                 {
-                    this._submenu ??= new MemberListPopup { Placement = PlacementMode.Right };
+                    this._submenu ??= new MemberListPopup { Placement = PlacementMode.Right, _keyboard = this._keyboard };
                     this._submenu.PlacementTarget = row;
                     this._submenu.ShowItemsAsync(crumb.ItemsProvider, crumb.TreeItemsProvider, preferences?.For(crumb)).FireAndForget();
                 }
@@ -167,6 +171,12 @@ public partial class MemberListPopup : Popup
     protected override void OnOpened(EventArgs e)
     {
         base.OnOpened(e);
+        this._keyboard ??= this.FindAncestor<StatusBarHost>()?.KeyboardService;
+        if (this._keyboard != null)
+        {
+            this.Child!.IsKeyboardFocusWithinChanged += this.OnPopupFocusChanged;
+        }
+
         if (this._overflowIndex >= 0)
         {
             this.FocusOverflowItem();
@@ -187,8 +197,39 @@ public partial class MemberListPopup : Popup
         }
     }
 
+    private void OnPopupFocusChanged(object sender, DependencyPropertyChangedEventArgs e)
+    {
+        // VS otherwise routes navigation and editing keys to the active document.
+        if ((bool)e.NewValue && PresentationSource.FromVisual(this.Child!) is HwndSource source)
+        {
+            const uint wmKeyDown = 0x0100;
+            const uint wmKeyUp = 0x0101;
+            this._keyboard!.BeginTrackingKeyboard(source.Handle, [wmKeyDown, wmKeyUp]);
+            this._tracking = true;
+        }
+        else
+        {
+            this.StopTracking();
+        }
+    }
+
+    private void StopTracking()
+    {
+        if (this._tracking)
+        {
+            this._tracking = false;
+            this._keyboard!.EndTrackingKeyboard();
+        }
+    }
+
     protected override void OnClosed(EventArgs e)
     {
+        if (this._keyboard != null)
+        {
+            this.Child!.IsKeyboardFocusWithinChanged -= this.OnPopupFocusChanged;
+            this.StopTracking();
+        }
+
         base.OnClosed(e);
         if (this._submenu != null)
         {

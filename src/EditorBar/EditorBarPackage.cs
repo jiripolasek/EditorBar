@@ -12,9 +12,11 @@ using JPSoftworks.EditorBar.Commands.Abstractions;
 using JPSoftworks.EditorBar.Configuration;
 using JPSoftworks.EditorBar.Configuration.Migration;
 using JPSoftworks.EditorBar.Configuration.VisualStudio;
+using JPSoftworks.EditorBar.Controls;
 using JPSoftworks.EditorBar.Options;
 using JPSoftworks.EditorBar.Services;
 using JPSoftworks.EditorBar.Services.LocationProviders;
+using Microsoft.VisualStudio.Language.Intellisense;
 using Microsoft.VisualStudio.Shell;
 
 namespace JPSoftworks.EditorBar;
@@ -58,6 +60,9 @@ namespace JPSoftworks.EditorBar;
     100)]
 public sealed class EditorBarPackage : AsyncPackage
 {
+    private StatusBarHost? _statusBar;
+    private int _statusBarVersion;
+
     /// <inheritdoc />
     /// <exception cref="OperationCanceledException">
     /// Thrown back at the awaiting caller if
@@ -86,6 +91,8 @@ public sealed class EditorBarPackage : AsyncPackage
         }
 
         await this.RegisterCommandsAsync();
+        ConfigurationHost.SettingsChanged += this.OnSettingsChanged;
+        this.UpdateStatusBarAsync().FireAndForget();
         if (ConfigurationHost.IsReady)
         {
             var state = ConfigurationHost.Current.State;
@@ -103,10 +110,44 @@ public sealed class EditorBarPackage : AsyncPackage
     {
         if (disposing)
         {
+            ConfigurationHost.SettingsChanged -= this.OnSettingsChanged;
+            this._statusBarVersion++;
+            this._statusBar?.Dispose();
             ConfigurationHost.Shutdown();
         }
 
         base.Dispose(disposing);
+    }
+
+    private void OnSettingsChanged(object sender, EventArgs e) => this.UpdateStatusBarAsync().FireAndForget();
+
+    private async Task UpdateStatusBarAsync()
+    {
+        await this.JoinableTaskFactory.SwitchToMainThreadAsync(this.DisposalToken);
+        var version = ++this._statusBarVersion;
+        if (!ConfigurationHost.IsReady || !ConfigurationHost.Current.Portable.General.Enabled ||
+            !ConfigurationHost.Current.Portable.Profiles.Any(profile => profile.Layouts.StatusBar[0].IsDisplayed))
+        {
+            this._statusBar?.Dispose();
+            this._statusBar = null;
+            return;
+        }
+
+        if (this._statusBar == null)
+        {
+            try
+            {
+                var keyboard = await VS.GetMefServiceAsync<IWpfKeyboardTrackingService>();
+                if (version == this._statusBarVersion)
+                {
+                    this._statusBar = StatusBarHost.Start(keyboard);
+                }
+            }
+            catch (Exception exception)
+            {
+                await exception.LogAsync();
+            }
+        }
     }
 
     private void ScheduleWhatsNew()

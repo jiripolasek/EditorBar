@@ -188,7 +188,7 @@ foreach ($release in Get-ChildItem -LiteralPath (Join-Path $PSScriptRoot 'Fixtur
     $upload = $sent | ConvertFrom-Json
     $restored = Invoke-ConfigurationMethod $roamingType 'Read' $sent
     $hash = $roamingType.GetProperty('Hash', $instanceFlags)
-    if ($upload.schemaVersion -ne 7 -or $upload.previous[0] -cne $original -or
+    if ($upload.schemaVersion -ne 8 -or $upload.previous[0] -cne $original -or
         $hash.GetValue($restored) -cne $hash.GetValue($updated)) {
         throw "The packaged writer failed to upgrade $($release.Name) preferences and preserve the original history."
     }
@@ -250,8 +250,8 @@ foreach ($scope in @('Portable', 'Machine')) {
     if ($scope -eq 'Portable') {
         $v5Json = [IO.File]::ReadAllText((Join-Path $PSScriptRoot 'Fixtures\v5\portable.json'))
         $fromV5 = Invoke-ConfigurationMethod $serializerType 'DeserializePortable' $v5Json
-        if ($fromV5.SchemaVersion -ne 7 -or $fromV5.Profiles.Length -ne 2 -or $fromV5.GitBranch.Rules.Length -ne 0) {
-            throw 'The Editor Bar 5.0 export must upgrade from schema 6 to 7 and keep both layouts.'
+        if ($fromV5.SchemaVersion -ne $defaults.SchemaVersion -or $fromV5.Profiles.Length -ne 2 -or $fromV5.GitBranch.Rules.Length -ne 0) {
+            throw 'The Editor Bar 5.0 export must upgrade from schema 6 to the current schema and keep both layouts.'
         }
 
         $future = $defaultsJson | ConvertFrom-Json
@@ -276,6 +276,7 @@ foreach ($scope in @('Portable', 'Machine')) {
             $profile.appearance | Add-Member -MemberType NoteProperty -Name visualStyle -Value $profile.appearance.row.background
             $profile.appearance.PSObject.Properties.Remove('row')
             $profile.layouts.PSObject.Properties.Remove('bottomControlRight')
+            $profile.layouts.PSObject.Properties.Remove('statusBar')
             $profile.appearance | Add-Member -MemberType NoteProperty -Name displayStyle -Value $profile.layouts.top[0].density
             $layoutElements = @()
             foreach ($surfaceName in @('top', 'bottom', 'bottomControl')) {
@@ -358,6 +359,10 @@ foreach ($scope in @('Portable', 'Machine')) {
         $upgraded = Invoke-ConfigurationMethod $serializerType 'DeserializePortable' ($versionOne | ConvertTo-Json -Depth 20 -Compress)
         if ($upgraded.SchemaVersion -ne $defaults.SchemaVersion) {
             throw 'The net48 portable v1 document did not upgrade to the current schema.'
+        }
+        $defaultStatusPlacement = $restoredDefaults.Profiles[0].Layouts.StatusBar[0].Placement
+        if ($defaultStatusPlacement -ne 'Right' -or $upgraded.Profiles[0].Layouts.StatusBar[0].Placement -ne 'Right') {
+            throw 'Both new and upgraded layouts must place the status bar row on the right.'
         }
         foreach ($surface in @($upgraded.Profiles[0].Layouts.Top[0], $upgraded.Profiles[0].Layouts.Bottom[0], $upgraded.Profiles[0].Layouts.BottomControl[0])) {
             foreach ($element in @($surface.Elements)) {
@@ -976,6 +981,149 @@ foreach ($separator in @([string][char]0xFE65, '/', '\', [string][char]0x2022, '
 $separatorBox.Template.FindName('PART_EditableTextBox', $separatorBox).Text = '->'
 if ($separatorBox.DataContext.BreadcrumbSeparator -cne '->') { throw 'Typing must replace a suggested separator.' }
 $profilesSection.Dispose()
+# Exercise the shell layout without subscribing to Visual Studio events.
+$statusHostType = $configurationAssembly.GetType('JPSoftworks.EditorBar.Controls.StatusBarHost', $true)
+$statusHost = $statusHostType.GetConstructors($instanceFlags)[0].Invoke([object[]]@($null))
+$statusPanel = [Windows.Controls.DockPanel]::new()
+$statusPanel.Name = 'StatusBarPanel'
+$indicator = [Windows.Controls.Border]::new()
+$indicator.Width = 100
+$indicator.Height = 22
+$indicator.Background = [Windows.Media.Brushes]::Black
+[Windows.Controls.DockPanel]::SetDock($indicator, 'Right')
+$messageArea = [Windows.Controls.Border]::new()
+[void]$statusPanel.Children.Add($indicator)
+[void]$statusPanel.Children.Add($messageArea)
+if ((Invoke-ConfigurationInstanceMethod $statusHost 'TryAttach' @($statusPanel)) -or $statusPanel.Children.Count -ne 2) {
+    throw 'An unrecognized shell layout must be left alone.'
+}
+$messageArea.Name = 'StatusBarContainer'
+if (!(Invoke-ConfigurationInstanceMethod $statusHost 'TryAttach' @($statusPanel)) -or
+    $statusPanel.Children[1] -ne $statusHost -or $statusPanel.Children[2] -ne $messageArea) {
+    throw 'The status row must follow native indicators and leave the message area last.'
+}
+$statusHost.Child = [Windows.Controls.Border]::new()
+$statusHost.Child.Width = 1800
+$statusHost.Child.Height = 40
+foreach ($width in @(1100, 420, 350, 1100)) {
+    $statusPanel.Measure([Windows.Size]::new($width, [double]::PositiveInfinity))
+    $statusPanel.Arrange([Windows.Rect]::new(0, 0, $width, 22))
+    $statusPanel.UpdateLayout()
+    $expectedWidth = switch ($width) { 1100 { 600 } 420 { 80 } 350 { 0 } }
+    if ($statusPanel.DesiredSize.Height -ne 22 -or $indicator.ActualWidth -ne 100 -or
+        $statusHost.ActualWidth -ne $expectedWidth -or $messageArea.ActualWidth -ne $width - 100 - $expectedWidth -or
+        ($statusHost.Child.Visibility -eq 'Collapsed') -ne ($expectedWidth -eq 0)) {
+        throw "The status row did not preserve native height, indicators and message space at width $width."
+    }
+}
+
+$placementType = $configurationAssembly.GetType('JPSoftworks.EditorBar.Configuration.StatusBarPlacement', $true)
+$statusHost.Child.Width = 220
+foreach ($placement in @('Left', 'Center', 'Right')) {
+    Invoke-ConfigurationInstanceMethod $statusHost 'SetPlacement' @([Enum]::Parse($placementType, $placement))
+    foreach ($width in @(1100, 700, 420, 350, 1100)) {
+        $statusPanel.Measure([Windows.Size]::new($width, [double]::PositiveInfinity))
+        $statusPanel.Arrange([Windows.Rect]::new(0, 0, $width, 22))
+        $statusPanel.UpdateLayout()
+        $slot = [Windows.Controls.Primitives.LayoutInformation]::GetLayoutSlot($statusHost.Child)
+        $expectedWidth = switch ($width) { 420 { 80 } 350 { 0 } default { 220 } }
+        if ($slot.Width -ne $expectedWidth -or $messageArea.ActualWidth -lt 240 -or
+            $indicator.TranslatePoint([Windows.Point]::new(0, 0), $statusPanel).X -ne $width - 100) {
+            throw "$placement placement lost message space, indicator position or row width at width $width."
+        }
+        if ($expectedWidth -gt 0) {
+            $expectedX = switch ($placement) {
+                'Left' { 0 }
+                'Center' { if ($width -eq 1100) { 390 } else { 240 } }
+                'Right' { $width - 100 - $expectedWidth }
+            }
+            $actualX = $statusHost.TranslatePoint([Windows.Point]::new($slot.X, 0), $statusPanel).X
+            if ($actualX -ne $expectedX) {
+                throw "$placement placement at width $width started at $actualX instead of $expectedX."
+            }
+        }
+    }
+}
+
+$statusItem = [Windows.Controls.Border]::new()
+$statusItem.Width = 220
+$messageArea.Height = 22
+$messageArea.Child = [Windows.Controls.Border]::new()
+$messageArea.Child.Width = 50
+Invoke-ConfigurationInstanceMethod $statusHost 'SetRow' @($statusItem)
+$leadingEdge = $statusHost.Child.Children[0]
+$trailingEdge = $statusHost.Child.Children[2]
+function Assert-StatusBarEdges([string] $Placement, [int] $Width, [bool] $Before, [bool] $After) {
+    Invoke-ConfigurationInstanceMethod $statusHost 'SetPlacement' @([Enum]::Parse($placementType, $Placement))
+    $statusPanel.Measure([Windows.Size]::new($Width, [double]::PositiveInfinity))
+    $statusPanel.Arrange([Windows.Rect]::new(0, 0, $Width, 22))
+    $statusPanel.UpdateLayout()
+    if (($leadingEdge.Visibility -eq 'Visible') -ne $Before -or ($trailingEdge.Visibility -eq 'Visible') -ne $After) {
+        throw "$Placement at width $Width has unexpected separators: $($leadingEdge.Visibility), $($trailingEdge.Visibility)."
+    }
+    if ($statusPanel.DesiredSize.Height -ne 22 -or $messageArea.ActualWidth -lt 240 -or
+        $leadingEdge.IsHitTestVisible -or $trailingEdge.IsHitTestVisible) {
+        throw 'Status separators must leave the native height, message space and pointer interaction intact.'
+    }
+}
+Assert-StatusBarEdges Right 1100 $false $true
+
+# VS 2022 reserves a fixed slot for right-aligned source control indicators.
+$sourceControl = [Windows.Controls.ContentControl]::new()
+$sourceControl.Width = 400
+$sourceControl.Background = [Windows.Media.Brushes]::Transparent
+$sourceControl.HorizontalContentAlignment = 'Stretch'
+[Windows.Controls.DockPanel]::SetDock($sourceControl, 'Right')
+$statusPanel.Children.Insert(1, $sourceControl)
+Assert-StatusBarEdges Right 1100 $false $false
+$gitControls = [Windows.Controls.Border]::new()
+$gitControls.Width = 173.5
+$gitControls.HorizontalAlignment = 'Right'
+$gitControls.Background = [Windows.Media.Brushes]::Black
+$sourceControl.Content = $gitControls
+Assert-StatusBarEdges Right 1100 $false $false
+Assert-StatusBarEdges Center 820 $false $false
+$gitControls.HorizontalAlignment = 'Left'
+Assert-StatusBarEdges Right 1100 $false $true
+$gitControls.HorizontalAlignment = 'Right'
+$gitControls.Width = 400
+Assert-StatusBarEdges Right 1100 $false $true
+$gitControls.Visibility = 'Collapsed'
+Assert-StatusBarEdges Right 1100 $false $false
+$gitControls.Visibility = 'Visible'
+$sourceControl.Visibility = 'Hidden'
+Assert-StatusBarEdges Right 1100 $false $false
+$sourceControl.Visibility = 'Collapsed'
+Assert-StatusBarEdges Right 1100 $false $true
+$statusPanel.Children.Remove($sourceControl)
+
+Assert-StatusBarEdges Left 1100 $false $true
+$leftIndicator = [Windows.Controls.Border]::new()
+$leftIndicator.Width = 28
+[Windows.Controls.DockPanel]::SetDock($leftIndicator, 'Left')
+$statusPanel.Children.Insert(0, $leftIndicator)
+Assert-StatusBarEdges Left 1100 $true $true
+$leftIndicator.Visibility = 'Collapsed'
+$messageArea.Child.Width = 0
+Assert-StatusBarEdges Left 1100 $false $false
+$messageArea.Child.Width = 50
+Assert-StatusBarEdges Center 1100 $false $false
+Assert-StatusBarEdges Center 420 $false $true
+Assert-StatusBarEdges Center 1100 $false $false
+$messageArea.Child.Width = 1800
+Assert-StatusBarEdges Right 1100 $true $true
+$messageArea.Child.Width = 50
+$indicator.Visibility = 'Collapsed'
+Assert-StatusBarEdges Right 1100 $false $false
+$indicator.Visibility = 'Visible'
+$statusItem.Width = 0
+Assert-StatusBarEdges Right 1100 $false $false
+$statusHostType.GetMethod('SetRow', $instanceFlags).Invoke($statusHost, [object[]]@($null))
+$statusPanel.UpdateLayout()
+if ($statusHost.ActualWidth -ne 0 -or $null -ne $statusHost.Child) {
+    throw 'Removing the row must leave no separators or reserved space behind.'
+}
+
 $designerSectionType = $configurationAssembly.GetType('JPSoftworks.EditorBar.Controls.DesignerOptionsSectionControl', $true)
 $designerSection = [Activator]::CreateInstance($designerSectionType)
 if ($null -eq $designerSection) { throw 'The WPF Designer options section constructor returned null.' }
@@ -1024,6 +1172,7 @@ $controlsHeading = $designerSection.FindName('BottomControlsHeading')
 $controlsHint = $designerSection.FindName('BottomControlsHint')
 $leftRows = $designerSection.FindName('LeftControls')
 $rightRows = $designerSection.FindName('RightControls')
+$statusRows = $designerSection.FindName('StatusBarRows')
 $summaryCtor = $configurationAssembly.GetType('JPSoftworks.EditorBar.Configuration.LayoutElementSummary', $true).GetConstructors()[0]
 $overflow = $portable.Profiles[0].Layouts.Top[0].Elements[0].OverflowBehavior
 $spacer = $summaryCtor.Invoke(@('space', 'flexible-space', 'Space', '', $overflow, $true, $false, $true, $false, $false))
@@ -1041,6 +1190,13 @@ $rightRows.ItemsSource = @([pscustomobject]@{
     PlacementHint = 'To the right of the horizontal scrollbar'
     ZoomVisibility = 'Collapsed'; ScrollbarVisibility = 'Visible'; ScrollbarColumn = 0; AddPrompt = '+  Add segment'
     Density = 'Compact'; Elements = @($locationTile, $structureTile, $spacer) + @($button) * 24; CanReorder = $false
+})
+$statusRows.ItemsSource = @([pscustomobject]@{
+    Title = 'Status bar'; CanvasTitle = 'Status bar'; IsControlsRow = $false
+    RowOptionLabel = 'Status bar placement'; RowOptionValue = $defaultStatusPlacement.ToString()
+    PlacementHint = 'One compact row for the active editor'
+    ZoomVisibility = 'Collapsed'; ScrollbarVisibility = 'Collapsed'; ScrollbarColumn = 2; AddPrompt = '+  Add segment'
+    Density = 'Compact'; Elements = @(); CanReorder = $false
 })
 if ($designerSection.FindName('AdvancedSettings').IsExpanded -or $designerSection.FindName('RemoveDropZone').Visibility -ne 'Collapsed') {
     throw 'Advanced settings and the drag-to-remove target must start out of the way.'
@@ -1073,6 +1229,13 @@ foreach ($width in @(1278, 1222, 1000, 722, 1222)) {
     $propertiesTop = $propertiesScroll.TranslatePoint($origin, $designerSection).Y
     if ($searchTop -ne $propertiesTop) {
         throw "Sidebar content starts at different heights at width $width."
+    }
+    $statusPresenter = $statusRows.ItemContainerGenerator.ContainerFromIndex(0)
+    $placementButton = $statusRows.ItemTemplate.FindName('RowOptionButton', $statusPresenter)
+    if ($placementButton.ActualWidth -le 0 -or $placementButton.Content.Children[0].Text -ne 'Right' -or
+        [Windows.Automation.AutomationProperties]::GetName($placementButton) -ne 'Status bar placement' -or
+        $statusRows.ItemTemplate.FindName('DropArea', $statusPresenter).ActualWidth -le 0) {
+        throw 'The status bar must offer a drop target and a placement selector.'
     }
     $rowPresenter = $leftRows.ItemContainerGenerator.ContainerFromIndex(0)
     $rowItems = $leftRows.ItemTemplate.FindName('RowItems', $rowPresenter)
@@ -2281,4 +2444,4 @@ Assert-TrailIcons $lastTrail 'Store'
 Assert-TrailIcons $shortTrail 'Store.cs'
 
 [AppDomain]::CurrentDomain.remove_AssemblyResolve($dependencyResolver)
-Write-Output 'PASS: built VSIX assembly on .NET Framework; codec/color identity, legacy decoding, portable v1 upgrade, cross-version roaming history, fresh-install defaults, aggregate validation, preference-only draft, atomic save/reload, bounded head history, WPF breadcrumb icons and popup preferences, row resize/overflow, grouped bottom controls, wide and narrow designer panes, dark/light rules and color picker themes, and composed WPF options-shell/General/Profiles/Designer/Matching/Integrations/Advanced construction.'
+Write-Output 'PASS: built VSIX assembly on .NET Framework; codec/color identity, legacy decoding, portable v1 upgrade, cross-version roaming history, fresh-install defaults, aggregate validation, preference-only draft, atomic save/reload, bounded head history, WPF breadcrumb icons and popup preferences, row resize/overflow, status bar placement, sizing and separators, grouped bottom controls, wide and narrow designer panes, dark/light rules and color picker themes, and composed WPF options-shell/General/Profiles/Designer/Matching/Integrations/Advanced construction.'

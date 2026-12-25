@@ -14,7 +14,7 @@ namespace JPSoftworks.EditorBar.Configuration.Tests;
 
 public sealed class CrossVersionRoamingTests
 {
-    public static TheoryData<string> Releases => new() { "v5.0.0" };
+    public static TheoryData<string> Releases => new() { "v5.0.0", "v5.1.0" };
 
     [Theory]
     [MemberData(nameof(Releases))]
@@ -510,7 +510,7 @@ public sealed class CrossVersionRoamingTests
         await sync.RefreshAsync();
         await RenameAsync(device, "First upload");
         await sync.RefreshAsync();
-        Assert.Equal(7, (int)JObject.Parse(Assert.Single(store.Uploads))["schemaVersion"]!);
+        Assert.Equal(ConfigurationSchema.Portable, (int)JObject.Parse(Assert.Single(store.Uploads))["schemaVersion"]!);
         await device.UpdatePortableAsync(p => WithStyle(p, BreadcrumbStyle.Underline));
         await sync.RefreshAsync();
         Assert.Equal(2, store.Uploads.Count());
@@ -518,10 +518,11 @@ public sealed class CrossVersionRoamingTests
         Assert.All(store.Writes.Where(write => write.Local), write => Assert.Equal(RoamingSettings.BaselineKey, write.Key));
     }
 
-    [Fact]
-    public async Task OnlyTheFirstSuccessfulReplacementOfAFiveZeroCopyShowsAHint()
+    [Theory]
+    [MemberData(nameof(Releases))]
+    public async Task OnlyTheFirstSuccessfulReplacementOfAnOlderCopyShowsAHint(string release)
     {
-        var peer = new Release("v5.0.0");
+        var peer = new Release(release);
         var device = await peer.UpgradeAsync();
         var store = peer.SyncedStore();
         var notices = new List<string>();
@@ -541,7 +542,7 @@ public sealed class CrossVersionRoamingTests
             await sync.RefreshAsync();
             Assert.Equal(RoamingState.Current, sync.Status.State);
             Assert.Equal(ConfigurationSchema.Portable, (int)JObject.Parse(store.Payload!)["schemaVersion"]!);
-            Assert.Contains("Editor Bar 5.1 or later", Assert.Single(notices));
+            Assert.Contains("newer than 5.1", Assert.Single(notices));
             await RenameAsync(device, "Another edit");
             await sync.RefreshAsync();
             Assert.Single(notices);

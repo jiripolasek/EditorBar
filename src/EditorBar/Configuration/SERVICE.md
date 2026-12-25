@@ -81,13 +81,13 @@ With [Visual Studio settings sync](https://learn.microsoft.com/en-us/visualstudi
 
 A schema upgrade can change the serialized settings without changing a preference. Compare local edits against the upgraded copy and check incoming history against the hash produced by the original writer. The private baseline holds a single hash when those match, `localHash:sharedHash` when they differ, and `pending:localHash` while waiting for first contact. The shared history always records the previous writer's hash.
 
-Editor Bar 5.1 reads the 5.0 format (schema 6) and writes schema 7 for every upload and manual export. Opening settings, upgrading or changing the startup switch alone leaves the shared copy alone. A pending 5.0 edit can still arrive until a 5.1 device publishes a change.
+Editor Bar reads settings from 5.0 (schema 6) and 5.1 (schema 7) and writes schema 8 for every upload and manual export. Opening settings, upgrading or changing the startup switch leaves the shared copy alone. A pending edit from an older device can still arrive until a device publishes a schema 8 change.
 
-When 5.1 replaces a schema 6 copy, a one-time status bar reminder asks you to update your other devices. A first upload to an empty store and later schema 7 edits stay quiet. A 5.0 device reports that it cannot read the synced settings. Its local edits stay on that device. On upgrade, an unchanged device receives the shared settings. Competing edits or a missing link in history require a choice under **Settings > Advanced**.
+When an upload replaces an older format, a one-time status bar reminder asks you to update your other devices. The first upload to an empty store and later edits in the same format stay quiet. A 5.0 device reports that it cannot read the synced settings. Its local edits stay on that device. On upgrade, an unchanged device receives the shared settings. Competing edits or a missing link in history require a choice under **Settings > Advanced**.
 
 Starting with 5.1, a newer schema pauses sync with an update hint. A damaged document gets a separate read error. The machine-local `RoamingPublishNotice` and `RoamingUpdateNotice` values remember the highest format shown for each hint across restarts. Neither value affects the sync baseline.
 
-Independent settings in [schema 7 extras](PERSISTENCE.md#new-document-format) stay in sync. **Settings > Advanced** explains when this version preserves settings it cannot use.
+Independent settings in [extras](PERSISTENCE.md#new-document-format) stay in sync. **Settings > Advanced** explains when this version preserves settings it cannot use.
 
 See [cross-version sync rules and tests](../Tests/CrossVersion/README.md) before changing the portable format or sync behavior.
 

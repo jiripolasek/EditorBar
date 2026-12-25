@@ -125,6 +125,7 @@ internal sealed class ProfileLayoutsOptionsEditor
         EditorBarSurface.BottomControl => 1,
         EditorBarSurface.BottomControlRight => 2,
         EditorBarSurface.Bottom => 3,
+        EditorBarSurface.StatusBar => 4,
         _ => throw new ArgumentOutOfRangeException(nameof(key)),
     });
 
@@ -181,6 +182,11 @@ internal sealed class ProfileLayoutsOptionsEditor
 
     private LayoutRowKey InsertRow(EditorBarSurface location, LayoutRowKey? source, bool duplicate = false)
     {
+        if (location == EditorBarSurface.StatusBar)
+        {
+            throw new InvalidOperationException("The status bar holds one row.");
+        }
+
         var key = new LayoutRowKey(location, Guid.NewGuid().ToString("N"));
         this.UpdateLayout(profile =>
         {
@@ -316,6 +322,22 @@ internal sealed class ProfileLayoutsOptionsEditor
         return this.GetRow(row).Density;
     }
 
+    internal StatusBarPlacement? GetStatusBarPlacement(LayoutRowKey row) =>
+        (this.GetRow(row) as StatusBarLayout)?.Placement;
+
+    internal void SetStatusBarPlacement(LayoutRowKey row, StatusBarPlacement placement)
+    {
+        if (!Enum.IsDefined(typeof(StatusBarPlacement), placement))
+        {
+            throw new ArgumentOutOfRangeException(nameof(placement));
+        }
+
+        if (this.GetRow(row) is StatusBarLayout status && status.Placement != placement)
+        {
+            this.UpdateLayout(profile => SetRow(profile, row, status with { Placement = placement }));
+        }
+    }
+
     internal void SetRowDensity(LayoutRowKey row, DisplayStyle density)
     {
         RequireRow(row);
@@ -324,7 +346,7 @@ internal sealed class ProfileLayoutsOptionsEditor
             throw new ArgumentOutOfRangeException(nameof(density));
         }
 
-        if (this.GetRow(row).Density != density)
+        if (row.Surface != EditorBarSurface.StatusBar && this.GetRow(row).Density != density)
         {
             this.UpdateLayout(
                 profile => SetRow(profile, row, GetRow(profile, row) with { Density = density }));
@@ -926,7 +948,7 @@ internal sealed class ProfileLayoutsOptionsEditor
     {
         var current = this.GetRow(row);
         var defaults = GetRowDefaults(this.Profile, row);
-        return current.Density != defaults.Density || !current.Elements.SequenceEqual(defaults.Elements);
+        return current with { Elements = defaults.Elements } != defaults || !current.Elements.SequenceEqual(defaults.Elements);
     }
 
     internal void ResetRow(LayoutRowKey row)
@@ -1147,6 +1169,7 @@ internal sealed class ProfileLayoutsOptionsEditor
         {
             EditorBarSurface.Top => "Top editor bar",
             EditorBarSurface.Bottom => "Bottom editor bar",
+            EditorBarSurface.StatusBar => "Status bar",
             EditorBarSurface.BottomControl => "Bottom controls bar (left)",
             EditorBarSurface.BottomControlRight => "Bottom controls bar (right)",
             _ => throw new ArgumentOutOfRangeException(nameof(key)),
