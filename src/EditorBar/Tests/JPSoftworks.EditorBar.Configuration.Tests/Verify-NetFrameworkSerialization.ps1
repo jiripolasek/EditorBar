@@ -25,6 +25,7 @@ $dependencyResolver = [ResolveEventHandler] {
         'System.Buffers',
         'System.Runtime.CompilerServices.Unsafe',
         'Microsoft.Bcl.HashCode',
+        'Microsoft.VisualStudio.Threading',
         'Microsoft.VisualStudio.Imaging',
         'Microsoft.VisualStudio.ImageCatalog')) {
         $dependencyPath = Join-Path $assemblyDirectory ($dependencyName + '.dll')
@@ -2481,10 +2482,50 @@ $treeConstructor = [JPSoftworks.EditorBar.Controls.MemberTree].GetConstructors($
 $folderPopup = $treeConstructor.Invoke(@([JPSoftworks.EditorBar.ViewModels.MemberTreeItemViewModel[]]@(), $folderPreferences))
 $codePopup = $listConstructor.Invoke(@($entries, $preference, 'Filter symbols'))
 if ($folderPopup.FindName('FilterTextBox').Visibility -ne 'Visible' -or
-    !$folderPopup.GetType().GetProperty('PrefersListResultsView', $instanceFlags).GetValue($folderPopup) -or
+    !$folderPopup.GetType().GetProperty('IsListResultsViewChecked', $instanceFlags).GetValue($folderPopup) -or
     $codePopup.FindName('FilterTextBox').Visibility -ne 'Collapsed') {
     throw 'The folder tree and code list must apply the independent filter settings.'
 }
+
+function Assert-ResultsView($popup, [bool]$list) {
+    $popup.Measure([Windows.Size]::new(510, 480))
+    $popup.Arrange([Windows.Rect]::new(0, 0, 510, 480))
+    $popup.UpdateLayout()
+    if (($popup.FindName('ResultsListBox').Visibility -eq 'Visible') -ne $list -or
+        ($popup.FindName('TreeView').Visibility -eq 'Visible') -eq $list -or
+        $popup.GetType().GetProperty('IsListResultsViewChecked', $instanceFlags).GetValue($popup) -ne $list -or
+        !$popup.SelectedItem) {
+        throw "The active results, selection and menu checkmark must agree (List = $list)."
+    }
+}
+
+function Assert-FolderResults {
+    $folderItem = [JPSoftworks.EditorBar.ViewModels.MemberTreeItemViewModel]::new()
+    $folderItem.PrimaryName = $folderItem.SearchText = 'Views'
+    $folderItem.ExpandOnActivate = $true
+    $folderItem.ChildrenProvider = { throw 'Children are already loaded.' }
+    $fileItem = [JPSoftworks.EditorBar.ViewModels.MemberTreeItemViewModel]::new()
+    $fileItem.PrimaryName = $fileItem.SearchText = 'Views.cs'
+    $tree = [JPSoftworks.EditorBar.ViewModels.MemberTreeItemViewModel[]]@($folderItem)
+    $list = [Collections.Generic.List[JPSoftworks.EditorBar.ViewModels.MemberTreeItemViewModel]]::new()
+    $list.Add($fileItem)
+    $folderItem.GetType().GetMethod('SetLoadedChildren', $instanceFlags).Invoke($folderItem, (,$list))
+    $list.Insert(0, $folderItem)
+    $popup = [JPSoftworks.EditorBar.Controls.MemberTree]::new($tree)
+    $show = $popup.GetType().GetMethod('ShowResults', $instanceFlags)
+    $show.Invoke($popup, @($tree, $list))
+    Assert-ResultsView $popup $false
+    Invoke-ConfigurationInstanceMethod $popup 'SetPreferredResultsView' @($true)
+    Assert-ResultsView $popup $true
+    # Opening a folder temporarily shows the tree without changing the saved preference.
+    $null = $popup.GetType().GetMethod('ActivateSelectedItemAsync', $instanceFlags).Invoke($popup, $null).GetAwaiter().GetResult()
+    Assert-ResultsView $popup $false
+    $show.Invoke($popup, @($tree, $list))
+    Assert-ResultsView $popup $true
+}
+
+Assert-FolderResults
+
 $overflowPreferences = $preferencesType.GetMethod('ForOverflow', $instanceFlags)
 if ($null -ne $overflowPreferences.Invoke($popupPreferences, (,[object[]]@($fileItem, $typeItem))) -or
     $overflowPreferences.Invoke($popupPreferences, (,[object[]]@($folder, $fileItem))).InstanceId -ne $popupLocation.instanceId -or
