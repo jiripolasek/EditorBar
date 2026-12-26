@@ -16,7 +16,7 @@ internal sealed class MemberTreeSetTreeResultsCommand
     protected override void BeforeQueryStatus(EventArgs e)
     {
         base.BeforeQueryStatus(e);
-        this.Command.Checked = this.GetActiveContext()?.Owner.PrefersListResultsView == false;
+        this.Command.Checked = this.GetActiveContext()?.Owner.IsListResultsViewChecked == false;
     }
 
     protected override Task ExecuteCoreAsync(MemberTreeResultsMenuContext context)

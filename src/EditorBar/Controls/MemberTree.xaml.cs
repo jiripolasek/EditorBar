@@ -27,7 +27,6 @@ public partial class MemberTree : UserControl
     private readonly List<MemberTreeItemViewModel> _items;
     private readonly MemberListPreferences? _preferences;
     private CancellationTokenSource? _filterDebounceCancellationTokenSource;
-    private List<MemberTreeItemViewModel> _filteredListItems = [];
     private EventHandler? _pendingSelectFirstItemHandler;
     private EventHandler? _pendingSelectSpecificTreeItemHandler;
     private int _filterRequestVersion;
@@ -450,8 +449,7 @@ public partial class MemberTree : UserControl
             }
 
             this.TreeView.ItemsSource = this._items;
-            this._filteredListItems = [];
-            this.ResultsListBox.ItemsSource = this._filteredListItems;
+            this.ResultsListBox.ItemsSource = null;
             this.UpdatePlaceholders(this._items.Count > 0);
             this.SetResultsView(showList: false);
             this.SelectFirstItem();
@@ -477,11 +475,15 @@ public partial class MemberTree : UserControl
             return;
         }
 
+        this.ShowResults(filteredItems, flatListItems);
+    }
+
+    private void ShowResults(IList<MemberTreeItemViewModel> filteredItems, List<MemberTreeItemViewModel> flatListItems)
+    {
         this.TreeView.ItemsSource = filteredItems;
-        this._filteredListItems = flatListItems;
-        this.ResultsListBox.ItemsSource = this._filteredListItems;
+        this.ResultsListBox.ItemsSource = flatListItems;
         this.SetResultsView(this._preferListResultsView);
-        this.UpdatePlaceholders(this.IsListResultsViewActive ? this._filteredListItems.Count > 0 : filteredItems.Count > 0);
+        this.UpdatePlaceholders(flatListItems.Count > 0);
         this.SelectFirstItem();
     }
 
@@ -820,17 +822,16 @@ public partial class MemberTree : UserControl
 
     private void SetResultsView(bool showList)
     {
-        var canShowList = showList &&
-                          !string.IsNullOrWhiteSpace(this.FilterTextBox.Text) &&
-                          this._filteredListItems.Count > 0;
-
+        var canShowList = showList && this.ResultsListBox.HasItems;
         this.TreeView.Visibility = canShowList ? Visibility.Collapsed : Visibility.Visible;
         this.ResultsListBox.Visibility = canShowList ? Visibility.Visible : Visibility.Collapsed;
     }
 
     internal bool IsListResultsViewActive => this.ResultsListBox.Visibility == Visibility.Visible;
 
-    internal bool PrefersListResultsView => this._preferListResultsView;
+    internal bool IsListResultsViewChecked => this.ResultsListBox.HasItems
+        ? this.IsListResultsViewActive
+        : this._preferListResultsView;
 
     private void FocusCurrentResultsView()
     {

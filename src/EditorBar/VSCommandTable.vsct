@@ -921,6 +921,7 @@
 			<!-- Member tree popup options menu commands -->
 			<Button guid="EditorBarCmdSet" id="EditorBarMemberTreePopupMenu_TreeResultsCommand" priority="0x0100" type="Button">
 				<Parent guid="EditorBarCmdSet" id="EditorBarMemberTreePopupMenu_ResultsGroup" />
+				<CommandFlag>DontCache</CommandFlag>
 				<CommandFlag>TogglePatternAvailable</CommandFlag>
 				<CommandFlag>NoKeyCustomize</CommandFlag>
 				<CommandFlag>NoCustomize</CommandFlag>
@@ -934,6 +935,7 @@
 
 			<Button guid="EditorBarCmdSet" id="EditorBarMemberTreePopupMenu_ListResultsCommand" priority="0x0200" type="Button">
 				<Parent guid="EditorBarCmdSet" id="EditorBarMemberTreePopupMenu_ResultsGroup" />
+				<CommandFlag>DontCache</CommandFlag>
 				<CommandFlag>TogglePatternAvailable</CommandFlag>
 				<CommandFlag>NoKeyCustomize</CommandFlag>
 				<CommandFlag>NoCustomize</CommandFlag>
