@@ -12,9 +12,11 @@ using System.Windows.Controls.Primitives;
 using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Media;
+using System.Windows.Media.Media3D;
 using JPSoftworks.EditorBar.Commands;
 using JPSoftworks.EditorBar.Commands.Abstractions;
 using JPSoftworks.EditorBar.Helpers;
+using JPSoftworks.EditorBar.Services.StructureProviders.Outline.Parsing;
 using JPSoftworks.EditorBar.ViewModels;
 using Microsoft.VisualStudio.Shell;
 
@@ -24,16 +26,34 @@ public partial class MemberTree : UserControl
 {
     private static readonly TimeSpan FilterThrottleDelay = TimeSpan.FromMilliseconds(350);
 
-    private readonly List<MemberTreeItemViewModel> _items;
+    private readonly bool _docked;
+    private readonly MemberTree? _filterOwner;
     private readonly MemberListPreferences? _preferences;
+    private readonly bool _defaultListResultsView;
+    private IList<MemberTreeItemViewModel> _items;
+    private OutlineNode? _currentSymbol;
+    private RevealMode _revealMode;
+    private Branch _branch;
+    private Branch? _branchBeforeSearch;
     private CancellationTokenSource? _filterDebounceCancellationTokenSource;
     private EventHandler? _pendingSelectFirstItemHandler;
     private EventHandler? _pendingSelectSpecificTreeItemHandler;
     private int _filterRequestVersion;
-    private bool _preferListResultsView;
+    private bool? _manualListResultsView;
     private bool _showFilterBoxWhenEmpty;
 
+    private enum RevealMode
+    {
+        Track,
+        Expand,
+        Focus,
+    }
+
+    private sealed record Branch(IList<MemberTreeItemViewModel> Items, MemberTreeItemViewModel? Parent = null, Branch? Previous = null);
+
     public event EventHandler? ItemInvoked;
+
+    internal event EventHandler? LocationClosed;
 
     public MemberListPopup? PopupHost { get; set; }
 
@@ -51,55 +71,350 @@ public partial class MemberTree : UserControl
         this.InitializeComponent();
 
         this._preferences = preferences;
-        this._items = items.ToList();
+        this._items = items is StructureTreeItems structure ? structure : items.ToList();
         this._showFilterBoxWhenEmpty = preferences?.Settings.ShowFilterBoxWhenEmpty == true;
-        this._preferListResultsView = preferences?.PreferList == true;
+        this._defaultListResultsView = preferences?.PreferList == true;
+        this._branch = new Branch(this._items);
         this.TreeView.ItemsSource = this._items;
+        this.ShowNotice((this._items as StructureTreeItems)?.GetNotice());
+        this.Unloaded += (_, _) => this._filterDebounceCancellationTokenSource?.Cancel();
         this.ApplyEmptyFilterVisibilityPreference();
         this.UpdatePlaceholders(this._items.Count > 0);
     }
 
-    private void TreeViewItem_OnExpanded(object sender, RoutedEventArgs e)
+    internal MemberTree()
+        : this([])
     {
-        this.TreeViewItemOnExpandedAsync(e).FireAndForget();
+        this._docked = true;
+        this.Resources["TreeRowMargin"] = new Thickness(2, 1, 4, 1);
+        this.Resources["TreeIndent"] = new Thickness(13, 0, 0, 0);
+        this.OutlineActions.SetBinding(VisibilityProperty, new Binding(nameof(this.FilterTextBox.Visibility)) { Source = this.FilterTextBox });
+        this._showFilterBoxWhenEmpty = true;
+        this.TreeView.MinWidth = this.ResultsListBox.MinWidth = 0;
+        this.ApplyEmptyFilterVisibilityPreference();
+        this.ItemInvoked += (_, _) =>
+        {
+            if (this.SelectedItem is MemberTreeItemViewModel item)
+            {
+                item.Command?.Execute(item.CommandParameter);
+            }
+        };
     }
 
-    private async Task TreeViewItemOnExpandedAsync(RoutedEventArgs e)
+    internal MemberTree(MemberTree filterOwner)
+        : this()
     {
-        if (e.OriginalSource is not TreeViewItem { DataContext: MemberTreeItemViewModel item } || item.IsPlaceholder)
+        this._filterOwner = filterOwner;
+        this.CompactMoreOptionsButton.Visibility = Visibility.Collapsed;
+        this.SetShowFilterBoxWhenEmpty(false);
+    }
+
+    internal void SetOutline(StructureTreeItems? items, string emptyMessage, bool resetFilter = false)
+    {
+        this._filterDebounceCancellationTokenSource?.Cancel();
+        this.CancelPendingSelection();
+        this._currentSymbol = null;
+        this._items = items == null ? Array.Empty<MemberTreeItemViewModel>() : items;
+        this._branch = new Branch(this._items);
+        this._branchBeforeSearch = null;
+        this.EmptyPlaceholder.Text = emptyMessage;
+        if (!resetFilter && !string.IsNullOrWhiteSpace(this.FilterTextBox.Text))
+        {
+            // Keep the filtered rows visible until the new snapshot has been searched.
+            this.QueueFilter(debounce: false);
+            return;
+        }
+
+        this.TreeView.ItemsSource = this._items;
+        this.ResultsListBox.ItemsSource = null;
+        this.SetResultsView(false);
+        this.ShowNotice((this._items as StructureTreeItems)?.GetNotice());
+        if (resetFilter)
+        {
+            this.FilterTextBox.Clear();
+        }
+
+        this.UpdatePlaceholders(this._items.Count > 0);
+    }
+
+    internal void CancelLocate() => this._revealMode = RevealMode.Track;
+
+    private void CancelPendingSelection()
+    {
+        this.CancelLocate();
+        this.TreeView.LayoutUpdated -= this._pendingSelectFirstItemHandler;
+        this.ResultsListBox.LayoutUpdated -= this._pendingSelectFirstItemHandler;
+        this.TreeView.LayoutUpdated -= this._pendingSelectSpecificTreeItemHandler;
+        this._pendingSelectFirstItemHandler = this._pendingSelectSpecificTreeItemHandler = null;
+    }
+
+    internal bool IsBrowsingBranch => this._branch.Previous != null;
+
+    internal void TrackCaret(OutlineNode? symbol, bool force = false)
+    {
+        if (!force && this._currentSymbol == symbol)
         {
             return;
         }
 
-        await item.EnsureChildrenLoadedAsync();
+        if (this._currentSymbol != symbol)
+        {
+            this.CancelLocate();
+        }
+
+        this._currentSymbol = symbol;
+        if (this.FilterTextBox.Text.Length == 0 && !this.TreeView.IsKeyboardFocusWithin && !this.IsBrowsingBranch)
+        {
+            this.RevealCurrentSymbol();
+        }
+    }
+
+    private void CollapseAllButton_OnClick(object sender, RoutedEventArgs e) => this.CollapseAll();
+
+    internal void CollapseAll()
+    {
+        foreach (var row in this.GetVisibleTreeItems().AsEnumerable().Reverse())
+        {
+            row.IsExpanded = false;
+        }
+    }
+
+    internal void ShowCurrentSymbol(OutlineNode? symbol, bool focus)
+    {
+        this.CancelPendingSelection();
+        this._currentSymbol = symbol;
+        this._revealMode = focus ? RevealMode.Focus : RevealMode.Expand;
+        if (this.IsBrowsingBranch)
+        {
+            this.ShowBranch(new Branch(this._items));
+        }
+
+        if (symbol == null)
+        {
+            this.CancelLocate();
+        }
+
+        this.RevealCurrentSymbol();
+    }
+
+    internal void ShowLocatedBranch(StructureTreeItems items, OutlineNode symbol)
+    {
+        this.CancelPendingSelection();
+        this._currentSymbol = symbol;
+        this._revealMode = RevealMode.Focus;
+        this.ShowBranch(new Branch(items, Previous: new Branch(this._items)));
+        this.RevealCurrentSymbol();
+    }
+
+    private void RevealCurrentSymbol()
+    {
+        if (this._currentSymbol == null && this.TreeView.SelectedItem is MemberTreeItemViewModel selected)
+        {
+            var container = this.FindContainer(this.TreeView, selected);
+            if (container != null)
+            {
+                container.IsSelected = false;
+            }
+
+            return;
+        }
+
+        ItemsControl level = this.TreeView;
+        while (level.Items.Cast<MemberTreeItemViewModel>().FirstOrDefault(this.ContainsCaret) is { } item &&
+               level.ItemContainerGenerator.ContainerFromItem(item) is TreeViewItem container)
+        {
+            if (this.RevealCaretItem(container, item) || !container.IsExpanded)
+            {
+                break;
+            }
+
+            level = container;
+        }
+    }
+
+    private bool ContainsCaret(MemberTreeItemViewModel item)
+    {
+        if (this._currentSymbol is not { } symbol)
+        {
+            return false;
+        }
+
+        // A single top-level function can have the same span as its parent.
+        if (item.Symbol == symbol)
+        {
+            return true;
+        }
+
+        return item.CanHaveChildren && (item.Symbol?.FullSpan ?? item.GroupSpan) is { } span &&
+               span.Contains(symbol.FullSpan.Start) && symbol.FullSpan.End <= span.End;
+    }
+
+    private bool RevealCaretItem(TreeViewItem container, MemberTreeItemViewModel item)
+    {
+        bool exact = item.Symbol == this._currentSymbol;
+        if (!exact && this._revealMode != RevealMode.Track)
+        {
+            if (item.OpenChildrenAsRoot)
+            {
+                this.OpenBranchAsync(item).FireAndForget();
+                return true;
+            }
+
+            item.WasExpanded = null;
+        }
+
+        if (exact || item.OpenChildrenAsRoot || item.WasExpanded == false)
+        {
+            container.IsSelected = true;
+            container.BringIntoView();
+            if (exact && container.IsLoaded && this._revealMode != RevealMode.Track)
+            {
+                bool focus = this._revealMode == RevealMode.Focus;
+                this.CancelLocate();
+                if (focus)
+                {
+                    container.Focus();
+                }
+            }
+
+            return true;
+        }
+
+        container.IsExpanded = true;
+        return false;
+    }
+
+    private void TreeViewItem_OnRequestBringIntoView(object sender, RequestBringIntoViewEventArgs e)
+    {
+        if (!this._docked || !e.TargetRect.IsEmpty ||
+            e.TargetObject is not ContentPresenter { Name: "PART_Header" } header ||
+            FindNearestAncestor<ScrollContentPresenter>(header) is not { ActualWidth: > 0 } viewport)
+        {
+            return;
+        }
+
+        // Reveal a visible slice of the row so wide headers do not pan the tree.
+        double x = viewport.TranslatePoint(new Point(viewport.ActualWidth / 2, 0), header).X;
+        x = Math.Max(0, Math.Min(x, header.ActualWidth - 1));
+        e.Handled = true;
+        header.BringIntoView(new Rect(x, 0, 1, header.ActualHeight));
+    }
+
+    private void TreeViewItem_OnExpansionChanged(object sender, RoutedEventArgs e)
+    {
+        if (!ReferenceEquals(sender, e.OriginalSource) ||
+            sender is not TreeViewItem { DataContext: MemberTreeItemViewModel item } container || item.IsPlaceholder)
+        {
+            return;
+        }
+
+        if (this._items is StructureTreeItems)
+        {
+            item.WasExpanded = container.IsExpanded;
+        }
+
+        if (!container.IsExpanded)
+        {
+            return;
+        }
+
+        if (item.OpenChildrenAsRoot)
+        {
+            container.IsExpanded = false;
+            this.OpenBranchAsync(item).FireAndForget();
+            return;
+        }
+
+        item.EnsureChildrenLoadedAsync().FireAndForget();
+    }
+
+    private async Task OpenBranchAsync(MemberTreeItemViewModel item)
+    {
+        var branch = this._branch;
+        if (await item.ChildrenProvider!() is { Count: > 0 } children &&
+            ReferenceEquals(branch, this._branch) && !this.IsListResultsViewActive)
+        {
+            this.ShowBranch(new Branch(children, item, branch));
+        }
+    }
+
+    private void ShowBranch(Branch branch, bool showList = false, MemberTreeItemViewModel? returnTo = null)
+    {
+        this._branch = branch;
+        this.BranchName.Text = branch.Parent?.PrimaryName ?? (this.IsBrowsingBranch ? "Located symbol" : null);
+        this.TreeView.ItemsSource = branch.Items;
+        this.SetResultsView(showList);
+        if (returnTo != null)
+        {
+            this.SelectTreeItem(returnTo, expand: false);
+        }
+        else if (this._revealMode == RevealMode.Track)
+        {
+            this.SelectFirstItem();
+        }
+    }
+
+    private void BranchBackButton_OnClick(object sender, RoutedEventArgs e) => this.GoBack();
+
+    private void GoBack()
+    {
+        if (this._branch.Previous is { } previous)
+        {
+            var parent = this._branch.Parent;
+            this.ShowBranch(previous, returnTo: parent);
+            if (parent == null)
+            {
+                this._currentSymbol = null;
+                this.LocationClosed?.Invoke(this, EventArgs.Empty);
+            }
+        }
     }
 
     private void TreeViewItem_OnLoaded(object sender, RoutedEventArgs e)
     {
-        if (sender is TreeViewItem { DataContext: MemberTreeItemViewModel { AutoExpand: true } } treeViewItem)
+        if (sender is TreeViewItem { DataContext: MemberTreeItemViewModel item } treeViewItem)
         {
-            treeViewItem.IsExpanded = true;
+            if (item.WasExpanded ?? item.AutoExpand)
+            {
+                treeViewItem.IsExpanded = true;
+            }
+
+            if (this._docked && this.FilterTextBox.Text.Length == 0 && this.ContainsCaret(item))
+            {
+                this.RevealCaretItem(treeViewItem, item);
+            }
         }
     }
 
     private void TreeView_OnLoaded(object sender, RoutedEventArgs e)
     {
-        this.SelectFirstItem();
+        if (!this._docked)
+        {
+            this.SelectFirstItem();
+        }
     }
 
-    private void FilterTextBox_TextChanged(object sender, TextChangedEventArgs e)
+    private void QueueFilter(bool debounce = true)
     {
         this._filterDebounceCancellationTokenSource?.Cancel();
         this._filterDebounceCancellationTokenSource?.Dispose();
         this._filterDebounceCancellationTokenSource = new CancellationTokenSource();
         var version = ++this._filterRequestVersion;
-        _ = this.ApplyFilterWithDebounceAsync(version, this._filterDebounceCancellationTokenSource.Token);
+        this.ApplyFilterWithDebounceAsync(version, this._filterDebounceCancellationTokenSource.Token, debounce).FireAndForget();
+    }
+
+    private void FilterTextBox_TextChanged(object sender, TextChangedEventArgs e)
+    {
+        this.CancelLocate();
+        this.QueueFilter();
 
         if (string.IsNullOrEmpty(this.FilterTextBox.Text))
         {
-            this.SetResultsView(showList: false);
             this.ApplyEmptyFilterVisibilityPreference();
-            this.FocusCurrentResultsView();
+            if (!this._docked)
+            {
+                this.FocusCurrentResultsView();
+            }
         }
     }
 
@@ -164,6 +479,11 @@ public partial class MemberTree : UserControl
         {
             this.HandleEscape(e);
         }
+        else if (e.Key == Key.Back && this.BranchHeader.IsVisible && this.FilterTextBox.Text.Length == 0)
+        {
+            this.GoBack();
+            e.Handled = true;
+        }
         else if (this.ShouldIgnoreHiddenEmptyFilterDeletion(e))
         {
             e.Handled = true;
@@ -205,9 +525,10 @@ public partial class MemberTree : UserControl
             return;
         }
 
-        this.ShowFilterAndForwardKey();
-        this.FilterTextBox.Text += e.Text;
-        this.FilterTextBox.CaretIndex = this.FilterTextBox.Text.Length;
+        var owner = this._filterOwner ?? this;
+        owner.ShowFilterAndForwardKey();
+        owner.FilterTextBox.Text += e.Text;
+        owner.FilterTextBox.CaretIndex = owner.FilterTextBox.Text.Length;
         e.Handled = true;
     }
 
@@ -281,12 +602,12 @@ public partial class MemberTree : UserControl
             return;
         }
 
-        if (!ReferenceEquals(this.FindNearestTreeViewItem(e.OriginalSource as DependencyObject), container))
+        if (!ReferenceEquals(FindNearestAncestor<TreeViewItem>(e.OriginalSource as DependencyObject), container))
         {
             return;
         }
 
-        if (this.FindNearestAncestor<ToggleButton>(e.OriginalSource as DependencyObject) != null)
+        if (FindNearestAncestor<ToggleButton>(e.OriginalSource as DependencyObject) != null)
         {
             return;
         }
@@ -303,7 +624,7 @@ public partial class MemberTree : UserControl
             return;
         }
 
-        if (!ReferenceEquals(this.FindNearestTreeViewItem(e.OriginalSource as DependencyObject), container))
+        if (!ReferenceEquals(FindNearestAncestor<TreeViewItem>(e.OriginalSource as DependencyObject), container))
         {
             return;
         }
@@ -354,7 +675,7 @@ public partial class MemberTree : UserControl
             if (this.FindContainer(this.TreeView, item) is { } container)
             {
                 container.IsSelected = true;
-                if (!container.IsExpanded)
+                if (!container.IsExpanded && !item.OpenChildrenAsRoot)
                 {
                     await item.EnsureChildrenLoadedAsync();
                 }
@@ -420,22 +741,21 @@ public partial class MemberTree : UserControl
         contextCommand.Execute(null);
     }
 
-    private async Task ApplyFilterWithDebounceAsync(int version, CancellationToken cancellationToken)
+    private async Task ApplyFilterWithDebounceAsync(int version, CancellationToken cancellationToken, bool debounce)
     {
-        var filter = this.FilterTextBox.Text;
-        if (!string.IsNullOrWhiteSpace(filter))
+        try
         {
-            try
+            if (debounce && !string.IsNullOrWhiteSpace(this.FilterTextBox.Text))
             {
                 await Task.Delay(FilterThrottleDelay, cancellationToken);
             }
-            catch (OperationCanceledException)
-            {
-                return;
-            }
-        }
 
-        await this.ApplyFilterAsync(version, cancellationToken);
+            await this.ApplyFilterAsync(version, cancellationToken);
+        }
+        catch (OperationCanceledException) when (cancellationToken.IsCancellationRequested)
+        {
+            // A newer query or a closed popup superseded this search.
+        }
     }
 
     private async Task ApplyFilterAsync(int version, CancellationToken cancellationToken)
@@ -448,11 +768,30 @@ public partial class MemberTree : UserControl
                 return;
             }
 
-            this.TreeView.ItemsSource = this._items;
+            this.ShowNotice((this._items as StructureTreeItems)?.GetNotice());
             this.ResultsListBox.ItemsSource = null;
             this.UpdatePlaceholders(this._items.Count > 0);
-            this.SetResultsView(showList: false);
-            this.SelectFirstItem();
+            this.ShowBranch(this._branchBeforeSearch ?? this._branch);
+            this._branchBeforeSearch = null;
+            if (this._docked && !this.IsBrowsingBranch)
+            {
+                this.RevealCurrentSymbol();
+            }
+
+            return;
+        }
+
+        var scope = (this._branchBeforeSearch ?? this._branch).Items as StructureTreeItems ?? this._items as StructureTreeItems;
+        if (scope != null)
+        {
+            var results = await scope.SearchAsync(filter, cancellationToken);
+            if (results == null || !this.IsCurrentFilterRequest(version, cancellationToken))
+            {
+                return;
+            }
+
+            this.ShowNotice((this._items as StructureTreeItems ?? scope).GetNotice(results));
+            this.ShowResults(scope.FilteredTree(results), scope.FilteredList(results), results.PreferList);
             return;
         }
 
@@ -478,13 +817,26 @@ public partial class MemberTree : UserControl
         this.ShowResults(filteredItems, flatListItems);
     }
 
-    private void ShowResults(IList<MemberTreeItemViewModel> filteredItems, List<MemberTreeItemViewModel> flatListItems)
+    private void ShowNotice(string? notice)
     {
-        this.TreeView.ItemsSource = filteredItems;
+        if (this._filterOwner != null)
+        {
+            return;
+        }
+
+        this.SearchNotice.Text = notice;
+        this.SearchNotice.Visibility = notice == null ? Visibility.Collapsed : Visibility.Visible;
+    }
+
+    private void ShowResults(
+        IList<MemberTreeItemViewModel> filteredItems,
+        List<MemberTreeItemViewModel> flatListItems,
+        bool preferList = false)
+    {
+        this._branchBeforeSearch ??= this._branch;
         this.ResultsListBox.ItemsSource = flatListItems;
-        this.SetResultsView(this._preferListResultsView);
+        this.ShowBranch(new Branch(filteredItems), this._manualListResultsView ?? (this._defaultListResultsView || preferList));
         this.UpdatePlaceholders(flatListItems.Count > 0);
-        this.SelectFirstItem();
     }
 
     private async Task<MemberTreeItemViewModel?> CreateFilteredNodeAsync(
@@ -669,7 +1021,7 @@ public partial class MemberTree : UserControl
         }
 
         firstItem.IsSelected = true;
-        if (this.FilterTextBox.Visibility == Visibility.Visible && this.FilterTextBox.IsKeyboardFocused)
+        if ((this._docked && !this.IsKeyboardFocusWithin) || this.FilterTextBox.IsKeyboardFocused)
         {
             return true;
         }
@@ -686,7 +1038,7 @@ public partial class MemberTree : UserControl
         }
 
         firstItem.IsSelected = true;
-        if (this.FilterTextBox.Visibility == Visibility.Visible && this.FilterTextBox.IsKeyboardFocused)
+        if ((this._docked && !this.IsKeyboardFocusWithin) || this.FilterTextBox.IsKeyboardFocused)
         {
             return true;
         }
@@ -726,6 +1078,12 @@ public partial class MemberTree : UserControl
 
     private void ShowFilterAndForwardKey()
     {
+        if (this._filterOwner != null)
+        {
+            this._filterOwner.ShowFilterAndForwardKey();
+            return;
+        }
+
         if (this.FilterTextBox.Visibility != Visibility.Visible)
         {
             this.FilterTextBox.Visibility = Visibility.Visible;
@@ -765,23 +1123,7 @@ public partial class MemberTree : UserControl
                e.Key is Key.Back or Key.Delete;
     }
 
-    private TreeViewItem? FindNearestTreeViewItem(DependencyObject? source)
-    {
-        var current = source;
-        while (current != null)
-        {
-            if (current is TreeViewItem treeViewItem)
-            {
-                return treeViewItem;
-            }
-
-            current = VisualTreeHelper.GetParent(current) ?? LogicalTreeHelper.GetParent(current);
-        }
-
-        return null;
-    }
-
-    private T? FindNearestAncestor<T>(DependencyObject? source)
+    private static T? FindNearestAncestor<T>(DependencyObject? source)
         where T : DependencyObject
     {
         var current = source;
@@ -792,7 +1134,9 @@ public partial class MemberTree : UserControl
                 return match;
             }
 
-            current = VisualTreeHelper.GetParent(current) ?? LogicalTreeHelper.GetParent(current);
+            // A click on a name or signature can originate from a non-visual Run.
+            var visualParent = current is Visual or Visual3D ? VisualTreeHelper.GetParent(current) : null;
+            current = visualParent ?? LogicalTreeHelper.GetParent(current);
         }
 
         return null;
@@ -823,6 +1167,7 @@ public partial class MemberTree : UserControl
     private void SetResultsView(bool showList)
     {
         var canShowList = showList && this.ResultsListBox.HasItems;
+        this.BranchHeader.Visibility = !canShowList && this.IsBrowsingBranch ? Visibility.Visible : Visibility.Collapsed;
         this.TreeView.Visibility = canShowList ? Visibility.Collapsed : Visibility.Visible;
         this.ResultsListBox.Visibility = canShowList ? Visibility.Visible : Visibility.Collapsed;
     }
@@ -831,7 +1176,7 @@ public partial class MemberTree : UserControl
 
     internal bool IsListResultsViewChecked => this.ResultsListBox.HasItems
         ? this.IsListResultsViewActive
-        : this._preferListResultsView;
+        : this._manualListResultsView ?? this._defaultListResultsView;
 
     private void FocusCurrentResultsView()
     {
@@ -977,7 +1322,7 @@ public partial class MemberTree : UserControl
 
         container.BringIntoView();
 
-        if (this.FilterTextBox.Visibility == Visibility.Visible && this.FilterTextBox.IsKeyboardFocused)
+        if ((this._docked && !this.IsKeyboardFocusWithin) || this.FilterTextBox.IsKeyboardFocused)
         {
             return;
         }
@@ -997,7 +1342,7 @@ public partial class MemberTree : UserControl
             return;
         }
 
-        if (!ReferenceEquals(this.FindNearestAncestor<ListBoxItem>(e.OriginalSource as DependencyObject), container))
+        if (!ReferenceEquals(FindNearestAncestor<ListBoxItem>(e.OriginalSource as DependencyObject), container))
         {
             return;
         }
@@ -1014,7 +1359,7 @@ public partial class MemberTree : UserControl
             return;
         }
 
-        if (!ReferenceEquals(this.FindNearestAncestor<ListBoxItem>(e.OriginalSource as DependencyObject), container))
+        if (!ReferenceEquals(FindNearestAncestor<ListBoxItem>(e.OriginalSource as DependencyObject), container))
         {
             return;
         }
@@ -1110,22 +1455,12 @@ public partial class MemberTree : UserControl
         return -1;
     }
 
-    private void UpdatePreferredResultsView(bool preferList)
-    {
-        this._preferListResultsView = preferList;
-        this._preferences?.RememberResultsView(preferList);
-    }
-
-    private void ApplyPreferredResultsView(bool preferList)
-    {
-        this.UpdatePreferredResultsView(preferList);
-        this.SetResultsView(preferList);
-        this.SelectFirstItem();
-    }
-
     internal void SetPreferredResultsView(bool preferList)
     {
-        this.ApplyPreferredResultsView(preferList);
+        this._manualListResultsView = preferList;
+        this._preferences?.RememberResultsView(preferList);
+        this.SetResultsView(preferList);
+        this.SelectFirstItem();
     }
 
     internal void SetShowFilterBoxWhenEmpty(bool showFilterBoxWhenEmpty)

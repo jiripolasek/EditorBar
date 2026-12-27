@@ -4,6 +4,7 @@
 
 #nullable enable
 
+using System.Reactive.Disposables;
 using System.Windows.Forms;
 using Community.VisualStudio.Toolkit;
 using Microsoft;
@@ -44,19 +45,30 @@ internal class MenuContextService : IMenuContextService
 
         var point = context.ScreenLocation ?? Cursor.Position;
         await context.PrepareAsync();
-        var contextId = context.ContextId;
-        this._activeContexts[contextId] = context;
-        try
-        {
-            var shell = await VS.Services.GetUIShellAsync();
-            var menuId = context.MenuId;
+        var shell = await VS.Services.GetUIShellAsync();
+        var menuId = context.MenuId;
+        using var active = this.Activate(context);
+        using var submenu = context.SubmenuContext is { } child ? this.Activate(child) : null;
 
-            POINTS[] locationPoints = [new() { x = (short)point.X, y = (short)point.Y }];
-            _ = shell.ShowContextMenu(0, menuId.PackageGuid, menuId.CommandId, locationPoints, null!);
-        }
-        finally
+        POINTS[] locationPoints = [new() { x = (short)point.X, y = (short)point.Y }];
+        _ = shell.ShowContextMenu(0, menuId.PackageGuid, menuId.CommandId, locationPoints, null!);
+    }
+
+    private IDisposable Activate(MenuContext context)
+    {
+        var key = context.ContextId;
+        this._activeContexts.TryGetValue(key, out var previous);
+        this._activeContexts[key] = context;
+        return Disposable.Create(() =>
         {
-            this._activeContexts.Remove(contextId);
-        }
+            if (previous == null)
+            {
+                this._activeContexts.Remove(key);
+            }
+            else
+            {
+                this._activeContexts[key] = previous;
+            }
+        });
     }
 }

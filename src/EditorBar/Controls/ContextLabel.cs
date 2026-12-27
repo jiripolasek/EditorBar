@@ -7,11 +7,13 @@
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using System.Windows.Data;
 using System.Windows.Input;
 using System.Windows.Media;
 using JPSoftworks.EditorBar.Configuration;
 using JPSoftworks.EditorBar.Helpers;
 using JPSoftworks.EditorBar.Helpers.Presentation;
+using JPSoftworks.EditorBar.Services.StructureProviders.Outline.Parsing;
 using JPSoftworks.EditorBar.ViewModels;
 using Microsoft.VisualStudio.Imaging;
 using Microsoft.VisualStudio.Imaging.Interop;
@@ -52,6 +54,59 @@ internal sealed class ContextLabel(LayoutElement element) : ContentPresenter
             ToolTip = text,
             SearchText = $"{title} {text}",
             ImageMoniker = KnownMonikers.Label,
+        };
+    }
+
+    internal void ShowDialect(OutlineDialectStatus? status, ICommand command)
+    {
+        if (status == null)
+        {
+            this.Content = null;
+            this.OverflowItem = null;
+            return;
+        }
+
+        var title = LayoutElementCatalog.Find(element.ElementId)!.DisplayName;
+        var text = $"{title} - {status.Name}";
+        var help = $"{status.Description} Click to change the outline for this file.";
+        var panel = new StackPanel { Orientation = Orientation.Horizontal, Margin = new Thickness(6, 0, 7, 0) };
+        if (status.IsOverride)
+        {
+            panel.Children.Add(new CrispImage { Moniker = KnownMonikers.Pin, Margin = new Thickness(0, 0, 4, 0) });
+        }
+
+        panel.Children.Add(CreateTextBlock(status.Name));
+        var arrow = new System.Windows.Shapes.Path
+        {
+            Data = Geometry.Parse("M1,1 L4.5,4.5 L8,1"),
+            StrokeThickness = 1.4,
+            StrokeLineJoin = PenLineJoin.Round,
+            VerticalAlignment = VerticalAlignment.Center,
+            Margin = new Thickness(6, 0, 0, 0),
+        };
+        var button = new Button { Command = command, Content = panel, ToolTip = text + Environment.NewLine + help };
+        arrow.SetBinding(System.Windows.Shapes.Shape.StrokeProperty, new Binding(nameof(Button.Foreground)) { Source = button });
+        panel.Children.Add(arrow);
+        button.SetResourceReference(StyleProperty, "NoBorderButtonStyle");
+        AutomationProperties.SetName(button, text);
+        AutomationProperties.SetHelpText(button, help);
+        button.KeyDown += (_, e) =>
+        {
+            if (e.Key == Key.Down && command.CanExecute(null))
+            {
+                e.Handled = true;
+                command.Execute(null);
+            }
+        };
+        this.Content = button;
+        this.OverflowItem = new MemberListItemViewModel
+        {
+            PrimaryName = status.Name,
+            SecondaryName = title,
+            ToolTip = help,
+            SearchText = $"{title} {status.Name}",
+            ImageMoniker = status.IsOverride ? KnownMonikers.Pin : KnownMonikers.LanguagePackage,
+            Command = command,
         };
     }
 

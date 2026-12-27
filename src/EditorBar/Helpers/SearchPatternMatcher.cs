@@ -14,7 +14,7 @@ internal sealed class SearchPatternMatcher
     private readonly string _filter;
     private readonly Regex? _wildcardRegex;
 
-    public SearchPatternMatcher(string filter)
+    public SearchPatternMatcher(string filter, TimeSpan? timeout = null)
     {
         if (string.IsNullOrWhiteSpace(filter))
         {
@@ -23,7 +23,7 @@ internal sealed class SearchPatternMatcher
 
         this._filter = filter;
         this._wildcardRegex = ContainsWildcard(filter)
-            ? CreateWildcardRegex(filter)
+            ? CreateWildcardRegex(filter, timeout)
             : null;
     }
 
@@ -39,7 +39,7 @@ internal sealed class SearchPatternMatcher
         return filter.IndexOfAny(['*', '?']) >= 0;
     }
 
-    private static Regex CreateWildcardRegex(string filter)
+    private static Regex CreateWildcardRegex(string filter, TimeSpan? timeout)
     {
         var patternBuilder = new StringBuilder(filter.Length * 2);
         foreach (var character in filter)
@@ -58,6 +58,9 @@ internal sealed class SearchPatternMatcher
             }
         }
 
-        return new Regex(patternBuilder.ToString(), RegexOptions.IgnoreCase | RegexOptions.Singleline);
+        const RegexOptions options = RegexOptions.IgnoreCase | RegexOptions.Singleline;
+        return timeout.HasValue
+            ? new Regex(patternBuilder.ToString(), options, timeout.Value)
+            : new Regex(patternBuilder.ToString(), options);
     }
 }

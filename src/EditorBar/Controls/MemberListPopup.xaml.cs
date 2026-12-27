@@ -238,7 +238,7 @@ public partial class MemberListPopup : Popup
             this._submenu = null;
         }
 
-        if (this._overflowIndex >= 0)
+        if (this._overflowIndex >= 0 || this.Content is MemberTree)
         {
             this._overflowIndex = -1;
             this.ClearValue(ContentProperty);

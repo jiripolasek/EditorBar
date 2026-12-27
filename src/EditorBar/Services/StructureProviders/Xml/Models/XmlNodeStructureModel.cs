@@ -4,6 +4,7 @@
 
 #nullable enable
 
+using JPSoftworks.EditorBar.Services.StructureProviders.Outline.Parsing;
 using Microsoft.VisualStudio.Imaging;
 
 namespace JPSoftworks.EditorBar.Services.StructureProviders.Xml.Models;
@@ -16,7 +17,10 @@ public class XmlNodeStructureModel : BaseStructureModel, IEquatable<XmlNodeStruc
     /// <summary>
     /// Gets the path from the document root to this segment.
     /// </summary>
-    public XPathSegment[]? Path { get; }
+    public XPathSegment[]? Path => this._path ??= this._segments.AsSpan().ToArray();
+
+    private readonly ArraySegment<XPathSegment> _segments;
+    private XPathSegment[]? _path;
 
     /// <summary>
     /// Initializes a new instance of the <see cref="XmlNodeStructureModel" /> class with a file
@@ -26,9 +30,18 @@ public class XmlNodeStructureModel : BaseStructureModel, IEquatable<XmlNodeStruc
     /// <param name="displayName">The user-friendly name for the XML structure.</param>
     /// <param name="path">The sequence of XPath segments for navigating the XML structure.</param>
     public XmlNodeStructureModel(string filePath, string displayName, Span<XPathSegment> path)
-        : base(displayName, KnownMonikers.MarkupXML, new AnchorPoint(filePath))
+        : this(new AnchorPoint(filePath), displayName, new ArraySegment<XPathSegment>(path.ToArray()))
     {
-        this.Path = path.ToArray();
+        this._path = this._segments.Array;
+    }
+
+    internal sealed record ElementAnchor(string FilePath, XmlBreadcrumbIndex.ElementSource Source, int Version)
+        : AnchorPoint(FilePath, Source.OpeningTag);
+
+    internal XmlNodeStructureModel(AnchorPoint anchor, string displayName, ArraySegment<XPathSegment> path)
+        : base(displayName, KnownMonikers.MarkupXML, anchor)
+    {
+        this._segments = path;
     }
 
     /// <inheritdoc />
@@ -44,7 +57,7 @@ public class XmlNodeStructureModel : BaseStructureModel, IEquatable<XmlNodeStruc
             return true;
         }
 
-        return base.Equals(other) && Equals(this.Path!, other.Path!);
+        return base.Equals(other) && this._segments.Equals(other._segments);
     }
 
     /// <inheritdoc />
@@ -71,7 +84,7 @@ public class XmlNodeStructureModel : BaseStructureModel, IEquatable<XmlNodeStruc
     /// <inheritdoc />
     public override int GetHashCode()
     {
-        return HashCode.Combine(base.GetHashCode(), this.Path);
+        return HashCode.Combine(base.GetHashCode(), this._segments);
     }
 
     /// <summary>

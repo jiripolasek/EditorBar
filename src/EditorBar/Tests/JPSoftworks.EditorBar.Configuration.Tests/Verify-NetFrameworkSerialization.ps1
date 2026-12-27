@@ -15,24 +15,40 @@ if ($PSVersionTable.PSEdition -ne 'Desktop') {
 
 $resolvedAssembly = (Resolve-Path -LiteralPath $AssemblyPath).ProviderPath
 $assemblyDirectory = Split-Path -Parent $resolvedAssembly
-# Visual Studio supplies assembly redirects; this isolated PowerShell process has no VS application configuration.
-# Resolve only these known runtime dependencies from the build output, without loading any VS services.
-$dependencyResolver = [ResolveEventHandler] {
-    param($sender, $eventArgs)
-    $dependencyName = (New-Object Reflection.AssemblyName($eventArgs.Name)).Name
-    if ($dependencyName -in @(
-        'System.Memory',
-        'System.Buffers',
-        'System.Runtime.CompilerServices.Unsafe',
-        'Microsoft.Bcl.HashCode',
-        'Microsoft.VisualStudio.Threading',
-        'Microsoft.VisualStudio.Imaging',
-        'Microsoft.VisualStudio.ImageCatalog')) {
-        $dependencyPath = Join-Path $assemblyDirectory ($dependencyName + '.dll')
-        if (Test-Path -LiteralPath $dependencyPath) { return [Reflection.Assembly]::LoadFrom($dependencyPath) }
+# WPF can request assemblies on threads without a PowerShell runspace.
+if (-not ('EditorBarSmokeResolver' -as [type])) {
+    Add-Type -TypeDefinition @"
+using System;
+using System.IO;
+using System.Reflection;
+
+public static class EditorBarSmokeResolver
+{
+    public static ResolveEventHandler Create(string directory)
+    {
+        return (sender, args) =>
+        {
+            string name = new AssemblyName(args.Name).Name;
+            switch (name)
+            {
+                case "System.Memory":
+                case "System.Buffers":
+                case "System.Runtime.CompilerServices.Unsafe":
+                case "Microsoft.Bcl.HashCode":
+                case "Microsoft.VisualStudio.Threading":
+                case "Microsoft.VisualStudio.Imaging":
+                case "Microsoft.VisualStudio.ImageCatalog":
+                    string path = Path.Combine(directory, name + ".dll");
+                    return File.Exists(path) ? Assembly.LoadFrom(path) : null;
+                default:
+                    return null;
+            }
+        };
     }
-    return $null
 }
+"@
+}
+$dependencyResolver = [EditorBarSmokeResolver]::Create($assemblyDirectory)
 [AppDomain]::CurrentDomain.add_AssemblyResolve($dependencyResolver)
 Add-Type -AssemblyName System.Drawing
 [void][Reflection.Assembly]::LoadFrom((Join-Path $assemblyDirectory 'Newtonsoft.Json.dll'))
@@ -74,7 +90,27 @@ if ($VerifyPackage -or $ReleaseTag) {
             'Microsoft.IO.Redist.dll'
             'System.Reactive.dll'
         )
-        $packagedDlls = @($package.Entries | Where-Object { $_.FullName -like '*.dll' } | ForEach-Object { $_.FullName })
+        $workerFiles = @('TreeSitter/EditorBar.TreeSitter.exe', 'TreeSitter/TreeSitter.dll', 'TreeSitter/YamlDotNet.dll')
+        foreach ($arch in 'win-x64', 'win-arm64') {
+            foreach ($suffix in '', '-bash', '-c', '-cpp', '-css', '-go', '-html', '-java', '-javascript', '-php', '-python', '-razor', '-ruby', '-rust', '-typescript', '-tsx') {
+                $workerFiles += "TreeSitter/runtimes/$arch/native/tree-sitter$suffix.dll"
+            }
+        }
+
+        $actualWorkerFiles = @($package.Entries | Where-Object { $_.FullName -like 'TreeSitter/*' } | ForEach-Object { $_.FullName })
+        if (!$actualWorkerFiles -or (Compare-Object $workerFiles $actualWorkerFiles -CaseSensitive)) {
+            throw "Unexpected outline worker payload: $($actualWorkerFiles -join ', ')."
+        }
+
+        foreach ($file in $workerFiles) {
+            $stream = $package.GetEntry($file).Open()
+            try { $packagedHash = (Get-FileHash -InputStream $stream).Hash } finally { $stream.Dispose() }
+            if ($packagedHash -ne (Get-FileHash -LiteralPath (Join-Path $assemblyDirectory $file)).Hash) {
+                throw "Packaged $file differs from the worker under test."
+            }
+        }
+
+        $packagedDlls = @($package.Entries | Where-Object { $_.FullName -like '*.dll' -and $_.FullName -notin $workerFiles } | ForEach-Object { $_.FullName })
         if (Compare-Object $expectedDlls $packagedDlls) {
             throw "Expected VSIX DLLs $($expectedDlls -join ', '). Found $($packagedDlls -join ', ')."
         }
@@ -98,6 +134,29 @@ if ($VerifyPackage -or $ReleaseTag) {
                 }
             }
         }
+
+        # VS indexes named image IDs. Verify the packaged manifest and its compiled XAML together.
+        Add-Type -AssemblyName PresentationFramework
+        $imageManifest = [xml]::new()
+        $stream = $package.GetEntry('EditorBar.imagemanifest').Open()
+        try { $imageManifest.Load($stream) } finally { $stream.Dispose() }
+        $symbols = $imageManifest.ImageManifest.Symbols
+        $provider = $configurationAssembly.GetType('JPSoftworks.EditorBar.Services.StructureProviders.Outline.OutlineStructureProvider', $true)
+        $headingGuid = $provider.GetField('MarkdownHeadingImages', [Reflection.BindingFlags]'NonPublic,Static').GetValue($null)
+        $guid = $symbols.Guid | Where-Object { [guid]$_.Value -eq $headingGuid }
+        $icons = $symbols.String | Where-Object Name -eq 'Icons'
+        foreach ($level in 1..6) {
+            $id = $symbols.ID | Where-Object Value -eq $level
+            $image = $imageManifest.ImageManifest.Images.Image | Where-Object {
+                $_.Guid -ceq ('$({0})' -f $guid.Name) -and $_.ID -ceq ('$({0})' -f $id.Name)
+            }
+            $uri = ([string]$image.Source.Uri).Replace('$(Icons)', $icons.Value)
+            if ($uri -cne "/EditorBar;Component/Resources/Markdown/H$level.xaml" -or
+                [Windows.Application]::LoadComponent([Uri]::new($uri, [UriKind]::Relative)) -isnot [Windows.FrameworkElement]) {
+                throw "Missing or invalid packaged Markdown H$level icon."
+            }
+        }
+
         $reader = [IO.StreamReader]::new($package.GetEntry('UnifiedSettings/registration.json').Open())
         try { $settings = $reader.ReadToEnd() | ConvertFrom-Json } finally { $reader.Dispose() }
         $reader = [IO.StreamReader]::new($package.GetEntry('EditorBar.pkgdef').Open())
@@ -156,7 +215,7 @@ if ($VerifyPackage -or $ReleaseTag) {
             throw 'Missing Editor Bar Unified Settings manifest registration.'
         }
 
-        Write-Output "Verified VSIX version $packageVersion, $($tags.Count) Marketplace tags, $($packagedDlls.Count) DLLs, packaged assembly and Unified Settings command."
+        Write-Output "Verified VSIX version $packageVersion, $($tags.Count) Marketplace tags, $($packagedDlls.Count) DLLs, packaged assembly, Markdown icons and Unified Settings command."
     } finally {
         $package.Dispose()
     }
@@ -164,6 +223,31 @@ if ($VerifyPackage -or $ReleaseTag) {
 
 $staticFlags = [Reflection.BindingFlags]'NonPublic,Static'
 $instanceFlags = [Reflection.BindingFlags]'NonPublic,Instance'
+# Inline names and signatures raise mouse events from a Run, not from a Visual.
+$outlineAncestor = $configurationAssembly.GetType('JPSoftworks.EditorBar.Controls.MemberTree', $true).GetMethod('FindNearestAncestor', $staticFlags)
+$findRow = $outlineAncestor.MakeGenericMethod([Windows.Controls.TreeViewItem])
+$outlineParent = [Windows.Controls.TreeViewItem]::new()
+$outlineRow = [Windows.Controls.TreeViewItem]::new()
+[void]$outlineParent.Items.Add($outlineRow)
+$outlineHeader = [Windows.Controls.StackPanel]::new()
+$outlineRow.Header = $outlineHeader
+$outlineLabel = [Windows.Controls.TextBlock]::new()
+$outlineIcon = [Windows.Controls.Image]::new()
+$outlineArrow = [Windows.Controls.Primitives.ToggleButton]::new()
+[void]$outlineHeader.Children.Add($outlineIcon)
+[void]$outlineHeader.Children.Add($outlineLabel)
+[void]$outlineHeader.Children.Add($outlineArrow)
+$outlineName = [Windows.Documents.Run]::new('Estimate')
+$outlineSignature = [Windows.Documents.Run]::new('(int value)')
+$outlineLabel.Inlines.Add($outlineName)
+$outlineLabel.Inlines.Add($outlineSignature)
+foreach ($origin in $outlineName, $outlineSignature, $outlineIcon) {
+    if ($findRow.Invoke($null, [object[]]@($origin)) -ne $outlineRow) { throw 'Outline hit missed the nested row.' }
+}
+$findToggle = $outlineAncestor.MakeGenericMethod([Windows.Controls.Primitives.ToggleButton])
+if ($findToggle.Invoke($null, [object[]]@($outlineName)) -or
+    $findToggle.Invoke($null, [object[]]@($outlineArrow)) -ne $outlineArrow) { throw 'Outline expander hit is ambiguous.' }
+
 $snapshotType = $configurationAssembly.GetType('JPSoftworks.EditorBar.Configuration.Migration.LegacySettingsSnapshot', $true)
 $migratorType = $configurationAssembly.GetType('JPSoftworks.EditorBar.Configuration.Migration.LegacyConfigurationMigrator', $true)
 $serializerType = $configurationAssembly.GetType('JPSoftworks.EditorBar.Configuration.Persistence.ConfigurationJsonSerializer', $true)
@@ -2513,17 +2597,217 @@ function Assert-FolderResults {
     $list.Insert(0, $folderItem)
     $popup = [JPSoftworks.EditorBar.Controls.MemberTree]::new($tree)
     $show = $popup.GetType().GetMethod('ShowResults', $instanceFlags)
-    $show.Invoke($popup, @($tree, $list))
+    $show.Invoke($popup, @($tree, $list, $false))
     Assert-ResultsView $popup $false
     Invoke-ConfigurationInstanceMethod $popup 'SetPreferredResultsView' @($true)
     Assert-ResultsView $popup $true
     # Opening a folder temporarily shows the tree without changing the saved preference.
     $null = $popup.GetType().GetMethod('ActivateSelectedItemAsync', $instanceFlags).Invoke($popup, $null).GetAwaiter().GetResult()
     Assert-ResultsView $popup $false
-    $show.Invoke($popup, @($tree, $list))
+    $show.Invoke($popup, @($tree, $list, $false))
     Assert-ResultsView $popup $true
 }
 
+function Show-OutlineResults($popup, $items, $root, [string]$text) {
+    $searchType = $configurationAssembly.GetType('JPSoftworks.EditorBar.Services.StructureProviders.Outline.Parsing.OutlineSearch')
+    $result = $searchType.GetMethod('Run').Invoke($null, @($root, $text, [Threading.CancellationToken]::None))
+    $popup.GetType().GetMethod('ShowResults', $instanceFlags).Invoke($popup, @(
+        $items.FilteredTree($result), $items.FilteredList($result), $result.PreferList))
+}
+
+function Assert-OutlinePopup {
+    $providers = 'JPSoftworks.EditorBar.Services.StructureProviders'
+    $parsing = "$providers.Outline.Parsing"
+    $parser = $configurationAssembly.GetType("$parsing.OutlineParser", $true)
+    $json = [Enum]::Parse($configurationAssembly.GetType("$parsing.OutlineFormat", $true), 'Json')
+    $depth = $configurationAssembly.GetType("$parsing.OutlineSearch", $true).GetField('MaxTreeDepth', $staticFlags).GetRawConstantValue()
+    $leaf = '{"target":1,"deep":' + ('[' * 80) + '0' + (']' * 80) + '}'
+    $text = '{"items":{"A long parent label with short children":' + ('[' * ($depth - 1)) + $leaf + (']' * ($depth - 1)) + '}}'
+    $root = $parser.GetMethod('Parse').Invoke($null, @($json, $text, [Threading.CancellationToken]::None))
+    $hierarchy = $configurationAssembly.GetType("$providers.StructureHierarchy", $true)
+    $branch = [Activator]::CreateInstance($hierarchy, @($root.Children[0], $root, $json, 0, [Func[bool]]{ $true }, [Action[int]]{}))
+    $treeItems = $configurationAssembly.GetType('JPSoftworks.EditorBar.ViewModels.StructureTreeItems', $true)
+    $items = [Activator]::CreateInstance($treeItems, $branch)
+    $popup = [JPSoftworks.EditorBar.Controls.MemberTree]::new($items)
+    if ($popup.FindName('SearchNotice').Text -notlike 'Partial outline*') {
+        throw 'A nested popup must warn about incomplete results.'
+    }
+
+    $tree = $popup.FindName('TreeView')
+    $owner = $tree
+    for ($i = 1; $i -le $depth; $i++) {
+        $popup.Measure([Windows.Size]::new(510, 480))
+        $popup.Arrange([Windows.Rect]::new(0, 0, 510, 480))
+        $popup.UpdateLayout()
+        $row = $owner.ItemContainerGenerator.ContainerFromIndex(0)
+        if (!$row.HasItems -or $row.DataContext.AutoExpand) {
+            throw "Expected a manually expandable outline row at depth $i."
+        }
+        if ($i -gt 1) {
+            $indent = $row.TranslatePoint([Windows.Point]::new(0, 0), $owner).X
+            if ([Math]::Abs($indent - 18) -gt 0.5) {
+                throw "Expected an 18 DIP indent at depth $i, got $indent."
+            }
+        }
+        $row.IsExpanded = $true
+        $owner = $row
+    }
+
+    $header = $popup.FindName('BranchHeader')
+    if ($header.Visibility -ne 'Visible' -or $tree.Items[0].PrimaryName -cne 'target') {
+        throw 'Expanding at the layout limit must show the next branch.'
+    }
+
+    Show-OutlineResults $popup $items $root.Children[0] 'target'
+    Assert-ResultsView $popup $true
+    Invoke-ConfigurationInstanceMethod $popup 'SetPreferredResultsView' @($false)
+    Assert-ResultsView $popup $false
+    $owner = $tree
+    for ($i = 1; $i -le $depth; $i++) {
+        $popup.UpdateLayout()
+        $owner = $owner.ItemContainerGenerator.ContainerFromIndex(0)
+        $owner.IsExpanded = $true
+    }
+    if ($header.Visibility -ne 'Visible' -or $tree.Items.Count -ne 1 -or $tree.Items[0].PrimaryName -cne 'target') {
+        throw 'Deep filtered branches must contain only matches.'
+    }
+    Invoke-ConfigurationInstanceMethod $popup 'SetPreferredResultsView' @($true)
+    Assert-ResultsView $popup $true
+    if ($header.Visibility -ne 'Collapsed') { throw 'List results must hide branch navigation.' }
+    $clear = $popup.GetType().GetMethod('ApplyFilterAsync', $instanceFlags)
+    $null = $clear.Invoke($popup, @(0, [Threading.CancellationToken]::None)).GetAwaiter().GetResult()
+    if ($header.Visibility -ne 'Visible' -or $tree.Items.Count -ne 2) { throw 'Clearing must restore the original branch.' }
+
+    $popup.FindName('BranchBackButton').RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
+    if ($header.Visibility -ne 'Collapsed' -or $tree.Items[0] -ne $items[0]) {
+        throw 'Back must restore the original outline.'
+    }
+
+    $text = (1..45 | ForEach-Object { "# Hit $_`n# Other $_`n" }) -join ''
+    $markdown = [Enum]::Parse($json.GetType(), 'Markdown')
+    $root = $parser.GetMethod('Parse').Invoke($null, @($markdown, $text, [Threading.CancellationToken]::None))
+    $branch = [Activator]::CreateInstance($hierarchy, @($root, $root, $markdown, 0, [Func[bool]]{ $true }, [Action[int]]{}))
+    $items = [Activator]::CreateInstance($treeItems, $branch)
+    $popup = [JPSoftworks.EditorBar.Controls.MemberTree]::new($items)
+    Show-OutlineResults $popup $items $root 'Hit'
+    Assert-ResultsView $popup $true
+    Invoke-ConfigurationInstanceMethod $popup 'SetPreferredResultsView' @($false)
+    Assert-ResultsView $popup $false
+    $groups = $popup.FindName('TreeView').Items
+    if ($groups.Count -ne 5) { throw 'Wide searches must group filtered siblings.' }
+    $null = $groups[0].EnsureChildrenLoadedAsync().GetAwaiter().GetResult()
+    if ($groups[0].Children.Count -ne 10 -or ($groups[0].Children.PrimaryName -like '*Other*')) {
+        throw 'Expanding a result range must keep the filter.'
+    }
+    Show-OutlineResults $popup $items $root 'Hit*'
+    Assert-ResultsView $popup $false
+    Invoke-ConfigurationInstanceMethod $popup 'SetPreferredResultsView' @($true)
+    Assert-ResultsView $popup $true
+    if ($popup.FindName('ResultsListBox').Items.Count -ne 45) { throw 'Switching must preserve all matching headings.' }
+}
+function Assert-DockedOutline {
+    $providers = 'JPSoftworks.EditorBar.Services.StructureProviders'
+    $parsing = "$providers.Outline.Parsing"
+    $parser = $configurationAssembly.GetType("$parsing.OutlineParser", $true)
+    $markdown = [Enum]::Parse($configurationAssembly.GetType("$parsing.OutlineFormat", $true), 'Markdown')
+    $source = "# Park`n## Lake`n## Forest`n"
+    $root = $parser.GetMethod('Parse').Invoke($null, @($markdown, $source, [Threading.CancellationToken]::None))
+    $hierarchy = $configurationAssembly.GetType("$providers.StructureHierarchy", $true)
+    $current = [Activator]::CreateInstance($hierarchy, @($root, $root, $markdown, $source.IndexOf('Lake'), [Func[bool]]{ $true }, [Action[int]]{}))
+    $control = [Activator]::CreateInstance([JPSoftworks.EditorBar.Controls.MemberTree], $true)
+    $treeItems = $configurationAssembly.GetType('JPSoftworks.EditorBar.ViewModels.StructureTreeItems', $true)
+    $items = [Activator]::CreateInstance($treeItems, $current)
+    $control.GetType().GetMethod('SetOutline', $instanceFlags).Invoke($control, @($items, 'No headings', $true))
+    $control.Measure([Windows.Size]::new(220, 320))
+    $control.Arrange([Windows.Rect]::new(0, 0, 220, 320))
+    $control.UpdateLayout()
+    $tree = $control.FindName('TreeView')
+    $parent = $tree.ItemContainerGenerator.ContainerFromIndex(0)
+    if ($tree.MinWidth -ne 0 -or $control.FindName('FilterTextBox').Visibility -ne 'Visible') {
+        throw 'A narrow docked outline must show its filter without a popup width constraint.'
+    }
+
+    $parent.IsExpanded = $true
+    $control.UpdateLayout()
+    $lake = $root.Children[0].Children[0]
+    $forest = $root.Children[0].Children[1]
+    $track = $control.GetType().GetMethod('TrackCaret', $instanceFlags)
+    $track.Invoke($control, @($lake, $false))
+    if ($tree.SelectedItem.PrimaryName -cne 'Lake') { throw 'Expected to follow the active heading.' }
+    $control.FindName('CollapseAllButton').RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
+    if ($parent.IsExpanded) { throw 'Collapse all must close expanded outline rows.' }
+    $track.Invoke($control, @($forest, $false))
+    if ($parent.IsExpanded -or $tree.SelectedItem.PrimaryName -cne 'Park') {
+        throw 'Caret tracking must respect a manually collapsed heading.'
+    }
+
+    Invoke-ConfigurationInstanceMethod $control 'ShowCurrentSymbol' @($forest, $true)
+    $control.UpdateLayout()
+    if (!$parent.IsExpanded -or $tree.SelectedItem.PrimaryName -cne 'Forest') {
+        throw 'Locate in outline must expand the parent and select the active heading.'
+    }
+
+    $track.Invoke($control, @($lake, $false))
+    if ($tree.SelectedItem.PrimaryName -cne 'Lake' -or $parent -ne $tree.ItemContainerGenerator.ContainerFromIndex(0)) {
+        throw 'Caret changes must preserve expanded containers.'
+    }
+
+    # Long MSBuild signatures must not pan the tree when revealing a nested row.
+    $child = $parent.ItemContainerGenerator.ContainerFromIndex(1)
+    $child.Template.FindName('PART_Header', $child).Width = 850
+    $viewer = $outlineAncestor.MakeGenericMethod([Windows.Controls.ScrollViewer]).Invoke($null, [object[]]@($child))
+    $control.Measure([Windows.Size]::new(220, 92))
+    $control.Arrange([Windows.Rect]::new(0, 0, 220, 92))
+    $control.UpdateLayout()
+    foreach ($offset in 0, 120) {
+        $viewer.ScrollToTop()
+        $viewer.ScrollToHorizontalOffset($offset)
+        $control.UpdateLayout()
+        $track.Invoke($control, @($forest, $true))
+        $control.UpdateLayout()
+        if ($viewer.HorizontalOffset -ne $offset -or $viewer.VerticalOffset -le 0 -or $tree.SelectedItem.PrimaryName -cne 'Forest') {
+            throw 'Revealing a nested outline row must scroll vertically and preserve the horizontal offset.'
+        }
+    }
+
+    # A located branch can show an omitted row without replacing the indexed outline.
+    $xml = [Enum]::Parse($configurationAssembly.GetType("$parsing.OutlineFormat", $true), 'Xml')
+    $page = $parser.GetMethod('Parse').Invoke($null, @($xml, '<LastSummit/>', [Threading.CancellationToken]::None))
+    $location = [Activator]::CreateInstance($hierarchy, @($page, $page, $xml, 1, [Func[bool]]{ $true }, [Action[int]]{}))
+    $branch = [Activator]::CreateInstance($treeItems, $location)
+    $control.GetType().GetMethod('ShowLocatedBranch', $instanceFlags).Invoke($control, @($branch, $page.Children[0]))
+    $control.UpdateLayout()
+    Invoke-ConfigurationInstanceMethod $control 'RevealCurrentSymbol' @()
+    if ($tree.SelectedItem.PrimaryName -cne 'LastSummit' -or $control.FindName('BranchHeader').Visibility -ne 'Visible') {
+        throw 'Locate must select the omitted row and expose Back.'
+    }
+
+    Invoke-ConfigurationInstanceMethod $control 'GoBack' @()
+    $control.UpdateLayout()
+    if ($tree.Items[0].PrimaryName -cne 'Park' -or $control.FindName('BranchHeader').Visibility -ne 'Collapsed') {
+        throw 'Back must restore the original outline after a focused lookup.'
+    }
+
+    # Simulate the shared span of a top-level function and its synthetic parent.
+    $wrapper = $parser.GetMethod('Parse').Invoke($null, @($xml, '<OuterGroup/>', [Threading.CancellationToken]::None))
+    $wrapper.Children[0].Add($page.Children[0])
+    $location = [Activator]::CreateInstance($hierarchy, @($wrapper, $wrapper, $xml, 1, [Func[bool]]{ $true }, [Action[int]]{}))
+    $branch = [Activator]::CreateInstance($treeItems, $location)
+    $control.GetType().GetMethod('ShowLocatedBranch', $instanceFlags).Invoke($control, @($branch, $page.Children[0]))
+    for ($pass = 0; $pass -lt 3; $pass++) {
+        $control.UpdateLayout()
+        Invoke-ConfigurationInstanceMethod $control 'RevealCurrentSymbol' @()
+    }
+    if ($tree.SelectedItem.PrimaryName -cne 'LastSummit') { throw 'Locate selected the parent with an identical span.' }
+
+    Invoke-ConfigurationInstanceMethod $control 'ShowCurrentSymbol' @($null, $false)
+    $control.UpdateLayout()
+    if ($null -ne $tree.SelectedItem -or $control.FindName('BranchHeader').Visibility -ne 'Collapsed') {
+        throw 'An empty lookup must clear the previous location.'
+    }
+}
+Assert-DockedOutline
+Assert-OutlinePopup
 Assert-FolderResults
 
 $overflowPreferences = $preferencesType.GetMethod('ForOverflow', $instanceFlags)

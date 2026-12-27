@@ -218,6 +218,8 @@
     <Compile Include="Commands\File\EditBranchMarksCommand.cs" />
     <Compile Include="Commands\File\ShowGitWorktreesCommand.cs" />
     <Compile Include="Commands\General\BrowseGitWorktreesCommand.cs" />
+    <Compile Include="Commands\General\ShowDocumentOutlineCommand.cs" />
+    <Compile Include="Commands\General\LocateInOutlineCommand.cs" />
     <Compile Include="Commands\File\ShowGitBranchCommand.cs" />
     <Compile Include="Commands\File\LocateInSolutionExplorerCommand.cs" />
     <Compile Include="Commands\File\OpenTerminalCommand.cs" />
@@ -281,7 +283,40 @@
     <Compile Include="ViewModels\Breadcrumbs\PhysicalDirectoryModel.cs" />
     <Compile Include="Services\LocationProviders\Abstractions\NullProjectInfo.cs" />
     <Compile Include="Services\StructureProviders\Abstractions\IStructureProviderFactory.cs" />
+    <Compile Include="Services\StructureProviders\Abstractions\IHierarchicalStructureProvider.cs" />
+    <Compile Include="ViewModels\StructureTreeItems.cs" />
     <Compile Include="Services\StructureProviders\Abstractions\IStructureProviderService.cs" />
+    <Compile Include="Services\StructureProviders\Outline\OutlineDialectPreference.cs" />
+    <Compile Include="Services\StructureProviders\Outline\OutlineStructureProvider.cs" />
+    <Compile Include="Services\StructureProviders\Outline\OutlineStructureProviderFactory.cs" />
+    <Compile Include="Services\StructureProviders\Outline\Parsing\CMakeOutlineParser.cs" />
+    <Compile Include="Services\StructureProviders\Outline\Parsing\DockerfileOutlineParser.cs" />
+    <Compile Include="Services\StructureProviders\Outline\Parsing\ProtobufOutlineParser.cs" />
+    <Compile Include="Services\StructureProviders\Outline\Parsing\BicepOutlineParser.cs" />
+    <Compile Include="Services\StructureProviders\Outline\Parsing\BloodOutlineParser.cs" />
+    <Compile Include="Services\StructureProviders\Outline\Parsing\ConfigurationOutlineParser.cs" />
+    <Compile Include="Services\StructureProviders\Outline\Parsing\FSharpOutlineParser.cs" />
+    <Compile Include="Services\StructureProviders\Outline\Parsing\JsonOutlineParser.cs" />
+    <Compile Include="Services\StructureProviders\Outline\Parsing\XmlBreadcrumbIndex.cs" />
+    <Compile Include="Services\StructureProviders\Outline\Parsing\XmlOutlineParser.cs" />
+    <Compile Include="Services\StructureProviders\Outline\Parsing\MarkdownOutlineParser.cs" />
+    <Compile Include="Services\StructureProviders\Outline\Parsing\OutlineDialect.cs" />
+    <Compile Include="Services\StructureProviders\Outline\Parsing\OutlineDialects.cs" />
+    <Compile Include="Services\StructureProviders\Outline\Parsing\OutlineDialectStatus.cs" />
+    <Compile Include="Services\StructureProviders\Outline\Parsing\OutlineDocumentCache.cs" />
+    <Compile Include="Services\StructureProviders\Outline\Parsing\OutlineFormat.cs" />
+    <Compile Include="Services\StructureProviders\Outline\Parsing\OutlineKind.cs" />
+    <Compile Include="Services\StructureProviders\Outline\Parsing\OutlineNode.cs" />
+    <Compile Include="Services\StructureProviders\Outline\Parsing\OutlineParser.cs" />
+    <Compile Include="Services\StructureProviders\Outline\Parsing\OutlineProtocol.cs" />
+    <Compile Include="Services\StructureProviders\Outline\Parsing\InstalledPackage.cs" />
+    <Compile Include="Services\StructureProviders\Outline\Parsing\OutlineWorker.cs" />
+    <Compile Include="Services\StructureProviders\Outline\Parsing\PowerShellRuntime.cs" />
+    <Compile Include="Services\StructureProviders\Outline\Parsing\SqlDialect.cs" />
+    <Compile Include="Services\StructureProviders\Outline\Parsing\StylesheetOutlineParser.cs" />
+    <Compile Include="Services\StructureProviders\Outline\Parsing\OutlineSearch.cs" />
+    <Compile Include="Services\StructureProviders\Outline\Parsing\OutlineSplit.cs" />
+    <Compile Include="Services\StructureProviders\Outline\Parsing\OutlineSymbolText.cs" />
     <Compile Include="Services\StructureProviders\PlainText\PlainTextStructureProviderFactory.cs" />
     <Compile Include="Services\StructureProviders\Roslyn\RoslynStructureProviderFactory.cs" />
     <Compile Include="Services\StructureProviders\Xml\XmlStructureProviderFactory.cs" />
@@ -310,6 +345,10 @@
     <Compile Include="Commands\Location\OpenProjectContainingFolderCommand.cs" />
     <Compile Include="Commands\Location\OpenPhysicalDirectoryContainingFolderCommand.cs" />
     <Compile Include="Commands\Structural\CopyDocIdCommand.cs" />
+    <Compile Include="Commands\Structural\CopyDefinitionCommand.cs" />
+    <Compile Include="Commands\Structural\DefinitionCommand`1.cs" />
+    <Compile Include="Commands\Structural\SelectDefinitionCommand.cs" />
+    <Compile Include="Commands\Structural\CopyOutlineNameCommand.cs" />
     <Compile Include="Commands\Structural\CopyFullNameCommand.cs" />
     <Compile Include="Commands\Structural\StructureBreadcrumbMenuContext.cs" />
     <Compile Include="Commands\Structural\NavigateToCodeElementCommand.cs" />
@@ -325,6 +364,10 @@
     <Compile Include="Controls\EditorBarBreadcrumbs.xaml.cs">
       <DependentUpon>EditorBarBreadcrumbs.xaml</DependentUpon>
     </Compile>
+    <Compile Include="Helpers\CodeAnalysis\CSharpDefinition.cs" />
+    <Compile Include="Helpers\CodeAnalysis\CSharpOutline.cs" />
+    <Compile Include="Helpers\CodeAnalysis\VisualBasicOutline.cs" />
+    <Compile Include="Helpers\CodeAnalysis\RoslynOutlineNode.cs" />
     <Compile Include="Helpers\CodeAnalysis\FileStructureHelper.cs" />
     <Compile Include="Helpers\Events\GenericEventSource.cs" />
     <Compile Include="Helpers\CodeAnalysis\IconProviderForCodeAnalysis.cs" />
@@ -346,6 +389,10 @@
     <Compile Include="Controls\MemberListPopup.xaml.cs">
       <DependentUpon>MemberListPopup.xaml</DependentUpon>
     </Compile>
+    <Compile Include="Controls\DocumentOutlineView.xaml.cs">
+      <DependentUpon>DocumentOutlineView.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Controls\DocumentOutlineWindow.cs" />
     <Compile Include="Controls\MemberTree.xaml.cs">
       <DependentUpon>MemberTree.xaml</DependentUpon>
     </Compile>
@@ -370,6 +417,20 @@
     <Compile Include="Commands\File\CopyFullPathToClipboardCommand.cs" />
     <Compile Include="Commands\File\CopyRelativePathToClipboardCommand.cs" />
     <Compile Include="Commands\File\FileActionMenuContext.cs" />
+    <Compile Include="Commands\File\OutlineDialectMenu.cs" />
+    <Compile Include="Commands\File\SelectDialectCommand`1.cs" />
+    <Compile Include="Commands\File\SelectHeaderAutoCommand.cs" />
+    <Compile Include="Commands\File\SelectCCommand.cs" />
+    <Compile Include="Commands\File\SelectCppCommand.cs" />
+    <Compile Include="Commands\File\SelectGenericSqlCommand.cs" />
+    <Compile Include="Commands\File\SelectMySqlCommand.cs" />
+    <Compile Include="Commands\File\SelectPostgreSqlCommand.cs" />
+    <Compile Include="Commands\File\SelectPowerShell7Command.cs" />
+    <Compile Include="Commands\File\SelectPowerShellAutoCommand.cs" />
+    <Compile Include="Commands\File\SelectSqlAutoCommand.cs" />
+    <Compile Include="Commands\File\SelectSqliteCommand.cs" />
+    <Compile Include="Commands\File\SelectTransactSqlCommand.cs" />
+    <Compile Include="Commands\File\SelectWindowsPowerShellCommand.cs" />
     <Compile Include="Commands\General\EditorBarOptionsCommand.cs" />
     <Compile Include="Commands\File\OpenContainingFolderCommand.cs" />
     <Compile Include="Commands\File\OpenInDefaultEditorCommand.cs" />
@@ -797,6 +858,10 @@
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>
+    <Page Include="Controls\DocumentOutlineView.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
     <Page Include="Controls\MemberTree.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
@@ -850,6 +915,15 @@
       <Generator>VsctGenerator</Generator>
       <LastGenOutput>VSCommandTable.cs</LastGenOutput>
     </VSCTCompile>
+    <Content Include="EditorBar.imagemanifest">
+      <IncludeInVSIX>true</IncludeInVSIX>
+    </Content>
+    <Page Include="Resources\Markdown\H1.xaml" />
+    <Page Include="Resources\Markdown\H2.xaml" />
+    <Page Include="Resources\Markdown\H3.xaml" />
+    <Page Include="Resources\Markdown\H4.xaml" />
+    <Page Include="Resources\Markdown\H5.xaml" />
+    <Page Include="Resources\Markdown\H6.xaml" />
     <Content Include="Resources\CommandIcons.png" />
     <Resource Include="Resources\Icon.png">
       <LogicalName>EditorBarIcon.png</LogicalName>
@@ -864,6 +938,10 @@
     </Content>
   </ItemGroup>
   <ItemGroup />
+  <ItemGroup>
+    <ProjectReference Include="..\EditorBar.TreeSitter\EditorBar.TreeSitter.csproj" ReferenceOutputAssembly="false" Private="false" />
+  </ItemGroup>
+  <Import Project="..\EditorBar.TreeSitter\TreeSitterAssets.props" />
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
   <Import Project="$(VSToolsPath)\VSSDK\Microsoft.VsSDK.targets" Condition="'$(VSToolsPath)' != ''" />
   <!-- To modify your build process, add your task inside one of the targets below and uncomment it. 

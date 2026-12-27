@@ -258,6 +258,12 @@
             <Setter Property="CornerRadius" Value="5" />
         </Style>
 
+        <DataTemplate x:Key="DocumentOutlineIconTemplate">
+            <imaging:CrispImage Moniker="{x:Static catalog:KnownMonikers.DocumentOutline}" />
+        </DataTemplate>
+        <DataTemplate x:Key="LocateInOutlineIconTemplate">
+            <imaging:CrispImage Moniker="{x:Static catalog:KnownMonikers.GoToCurrentLine}" />
+        </DataTemplate>
         <DataTemplate x:Key="LocateIconTemplate">
             <imaging:CrispImage Moniker="{x:Static catalog:KnownMonikers.SwitchSourceOrTarget}" />
         </DataTemplate>
@@ -326,6 +332,14 @@
             <Style.Triggers>
                 <DataTrigger Binding="{Binding ElementId}" Value="separator">
                     <Setter Property="ContentTemplate" Value="{StaticResource SeparatorIconTemplate}" />
+                    <Setter Property="Visibility" Value="Visible" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding ElementId}" Value="show-document-outline">
+                    <Setter Property="ContentTemplate" Value="{StaticResource DocumentOutlineIconTemplate}" />
+                    <Setter Property="Visibility" Value="Visible" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding ElementId}" Value="locate-in-outline">
+                    <Setter Property="ContentTemplate" Value="{StaticResource LocateInOutlineIconTemplate}" />
                     <Setter Property="Visibility" Value="Visible" />
                 </DataTrigger>
                 <DataTrigger Binding="{Binding ElementId}" Value="locate-in-solution-explorer">
@@ -406,6 +420,9 @@
         <DataTemplate x:Key="StructureIconTemplate">
             <imaging:CrispImage Moniker="{x:Static catalog:KnownMonikers.DocumentOutline}" />
         </DataTemplate>
+        <DataTemplate x:Key="OutlineDialectIconTemplate">
+            <imaging:CrispImage Moniker="{x:Static catalog:KnownMonikers.LanguagePackage}" />
+        </DataTemplate>
         <DataTemplate x:Key="FileLabelIconTemplate">
             <imaging:CrispImage Moniker="{x:Static catalog:KnownMonikers.Document}" />
         </DataTemplate>
@@ -424,6 +441,9 @@
                 </DataTrigger>
                 <DataTrigger Binding="{Binding ElementId}" Value="structure-breadcrumbs">
                     <Setter Property="ContentTemplate" Value="{StaticResource StructureIconTemplate}" />
+                </DataTrigger>
+                <DataTrigger Binding="{Binding ElementId}" Value="outline-dialect">
+                    <Setter Property="ContentTemplate" Value="{StaticResource OutlineDialectIconTemplate}" />
                 </DataTrigger>
                 <DataTrigger Binding="{Binding ElementId}" Value="file-label">
                     <Setter Property="ContentTemplate" Value="{StaticResource FileLabelIconTemplate}" />

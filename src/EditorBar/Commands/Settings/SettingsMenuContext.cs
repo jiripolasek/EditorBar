@@ -18,4 +18,9 @@ internal sealed record SettingsMenuContext(
     Point? MenuLocation = null) : MenuContext
 {
     public override Point? ScreenLocation => this.MenuLocation;
+
+    public override async Task PrepareAsync()
+    {
+        this.SubmenuContext = await OutlineDialectMenu.CreateAsync(this.CurrentTextView);
+    }
 }

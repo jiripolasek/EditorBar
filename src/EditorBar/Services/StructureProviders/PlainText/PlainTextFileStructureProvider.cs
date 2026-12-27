@@ -18,7 +18,7 @@ internal class PlainTextFileStructureProvider : StructuredDocumentStructureProvi
     {
     }
 
-    protected override Task<object> ParseDocumentAsync(string text, CancellationToken cancellationToken)
+    protected override Task<object> ParseDocumentAsync(ITextSnapshot snapshot, CancellationToken cancellationToken)
     {
         return Task.FromResult<object>(null!);
     }

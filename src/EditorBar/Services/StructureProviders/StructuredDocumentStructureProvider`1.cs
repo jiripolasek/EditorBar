@@ -22,31 +22,22 @@ internal abstract class StructuredDocumentStructureProvider<TParsedDocument> : B
 {
     private readonly CompositeDisposable _disposables = [];
 
-    private TParsedDocument? _latestParsedDocument;
-    private ITextSnapshot? _latestSnapshot;
+    private sealed record ParseResult(ITextSnapshot Snapshot, TParsedDocument Document);
+
+    private volatile ParseResult? _latest;
 
     protected StructuredDocumentStructureProvider(ITextView textView)
         : base(textView)
     {
-        var parsedObservable = this.UnifiedSource
-            .Select(static snap => snap.Snapshot)
-            .DistinctUntilChanged(static snapshot => snapshot!.Version)
+        // Caret events arrive sooner than the edit debounce and must not trigger parsing.
+        var parsedObservable = this.ContentChanged
+            .Select(static point => point.Snapshot!)
+            .StartWith(textView.TextSnapshot!)
+            .DistinctUntilChanged(static snapshot => snapshot.Version)
             .Select(snapshot => Observable.FromAsync(async ct =>
-            {
-                var parsedDocument = await this.ParseFuncAsync(snapshot!, ct);
-                return (parsedDocument, snapshot);
-            }))
+                new ParseResult(snapshot, await this.ParseDocumentAsync(snapshot, ct))))
             .Switch()
-            .Replay(1)
-            .RefCount();
-
-        // Subscribe to parsedObservable separately to update _latestParsedDocument.
-        _ = parsedObservable.Subscribe(parsedDoc =>
-            {
-                this._latestParsedDocument = parsedDoc.parsedDocument;
-                this._latestSnapshot = parsedDoc.snapshot;
-            })
-            .AddTo(this._disposables);
+            .Do(result => this._latest = result);
 
         var combined = this.UnifiedSource.Throttle(TimeSpan.FromMilliseconds(100)).CombineLatest(
             this.DocumentNameChanged,
@@ -59,9 +50,9 @@ internal abstract class StructuredDocumentStructureProvider<TParsedDocument> : B
             });
 
         _ = combined
-            .Where(static tuple => tuple.CaretSnapshot.Snapshot!.Version == tuple.ParsedDoc.snapshot!.Version)
+            .Where(static tuple => tuple.CaretSnapshot.Snapshot!.Version == tuple.ParsedDoc.Snapshot.Version)
             .Select(tuple => Observable.FromAsync(ct =>
-                this.GetUpdatedBreadcrumbsAsync(tuple.CaretSnapshot, tuple.ParsedDoc.parsedDocument!, tuple.Path, ct)))
+                this.GetUpdatedBreadcrumbsAsync(tuple.CaretSnapshot, tuple.ParsedDoc.Document, tuple.Path, ct)))
             .Switch()
             .Subscribe(this.BreadcrumbsSource.OnNext)
             .AddTo(this._disposables);
@@ -72,11 +63,6 @@ internal abstract class StructuredDocumentStructureProvider<TParsedDocument> : B
     {
         this._disposables.Dispose();
         base.Dispose();
-    }
-
-    private async Task<TParsedDocument> ParseFuncAsync(ITextSnapshot snapshot, CancellationToken cancellationToken)
-    {
-        return await this.ParseDocumentAsync(snapshot.GetText() ?? string.Empty, cancellationToken);
     }
 
     private async Task<StructureNavModel> GetUpdatedBreadcrumbsAsync(
@@ -94,26 +80,29 @@ internal abstract class StructuredDocumentStructureProvider<TParsedDocument> : B
         return new StructureNavModel(true, breadcrumbsData.Structure);
     }
 
+    internal TParsedDocument? GetParsedDocument(ITextSnapshot snapshot) =>
+        this._latest is { } result && result.Snapshot == snapshot ? result.Document : null;
+
     public override Task<ImmutableList<FileStructureElementModel>> GetChildItemsAsync(
         BaseStructureModel parentModel,
         CancellationToken cancellationToken)
     {
-        if (this._latestSnapshot != null && this._latestParsedDocument != null)
+        if (this._latest is { Document: not null } result)
         {
             cancellationToken.ThrowIfCancellationRequested();
-            return this.GetChildItemsCoreAsync(parentModel, this._latestParsedDocument, this._latestSnapshot, cancellationToken);
+            return this.GetChildItemsCoreAsync(parentModel, result.Document, result.Snapshot, cancellationToken);
         }
 
         return Task.FromResult(ImmutableList<FileStructureElementModel>.Empty);
     }
 
     /// <summary>
-    /// Parses the document from the provided text.
+    /// Parses the document from the provided snapshot.
     /// </summary>
-    /// <param name="text">The text to parse.</param>
+    /// <param name="snapshot">The snapshot to parse.</param>
     /// <param name="cancellationToken">The cancellation token.</param>
     /// <returns>A task that represents the asynchronous parse operation. The task result contains the parsed document.</returns>
-    protected abstract Task<TParsedDocument> ParseDocumentAsync(string text, CancellationToken cancellationToken);
+    protected abstract Task<TParsedDocument> ParseDocumentAsync(ITextSnapshot snapshot, CancellationToken cancellationToken);
 
     /// <summary>
     /// Gets the file structure for the specified caret position in the parsed document.

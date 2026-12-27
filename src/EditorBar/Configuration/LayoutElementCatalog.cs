@@ -49,6 +49,24 @@ internal static class LayoutElementCatalog
             "Navigate types and members in the current document.",
             LayoutOverflowBehavior.Automatic),
         new(
+            BuiltInElementIds.OutlineDialect,
+            "Outline dialect",
+            "PostgreSQL",
+            "Choose the SQL dialect, PowerShell version or C/C++ header language for this file's outline. Hidden for other files.",
+            LayoutOverflowBehavior.Automatic),
+        new(
+            BuiltInElementIds.ShowDocumentOutline,
+            "Show Editor Bar Outline",
+            "Outline",
+            "Open the Editor Bar Outline tool window and focus the filter for the current document.",
+            LayoutOverflowBehavior.Automatic),
+        new(
+            BuiltInElementIds.LocateInOutline,
+            "Locate in Outline",
+            "Locate in Outline",
+            "Select the symbol at the caret in the Editor Bar Outline tool window.",
+            LayoutOverflowBehavior.Automatic),
+        new(
             BuiltInElementIds.FileLabel,
             "File name or path",
             "File",
@@ -233,6 +251,8 @@ internal static class LayoutElementCatalog
 
     internal static bool IsIconButton(string? elementId) => elementId switch
     {
+        BuiltInElementIds.ShowDocumentOutline or
+        BuiltInElementIds.LocateInOutline or
         BuiltInElementIds.LocateInSolutionExplorer or
         BuiltInElementIds.DebugInformation or
         BuiltInElementIds.OpenDefaultEditor or

@@ -4,26 +4,28 @@
 
 #nullable enable
 
-using System.Windows;
 using Community.VisualStudio.Toolkit;
+using JPSoftworks.EditorBar.Commands.Abstractions;
+using JPSoftworks.EditorBar.Helpers;
 using JPSoftworks.EditorBar.Services.StructureProviders;
+using JPSoftworks.EditorBar.Services.StructureProviders.Outline.Parsing;
 using Microsoft.CodeAnalysis;
-using Microsoft.VisualStudio.Text.Editor;
 
 namespace JPSoftworks.EditorBar.Commands;
 
 [Command(PackageGuids.EditorBarCmdSetString, PackageIds.EditorBarStructureBreadcrumbMenuCopyFullName)]
-internal sealed class CopyFullNameCommand : BaseStructureMenuContextCommand<CopyFullNameCommand>
+internal sealed class CopyFullNameCommand : BaseMenuContextCommand<StructureBreadcrumbMenuContext, CopyFullNameCommand>
 {
-    protected override async Task ExecuteCoreAsync(BaseStructureModel baseStructureModel, IWpfTextView wpfTextView)
+    protected override Task ExecuteCoreAsync(StructureBreadcrumbMenuContext context)
     {
-        if (baseStructureModel.AnchorPoint is not SymbolAnchorPoint anchorPoint)
+        var snapshot = context.CurrentTextView?.TextSnapshot;
+        string? name = context switch
         {
-            return;
-        }
-
-        var fullyQualifiedName = anchorPoint.Symbol.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat);
-        Clipboard.SetText(fullyQualifiedName);
-        await VS.StatusBar.ShowMessageAsync("Full Name copied to clipboard");
+            { XmlElement: { } element } when snapshot != null => element.Source.FullName(snapshot.GetText),
+            { Outline: { } outline } when snapshot != null =>
+                OutlineSymbolText.FullName(outline.Format, outline.DocumentRoot, outline.Root, snapshot.GetText),
+            _ => (context.CurrentBreadcrumb?.AnchorPoint as SymbolAnchorPoint)?.Symbol.ToDisplayString(SymbolDisplayFormat.FullyQualifiedFormat)
+        };
+        return ClipboardHelper.SetTextAsync(name, "Full name copied to clipboard");
     }
 }

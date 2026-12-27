@@ -19,7 +19,9 @@ using JPSoftworks.EditorBar.Helpers.Events.Abstractions;
 using JPSoftworks.EditorBar.Helpers.VisualStudio;
 using JPSoftworks.EditorBar.Services;
 using JPSoftworks.EditorBar.Services.StructureProviders;
+using JPSoftworks.EditorBar.Services.StructureProviders.Outline;
 using JPSoftworks.EditorBar.Services.StructureProviders.Roslyn;
+using JPSoftworks.EditorBar.Services.StructureProviders.Xml.Models;
 using Microsoft;
 using Microsoft.VisualStudio.Imaging.Interop;
 using Microsoft.VisualStudio.Language.Intellisense;
@@ -99,6 +101,8 @@ internal class StructuralBreadcrumbsViewModel : ObservableObject, IDisposable
             .FromEventPattern<EventArgs>(
                 structureRefreshAggregator,
                 nameof(IStructureRefreshAggregator.RefreshRequested))
+            .Select(static _ => 0)
+            .Merge(this._pathChangesStream.Skip(1).Select(static _ => 0))
             .ObserveOnDispatcher()
             .Subscribe(_ => this.UpdateFileStructureProvider())
             .AddTo(this._disposables);
@@ -150,6 +154,7 @@ internal class StructuralBreadcrumbsViewModel : ObservableObject, IDisposable
         currentProvider?.Dispose();
         this._textView.SetCurrentFileStructureProvider(provider);
         this._activeStructureProvider = provider;
+        this._previousAppearanceRevision = -1;
 
         var newBreadcrumbsSource = provider.BreadcrumbsChanged.CombineLatest(
                 this._pathChangesStream,
@@ -200,6 +205,10 @@ internal class StructuralBreadcrumbsViewModel : ObservableObject, IDisposable
     private BreadcrumbModel BuildCrumb(BaseStructureModel baseStructureModel)
     {
         var colors = this._profile.Appearance.GetColorSet(EditorAppearanceHelper.GetCurrentMode(this._textView));
+        bool useTree = baseStructureModel.CanHaveChildren && this._activeStructureProvider is IHierarchicalStructureProvider
+        {
+            SupportsHierarchy: true
+        };
         var crumb = baseStructureModel switch
         {
             FileModel fileModel => new StructureBreadcrumbViewModel(
@@ -208,7 +217,8 @@ internal class StructuralBreadcrumbsViewModel : ObservableObject, IDisposable
                 colors.FileBreadcrumbBackground,
                 colors.FileBreadcrumbForeground)
             {
-                ItemsProvider = fileModel.CanHaveChildren ? () => this.GetChildrenItemsAsync(fileModel) : null,
+                TreeItemsProvider = useTree ? () => this.GetTreeItemsAsync(fileModel) : null,
+                ItemsProvider = !useTree && fileModel.CanHaveChildren ? () => this.GetChildrenItemsAsync(fileModel) : null,
                 ImageMoniker = GetMonikerForFile(fileModel),
                 ContextCommand = new DispatchedDelegateCommand(this.OpenContextMenuOnFileCrumb)
             },
@@ -243,7 +253,15 @@ internal class StructuralBreadcrumbsViewModel : ObservableObject, IDisposable
                 colors.StructureBreadcrumbBackground,
                 colors.StructureBreadcrumbForeground)
             {
-                ItemsProvider = model.CanHaveChildren ? () => this.GetChildrenItemsAsync(model) : null
+                TreeItemsProvider = useTree ? () => this.GetTreeItemsAsync(model) : null,
+                ItemsProvider = !useTree && model.CanHaveChildren ? () => this.GetChildrenItemsAsync(model) : null,
+                ContextCommand = this._activeStructureProvider switch
+                {
+                    OutlineStructureProvider => new DispatchedDelegateCommand(_ => this.OpenOutlineMenu(model)),
+                    _ when model.AnchorPoint is XmlNodeStructureModel.ElementAnchor =>
+                        new DispatchedDelegateCommand(_ => new StructureBreadcrumbMenuContext(model, this._textView).ShowMenu()),
+                    _ => null
+                }
             }
         };
 
@@ -262,6 +280,14 @@ internal class StructuralBreadcrumbsViewModel : ObservableObject, IDisposable
             typeof(ImageMoniker),
             null,
             CultureInfo.CurrentCulture) ?? default;
+    }
+
+    private Task<IList<MemberTreeItemViewModel>> GetTreeItemsAsync(BaseStructureModel model)
+    {
+        var provider = this._activeStructureProvider as IHierarchicalStructureProvider;
+        var hierarchy = provider?.GetHierarchy(model);
+        return Task.FromResult<IList<MemberTreeItemViewModel>>(
+            hierarchy == null ? Array.Empty<MemberTreeItemViewModel>() : new StructureTreeItems(hierarchy));
     }
 
     private async Task<IList<MemberListItemViewModel>> GetChildrenItemsAsync(BaseStructureModel model)
@@ -303,7 +329,15 @@ internal class StructuralBreadcrumbsViewModel : ObservableObject, IDisposable
             return;
         }
 
-        new FileActionMenuContext(doc).ShowMenu();
+        new FileActionMenuContext(doc, this._textView).ShowMenu();
+    }
+
+    private void OpenOutlineMenu(BaseStructureModel model)
+    {
+        if (this._activeStructureProvider is OutlineStructureProvider provider && provider.GetSubtree(model) is { } outline)
+        {
+            new StructureBreadcrumbMenuContext(model, this._textView) { Outline = outline }.ShowMenu();
+        }
     }
 
     private void OpenContextMenuOnMemberCrumb(object obj)

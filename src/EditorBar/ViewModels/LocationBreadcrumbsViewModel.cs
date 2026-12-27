@@ -82,7 +82,7 @@ internal class LocationBreadcrumbsViewModel : ObservableObject, IDisposable
             }
             else if (element.Settings is FileLabelElementSettings label)
             {
-                this._labels.Add(element.InstanceId, new LegacyLabelViewModel(textDocument, label));
+                this._labels.Add(element.InstanceId, new LegacyLabelViewModel(textDocument, textView, label));
             }
         }
 

@@ -16,6 +16,9 @@ internal static class BuiltInElementIds
     internal const string CustomLabel = "custom-label";
     internal const string LocationBreadcrumbs = "location-breadcrumbs";
     internal const string StructureBreadcrumbs = "structure-breadcrumbs";
+    internal const string OutlineDialect = "outline-dialect";
+    internal const string ShowDocumentOutline = "show-document-outline";
+    internal const string LocateInOutline = "locate-in-outline";
     internal const string FileLabel = "file-label";
     internal const string GitBranchLabel = "git-branch-label";
     internal const string GitRepositoryLabel = "git-repository-label";
