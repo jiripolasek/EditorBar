@@ -11,23 +11,18 @@ using JPSoftworks.EditorBar.Services.StructureProviders.Outline.Parsing;
 
 namespace JPSoftworks.EditorBar.Configuration;
 
-internal enum StructureFeature
-{
-    Outline,
-    Breadcrumbs
-}
-
 internal static class StructurePreferences
 {
+    // Keep the outline key so existing language choices also apply to document structure.
+    private const string DefaultKey = "structure.Outline";
+
     internal static readonly OutlineFormat[] Languages = Enum.GetValues(typeof(OutlineFormat))
         .Cast<OutlineFormat>().Select(Language).Distinct().OrderBy(DisplayName, StringComparer.OrdinalIgnoreCase).ToArray();
 
+    // Recognize retired breadcrumb keys from the preview without applying them or flagging a newer sync format.
     private static readonly HashSet<string> Keys = new(
-        Languages.Cast<OutlineFormat?>().Append(null).SelectMany(language => new[]
-        {
-            Key(StructureFeature.Outline, language),
-            Key(StructureFeature.Breadcrumbs, language)
-        }),
+        Languages.Select(Key).Append(DefaultKey)
+            .Concat(Languages.Select(language => $"structure.Breadcrumbs.{language}")).Append("structure.Breadcrumbs"),
         StringComparer.Ordinal);
 
     internal static bool IsKnown(string key) => Keys.Contains(key);
@@ -63,25 +58,25 @@ internal static class StructurePreferences
         _ => format.ToString()
     };
 
-    private static string Key(StructureFeature feature, OutlineFormat? language) =>
-        language is { } format ? $"structure.{feature}.{Language(format)}" : $"structure.{feature}";
+    private static string Key(OutlineFormat language) => $"{DefaultKey}.{Language(language)}";
 
-    internal static bool? Choice(this PortableConfiguration settings, StructureFeature feature, OutlineFormat? language) =>
-        settings.Extras?.GetBoolean(Key(feature, language)) ?? (language == null ? true : (bool?)null);
+    internal static bool? StructureOverride(this PortableConfiguration settings, OutlineFormat language) =>
+        settings.Extras?.GetBoolean(Key(language));
 
-    internal static bool IsEnabled(this PortableConfiguration settings, StructureFeature feature, OutlineFormat? language) =>
-        settings.Choice(feature, language) ?? settings.Choice(feature, null) == true;
+    internal static bool IsStructureEnabled(this PortableConfiguration settings, OutlineFormat? language) =>
+        language is { } format && settings.StructureOverride(format) is { } enabled
+            ? enabled
+            : settings.Extras?.GetBoolean(DefaultKey) ?? true;
 
-    internal static PortableConfiguration WithChoice(
-        this PortableConfiguration settings, StructureFeature feature, OutlineFormat? language, bool? enabled)
+    internal static PortableConfiguration WithStructureEnabled(this PortableConfiguration settings, OutlineFormat? language, bool? enabled)
     {
-        // Defaults are on. Explicit language choices survive subsequent default changes.
+        var key = language is { } format ? Key(format) : DefaultKey;
         var value = language == null && enabled != false ? null : enabled;
-        return settings with { Extras = PortableExtras.WithBoolean(settings.Extras, Key(feature, language), value) };
+        return settings with { Extras = PortableExtras.WithBoolean(settings.Extras, key, value) };
     }
 
-    internal static PortableConfiguration EnableOutline(this PortableConfiguration settings, OutlineFormat language) =>
-        settings.IsEnabled(StructureFeature.Outline, language)
+    internal static PortableConfiguration EnableStructure(this PortableConfiguration settings, OutlineFormat language) =>
+        settings.IsStructureEnabled(language)
             ? settings
-            : settings.WithChoice(StructureFeature.Outline, language, settings.IsEnabled(StructureFeature.Outline, null) ? null : true);
+            : settings.WithStructureEnabled(language, settings.IsStructureEnabled(null) ? null : true);
 }

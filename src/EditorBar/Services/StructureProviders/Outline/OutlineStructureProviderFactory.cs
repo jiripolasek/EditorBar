@@ -40,8 +40,8 @@ internal sealed class OutlineStructureProviderFactory : IStructureProviderFactor
         return string.IsNullOrEmpty(path) ? null : OutlineParser.GetWindowFormat(path!, GetContentType(textView));
     }
 
-    internal static bool IsOutlineEnabled(ITextView textView) =>
-        ConfigurationHost.IsReady && ConfigurationHost.Current.Portable.IsEnabled(StructureFeature.Outline, GetWindowFormat(textView));
+    internal static bool IsStructureEnabled(ITextView textView) =>
+        ConfigurationHost.IsReady && ConfigurationHost.Current.Portable.IsStructureEnabled(GetWindowFormat(textView));
 
     internal static OutlineFormat WithProjectHint(OutlineFormat format, string path)
     {

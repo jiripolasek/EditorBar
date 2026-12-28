@@ -106,9 +106,9 @@ internal partial class LanguagesOptionsSectionControl
 
     private void Reset_OnClick(object sender, RoutedEventArgs e)
     {
-        if (sender is Button { DataContext: LanguagesOptionsSectionEditor.Choice choice })
+        if (sender is Button { DataContext: LanguagesOptionsSectionEditor.LanguageRow language })
         {
-            choice.Reset();
+            language.Reset();
         }
     }
 }

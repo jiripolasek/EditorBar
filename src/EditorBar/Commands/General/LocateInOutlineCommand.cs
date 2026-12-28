@@ -45,12 +45,12 @@ internal sealed class LocateInOutlineCommand : BaseCommand<LocateInOutlineComman
         this.Command.Visible = this.StructureContext is { } context
             ? CanLocate(context)
             : this.FileContext is not { } file ||
-                (file.View is { IsClosed: false } view && OutlineStructureProviderFactory.IsOutlineEnabled(view));
+                (file.View is { IsClosed: false } view && OutlineStructureProviderFactory.IsStructureEnabled(view));
     }
 
     private static bool CanLocate(StructureBreadcrumbMenuContext context)
     {
-        if (context.CurrentTextView is not { IsClosed: false } view || !OutlineStructureProviderFactory.IsOutlineEnabled(view) ||
+        if (context.CurrentTextView is not { IsClosed: false } view || !OutlineStructureProviderFactory.IsStructureEnabled(view) ||
             context.CurrentBreadcrumb?.AnchorPoint is not { } anchor || !context.Validate())
         {
             return false;
@@ -95,7 +95,7 @@ internal sealed class LocateInOutlineCommand : BaseCommand<LocateInOutlineComman
 
             target = new SnapshotSpan(snapshot, span.Value.Start, span.Value.Length);
         }
-        else if (file != null && (view is not { IsClosed: false } || !OutlineStructureProviderFactory.IsOutlineEnabled(view)))
+        else if (file != null && (view is not { IsClosed: false } || !OutlineStructureProviderFactory.IsStructureEnabled(view)))
         {
             return;
         }

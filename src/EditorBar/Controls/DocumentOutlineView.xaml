@@ -32,7 +32,7 @@
             Padding="10,4"
             HorizontalAlignment="Center"
             Style="{presentation:DialogStyle {x:Static shell:VsResourceKeys.ThemedDialogButtonStyleKey}}"
-            ToolTip="Change outline and breadcrumb defaults in Editor Bar Settings > Languages.">
+            ToolTip="Enable the outline and any code structure breadcrumbs in your layout. Change defaults in Settings > Languages.">
             <TextBlock x:Name="EnableOutlineText" TextAlignment="Center" TextWrapping="Wrap" />
         </Button>
     </StackPanel>

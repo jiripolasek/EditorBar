@@ -368,9 +368,9 @@ public sealed class RowLayoutTests
         var row = new SurfaceLayout("sample", DisplayStyle.Normal,
             [locationFirst ? location : structure, locationFirst ? structure : location, action]);
         var machine = ConfigurationDefaults.CreateMachine();
-        var off = new RowLayout(row, machine, showStructure: false, showOutline: true);
+        var off = new RowLayout(row, machine, structureEnabled: false);
         Assert.Equal([new RowItem(location), new RowItem(action)], off.Items.ToArray());
-        var on = new RowLayout(row, machine, showStructure: true, showOutline: false);
+        var on = new RowLayout(row, machine, structureEnabled: true);
         Assert.True(on.Items[0].Contains(BuiltInElementIds.StructureBreadcrumbs));
         Assert.True(on.Items[0].Contains(BuiltInElementIds.LocationBreadcrumbs));
         Assert.Equal(3, row.Elements.Length);
@@ -382,13 +382,22 @@ public sealed class RowLayoutTests
         var machine = ConfigurationDefaults.CreateMachine();
         var row = new SurfaceLayout("sample", DisplayStyle.Normal,
             [Element(BuiltInElementIds.StructureBreadcrumbs), Element(BuiltInElementIds.LocateInOutline), Element(BuiltInElementIds.OutlineDialect)]);
-        Assert.False(new RowLayout(row, machine, showStructure: false, showOutline: false).IsDisplayed);
+        Assert.False(new RowLayout(row, machine, structureEnabled: false).IsDisplayed);
         var show = Element(BuiltInElementIds.ShowDocumentOutline);
         var withCommand = row with { Elements = row.Elements.Add(show) };
-        var disabled = new RowLayout(withCommand, machine, showStructure: false, showOutline: false);
+        var disabled = new RowLayout(withCommand, machine, structureEnabled: false);
         Assert.Equal(new RowItem(show), Assert.Single(disabled.Items));
-        var windowOnly = new RowLayout(withCommand, machine, showStructure: false, showOutline: true);
+    }
+
+    [Fact]
+    public void EnablingStructureDoesNotAddBreadcrumbsToALayoutWithoutThem()
+    {
+        var row = new SurfaceLayout("outline", DisplayStyle.Normal,
+            [Element(BuiltInElementIds.LocationBreadcrumbs), Element(BuiltInElementIds.LocateInOutline), Element(BuiltInElementIds.OutlineDialect)]);
+        var windowOnly = new RowLayout(row, ConfigurationDefaults.CreateMachine(), structureEnabled: true);
+        Assert.Contains(windowOnly.Items, item => item.Contains(BuiltInElementIds.LocationBreadcrumbs));
         Assert.Contains(windowOnly.Items, item => item.Contains(BuiltInElementIds.LocateInOutline));
+        Assert.Contains(windowOnly.Items, item => item.Contains(BuiltInElementIds.OutlineDialect));
         Assert.DoesNotContain(windowOnly.Items, item => item.Contains(BuiltInElementIds.StructureBreadcrumbs));
     }
 

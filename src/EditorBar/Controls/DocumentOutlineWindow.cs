@@ -42,7 +42,7 @@ public sealed class DocumentOutlineWindow : ToolWindowPane
         this.Content = this._outline;
         this._outline.IsVisibleChanged += this.OnVisibilityChanged;
         this._outline.LocateRequested += (_, _) => this.LocateAsync().FireAndForget();
-        this._outline.EnableOutlineButton.Click += (_, _) => this.EnableOutlineAsync().FireAndForget();
+        this._outline.EnableOutlineButton.Click += (_, _) => this.EnableStructureAsync().FireAndForget();
         this._outline.Filter.TextChanged += (_, _) => this._pendingLocate = null;
         this._outline.IsKeyboardFocusWithinChanged += (_, e) =>
         {
@@ -67,7 +67,7 @@ public sealed class DocumentOutlineWindow : ToolWindowPane
         return this.SelectDocumentAsync(locate: true, target: target);
     }
 
-    private async Task EnableOutlineAsync()
+    private async Task EnableStructureAsync()
     {
         await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
         if (this._outline.DisabledLanguage is not { } language || this._view is not { IsClosed: false } view ||
@@ -79,7 +79,7 @@ public sealed class DocumentOutlineWindow : ToolWindowPane
         this._outline.EnableOutlineButton.IsEnabled = false;
         try
         {
-            await ConfigurationHost.UpdateAsync(service => service.UpdatePortableAsync(settings => settings.EnableOutline(language)));
+            await ConfigurationHost.UpdateAsync(service => service.UpdatePortableAsync(settings => settings.EnableStructure(language)));
         }
         finally
         {
@@ -279,7 +279,7 @@ public sealed class DocumentOutlineWindow : ToolWindowPane
                 return;
             }
 
-            if (!ConfigurationHost.Current.Portable.IsEnabled(StructureFeature.Outline, format))
+            if (!ConfigurationHost.Current.Portable.IsStructureEnabled(format))
             {
                 this.ReleaseProvider();
                 this._outline.ShowDisabled(format);

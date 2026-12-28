@@ -1057,16 +1057,22 @@ if ($languageRows -isnot [Windows.Controls.ItemsControl] -or $languageRows -is [
     $languageRows.ItemTemplate -ne $languageDefaults.ContentTemplate) {
     throw 'The language list and pinned defaults must use the same row template.'
 }
-$cell = $languagesSection.Resources['FeatureCell'].LoadContent()
-$cell.DataContext = [pscustomobject]@{ Name = 'Outline for JSON'; Enabled = $false; IsOverride = $true; HelpText = 'Custom'; ResetLabel = 'Reset outline' }
-$cell.Dispatcher.Invoke([Windows.Threading.DispatcherPriority]::Loaded, [Action]{})
-if ($cell.Children[0].IsChecked -or $cell.Children[1].Visibility -ne 'Visible') {
-    throw 'An overridden feature must show its effective state and a reset action.'
+$languageRow = $languageRows.ItemTemplate.LoadContent()
+$toggle = $languageRow.FindName('DocumentStructure')
+$reset = $languageRow.FindName('Reset')
+if ($toggle -isnot [Windows.Controls.CheckBox] -or @($languageRow.Children | Where-Object { $_ -is [Windows.Controls.CheckBox] }).Count -ne 1) {
+    throw 'Each language must have one Document structure checkbox.'
 }
-$cell.DataContext = [pscustomobject]@{ Name = 'Outline for JSON'; Enabled = $true; IsOverride = $false; HelpText = 'Default'; ResetLabel = 'Reset outline' }
-$cell.Dispatcher.Invoke([Windows.Threading.DispatcherPriority]::Loaded, [Action]{})
-if (!$cell.Children[0].IsChecked -or $cell.Children[1].Visibility -ne 'Collapsed') {
-    throw 'An inherited feature must follow the default and hide its reset action.'
+$languageRow.DataContext = [pscustomobject]@{ Name = 'JSON'; Label = 'Document structure for JSON'; Enabled = $false; IsOverride = $true; HelpText = 'Custom'; ResetLabel = 'Reset JSON' }
+$languageRow.Dispatcher.Invoke([Windows.Threading.DispatcherPriority]::Loaded, [Action]{})
+if ($toggle.IsChecked -or $reset.Visibility -ne 'Visible' -or
+    [Windows.Automation.AutomationProperties]::GetName($toggle) -cne 'Document structure for JSON') {
+    throw 'An override must show the language, effective state and reset action.'
+}
+$languageRow.DataContext = [pscustomobject]@{ Name = 'JSON'; Label = 'Document structure for JSON'; Enabled = $true; IsOverride = $false; HelpText = 'Default'; ResetLabel = 'Reset JSON' }
+$languageRow.Dispatcher.Invoke([Windows.Threading.DispatcherPriority]::Loaded, [Action]{})
+if (!$toggle.IsChecked -or $reset.Visibility -ne 'Collapsed') {
+    throw 'An inherited setting must follow the default and hide its reset action.'
 }
 $languagesSection.Dispose()
 $profilesSectionType = $configurationAssembly.GetType('JPSoftworks.EditorBar.Controls.ProfilesOptionsSectionControl', $true)
@@ -2876,7 +2882,8 @@ function Assert-DockedOutline {
     $hostControl.Content.GetType().GetMethod('SetOutline', $instanceFlags).Invoke($hostControl.Content, @($items, 'No headings', $true))
     Invoke-ConfigurationInstanceMethod $view 'ShowDisabled' @($markdown)
     if ($hostControl.Visibility -ne 'Collapsed' -or $hostControl.Content.FindName('TreeView').HasItems -or
-        $view.FindName('DisabledPanel').Visibility -ne 'Visible' -or $view.FindName('EnableOutlineText').Text -cne 'Enable for Markdown') {
+        $view.FindName('DisabledPanel').Visibility -ne 'Visible' -or $view.FindName('EnableOutlineText').Text -cne 'Enable for Markdown' -or
+        $view.FindName('DisabledMessage').Text -cne 'Document structure is disabled for Markdown.') {
         throw 'A disabled outline must clear previous symbols and allow enabling the current language.'
     }
 

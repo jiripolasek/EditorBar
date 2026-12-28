@@ -61,13 +61,12 @@ internal sealed class EditorBarViewSession : IDisposable
         var controls = new List<EditorBarControl>();
         var settings = ConfigurationHost.Current;
         var language = OutlineStructureProviderFactory.GetWindowFormat(this._view);
-        var showStructure = settings.Portable.IsEnabled(StructureFeature.Breadcrumbs, language);
-        var showOutline = settings.Portable.IsEnabled(StructureFeature.Outline, language);
+        var structureEnabled = settings.Portable.IsStructureEnabled(language);
         try
         {
             foreach (var row in this.Profile.Layouts.GetRows(surface))
             {
-                var layout = new RowLayout(row, settings.Machine, showStructure, showOutline);
+                var layout = new RowLayout(row, settings.Machine, structureEnabled);
                 if (!layout.IsDisplayed)
                 {
                     continue;

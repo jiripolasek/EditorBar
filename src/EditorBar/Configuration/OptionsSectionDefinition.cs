@@ -34,7 +34,7 @@ internal sealed class OptionsSectionDefinition
         new OptionsSectionDefinition(
             OptionsSection.Languages,
             "Languages",
-            "Choose which languages show the outline and code structure breadcrumbs."),
+            "Choose which languages support document structure. Layouts control where code breadcrumbs appear."),
         new OptionsSectionDefinition(
             OptionsSection.Integrations,
             "External tools",

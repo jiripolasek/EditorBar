@@ -80,7 +80,7 @@ internal partial class DocumentOutlineView : Grid
         this.Clear(string.Empty);
         this.DisabledLanguage = language;
         var name = StructurePreferences.DisplayName(language);
-        this.DisabledMessage.Text = $"Editor Bar Outline is disabled for {name}.";
+        this.DisabledMessage.Text = $"Document structure is disabled for {name}.";
         this.EnableOutlineText.Text = $"Enable for {name}";
         AutomationProperties.SetName(this.EnableOutlineButton, this.EnableOutlineText.Text);
         this.OutlineHost.Visibility = Visibility.Collapsed;

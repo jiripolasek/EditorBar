@@ -18,11 +18,11 @@ internal sealed class RowLayout
     private readonly int[] _overflowOrder;
 
     internal RowLayout(SurfaceLayout surface, MachineConfiguration machine)
-        : this(surface, machine, showStructure: true, showOutline: true)
+        : this(surface, machine, structureEnabled: true)
     {
     }
 
-    internal RowLayout(SurfaceLayout surface, MachineConfiguration machine, bool showStructure, bool showOutline)
+    internal RowLayout(SurfaceLayout surface, MachineConfiguration machine, bool structureEnabled)
     {
         var elements = surface.Elements;
         var items = ImmutableArray.CreateBuilder<RowItem>(elements.Length);
@@ -30,7 +30,7 @@ internal sealed class RowLayout
         for (var index = 0; index < elements.Length; index++)
         {
             var element = elements[index];
-            if (!IsAvailable(element, machine, showStructure, showOutline))
+            if (!IsAvailable(element, machine, structureEnabled))
             {
                 continue;
             }
@@ -45,7 +45,7 @@ internal sealed class RowLayout
             }
 
             // A hidden action between two segments must not link their styles.
-            var item = !showStructure && element.ElementId == BuiltInElementIds.LocationBreadcrumbs
+            var item = !structureEnabled && element.ElementId == BuiltInElementIds.LocationBreadcrumbs
                 ? new RowItem(element)
                 : RowItem.At(elements, index);
             items.Add(item);
@@ -72,14 +72,11 @@ internal sealed class RowLayout
 
     internal bool IsDisplayed => this._overflowOrder.Length != 0;
 
-    private static bool IsAvailable(
-        LayoutElement element, MachineConfiguration machine, bool showStructure, bool showOutline) => element.ElementId switch
+    private static bool IsAvailable(LayoutElement element, MachineConfiguration machine, bool structureEnabled) => element.ElementId switch
     {
         BuiltInElementIds.DebugInformation => machine.DebugMode,
         BuiltInElementIds.OpenExternalEditor => !string.IsNullOrWhiteSpace(machine.ExternalEditorCommand),
-        BuiltInElementIds.StructureBreadcrumbs => showStructure,
-        BuiltInElementIds.LocateInOutline => showOutline,
-        BuiltInElementIds.OutlineDialect => showStructure || showOutline,
+        BuiltInElementIds.StructureBreadcrumbs or BuiltInElementIds.LocateInOutline or BuiltInElementIds.OutlineDialect => structureEnabled,
         _ => LayoutElementCatalog.Find(element.ElementId) != null,
     };
 

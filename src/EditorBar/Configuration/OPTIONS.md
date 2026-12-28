@@ -14,11 +14,11 @@ A chain marks adjacent breadcrumb segments that share a style. **Linked to** nam
 
 Select **Location breadcrumbs** to choose **Tree**, **List** or **Remember last used** for filtered file and folder results. **Remember last used** follows your last choice across layouts. Code members always appear in a list. Each segment has its own **Show the filter box before typing** setting, even when styles are linked. The file name belongs to Location breadcrumbs.
 
-In **Settings > Languages**, the **All languages (default)** row sets the defaults for **Outline window** and **Code structure breadcrumbs**. Both start on. To skip JSON in the outline window while keeping its breadcrumbs, type `json` in **Filter languages** and clear **Outline window** in the **JSON / JSONC** row.
+In **Settings > Languages**, **Document structure** enables the outline and makes structural breadcrumbs available to layouts. **All languages (default)** starts checked. To skip JSON, type `json` in **Filter languages** and clear **Document structure** in the **JSON / JSONC** row. The file name and location actions stay available.
 
-Choose **Show overrides only** to review customized languages. Each override has its own **Reset** button to follow the default again. Changes apply to open documents when you choose **Apply** or **OK**.
+Choose **Show overrides only** to review customized languages. Choose **Reset** beside a language to follow the default again. Changes apply to open documents when you choose **Apply** or **OK**.
 
-To restore the JSON outline immediately, choose **Enable for JSON / JSONC** in the outline window. This leaves other languages and breadcrumbs alone. Breadcrumbs still need a visible row with **Code structure**. Turning them off preserves the layout, file name and location actions. Editor Bar stops analyzing the document once neither feature needs its structure.
+To restore document structure immediately, choose **Enable for JSON / JSONC** in the outline window. This leaves other languages and your layouts unchanged. To use the outline without structural breadcrumbs, remove **Code structure** from the relevant layout in **Editor bars**. Analysis stops when neither the outline window nor a row with **Code structure** is visible.
 
 **Icons** starts at **Style default**. Chevrons and Tags show the available file and code icons. Text and Underline hide them. **Show all** and **Show none** apply to every breadcrumb. **Show last** follows the final item in each connected path, such as the active member or file. **Show location** includes the path through the file. With **Custom**, open **Choose icons** to toggle location items, types and members. The menu stays open for multiple changes. Hover over the count to see the selections. Switching presets keeps them.
 

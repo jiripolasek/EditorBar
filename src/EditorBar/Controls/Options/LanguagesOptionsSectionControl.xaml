@@ -29,24 +29,27 @@
                 <Setter Property="MinHeight" Value="24" />
                 <Setter Property="Padding" Value="4,2" />
             </Style>
-            <DataTemplate x:Key="FeatureCell">
-                <Grid>
+            <DataTemplate x:Key="LanguageRow">
+                <Grid x:Name="Row" MinHeight="34" Background="Transparent">
                     <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="Auto" />
+                        <ColumnDefinition Width="1.5*" />
                         <ColumnDefinition Width="*" />
                     </Grid.ColumnDefinitions>
+                    <TextBlock Margin="12,4,0,4" VerticalAlignment="Center" Text="{Binding Name}" TextWrapping="Wrap" />
                     <CheckBox
+                        x:Name="DocumentStructure"
                         Grid.Column="1"
-                        Margin="3,0"
+                        HorizontalAlignment="Center"
                         VerticalAlignment="Center"
                         AutomationProperties.HelpText="{Binding HelpText}"
-                        AutomationProperties.Name="{Binding Name}"
+                        AutomationProperties.Name="{Binding Label}"
                         IsChecked="{Binding Enabled, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
                         ToolTip="{Binding HelpText}" />
                     <Button
-                        Grid.Column="2"
-                        HorizontalAlignment="Left"
+                        x:Name="Reset"
+                        Grid.Column="1"
+                        Margin="0,0,12,0"
+                        HorizontalAlignment="Right"
                         AutomationProperties.Name="{Binding ResetLabel}"
                         Click="Reset_OnClick"
                         Content="Reset"
@@ -63,18 +66,6 @@
                             </Style>
                         </Button.Style>
                     </Button>
-                </Grid>
-            </DataTemplate>
-            <DataTemplate x:Key="LanguageRow">
-                <Grid x:Name="Row" MinHeight="34" Background="Transparent">
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="1.5*" />
-                        <ColumnDefinition Width="*" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-                    <TextBlock Margin="12,4,0,4" VerticalAlignment="Center" Text="{Binding Name}" TextWrapping="Wrap" />
-                    <ContentPresenter Grid.Column="1" Content="{Binding Outline}" ContentTemplate="{StaticResource FeatureCell}" />
-                    <ContentPresenter Grid.Column="2" Content="{Binding Breadcrumbs}" ContentTemplate="{StaticResource FeatureCell}" />
                 </Grid>
                 <DataTemplate.Triggers>
                     <Trigger SourceName="Row" Property="IsMouseOver" Value="True">
@@ -134,11 +125,9 @@
                 <Grid.ColumnDefinitions>
                     <ColumnDefinition Width="1.5*" />
                     <ColumnDefinition Width="*" />
-                    <ColumnDefinition Width="*" />
                 </Grid.ColumnDefinitions>
                 <TextBlock Margin="12,0,0,0" VerticalAlignment="Center" Text="Language or file type" TextWrapping="Wrap" />
-                <TextBlock Grid.Column="1" VerticalAlignment="Center" Text="Outline window" TextAlignment="Center" TextWrapping="Wrap" />
-                <TextBlock Grid.Column="2" VerticalAlignment="Center" Text="Code structure breadcrumbs" TextAlignment="Center" TextWrapping="Wrap" />
+                <TextBlock Grid.Column="1" VerticalAlignment="Center" Text="Document structure" TextAlignment="Center" TextWrapping="Wrap" />
             </Grid>
             <Border
                 Grid.Row="2"
@@ -173,7 +162,7 @@
                 Grid.Row="4"
                 Margin="0,10,0,0"
                 Style="{StaticResource FluentHintTextStyle}"
-                Text="Each language follows the defaults until you change it. Reset restores the default for that setting." />
+                Text="Document structure enables the outline. To show breadcrumbs, add Code structure to your layout in Editor bars." />
         </Grid>
     </GroupBox>
 </controls:OptionsSectionControlBase>

@@ -53,13 +53,7 @@ internal sealed record OutlineDialectMenu(
         var buffer = document.TextBuffer!;
         if (document.FilePath is not { Length: > 0 } path || buffer.ContentType!.IsOfType("xml") ||
             OutlineParser.GetFormat(path, buffer.ContentType.TypeName) is not { } format ||
-            !format.HasDialect(path) || !ConfigurationHost.IsReady)
-        {
-            return Observable.Return<OutlineDialectMenu?>(null);
-        }
-
-        var settings = ConfigurationHost.Current.Portable;
-        if (!settings.IsEnabled(StructureFeature.Outline, format) && !settings.IsEnabled(StructureFeature.Breadcrumbs, format))
+            !format.HasDialect(path) || !ConfigurationHost.IsReady || !ConfigurationHost.Current.Portable.IsStructureEnabled(format))
         {
             return Observable.Return<OutlineDialectMenu?>(null);
         }
