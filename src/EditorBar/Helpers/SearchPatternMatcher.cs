@@ -42,20 +42,23 @@ internal sealed class SearchPatternMatcher
     private static Regex CreateWildcardRegex(string filter, TimeSpan? timeout)
     {
         var patternBuilder = new StringBuilder(filter.Length * 2);
+        bool pendingStar = false;
         foreach (var character in filter)
         {
-            switch (character)
+            // IsMatch is unanchored, so only a single star between terms is needed.
+            if (character == '*')
             {
-                case '*':
-                    patternBuilder.Append(".*");
-                    break;
-                case '?':
-                    patternBuilder.Append('.');
-                    break;
-                default:
-                    patternBuilder.Append(Regex.Escape(character.ToString()));
-                    break;
+                pendingStar = patternBuilder.Length > 0;
+                continue;
             }
+
+            if (pendingStar)
+            {
+                patternBuilder.Append(".*");
+                pendingStar = false;
+            }
+
+            patternBuilder.Append(character == '?' ? "." : Regex.Escape(character.ToString()));
         }
 
         const RegexOptions options = RegexOptions.IgnoreCase | RegexOptions.Singleline;

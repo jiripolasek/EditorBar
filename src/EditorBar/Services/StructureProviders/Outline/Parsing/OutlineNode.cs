@@ -80,9 +80,15 @@ internal class OutlineNode
     public IEnumerable<OutlineNode> PathAt(int position)
     {
         var node = this;
-        while (node.FindChild(position) is { } child &&
-               (child.FullSpan.Contains(position) || (position == this.FullSpan.End && child.FullSpan.End == position)))
+        int index;
+        while ((index = node.FindChildIndex(position)) >= 0)
         {
+            var child = node.Children[index];
+            if (!child.FullSpan.Contains(position) && (position != this.FullSpan.End || child.FullSpan.End != position))
+            {
+                yield break;
+            }
+
             yield return child;
             node = child;
         }
@@ -118,7 +124,7 @@ internal class OutlineNode
         return path.Length < maxDepth ? this : path[path.Length - maxDepth];
     }
 
-    private OutlineNode? FindChild(int position)
+    internal int FindChildIndex(int position)
     {
         // Siblings are ordered and never overlap.
         var children = this.Children;
@@ -137,6 +143,6 @@ internal class OutlineNode
             }
         }
 
-        return low == 0 ? null : children[low - 1];
+        return low - 1;
     }
 }

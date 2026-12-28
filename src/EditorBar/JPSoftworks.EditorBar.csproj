@@ -308,6 +308,7 @@
     <Compile Include="Services\StructureProviders\Outline\Parsing\OutlineKind.cs" />
     <Compile Include="Services\StructureProviders\Outline\Parsing\OutlineNode.cs" />
     <Compile Include="Services\StructureProviders\Outline\Parsing\OutlineParser.cs" />
+    <Compile Include="Services\StructureProviders\Outline\Parsing\OutlinePopupPage.cs" />
     <Compile Include="Services\StructureProviders\Outline\Parsing\OutlineProtocol.cs" />
     <Compile Include="Services\StructureProviders\Outline\Parsing\InstalledPackage.cs" />
     <Compile Include="Services\StructureProviders\Outline\Parsing\OutlineWorker.cs" />
