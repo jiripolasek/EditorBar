@@ -8,6 +8,8 @@ using System.IO;
 using System.Runtime.InteropServices;
 using System.Windows;
 using Community.VisualStudio.Toolkit;
+using JPSoftworks.EditorBar.Configuration;
+using JPSoftworks.EditorBar.Configuration.VisualStudio;
 using JPSoftworks.EditorBar.Helpers;
 using JPSoftworks.EditorBar.Services;
 using JPSoftworks.EditorBar.Services.StructureProviders.Outline;
@@ -26,7 +28,7 @@ public sealed class DocumentOutlineWindow : ToolWindowPane
 {
     private readonly DocumentOutlineView _outline = new();
     private IWpfTextView? _view;
-    private EditorBarViewSession? _session;
+    private ITextDocument? _document;
     private OutlineStructureProvider? _provider;
     private IDisposable? _subscription;
     private int _selectionVersion;
@@ -40,6 +42,7 @@ public sealed class DocumentOutlineWindow : ToolWindowPane
         this.Content = this._outline;
         this._outline.IsVisibleChanged += this.OnVisibilityChanged;
         this._outline.LocateRequested += (_, _) => this.LocateAsync().FireAndForget();
+        this._outline.EnableOutlineButton.Click += (_, _) => this.EnableOutlineAsync().FireAndForget();
         this._outline.Filter.TextChanged += (_, _) => this._pendingLocate = null;
         this._outline.IsKeyboardFocusWithinChanged += (_, e) =>
         {
@@ -64,6 +67,27 @@ public sealed class DocumentOutlineWindow : ToolWindowPane
         return this.SelectDocumentAsync(locate: true, target: target);
     }
 
+    private async Task EnableOutlineAsync()
+    {
+        await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+        if (this._outline.DisabledLanguage is not { } language || this._view is not { IsClosed: false } view ||
+            OutlineStructureProviderFactory.GetWindowFormat(view) != language)
+        {
+            return;
+        }
+
+        this._outline.EnableOutlineButton.IsEnabled = false;
+        try
+        {
+            await ConfigurationHost.UpdateAsync(service => service.UpdatePortableAsync(settings => settings.EnableOutline(language)));
+        }
+        finally
+        {
+            await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+            this._outline.EnableOutlineButton.IsEnabled = true;
+        }
+    }
+
     protected override void Dispose(bool disposing)
     {
         ThreadHelper.ThrowIfNotOnUIThread();
@@ -83,6 +107,7 @@ public sealed class DocumentOutlineWindow : ToolWindowPane
         {
             VS.Events.WindowEvents.ActiveFrameChanged += this.OnFrameChanged;
             EditorBarViewSession.Focused += this.OnFocused;
+            ConfigurationHost.SettingsChanged += this.OnSettingsChanged;
             this.SelectDocumentAsync().FireAndForget();
         }
         else
@@ -97,6 +122,7 @@ public sealed class DocumentOutlineWindow : ToolWindowPane
         this._selectionVersion++;
         VS.Events.WindowEvents.ActiveFrameChanged -= this.OnFrameChanged;
         EditorBarViewSession.Focused -= this.OnFocused;
+        ConfigurationHost.SettingsChanged -= this.OnSettingsChanged;
         this.SelectView(null);
     }
 
@@ -114,7 +140,7 @@ public sealed class DocumentOutlineWindow : ToolWindowPane
             var manager = await VS.GetRequiredServiceAsync<SVsTextManager, IVsTextManager>();
             var adapters = await VS.GetMefServiceAsync<IVsEditorAdaptersFactoryService>();
             await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
-            if (version == this._selectionVersion)
+            if (version == this._selectionVersion && this._outline.IsVisible)
             {
                 // The filter or another tool window can have keyboard focus.
                 var view = ErrorHandler.Succeeded(manager.GetActiveView(0, null, out var native)) && native != null
@@ -172,45 +198,66 @@ public sealed class DocumentOutlineWindow : ToolWindowPane
         if (this._view != null)
         {
             this._view.Closed -= this.OnClosed;
+            this._view.TextBuffer.ContentTypeChanged -= this.OnSettingsChanged;
         }
 
-        if (this._session != null)
+        if (this._document != null)
         {
-            this._session.Changed -= this.OnSessionChanged;
-            this._session = null;
+            this._document.FileActionOccurred -= this.OnFileAction;
         }
 
         this._view = view is { IsClosed: false } ? view : null;
+        this._document = this._view?.GetTextDocumentFromDocumentBuffer();
         if (this._view != null)
         {
             this._view.Closed += this.OnClosed;
-            if (this._view.Properties.TryGetProperty(typeof(EditorBarViewSession), out EditorBarViewSession session))
-            {
-                this._session = session;
-                session.Changed += this.OnSessionChanged;
-            }
+            this._view.TextBuffer.ContentTypeChanged += this.OnSettingsChanged;
+        }
+
+        if (this._document != null)
+        {
+            this._document.FileActionOccurred += this.OnFileAction;
         }
 
         this.RefreshProvider();
     }
 
-    private void OnSessionChanged(object sender, EventArgs e)
+    private void OnFileAction(object sender, TextDocumentFileActionEventArgs e)
     {
-        ThreadHelper.ThrowIfNotOnUIThread();
-        this.RefreshProvider();
+        if ((e.FileActionType & FileActionTypes.DocumentRenamed) != 0)
+        {
+            this.RefreshProviderAsync().FireAndForget();
+        }
+    }
+
+    private void OnSettingsChanged(object sender, EventArgs e) => this.RefreshProviderAsync().FireAndForget();
+
+    private async Task RefreshProviderAsync()
+    {
+        await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
+        if (this._view != null)
+        {
+            this.RefreshProvider();
+        }
+    }
+
+    private void ReleaseProvider()
+    {
+        this._pendingLocate = null;
+        this._outline.CancelLocate();
+        this._subscription?.Dispose();
+        this._subscription = null;
+        this._provider?.Dispose();
+        this._provider = null;
     }
 
     private void RefreshProvider()
     {
         ThreadHelper.ThrowIfNotOnUIThread();
-        this._pendingLocate = null;
-        this._subscription?.Dispose();
-        this._subscription = null;
-        this._provider?.Dispose();
-        this._provider = null;
         this._outline.Filter.Tag = "Filter outline";
-        if (this._view is not { IsClosed: false } view || view.GetTextDocumentFromDocumentBuffer()?.FilePath is not { } path)
+        if (this._view is not { IsClosed: false } view || this._document?.FilePath is not { } path)
         {
+            this.ReleaseProvider();
             this._outline.Clear("Open a document to see its outline.");
             return;
         }
@@ -218,18 +265,41 @@ public sealed class DocumentOutlineWindow : ToolWindowPane
         try
         {
             this._outline.Filter.Tag = "Filter " + Path.GetFileName(path);
-            this._provider = OutlineStructureProviderFactory.Acquire(view, forWindow: true);
-            if (this._provider == null)
+            if (OutlineStructureProviderFactory.GetWindowFormat(view) is not { } format)
             {
+                this.ReleaseProvider();
                 this._outline.Clear("No outline is available for this file type.");
                 return;
             }
 
+            if (!ConfigurationHost.IsReady)
+            {
+                this.ReleaseProvider();
+                this._outline.Clear("Editor Bar settings are unavailable.");
+                return;
+            }
+
+            if (!ConfigurationHost.Current.Portable.IsEnabled(StructureFeature.Outline, format))
+            {
+                this.ReleaseProvider();
+                this._outline.ShowDisabled(format);
+                return;
+            }
+
+            var hint = OutlineStructureProviderFactory.WithProjectHint(format, path);
+            if (this._provider?.Matches(view, hint, path) == true)
+            {
+                return;
+            }
+
+            this.ReleaseProvider();
+            this._provider = OutlineStructureProvider.Acquire(view, hint);
             this._outline.Clear("Loading outline...");
             this._subscription = this._provider.BreadcrumbsChanged.Subscribe(_ => this.RefreshTree());
         }
         catch (Exception exception)
         {
+            this.ReleaseProvider();
             this._outline.Clear("Could not load the document outline.");
             exception.Log();
         }

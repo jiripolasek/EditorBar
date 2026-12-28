@@ -5,6 +5,8 @@
 #nullable enable
 
 using System.ComponentModel.Composition;
+using JPSoftworks.EditorBar.Configuration;
+using JPSoftworks.EditorBar.Configuration.VisualStudio;
 using JPSoftworks.EditorBar.Helpers;
 using JPSoftworks.EditorBar.Services.StructureProviders.Outline.Parsing;
 using JPSoftworks.EditorBar.Services.StructureProviders.Xml;
@@ -27,24 +29,19 @@ internal sealed class OutlineStructureProviderFactory : IStructureProviderFactor
     public IStructureProvider Create(ITextView textView)
     {
         ThreadHelper.ThrowIfNotOnUIThread();
-        return Acquire(textView, forWindow: false) ?? throw new InvalidOperationException();
-    }
-
-    internal static OutlineStructureProvider? Acquire(ITextView textView, bool forWindow)
-    {
-        ThreadHelper.ThrowIfNotOnUIThread();
         var path = textView.GetTextDocumentFromDocumentBuffer()?.FilePath;
-        if (string.IsNullOrEmpty(path))
-        {
-            return null;
-        }
-
-        var contentType = GetContentType(textView);
-        var format = forWindow
-            ? OutlineParser.GetWindowFormat(path!, contentType)
-            : OutlineParser.GetFormat(path, contentType);
-        return format.HasValue ? OutlineStructureProvider.Acquire(textView, WithProjectHint(format.Value, path!)) : null;
+        var format = OutlineParser.GetFormat(path, GetContentType(textView)) ?? throw new InvalidOperationException();
+        return OutlineStructureProvider.Acquire(textView, WithProjectHint(format, path!));
     }
+
+    internal static OutlineFormat? GetWindowFormat(ITextView textView)
+    {
+        var path = textView.GetTextDocumentFromDocumentBuffer()?.FilePath;
+        return string.IsNullOrEmpty(path) ? null : OutlineParser.GetWindowFormat(path!, GetContentType(textView));
+    }
+
+    internal static bool IsOutlineEnabled(ITextView textView) =>
+        ConfigurationHost.IsReady && ConfigurationHost.Current.Portable.IsEnabled(StructureFeature.Outline, GetWindowFormat(textView));
 
     internal static OutlineFormat WithProjectHint(OutlineFormat format, string path)
     {

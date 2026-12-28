@@ -8,6 +8,8 @@ using System.Drawing;
 using System.Reactive;
 using System.Reactive.Linq;
 using JPSoftworks.EditorBar.Commands.Abstractions;
+using JPSoftworks.EditorBar.Configuration;
+using JPSoftworks.EditorBar.Configuration.VisualStudio;
 using JPSoftworks.EditorBar.Helpers;
 using JPSoftworks.EditorBar.Services.StructureProviders.Outline;
 using JPSoftworks.EditorBar.Services.StructureProviders.Outline.Parsing;
@@ -51,7 +53,13 @@ internal sealed record OutlineDialectMenu(
         var buffer = document.TextBuffer!;
         if (document.FilePath is not { Length: > 0 } path || buffer.ContentType!.IsOfType("xml") ||
             OutlineParser.GetFormat(path, buffer.ContentType.TypeName) is not { } format ||
-            !format.HasDialect(path))
+            !format.HasDialect(path) || !ConfigurationHost.IsReady)
+        {
+            return Observable.Return<OutlineDialectMenu?>(null);
+        }
+
+        var settings = ConfigurationHost.Current.Portable;
+        if (!settings.IsEnabled(StructureFeature.Outline, format) && !settings.IsEnabled(StructureFeature.Breadcrumbs, format))
         {
             return Observable.Return<OutlineDialectMenu?>(null);
         }

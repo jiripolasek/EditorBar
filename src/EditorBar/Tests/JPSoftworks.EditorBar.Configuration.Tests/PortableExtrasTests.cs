@@ -106,7 +106,7 @@ public sealed class PortableExtrasTests
         document["extras"] = new JObject();
         document["profiles"]![0]!["extras"] = new JObject();
         var empty = ConfigurationJsonSerializer.DeserializePortable(document.ToString());
-        Assert.False(empty.HasExtras);
+        Assert.False(empty.HasUnknownSettings);
         Assert.Equal(json, ConfigurationJsonSerializer.SerializePortable(empty));
         Assert.Equal(new RoamingDocument(defaults).Hash, new RoamingDocument(empty).Hash);
         Assert.DoesNotContain("\"extras\"", new RoamingDocument(empty).Write(null));
@@ -145,7 +145,7 @@ public sealed class PortableExtrasTests
         await context.Service.UpdatePortableAsync(_ => ConfigurationDefaults.CreatePortable());
         var restarted = context.CreateService();
         await restarted.InitializeAsync();
-        Assert.False(restarted.Current.Configuration.Portable.HasExtras);
+        Assert.False(restarted.Current.Configuration.Portable.HasUnknownSettings);
     }
 
     [Theory]

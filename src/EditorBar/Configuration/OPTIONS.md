@@ -14,6 +14,10 @@ A chain marks adjacent breadcrumb segments that share a style. **Linked to** nam
 
 Select **Location breadcrumbs** to choose **Tree**, **List** or **Remember last used** for filtered file and folder results. **Remember last used** follows your last choice across layouts. Code members always appear in a list. Each segment has its own **Show the filter box before typing** setting, even when styles are linked. The file name belongs to Location breadcrumbs.
 
+In **Settings > General > Document structure**, select **All languages (default)** to choose whether to enable **Editor Bar Outline** and **Code structure breadcrumbs**. Both start on. To skip JSON in the outline window while keeping its breadcrumbs, select **JSON / JSONC** and set just **Editor Bar Outline** to **Off**. Choose **Use default** to remove an override. Changes apply to open documents when you choose **Apply** or **OK**.
+
+To restore the JSON outline immediately, choose **Enable for JSON / JSONC** in the outline window. This leaves other languages and breadcrumbs alone. Breadcrumbs still need a visible row with **Code structure**. Turning them off preserves the layout, file name and location actions. Editor Bar stops analyzing the document once neither feature needs its structure.
+
 **Icons** starts at **Style default**. Chevrons and Tags show the available file and code icons. Text and Underline hide them. **Show all** and **Show none** apply to every breadcrumb. **Show last** follows the final item in each connected path, such as the active member or file. **Show location** includes the path through the file. With **Custom**, open **Choose icons** to toggle location items, types and members. The menu stays open for multiple changes. Hover over the count to see the selections. Switching presets keeps them.
 
 For **Text** and **Underline**, choose a **Path separator** such as a slash, backslash, bullet or dash, or type your own. Choose **Spacing only** or clear the field for a gap. **Reset** restores the small greater-than sign (U+FE65).

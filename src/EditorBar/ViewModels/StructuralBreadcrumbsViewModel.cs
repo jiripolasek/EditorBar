@@ -7,8 +7,6 @@
 using System.Globalization;
 using System.Reactive.Disposables;
 using System.Reactive.Linq;
-using System.Reactive.Subjects;
-using System.Threading;
 using System.Windows;
 using JPSoftworks.EditorBar.Commands;
 using JPSoftworks.EditorBar.Commands.Abstractions;
@@ -35,22 +33,20 @@ internal class StructuralBreadcrumbsViewModel : ObservableObject, IDisposable
 {
     private static readonly FileNameToImageMonikerConverter FileNameToImageMonikerConverter = new();
 
-    private readonly BehaviorSubject<IObservable<BreadcrumbState>> _activeBreadcrumbsProviderStream
-        = SubjectFactory.CreateEmpty<BreadcrumbState>();
-
-    private readonly CompositeDisposable _disposables = [];
+    private readonly SerialDisposable _refreshSubscription = new();
+    private readonly SerialDisposable _breadcrumbSubscription = new();
     private readonly ITextDocument _document;
-    private readonly IObservable<string> _pathChangesStream;
     private readonly IStructureProviderService _structureProviderService;
     private readonly IWpfTextView _textView;
-    private readonly IObservable<bool> _updateSuspensionChanges;
+    private readonly IObservable<int> _appearanceChanges;
     private readonly IWorkspaceMonitor _workspaceMonitor;
 
     private readonly EditorBarProfile _profile;
     private readonly bool _showFile;
-    private readonly bool _showStructure;
 
     private IStructureProvider? _activeStructureProvider;
+    private CancellationDisposable? _childRequests;
+    private int _visibleRows;
     private bool _isDisposed;
     private int _previousAppearanceRevision = -1;
     private List<BaseStructureModel> _previousStructure = [];
@@ -64,58 +60,48 @@ internal class StructuralBreadcrumbsViewModel : ObservableObject, IDisposable
         IWorkspaceMonitor workspaceMonitor,
         IStructureProviderService structureProviderService,
         SettingsRefreshAggregator settingsRefreshAggregator,
-        IObservable<bool> updateSuspensionChanges,
         EditorBarProfile profile)
     {
         this._profile = profile;
         this._showFile = profile.Layouts.AllElements.Any(element => element.Settings is LocationBreadcrumbElementSettings { ShowFileName: true });
-        this._showStructure = profile.Layouts.AllElements.Any(element => element.ElementId == BuiltInElementIds.StructureBreadcrumbs);
         this._textView = Requires.NotNull(textView);
         this._workspaceMonitor = Requires.NotNull(workspaceMonitor);
         this._structureProviderService = Requires.NotNull(structureProviderService);
-        this._updateSuspensionChanges = Requires.NotNull(updateSuspensionChanges);
         Requires.NotNull(settingsRefreshAggregator);
 
         this._document = this._textView.GetTextDocumentFromDocumentBuffer()
             ?? throw new InvalidOperationException("Text view has no associated text document.");
-        this._pathChangesStream = Observable
-            .Defer(() => Observable.Return(this._document.FilePath))
-            .Concat(
-                Observable
-                    .FromEventPattern<TextDocumentFileActionEventArgs>(
-                        this._document,
-                        nameof(this._document.FileActionOccurred))
-                    .Select(static e => e.EventArgs.FilePath))
-            .DistinctUntilChanged();
-
-        var settingsChangesStream = Observable.FromEventPattern(
+        this._appearanceChanges = Observable.FromEventPattern(
                 settingsRefreshAggregator,
                 nameof(ISettingsRefreshAggregator.SettingsRefreshRequested))
             .Select(static (_, index) => index + 1)
             .StartWith(0);
 
-        var structureRefreshAggregator = new StructureRefreshAggregator(this._textView, this._workspaceMonitor);
-        structureRefreshAggregator.AddTo(this._disposables);
+        this.UpdateFileStructureProvider();
+    }
 
-        _ = Observable
-            .FromEventPattern<EventArgs>(
-                structureRefreshAggregator,
-                nameof(IStructureRefreshAggregator.RefreshRequested))
-            .Select(static _ => 0)
-            .Merge(this._pathChangesStream.Skip(1).Select(static _ => 0))
-            .ObserveOnDispatcher()
-            .Subscribe(_ => this.UpdateFileStructureProvider())
-            .AddTo(this._disposables);
+    // Only rows with Code structure participate. The file name belongs to Location.
+    internal void SetRowVisible(bool visible)
+    {
+        if (this._isDisposed)
+        {
+            return;
+        }
 
-        _ = this._activeBreadcrumbsProviderStream.Switch()
-            .CombineLatest(settingsChangesStream, static (state, revision) => (state, revision))
-            .LogAndRetry("Combine active structure provider and settings")
-            .ObserveOnDispatcher()
-            .PausableBuffered(this._updateSuspensionChanges)
-            .Subscribe(tuple =>
-                this.UpdateFileStructure(tuple.state, tuple.revision))
-            .AddTo(this._disposables);
+        var wasVisible = this._visibleRows > 0;
+        this._visibleRows += visible ? 1 : -1;
+        if (wasVisible == (this._visibleRows > 0))
+        {
+            return;
+        }
 
+        this._refreshSubscription.Disposable = visible
+            ? Observable.Using(
+                    () => new StructureRefreshAggregator(this._textView, this._workspaceMonitor),
+                    source => Observable.FromEventPattern<EventArgs>(source, nameof(IStructureRefreshAggregator.RefreshRequested)))
+                .ObserveOnDispatcher()
+                .Subscribe(_ => this.UpdateFileStructureProvider())
+            : null;
         this.UpdateFileStructureProvider();
     }
 
@@ -127,15 +113,22 @@ internal class StructuralBreadcrumbsViewModel : ObservableObject, IDisposable
         }
 
         this._isDisposed = true;
-        this._disposables.Dispose();
+        this._refreshSubscription.Dispose();
+        this._breadcrumbSubscription.Dispose();
 
-        if (this._activeStructureProvider != null &&
-            ReferenceEquals(this._textView.GetCurrentFileStructureProvider(), this._activeStructureProvider))
+        if (ReferenceEquals(this._textView.GetCurrentFileStructureProvider(), this._activeStructureProvider))
         {
             this._textView.SetCurrentFileStructureProvider(null);
-            this._activeStructureProvider.Dispose();
         }
 
+        this.ReleaseProvider();
+    }
+
+    private void ReleaseProvider()
+    {
+        this._childRequests?.Dispose();
+        this._childRequests = null;
+        this._activeStructureProvider?.Dispose();
         this._activeStructureProvider = null;
     }
 
@@ -146,25 +139,34 @@ internal class StructuralBreadcrumbsViewModel : ObservableObject, IDisposable
             return;
         }
 
-        var currentProvider = this._textView.GetCurrentFileStructureProvider();
-        var provider = this._showStructure
-            ? this._structureProviderService.CreateProvider(this._textView, this._workspaceMonitor.CurrentWorkspace)
-            : NullBreadcrumbProvider.Instance;
+        IStructureProvider provider = NullBreadcrumbProvider.Instance;
+        if (this._visibleRows > 0)
+        {
+            try
+            {
+                provider = this._structureProviderService.CreateProvider(this._textView, this._workspaceMonitor.CurrentWorkspace);
+            }
+            catch (Exception ex)
+            {
+                ex.Log("Initialize code structure breadcrumbs");
+            }
+        }
 
-        currentProvider?.Dispose();
-        this._textView.SetCurrentFileStructureProvider(provider);
+        this._breadcrumbSubscription.Disposable = null;
+        this.ReleaseProvider();
         this._activeStructureProvider = provider;
+        this._textView.SetCurrentFileStructureProvider(provider);
         this._previousAppearanceRevision = -1;
 
-        var newBreadcrumbsSource = provider.BreadcrumbsChanged.CombineLatest(
-                this._pathChangesStream,
-                static (breadcrumbs, filePath) => new BreadcrumbState(breadcrumbs, filePath))
-            .LogAndRetry("newBreadcrumbsSource");
-        this._activeBreadcrumbsProviderStream.OnNext(newBreadcrumbsSource);
+        this._breadcrumbSubscription.Disposable = provider.BreadcrumbsChanged
+            .CombineLatest(this._appearanceChanges, static (breadcrumbs, revision) => (breadcrumbs, revision))
+            .LogAndRetry("Combine active structure provider and settings")
+            .ObserveOnDispatcher()
+            .Subscribe(tuple => this.UpdateFileStructure(tuple.breadcrumbs, tuple.revision));
     }
 
     private void UpdateFileStructure(
-        BreadcrumbState state,
+        StructureNavModel breadcrumbs,
         int appearanceRevision)
     {
         if (this._isDisposed || this._textView.IsClosed)
@@ -176,16 +178,11 @@ internal class StructuralBreadcrumbsViewModel : ObservableObject, IDisposable
 
         if (this._showFile)
         {
-            var fileCrumb = FileModel.Create(
-                state.FilePath ?? string.Empty,
-                state.Breadcrumbs?.CanRootHaveChildren ?? false);
+            var fileCrumb = FileModel.Create(this._document.FilePath ?? string.Empty, breadcrumbs.CanRootHaveChildren);
             currentBreadcrumbs.Add(fileCrumb);
         }
 
-        if (this._showStructure && state.Breadcrumbs != null)
-        {
-            currentBreadcrumbs.AddRange(state.Breadcrumbs.Breadcrumbs);
-        }
+        currentBreadcrumbs.AddRange(breadcrumbs.Breadcrumbs);
 
         if (this._previousAppearanceRevision == appearanceRevision &&
             this._previousStructure.SequenceEqual(currentBreadcrumbs))
@@ -292,13 +289,27 @@ internal class StructuralBreadcrumbsViewModel : ObservableObject, IDisposable
 
     private async Task<IList<MemberListItemViewModel>> GetChildrenItemsAsync(BaseStructureModel model)
     {
-        var currentProvider = this._textView.GetCurrentFileStructureProvider();
+        var currentProvider = this._activeStructureProvider;
         if (currentProvider == null)
         {
             return [];
         }
 
-        var childItems = await currentProvider.GetChildItemsAsync(model, CancellationToken.None);
+        var token = (this._childRequests ??= new CancellationDisposable()).Token;
+        IEnumerable<FileStructureElementModel> childItems;
+        try
+        {
+            childItems = await currentProvider.GetChildItemsAsync(model, token);
+        }
+        catch (OperationCanceledException) when (token.IsCancellationRequested)
+        {
+            return [];
+        }
+
+        if (token.IsCancellationRequested || this._textView.IsClosed)
+        {
+            return [];
+        }
 
         var childItemViewModel = childItems
             .Select(t =>
@@ -362,6 +373,4 @@ internal class StructuralBreadcrumbsViewModel : ObservableObject, IDisposable
 
         new StructureBreadcrumbMenuContext(typeModel, this._textView).ShowMenu();
     }
-
-    private record struct BreadcrumbState(StructureNavModel? Breadcrumbs, string? FilePath);
 }

@@ -78,7 +78,9 @@ internal class RoslynWorkspaceFileStructureProvider
         return new StructureNavModel(canHaveItems, breadcrumbs);
     }
 
-    public async Task<ImmutableList<FileStructureElementModel>> GetChildItemsAsync(BaseStructureModel parentModel)
+    public async Task<ImmutableList<FileStructureElementModel>> GetChildItemsAsync(
+        BaseStructureModel parentModel,
+        CancellationToken cancellationToken)
     {
         var sourceTextContainer = this._textView.TextBuffer!.AsTextContainer();
         if (this._textView.TextBuffer == null || !Workspace.TryGetWorkspace(sourceTextContainer, out var workspace))
@@ -94,8 +96,8 @@ internal class RoslynWorkspaceFileStructureProvider
 
         return parentModel switch
         {
-            FileModel fileModel => await GetFileContentAsync(fileModel, workspace, documentId),
-            TypeModel typeModel => await GetChildrenInTypeAsync(typeModel, workspace, documentId),
+            FileModel fileModel => await GetFileContentAsync(fileModel, workspace, documentId, cancellationToken),
+            TypeModel typeModel => await GetChildrenInTypeAsync(typeModel, workspace, documentId, cancellationToken),
             _ => ImmutableList<FileStructureElementModel>.Empty
         };
     }
@@ -103,11 +105,12 @@ internal class RoslynWorkspaceFileStructureProvider
     private static async Task<ImmutableList<FileStructureElementModel>> GetFileContentAsync(
         FileModel fileModel,
         Workspace workspace,
-        DocumentId documentId)
+        DocumentId documentId,
+        CancellationToken cancellationToken)
     {
         // filter out locations in the another file; we still can get multiple instances of the same symbol in the same file
         // this is different from how members are filtered, but until I have better UI for partial types it's the best solution
-        var types = (await GetAllTypesInDocumentAsync(workspace, documentId))
+        var types = (await GetAllTypesInDocumentAsync(workspace, documentId, cancellationToken))
             .Distinct(SymbolEqualityComparer.Default)
             .Where(FilterSourceMembers)
             .Where(FilterOutIdeGenerated);
@@ -159,14 +162,16 @@ internal class RoslynWorkspaceFileStructureProvider
     private static async Task<ImmutableList<FileStructureElementModel>> GetChildrenInTypeAsync(
         TypeModel typeModel,
         Workspace workspace,
-        DocumentId documentId)
+        DocumentId documentId,
+        CancellationToken cancellationToken)
     {
         // Prefer resolving by the anchor (works for extension blocks + normal types).
         // Fallback to old metadata-name lookup for safety.
         var typeSymbol =
-            await TryResolveTypeSymbolByAnchorAsync(typeModel, workspace, documentId)
-            ?? await FindSymbolAsync(typeModel.FullName, workspace, documentId);
+            await TryResolveTypeSymbolByAnchorAsync(typeModel, workspace, documentId, cancellationToken)
+            ?? await FileStructureHelper.GetSymbolByNameAsync(workspace, documentId, typeModel.FullName, cancellationToken);
 
+        cancellationToken.ThrowIfCancellationRequested();
         if (typeSymbol is null)
         {
             return ImmutableList<FileStructureElementModel>.Empty;
@@ -215,7 +220,8 @@ internal class RoslynWorkspaceFileStructureProvider
     private static async Task<INamedTypeSymbol?> TryResolveTypeSymbolByAnchorAsync(
         TypeModel typeModel,
         Workspace workspace,
-        DocumentId documentId)
+        DocumentId documentId,
+        CancellationToken cancellationToken)
     {
         var document = workspace.CurrentSolution.GetDocument(documentId);
         if (document is null)
@@ -223,13 +229,13 @@ internal class RoslynWorkspaceFileStructureProvider
             return null;
         }
 
-        var root = await document.GetSyntaxRootAsync().ConfigureAwait(false);
+        var root = await document.GetSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
         if (root is null)
         {
             return null;
         }
 
-        var semanticModel = await document.GetSemanticModelAsync().ConfigureAwait(false);
+        var semanticModel = await document.GetSemanticModelAsync(cancellationToken).ConfigureAwait(false);
         if (semanticModel is null)
         {
             return null;
@@ -247,7 +253,7 @@ internal class RoslynWorkspaceFileStructureProvider
         // (for example extension blocks) keep working even when we compile against an older API surface.
         foreach (var candidate in node.AncestorsAndSelf())
         {
-            if (semanticModel.GetDeclaredSymbol(candidate) is INamedTypeSymbol declaredTypeSymbol)
+            if (semanticModel.GetDeclaredSymbol(candidate, cancellationToken) is INamedTypeSymbol declaredTypeSymbol)
             {
                 return declaredTypeSymbol;
             }
@@ -293,15 +299,10 @@ internal class RoslynWorkspaceFileStructureProvider
         return true;
     }
 
-    private static async Task<INamedTypeSymbol?> FindSymbolAsync(
-        string metadataName,
+    private static async Task<IList<ISymbol>> GetAllTypesInDocumentAsync(
         Workspace workspace,
-        DocumentId documentId)
-    {
-        return await FileStructureHelper.GetSymbolByNameAsync(workspace, documentId, metadataName);
-    }
-
-    private static async Task<IList<ISymbol>> GetAllTypesInDocumentAsync(Workspace workspace, DocumentId documentId)
+        DocumentId documentId,
+        CancellationToken cancellationToken)
     {
         var document = workspace.CurrentSolution.GetDocument(documentId);
         if (document == null)
@@ -309,13 +310,13 @@ internal class RoslynWorkspaceFileStructureProvider
             return [];
         }
 
-        var semanticModel = await document.GetSemanticModelAsync().ConfigureAwait(false);
+        var semanticModel = await document.GetSemanticModelAsync(cancellationToken).ConfigureAwait(false);
         if (semanticModel == null)
         {
             return [];
         }
 
-        var root = await document.GetSyntaxRootAsync().ConfigureAwait(false);
+        var root = await document.GetSyntaxRootAsync(cancellationToken).ConfigureAwait(false);
 
         switch (document.Project.Language)
         {
@@ -326,7 +327,7 @@ internal class RoslynWorkspaceFileStructureProvider
                         compilationUnit.Members.FirstOrDefault() is GlobalStatementSyntax firstGlobalStatementSyntax)
                     {
                         // this is top level statements file, we don't want to show types here, only method
-                        return semanticModel.GetEnclosingSymbol(firstGlobalStatementSyntax.SpanStart) is not
+                        return semanticModel.GetEnclosingSymbol(firstGlobalStatementSyntax.SpanStart, cancellationToken) is not
                             IMethodSymbol
                             topLevelMainMethodSymbol
                             ? []
@@ -336,7 +337,7 @@ internal class RoslynWorkspaceFileStructureProvider
                     // get document types
                     var types = GetNonTypeTypeContainers(root).Where(static syntaxNode =>
                         syntaxNode is BaseTypeDeclarationSyntax or DelegateDeclarationSyntax);
-                    var symbols = types.Select(syntaxNode => semanticModel.GetDeclaredSymbol(syntaxNode))
+                    var symbols = types.Select(syntaxNode => semanticModel.GetDeclaredSymbol(syntaxNode, cancellationToken))
                         .OfType<ISymbol>()
                         .ToList();
 
@@ -357,7 +358,7 @@ internal class RoslynWorkspaceFileStructureProvider
                         node is TypeBlockSyntax or EnumBlockSyntax or DelegateStatementSyntax);
 
                     // Use the semantic model to retrieve the declared symbol for each type node.
-                    var symbols = typeNodes.Select(node => semanticModel.GetDeclaredSymbol(node))
+                    var symbols = typeNodes.Select(node => semanticModel.GetDeclaredSymbol(node, cancellationToken))
                         .OfType<ISymbol>()
                         .ToList();
 

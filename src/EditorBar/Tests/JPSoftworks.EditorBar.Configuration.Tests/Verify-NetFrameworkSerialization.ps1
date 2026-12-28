@@ -1045,6 +1045,11 @@ if (@(Compare-Object $generalSchemaProperties $generalControlProperties).Count -
 }
 $generalSection = [Activator]::CreateInstance($generalSectionType)
 if ($null -eq $generalSection) { throw 'The WPF General options section constructor returned null.' }
+$languages = $generalSection.FindName('StructureLanguage')
+if ($languages.SelectedItem.Name -cne 'All languages (default)' -or $languages.Items.Name -notcontains 'C#' -or
+    $languages.Items.Name -notcontains 'JSON / JSONC' -or $languages.Items.Name -notcontains 'SQL') {
+    throw 'The structure settings must offer defaults and supported languages.'
+}
 $generalSection.Dispose()
 $profilesSectionType = $configurationAssembly.GetType('JPSoftworks.EditorBar.Controls.ProfilesOptionsSectionControl', $true)
 $profilesSection = [Activator]::CreateInstance($profilesSectionType)
@@ -2845,6 +2850,21 @@ function Assert-DockedOutline {
     $control.UpdateLayout()
     if ($null -ne $tree.SelectedItem -or $control.FindName('BranchHeader').Visibility -ne 'Collapsed') {
         throw 'An empty lookup must clear the previous location.'
+    }
+
+    $viewType = $configurationAssembly.GetType('JPSoftworks.EditorBar.Controls.DocumentOutlineView', $true)
+    $view = [Activator]::CreateInstance($viewType, $true)
+    $hostControl = $view.FindName('OutlineHost')
+    $hostControl.Content.GetType().GetMethod('SetOutline', $instanceFlags).Invoke($hostControl.Content, @($items, 'No headings', $true))
+    Invoke-ConfigurationInstanceMethod $view 'ShowDisabled' @($markdown)
+    if ($hostControl.Visibility -ne 'Collapsed' -or $hostControl.Content.FindName('TreeView').HasItems -or
+        $view.FindName('DisabledPanel').Visibility -ne 'Visible' -or $view.FindName('EnableOutlineText').Text -cne 'Enable for Markdown') {
+        throw 'A disabled outline must clear previous symbols and allow enabling the current language.'
+    }
+
+    Invoke-ConfigurationInstanceMethod $view 'Clear' @('Loading outline...')
+    if ($hostControl.Visibility -ne 'Visible' -or $view.FindName('DisabledPanel').Visibility -ne 'Collapsed') {
+        throw 'Changing documents must restore the enabled outline.'
     }
 }
 Assert-DockedOutline

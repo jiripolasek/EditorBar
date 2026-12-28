@@ -357,6 +357,41 @@ public sealed class RowLayoutTests
         Assert.Equal([false, false, true, false], overflow);
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void DisablingStructurePreservesLocationAndFileActionsInEitherOrder(bool locationFirst)
+    {
+        var location = Element(BuiltInElementIds.LocationBreadcrumbs);
+        var structure = Element(BuiltInElementIds.StructureBreadcrumbs);
+        var action = Element(BuiltInElementIds.OpenContainingFolder);
+        var row = new SurfaceLayout("sample", DisplayStyle.Normal,
+            [locationFirst ? location : structure, locationFirst ? structure : location, action]);
+        var machine = ConfigurationDefaults.CreateMachine();
+        var off = new RowLayout(row, machine, showStructure: false, showOutline: true);
+        Assert.Equal([new RowItem(location), new RowItem(action)], off.Items.ToArray());
+        var on = new RowLayout(row, machine, showStructure: true, showOutline: false);
+        Assert.True(on.Items[0].Contains(BuiltInElementIds.StructureBreadcrumbs));
+        Assert.True(on.Items[0].Contains(BuiltInElementIds.LocationBreadcrumbs));
+        Assert.Equal(3, row.Elements.Length);
+    }
+
+    [Fact]
+    public void HideEmptyRowsAndKeepTheCommandThatOpensTheDisabledOutline()
+    {
+        var machine = ConfigurationDefaults.CreateMachine();
+        var row = new SurfaceLayout("sample", DisplayStyle.Normal,
+            [Element(BuiltInElementIds.StructureBreadcrumbs), Element(BuiltInElementIds.LocateInOutline), Element(BuiltInElementIds.OutlineDialect)]);
+        Assert.False(new RowLayout(row, machine, showStructure: false, showOutline: false).IsDisplayed);
+        var show = Element(BuiltInElementIds.ShowDocumentOutline);
+        var withCommand = row with { Elements = row.Elements.Add(show) };
+        var disabled = new RowLayout(withCommand, machine, showStructure: false, showOutline: false);
+        Assert.Equal(new RowItem(show), Assert.Single(disabled.Items));
+        var windowOnly = new RowLayout(withCommand, machine, showStructure: false, showOutline: true);
+        Assert.Contains(windowOnly.Items, item => item.Contains(BuiltInElementIds.LocateInOutline));
+        Assert.DoesNotContain(windowOnly.Items, item => item.Contains(BuiltInElementIds.StructureBreadcrumbs));
+    }
+
     private static LayoutElement Element(string id, LayoutOverflowBehavior behavior = LayoutOverflowBehavior.Automatic) =>
         new(id, id, id == BuiltInElementIds.FlexibleSpace ? LayoutOverflowBehavior.KeepVisible : behavior);
 

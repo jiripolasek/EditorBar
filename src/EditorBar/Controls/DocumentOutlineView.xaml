@@ -3,6 +3,7 @@
     xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:platformUI="clr-namespace:Microsoft.VisualStudio.PlatformUI;assembly=Microsoft.VisualStudio.Shell.15.0"
+    xmlns:presentation="clr-namespace:JPSoftworks.EditorBar.Presentation"
     xmlns:shell="clr-namespace:Microsoft.VisualStudio.Shell;assembly=Microsoft.VisualStudio.Shell.15.0"
     x:ClassModifier="internal">
     <Grid.RowDefinitions>
@@ -15,6 +16,26 @@
         HorizontalContentAlignment="Stretch"
         VerticalContentAlignment="Stretch"
         Focusable="False" />
+    <StackPanel
+        x:Name="DisabledPanel"
+        Margin="16"
+        VerticalAlignment="Center"
+        Visibility="Collapsed">
+        <TextBlock
+            x:Name="DisabledMessage"
+            Foreground="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowTextBrushKey}}"
+            TextAlignment="Center"
+            TextWrapping="Wrap" />
+        <Button
+            x:Name="EnableOutlineButton"
+            Margin="0,12,0,0"
+            Padding="10,4"
+            HorizontalAlignment="Center"
+            Style="{presentation:DialogStyle {x:Static shell:VsResourceKeys.ThemedDialogButtonStyleKey}}"
+            ToolTip="Change outline and breadcrumb defaults in Editor Bar Settings > General.">
+            <TextBlock x:Name="EnableOutlineText" TextAlignment="Center" TextWrapping="Wrap" />
+        </Button>
+    </StackPanel>
     <GridSplitter
         x:Name="Divider"
         Grid.Row="1"

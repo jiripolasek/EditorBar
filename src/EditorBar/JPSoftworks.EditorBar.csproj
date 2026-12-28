@@ -191,6 +191,7 @@
     <Compile Include="Configuration\StatusBarLayout.cs" />
     <Compile Include="Configuration\SurfaceLayout.cs" />
     <Compile Include="Configuration\StructureBreadcrumbElementSettings.cs" />
+    <Compile Include="Configuration\StructurePreferences.cs" />
     <Compile Include="Configuration\TerminalPresetCatalog.cs" />
     <Compile Include="Configuration\TerminalPresetDefinition.cs" />
     <Compile Include="Configuration\UnavailableLayoutElementSettings.cs" />

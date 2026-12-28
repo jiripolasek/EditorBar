@@ -21,7 +21,7 @@ internal sealed record PortableConfiguration(
 
     public PortableExtras? Extras { get; init; }
 
-    internal bool HasExtras => this.Extras != null || this.Profiles.Any(profile => profile.Extras != null);
+    internal bool HasUnknownSettings => this.Extras?.HasUnknownSettings == true || this.Profiles.Any(profile => profile.Extras != null);
 
     internal PortableConfiguration WithBranchRules(ContextLabelSettings original, ContextLabelSettings updated)
     {

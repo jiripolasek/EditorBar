@@ -9,6 +9,7 @@ using JPSoftworks.EditorBar.Configuration.VisualStudio;
 using JPSoftworks.EditorBar.Controls;
 using JPSoftworks.EditorBar.Helpers;
 using JPSoftworks.EditorBar.Services.StructureProviders;
+using JPSoftworks.EditorBar.Services.StructureProviders.Outline;
 using JPSoftworks.EditorBar.ViewModels;
 using Microsoft.VisualStudio.Shell;
 using Microsoft.VisualStudio.Text;
@@ -58,12 +59,15 @@ internal sealed class EditorBarViewSession : IDisposable
         }
 
         var controls = new List<EditorBarControl>();
-        var machine = ConfigurationHost.Current.Machine;
+        var settings = ConfigurationHost.Current;
+        var language = OutlineStructureProviderFactory.GetWindowFormat(this._view);
+        var showStructure = settings.Portable.IsEnabled(StructureFeature.Breadcrumbs, language);
+        var showOutline = settings.Portable.IsEnabled(StructureFeature.Outline, language);
         try
         {
             foreach (var row in this.Profile.Layouts.GetRows(surface))
             {
-                var layout = new RowLayout(row, machine);
+                var layout = new RowLayout(row, settings.Machine, showStructure, showOutline);
                 if (!layout.IsDisplayed)
                 {
                     continue;

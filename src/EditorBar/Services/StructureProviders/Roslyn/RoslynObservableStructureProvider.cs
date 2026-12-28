@@ -58,6 +58,6 @@ internal sealed class RoslynObservableStructureProvider : BaseStructureProvider
         BaseStructureModel parentModel,
         CancellationToken cancellationToken)
     {
-        return this._legacyStructureProvider.GetChildItemsAsync(parentModel);
+        return this._legacyStructureProvider.GetChildItemsAsync(parentModel, cancellationToken);
     }
 }

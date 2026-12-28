@@ -480,7 +480,8 @@ internal static class FileStructureHelper
     public static async Task<INamedTypeSymbol?> GetSymbolByNameAsync(
         Workspace workspace,
         DocumentId documentId,
-        string metadataName)
+        string metadataName,
+        CancellationToken cancellationToken)
     {
         var document = workspace.CurrentSolution.GetDocument(documentId);
         if (document == null)
@@ -488,7 +489,7 @@ internal static class FileStructureHelper
             return null;
         }
 
-        var semanticModel = await document.GetSemanticModelAsync().ConfigureAwait(false);
+        var semanticModel = await document.GetSemanticModelAsync(cancellationToken).ConfigureAwait(false);
         var symbol = semanticModel?.Compilation.GetTypeByMetadataName(metadataName);
         return symbol;
     }

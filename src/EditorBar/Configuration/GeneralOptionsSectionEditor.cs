@@ -5,6 +5,7 @@
 #nullable enable
 
 using System;
+using JPSoftworks.EditorBar.Services.StructureProviders.Outline.Parsing;
 
 namespace JPSoftworks.EditorBar.Configuration;
 
@@ -57,6 +58,14 @@ internal sealed class GeneralOptionsSectionEditor
     }
 
     private GeneralConfiguration General => this._coordinator.Draft.Portable.General;
+
+    internal void SetStructureChoice(StructureFeature feature, OutlineFormat? language, bool? enabled)
+    {
+        this._coordinator.UpdateDraft(draft => draft with
+        {
+            Portable = draft.Portable.WithChoice(feature, language, enabled)
+        });
+    }
 
     private void SetValue(bool currentValue, bool newValue, Func<GeneralConfiguration, GeneralConfiguration> update)
     {
