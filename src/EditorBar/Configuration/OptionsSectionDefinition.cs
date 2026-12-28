@@ -32,6 +32,10 @@ internal sealed class OptionsSectionDefinition
             "General",
             "Choose when Editor Bar appears."),
         new OptionsSectionDefinition(
+            OptionsSection.Languages,
+            "Languages",
+            "Choose which languages show the outline and code structure breadcrumbs."),
+        new OptionsSectionDefinition(
             OptionsSection.Integrations,
             "External tools",
             "External editor and terminal commands for this machine."),
@@ -66,9 +70,10 @@ internal sealed class OptionsSectionDefinition
         Get(OptionsSection.Designer),
         Get(OptionsSection.Profiles),
         Get(OptionsSection.Matching),
-        new OptionsSectionDefinition(OptionsSection.General, "Settings", "General settings, external tools, and advanced options."));
+        new OptionsSectionDefinition(OptionsSection.General, "Settings", "General settings, languages, external tools, and advanced options."));
 
-    internal bool IsGlobal => this.Section is OptionsSection.General or OptionsSection.Integrations or OptionsSection.Advanced;
+    internal bool IsGlobal => this.Section is
+        OptionsSection.General or OptionsSection.Languages or OptionsSection.Integrations or OptionsSection.Advanced;
 
     internal static ImmutableArray<OptionsSectionDefinition> Ordered => OrderedDefinitions;
 

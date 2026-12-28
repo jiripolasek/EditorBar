@@ -56,7 +56,7 @@ Schemas 7 and 8 permit an optional `extras` object at the root and on each layou
 
 Use `extras` only for independent preferences an older reader can safely ignore. Never use it to override an existing setting, extend an enum, or target a row, toolbar item or rule. New toolbar item types already carry their own opaque settings. Changes to known item settings or existing choices require a new schema.
 
-The root `extras` object stores independent Boolean defaults for `structure.Outline` and `structure.Breadcrumbs`. A missing default means enabled. Keys with a language suffix such as `structure.Outline.Json` override that default across layouts. Selecting **Use default** removes the language key. SQL dialects share the `Sql` suffix. Older readers preserve the keys without applying them.
+The root `extras` object stores independent Boolean defaults for `structure.Outline` and `structure.Breadcrumbs`. A missing default means enabled. Keys with a language suffix such as `structure.Outline.Json` override that default across layouts. Selecting **Reset** beside an override removes the language key. SQL dialects share the `Sql` suffix. Older readers preserve the keys without applying them.
 
 Renaming a layout, changing its appearance or resetting its rows keeps its extras. A new or duplicated layout starts without extras. Deleting a layout removes its extras. Import replaces both scopes and Reset All clears them.
 

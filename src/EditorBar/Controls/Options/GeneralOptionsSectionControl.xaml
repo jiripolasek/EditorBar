@@ -46,52 +46,6 @@
                 </StackPanel>
             </GroupBox>
 
-            <GroupBox Header="Document structure">
-                <Grid>
-                    <Grid.Resources>
-                        <Style BasedOn="{StaticResource FluentComboBoxStyle}" TargetType="ComboBox">
-                            <Setter Property="Margin" Value="12,0,0,8" />
-                            <Setter Property="DisplayMemberPath" Value="Name" />
-                        </Style>
-                    </Grid.Resources>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto" />
-                        <ColumnDefinition Width="*" />
-                    </Grid.ColumnDefinitions>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                        <RowDefinition Height="Auto" />
-                    </Grid.RowDefinitions>
-                    <Label Content="_Language or file type" Target="{Binding ElementName=StructureLanguage}" />
-                    <ComboBox
-                        x:Name="StructureLanguage"
-                        Grid.Column="1"
-                        AutomationProperties.Name="Language or file type"
-                        SelectionChanged="StructureLanguageChanged" />
-                    <Label Grid.Row="1" Content="Editor Bar _Outline" Target="{Binding ElementName=OutlineChoice}" />
-                    <ComboBox
-                        x:Name="OutlineChoice"
-                        Grid.Row="1"
-                        Grid.Column="1"
-                        AutomationProperties.Name="Editor Bar Outline"
-                        SelectionChanged="StructureChoiceChanged" />
-                    <Label Grid.Row="2" Content="Code structure _breadcrumbs" Target="{Binding ElementName=BreadcrumbsChoice}" />
-                    <ComboBox
-                        x:Name="BreadcrumbsChoice"
-                        Grid.Row="2"
-                        Grid.Column="1"
-                        AutomationProperties.Name="Code structure breadcrumbs"
-                        SelectionChanged="StructureChoiceChanged" />
-                    <TextBlock
-                        x:Name="StructureHint"
-                        Grid.Row="3"
-                        Grid.ColumnSpan="2"
-                        Style="{StaticResource OptionHintStyle}" />
-                </Grid>
-            </GroupBox>
-
             <GroupBox Header="Where to show Editor Bar" Margin="0">
                 <StackPanel>
                     <CheckBox

@@ -61,7 +61,7 @@ public sealed class StructurePreferencesTests
     }
 
     [Fact]
-    public void AllSupportedFormatsHaveOnePickerEntryAndSqlDialectsShareAChoice()
+    public void AllSupportedFormatsHaveOneRowAndSqlDialectsShareAChoice()
     {
         var entries = StructurePreferences.Languages.Select(StructurePreferences.DisplayName).ToArray();
         Assert.All(Enum.GetValues<OutlineFormat>(), format => Assert.Single(entries, name => name == StructurePreferences.DisplayName(format)));
@@ -78,20 +78,24 @@ public sealed class StructurePreferencesTests
     {
         var context = await ServiceTestContext.CreateAsync();
         using var dialog = new OptionsDialogCoordinator(context.Service, context.Reports.Enqueue);
-        var editor = new GeneralOptionsSectionEditor(dialog);
-        editor.SetStructureChoice(Breadcrumbs, null, false);
-        editor.SetStructureChoice(Outline, OutlineFormat.Json, false);
+        var editor = new LanguagesOptionsSectionEditor(dialog);
+        var json = Assert.Single(editor.Languages, row => row.Matches("json", false));
+        var xml = Assert.Single(editor.Languages, row => row.Matches("XAML", false));
+        editor.Defaults.Breadcrumbs.Enabled = false;
+        json.Outline.Enabled = false;
         Assert.True(dialog.IsDirty);
         Assert.Empty(context.Store.Writes);
         dialog.Cancel();
         Assert.Null(dialog.Draft.Portable.Extras);
 
-        editor.SetStructureChoice(Outline, OutlineFormat.Json, false);
-        editor.SetStructureChoice(Outline, OutlineFormat.Json, null);
+        Assert.True(json.Outline.Enabled);
+        Assert.True(json.Breadcrumbs.Enabled);
+        json.Outline.Enabled = false;
+        json.Outline.Reset();
         Assert.False(dialog.IsDirty);
-        editor.SetStructureChoice(Breadcrumbs, null, false);
-        editor.SetStructureChoice(Breadcrumbs, OutlineFormat.Xml, true);
-        editor.SetStructureChoice(Outline, OutlineFormat.Json, false);
+        editor.Defaults.Breadcrumbs.Enabled = false;
+        xml.Breadcrumbs.Enabled = true;
+        json.Outline.Enabled = false;
         await dialog.ApplyAsync();
         Assert.True(Assert.Single(context.Changes).RequiresRowRefresh());
 
@@ -103,6 +107,36 @@ public sealed class StructurePreferencesTests
         Assert.False(settings.IsEnabled(Breadcrumbs, OutlineFormat.Python));
         Assert.True(settings.IsEnabled(Breadcrumbs, OutlineFormat.Xml));
         Assert.True(settings.IsEnabled(Outline, OutlineFormat.Python));
+    }
+
+    [Fact]
+    public async Task FilteringAndResettingOneCellKeepsOtherOverrides()
+    {
+        var context = await ServiceTestContext.CreateAsync();
+        using var dialog = new OptionsDialogCoordinator(context.Service, context.Reports.Enqueue);
+        var editor = new LanguagesOptionsSectionEditor(dialog);
+        var json = Assert.Single(editor.Languages, row => row.Matches("JsOnC", false));
+        Assert.DoesNotContain(editor.Languages, row => row.Matches("", true));
+        editor.Defaults.Outline.Enabled = false;
+        Assert.False(json.Outline.Enabled);
+        Assert.False(json.HasOverrides);
+
+        json.Outline.Enabled = true;
+        json.Breadcrumbs.Enabled = false;
+        editor.Defaults.Outline.Enabled = true;
+        Assert.True(json.Outline.IsOverride);
+        Assert.Same(json, Assert.Single(editor.Languages, row => row.Matches("", true)));
+        Assert.DoesNotContain(editor.Languages, row => row.Matches("C#", true));
+
+        json.Outline.Reset();
+        Assert.False(json.Outline.IsOverride);
+        Assert.True(json.Outline.Enabled);
+        Assert.False(json.Breadcrumbs.Enabled);
+        Assert.True(json.Matches("json", true));
+        json.Breadcrumbs.Reset();
+        Assert.False(json.Matches("json", true));
+        Assert.True(json.Breadcrumbs.Enabled);
+        Assert.False(dialog.IsDirty);
     }
 
     [Fact]

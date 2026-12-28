@@ -1017,6 +1017,9 @@ foreach ($available in 800, 122, 800) {
 $optionsShellType = $configurationAssembly.GetType('JPSoftworks.EditorBar.Controls.OptionsShellControl', $true)
 $optionsShell = [Activator]::CreateInstance($optionsShellType)
 if ($null -eq $optionsShell) { throw 'The WPF options shell constructor returned null.' }
+if ($optionsShell.FindName('SettingsListBox').Items.Title -notcontains 'Languages') {
+    throw 'The Settings navigation must include Languages.'
+}
 $layoutPadding = $optionsShell.FindName('LayoutHeader').Padding
 $assignmentKind = $optionsShell.FindName('AssignmentKind')
 $assignmentBox = $optionsShell.FindName('AssignmentPatterns')
@@ -1045,12 +1048,27 @@ if (@(Compare-Object $generalSchemaProperties $generalControlProperties).Count -
 }
 $generalSection = [Activator]::CreateInstance($generalSectionType)
 if ($null -eq $generalSection) { throw 'The WPF General options section constructor returned null.' }
-$languages = $generalSection.FindName('StructureLanguage')
-if ($languages.SelectedItem.Name -cne 'All languages (default)' -or $languages.Items.Name -notcontains 'C#' -or
-    $languages.Items.Name -notcontains 'JSON / JSONC' -or $languages.Items.Name -notcontains 'SQL') {
-    throw 'The structure settings must offer defaults and supported languages.'
-}
 $generalSection.Dispose()
+$languagesType = $configurationAssembly.GetType('JPSoftworks.EditorBar.Controls.LanguagesOptionsSectionControl', $true)
+$languagesSection = [Activator]::CreateInstance($languagesType, $true)
+$languageRows = $languagesSection.FindName('Languages')
+$languageDefaults = $languagesSection.FindName('Defaults')
+if ($languageRows -isnot [Windows.Controls.ItemsControl] -or $languageRows -is [Windows.Controls.ComboBox] -or
+    $languageRows.ItemTemplate -ne $languageDefaults.ContentTemplate) {
+    throw 'The language list and pinned defaults must use the same row template.'
+}
+$cell = $languagesSection.Resources['FeatureCell'].LoadContent()
+$cell.DataContext = [pscustomobject]@{ Name = 'Outline for JSON'; Enabled = $false; IsOverride = $true; HelpText = 'Custom'; ResetLabel = 'Reset outline' }
+$cell.Dispatcher.Invoke([Windows.Threading.DispatcherPriority]::Loaded, [Action]{})
+if ($cell.Children[0].IsChecked -or $cell.Children[1].Visibility -ne 'Visible') {
+    throw 'An overridden feature must show its effective state and a reset action.'
+}
+$cell.DataContext = [pscustomobject]@{ Name = 'Outline for JSON'; Enabled = $true; IsOverride = $false; HelpText = 'Default'; ResetLabel = 'Reset outline' }
+$cell.Dispatcher.Invoke([Windows.Threading.DispatcherPriority]::Loaded, [Action]{})
+if (!$cell.Children[0].IsChecked -or $cell.Children[1].Visibility -ne 'Collapsed') {
+    throw 'An inherited feature must follow the default and hide its reset action.'
+}
+$languagesSection.Dispose()
 $profilesSectionType = $configurationAssembly.GetType('JPSoftworks.EditorBar.Controls.ProfilesOptionsSectionControl', $true)
 $profilesSection = [Activator]::CreateInstance($profilesSectionType)
 if ($null -eq $profilesSection) { throw 'The WPF Profiles options section constructor returned null.' }
@@ -2903,4 +2921,4 @@ Assert-TrailIcons $lastTrail 'Store'
 Assert-TrailIcons $shortTrail 'Store.cs'
 
 [AppDomain]::CurrentDomain.remove_AssemblyResolve($dependencyResolver)
-Write-Output 'PASS: built VSIX assembly on .NET Framework; codec/color identity, legacy decoding, portable v1 upgrade, cross-version roaming history, fresh-install defaults, aggregate validation, preference-only draft, atomic save/reload, bounded head history, WPF breadcrumb icons and popup preferences, row resize/overflow, status bar placement, sizing and separators, grouped bottom controls, wide and narrow designer panes, dark/light rules and color picker themes, and composed WPF options-shell/General/Profiles/Designer/Matching/Integrations/Advanced construction.'
+Write-Output 'PASS: built VSIX assembly on .NET Framework; codec/color identity, legacy decoding, portable v1 upgrade, cross-version roaming history, fresh-install defaults, aggregate validation, preference-only draft, atomic save/reload, bounded head history, WPF breadcrumb icons and popup preferences, row resize/overflow, status bar placement, sizing and separators, grouped bottom controls, wide and narrow designer panes, dark/light rules and color picker themes, and composed WPF options-shell construction and language overrides.'

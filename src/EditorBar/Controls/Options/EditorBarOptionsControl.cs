@@ -20,6 +20,7 @@ public sealed class EditorBarOptionsControl : UserControl, IDisposable
 {
     private readonly OptionsShellControl _shell = new();
     private readonly GeneralOptionsSectionControl _general = new();
+    private readonly LanguagesOptionsSectionControl _languages = new();
     private readonly ProfilesOptionsSectionControl _profiles = new();
     private readonly DesignerOptionsSectionControl _designer = new();
     private readonly MatchingOptionsSectionControl _matching = new();
@@ -38,6 +39,7 @@ public sealed class EditorBarOptionsControl : UserControl, IDisposable
         this._sections =
         [
             this._general,
+            this._languages,
             this._profiles,
             this._designer,
             this._matching,
@@ -47,6 +49,7 @@ public sealed class EditorBarOptionsControl : UserControl, IDisposable
         this._sectionContents = new Dictionary<OptionsSection, FrameworkElement>
         {
             [OptionsSection.General] = this._general,
+            [OptionsSection.Languages] = this._languages,
             [OptionsSection.Profiles] = this._profiles,
             [OptionsSection.Designer] = this._designer,
             [OptionsSection.Matching] = this._matching,
