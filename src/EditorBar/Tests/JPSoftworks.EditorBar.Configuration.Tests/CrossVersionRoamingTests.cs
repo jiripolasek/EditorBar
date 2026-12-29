@@ -28,6 +28,9 @@ public sealed class CrossVersionRoamingTests
         Assert.Equal(RoamingState.Current, sync.Status.State);
         Assert.Empty(store.Uploads);
         Assert.Equal(peer.Published, store.Payload);
+        var top = device.Current.Configuration.Portable.Profiles.Single().Layouts.Top.Single();
+        var outline = Assert.Single(top.Elements, element => element.ElementId == BuiltInElementIds.ShowDocumentOutline);
+        Assert.Equal(BuiltInElementIds.LocateInSolutionExplorer, top.Elements[top.Elements.IndexOf(outline) + 1].ElementId);
 
         using var dialog = new OptionsDialogCoordinator(device, _ => { });
         var profiles = new ProfilesOptionsSectionEditor(dialog, () => "linked");

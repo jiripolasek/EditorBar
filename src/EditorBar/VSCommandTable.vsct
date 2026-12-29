@@ -1291,9 +1291,6 @@
 		<CommandPlacement guid="EditorBarCmdSet" id="ShowDocumentOutlineCommand" priority="0x0100">
 			<Parent guid="guidSHLMainMenu" id="IDG_VS_WNDO_OTRWNDWS1" />
 		</CommandPlacement>
-		<CommandPlacement guid="EditorBarCmdSet" id="ShowDocumentOutlineCommand" priority="0x0050">
-			<Parent guid="EditorBarCmdSet" id="EditorBarSettingsMenu_OptionsGroup" />
-		</CommandPlacement>
 
 		<!-- ToggleEditorBarCommand -->
 		<CommandPlacement guid="EditorBarCmdSet" id="ToggleEditorBarCommand" priority="0x0300">

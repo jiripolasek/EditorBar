@@ -213,16 +213,64 @@ internal static class PortableConfigurationDocumentMigrator
 
     private static JObject UpgradeVersionSeven(JObject document)
     {
+        var serializer = StrictJson.CreateSerializer();
         foreach (var token in RequireArray(document["profiles"]))
         {
             var layouts = RequireObject(RequireObject(token)["layouts"]);
             StrictJson.RequireProperties(layouts, "top", "bottom", "bottomControl", "bottomControlRight");
+            AddOutlineButton(layouts, serializer);
             var row = AddEmptyRow(layouts, "statusBar", "status-bar", DisplayStyle.Compact);
             row.Add("placement", nameof(StatusBarPlacement.Right));
         }
 
         document["schemaVersion"] = 8;
         return document;
+    }
+
+    private static void AddOutlineButton(JObject layouts, JsonSerializer serializer)
+    {
+        JObject? firstPopulated = null;
+        JObject? firstWithStructure = null;
+        var instanceIds = new HashSet<string>(System.StringComparer.Ordinal);
+        var rows = new[] { "top", "bottom", "bottomControl", "bottomControlRight" }
+            .SelectMany(surface => RequireArray(layouts[surface]))
+            .Select(RequireObject);
+        foreach (var row in rows)
+        {
+            foreach (var element in RequireArray(row["elements"]).Select(RequireObject))
+            {
+                var id = StrictJson.String(element["elementId"]);
+                if (id == BuiltInElementIds.ShowDocumentOutline)
+                {
+                    return;
+                }
+
+                instanceIds.Add(StrictJson.String(element["instanceId"]));
+                if (id == BuiltInElementIds.StructureBreadcrumbs)
+                {
+                    firstWithStructure ??= row;
+                }
+
+                if (!LayoutElementCatalog.IsStructural(id))
+                {
+                    firstPopulated ??= row;
+                }
+            }
+        }
+
+        var target = firstWithStructure ?? firstPopulated;
+        if (target == null)
+        {
+            return;
+        }
+
+        var elements = RequireArray(target["elements"]);
+        var elementIds = elements.Select(element => StrictJson.String(element["elementId"])).ToList();
+        var spacer = elementIds.IndexOf(BuiltInElementIds.FlexibleSpace);
+        var end = elementIds.Last() == BuiltInElementIds.Options ? elements.Count - 1 : elements.Count;
+        var instanceId = GetUniqueId(StrictJson.String(target["id"]) + "/" + BuiltInElementIds.ShowDocumentOutline, instanceIds);
+        var button = new LayoutElement(instanceId, BuiltInElementIds.ShowDocumentOutline);
+        elements.Insert(spacer >= 0 ? spacer + 1 : end, JObject.FromObject(button, serializer));
     }
 
     private static void UpgradeLayouts(JObject layouts, JsonSerializer serializer, JObject? popupDefaults)
@@ -250,20 +298,25 @@ internal static class PortableConfigurationDocumentMigrator
             }
         }
 
+        var empty = new JObject
+        {
+            ["id"] = GetUniqueId(baseId, ids),
+            ["density"] = density.ToString(),
+            ["elements"] = new JArray(),
+        };
+        layouts.Add(name, new JArray(empty));
+        return empty;
+    }
+
+    private static string GetUniqueId(string baseId, ISet<string> ids)
+    {
         var id = baseId;
         for (var suffix = 2; ids.Contains(id); suffix++)
         {
             id = baseId + "-" + suffix.ToString(System.Globalization.CultureInfo.InvariantCulture);
         }
 
-        var empty = new JObject
-        {
-            ["id"] = id,
-            ["density"] = density.ToString(),
-            ["elements"] = new JArray(),
-        };
-        layouts.Add(name, new JArray(empty));
-        return empty;
+        return id;
     }
 
     private static void UpgradeBreadcrumbs(JArray elements, JsonSerializer serializer, JObject? profileDefaults = null)
@@ -330,12 +383,7 @@ internal static class PortableConfigurationDocumentMigrator
 
         if (trailing.Count > 0)
         {
-            var candidate = spacerInstanceId;
-            for (var suffix = 2; usedInstanceIds.Contains(candidate); suffix++)
-            {
-                candidate = spacerInstanceId + "-" + suffix.ToString(System.Globalization.CultureInfo.InvariantCulture);
-            }
-
+            var candidate = GetUniqueId(spacerInstanceId, usedInstanceIds);
             usedInstanceIds.Add(candidate);
             elements.Add(new JObject
             {
@@ -445,13 +493,7 @@ internal static class PortableConfigurationDocumentMigrator
             return;
         }
 
-        var baseInstanceId = firstFunctionalSurfaceId + "/options";
-        var instanceId = baseInstanceId;
-        for (var suffix = 2; usedInstanceIds.Contains(instanceId); suffix++)
-        {
-            instanceId = baseInstanceId + "-" + suffix.ToString(System.Globalization.CultureInfo.InvariantCulture);
-        }
-
+        var instanceId = GetUniqueId(firstFunctionalSurfaceId + "/options", usedInstanceIds);
         usedInstanceIds.Add(instanceId);
         firstFunctionalSurface.Add(new JObject
         {

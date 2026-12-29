@@ -14,6 +14,8 @@ A chain marks adjacent breadcrumb segments that share a style. **Linked to** nam
 
 Select **Location breadcrumbs** to choose **Tree**, **List** or **Remember last used** for filtered file and folder results. **Remember last used** follows your last choice across layouts. Code members always appear in a list. Each segment has its own **Show the filter box before typing** setting, even when styles are linked. The file name belongs to Location breadcrumbs.
 
+The default top row includes **Show Editor Bar Outline** next to **Locate in Solution Explorer**. When upgrading from 5.1 or earlier, each layout gets the button on its first row with **Code structure**, or on its first nonempty bar if none has **Code structure**. To move or remove the button, open **Editor bars**. You can add it back from **Navigation**.
+
 In **Settings > Languages**, **Document structure** enables the outline and makes structural breadcrumbs available to layouts. **All languages (default)** starts checked. To skip JSON, type `json` in **Filter languages** and clear **Document structure** in the **JSON / JSONC** row. The file name and location actions stay available.
 
 Choose **Show overrides only** to review customized languages. Choose **Reset** beside a language to follow the default again. Changes apply to open documents when you choose **Apply** or **OK**.

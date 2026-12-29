@@ -293,6 +293,7 @@ internal static class LegacyConfigurationMigrator
         AddElement(BuiltInElementIds.StructureBreadcrumbs, Get<bool>(values, "ShowCodeStructureBreadcrumbs"));
         AddElement(BuiltInElementIds.FileLabel, Get<FileLabel>(values, "FileLabelStyle") != FileLabel.Hidden);
         AddElement(BuiltInElementIds.FlexibleSpace);
+        AddElement(BuiltInElementIds.ShowDocumentOutline);
         AddElement(BuiltInElementIds.LocateInSolutionExplorer, Get<bool>(values, "ShowLocateInSolutionExplorerButton"));
         AddElement(BuiltInElementIds.DebugInformation);
         AddElement(BuiltInElementIds.OpenDefaultEditor, Get<bool>(values, "ShowOpenDefaultEditorButton"));

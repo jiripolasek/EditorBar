@@ -386,6 +386,8 @@ public sealed class ProfileLayoutsOptionsEditorTests
         var tool = Assert.Single(Assert.Single(LayoutElementCatalog.GetToolboxGroups(search)));
         Assert.Equal(elementId, tool.ElementId);
         Assert.Equal(kind, tool.ToolboxKind);
+        var outline = Assert.Single(editor.Elements, item => item.ElementId == BuiltInElementIds.ShowDocumentOutline);
+        editor.RemoveElement(outline.InstanceId);
         Assert.DoesNotContain(editor.Elements, item => item.ElementId == tool.ElementId);
         Assert.Equal(BuiltInElementIds.Options, editor.Elements.Last().ElementId);
         editor.AddElement(tool, TopRow, editor.Elements.Length - 1);

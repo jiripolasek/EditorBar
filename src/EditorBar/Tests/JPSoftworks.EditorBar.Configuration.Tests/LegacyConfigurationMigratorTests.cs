@@ -244,6 +244,7 @@ public sealed class LegacyConfigurationMigratorTests
             {
                 BuiltInElementIds.LocationBreadcrumbs,
                 BuiltInElementIds.FlexibleSpace,
+                BuiltInElementIds.ShowDocumentOutline,
                 BuiltInElementIds.LocateInSolutionExplorer,
                 BuiltInElementIds.DebugInformation,
                 BuiltInElementIds.OpenExternalEditor,
@@ -257,7 +258,7 @@ public sealed class LegacyConfigurationMigratorTests
         Assert.DoesNotContain(surface.Elements, item => item.ElementId == BuiltInElementIds.OpenTerminal);
         Assert.Contains(surface.Elements, item => item.ElementId == BuiltInElementIds.DebugInformation); // Machine.DebugMode controls runtime availability.
         Assert.All(surface.Elements, item => Assert.True(instanceIds.Add(item.InstanceId)));
-        Assert.Equal(7, instanceIds.Count);
+        Assert.Equal(8, instanceIds.Count);
         Assert.Empty(layouts.Bottom[0].Elements);
         Assert.Empty(layouts.BottomControl[0].Elements);
     }

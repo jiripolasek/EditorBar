@@ -163,6 +163,15 @@ public sealed class V5CompatibilityTests
                 ["density"] = "Compact",
                 ["elements"] = new JArray(),
             });
+            var target = profile["layouts"]!["top"]![isCSharp ? 1 : 0]!;
+            var elements = (JArray)target["elements"]!;
+            elements.Insert(elements.Count - 1, new JObject
+            {
+                ["instanceId"] = isCSharp ? "members/show-document-outline" : "top/show-document-outline",
+                ["elementId"] = BuiltInElementIds.ShowDocumentOutline,
+                ["overflowBehavior"] = "Automatic",
+                ["settings"] = new JObject(),
+            });
             foreach (var element in profile.SelectTokens("layouts.*[*].elements[*]"))
             {
                 if ((string?)element["elementId"] is BuiltInElementIds.LocationBreadcrumbs or BuiltInElementIds.StructureBreadcrumbs)
