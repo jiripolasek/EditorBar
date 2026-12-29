@@ -11,7 +11,7 @@
     d:DesignHeight="330"
     d:DesignWidth="700"
     Heading="Arrange your editor bars"
-    Subheading="Stack Normal or Compact rows above the editor, below it, or beside the zoom control."
+    Subheading="Place tools above or below the editor, beside the zoom control or in the status bar."
     mc:Ignorable="d">
     <local:WhatsNewPageControl.Resources>
         <Style x:Key="Tile" TargetType="Border">
@@ -40,14 +40,14 @@
                 <Border Padding="12" Background="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBackgroundBrushKey}}" CornerRadius="0,0,6,6">
                     <DockPanel>
                         <Border Style="{StaticResource Tile}">
-                            <TextBlock Text="Location" />
+                            <TextBlock Text="Location breadcrumbs" />
                         </Border>
                         <Border
                             Padding="11,7"
                             BorderBrush="{DynamicResource {x:Static platformUI:EnvironmentColors.SystemHighlightBrushKey}}"
                             BorderThickness="2"
                             Style="{StaticResource Tile}">
-                            <TextBlock Text="Structure" />
+                            <TextBlock Text="Code structure" />
                         </Border>
                         <Border Margin="0" DockPanel.Dock="Right" Style="{StaticResource Tile}">
                             <imaging:CrispImage Moniker="{x:Static catalog:KnownMonikers.Settings}" />

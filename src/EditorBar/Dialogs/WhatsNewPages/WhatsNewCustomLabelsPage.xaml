@@ -1,0 +1,127 @@
+<local:WhatsNewPageControl
+    x:Class="JPSoftworks.EditorBar.Dialogs.WhatsNewPages.WhatsNewCustomLabelsPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:catalog="clr-namespace:Microsoft.VisualStudio.Imaging;assembly=Microsoft.VisualStudio.ImageCatalog"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:imaging="clr-namespace:Microsoft.VisualStudio.Imaging;assembly=Microsoft.VisualStudio.Imaging"
+    xmlns:local="clr-namespace:JPSoftworks.EditorBar.Dialogs.WhatsNewPages"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:platformUI="clr-namespace:Microsoft.VisualStudio.PlatformUI;assembly=Microsoft.VisualStudio.Shell.15.0"
+    xmlns:shell="clr-namespace:Microsoft.VisualStudio.Shell;assembly=Microsoft.VisualStudio.Shell.15.0"
+    d:DesignHeight="330"
+    d:DesignWidth="700"
+    Heading="Build a custom label"
+    Subheading="Try expanding the variables, then move the label to the other side of the scrollbar."
+    mc:Ignorable="d">
+    <StackPanel VerticalAlignment="Center">
+        <Border Style="{DynamicResource PreviewBorderStyle}">
+            <StackPanel>
+                <DockPanel Margin="14,12">
+                    <CheckBox
+                        x:Name="ExpandVariables"
+                        DockPanel.Dock="Right"
+                        Margin="18,0,0,0"
+                        VerticalAlignment="Center"
+                        Content="Expand variables"
+                        IsChecked="True"
+                        Style="{DynamicResource {x:Static shell:VsResourceKeys.ThemedDialogCheckBoxStyleKey}}" />
+                    <imaging:CrispImage Margin="0,0,6,0" Moniker="{x:Static catalog:KnownMonikers.Label}" />
+                    <TextBlock Margin="0,0,14,0" VerticalAlignment="Center" FontWeight="SemiBold" Text="Custom label" />
+                    <TextBox
+                        x:Name="TemplateText"
+                        Padding="6,4"
+                        AutomationProperties.Name="Example label text"
+                        FontFamily="Consolas"
+                        IsReadOnly="True"
+                        Style="{DynamicResource {x:Static shell:VsResourceKeys.ThemedDialogTextBoxStyleKey}}" />
+                </DockPanel>
+                <StackPanel Margin="14,4,14,12" Orientation="Horizontal">
+                    <TextBlock Margin="0,0,18,0" VerticalAlignment="Center" FontWeight="SemiBold" Text="Bottom controls bar" />
+                    <RadioButton
+                        x:Name="LeftSide"
+                        Margin="0,0,14,0"
+                        Content="Left"
+                        IsChecked="True"
+                        Style="{DynamicResource {x:Static shell:VsResourceKeys.ThemedDialogRadioButtonStyleKey}}" />
+                    <RadioButton
+                        x:Name="RightSide"
+                        Content="Right"
+                        Style="{DynamicResource {x:Static shell:VsResourceKeys.ThemedDialogRadioButtonStyleKey}}" />
+                </StackPanel>
+                <Border Padding="14,13" Background="{DynamicResource PreviewBarBackground}" CornerRadius="0,0,5,5">
+                    <DockPanel AutomationProperties.Name="Bottom controls bar preview">
+                        <TextBlock VerticalAlignment="Center" Text="100%" />
+                        <Path Margin="8,0,12,0" VerticalAlignment="Center" Data="M0,0 L4,4 8,0" Stroke="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowTextBrushKey}}" />
+                        <Border
+                            Margin="4,0"
+                            Padding="10,5"
+                            Background="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBackgroundBrushKey}}"
+                            BorderBrush="{DynamicResource {x:Static platformUI:EnvironmentColors.SystemHighlightBrushKey}}"
+                            BorderThickness="1"
+                            CornerRadius="4">
+                            <Border.Style>
+                                <Style TargetType="Border">
+                                    <Style.Triggers>
+                                        <DataTrigger Binding="{Binding IsChecked, ElementName=RightSide}" Value="True">
+                                            <Setter Property="DockPanel.Dock" Value="Right" />
+                                        </DataTrigger>
+                                    </Style.Triggers>
+                                </Style>
+                            </Border.Style>
+                            <TextBlock x:Name="LabelPreview" AutomationProperties.LiveSetting="Polite" TextTrimming="CharacterEllipsis" />
+                        </Border>
+                        <Grid x:Name="ScrollbarPreview" Margin="8,0" VerticalAlignment="Center">
+                            <Grid.ColumnDefinitions>
+                                <ColumnDefinition Width="16" />
+                                <ColumnDefinition Width="3*" />
+                                <ColumnDefinition Width="2*" />
+                                <ColumnDefinition Width="16" />
+                            </Grid.ColumnDefinitions>
+                            <Path VerticalAlignment="Center" Data="M4,0 L0,4 4,8 Z" Fill="{DynamicResource {x:Static platformUI:EnvironmentColors.SystemGrayTextBrushKey}}" />
+                            <Border Grid.Column="1" Height="6" Background="{DynamicResource {x:Static platformUI:EnvironmentColors.SystemGrayTextBrushKey}}" CornerRadius="3" />
+                            <Path Grid.Column="3" HorizontalAlignment="Right" VerticalAlignment="Center" Data="M0,0 L4,4 0,8 Z" Fill="{DynamicResource {x:Static platformUI:EnvironmentColors.SystemGrayTextBrushKey}}" />
+                        </Grid>
+                    </DockPanel>
+                </Border>
+            </StackPanel>
+        </Border>
+
+        <Grid Margin="0,20,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="24" />
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="24" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <StackPanel Grid.Column="0">
+                <DockPanel>
+                    <imaging:CrispImage Margin="0,0,8,0" Moniker="{x:Static catalog:KnownMonikers.ToolBox}" />
+                    <TextBlock FontSize="15" FontWeight="SemiBold" Text="Add a label" TextWrapping="Wrap" />
+                </DockPanel>
+                <TextBlock Margin="0,6,0,0" TextWrapping="Wrap">
+                    Search the <Bold>Toolbox</Bold> for <Bold>Custom label</Bold> and drag it onto a row. Use <Bold>Ctrl+Z</Bold> to undo a move or <Bold>Ctrl+Y</Bold> to redo it.
+                </TextBlock>
+            </StackPanel>
+            <StackPanel Grid.Column="2">
+                <DockPanel>
+                    <imaging:CrispImage Margin="0,0,8,0" Moniker="{x:Static catalog:KnownMonikers.Label}" />
+                    <TextBlock FontSize="15" FontWeight="SemiBold" Text="Insert variables" TextWrapping="Wrap" />
+                </DockPanel>
+                <TextBlock Margin="0,6,0,0" TextWrapping="Wrap">
+                    In <Bold>Properties</Bold>, turn on <Bold>Expand variables</Bold>. Choose <Bold>Insert variable</Bold> to add file, solution, Git or environment values.
+                </TextBlock>
+            </StackPanel>
+            <StackPanel Grid.Column="4">
+                <DockPanel>
+                    <imaging:CrispImage Margin="0,0,8,0" Moniker="{x:Static catalog:KnownMonikers.ColorPalette}" />
+                    <TextBlock FontSize="15" FontWeight="SemiBold" Text="Style each layout" TextWrapping="Wrap" />
+                </DockPanel>
+                <TextBlock Margin="0,6,0,0" TextWrapping="Wrap">
+                    Open <Bold>Appearance</Bold> to choose a breadcrumb style and icons for each layout. Set separate colors for light and dark editors.
+                </TextBlock>
+            </StackPanel>
+        </Grid>
+    </StackPanel>
+</local:WhatsNewPageControl>
