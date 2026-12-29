@@ -389,6 +389,18 @@ public sealed class RowLayoutTests
         Assert.Equal(new RowItem(show), Assert.Single(disabled.Items));
     }
 
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void DefaultTopRowOffersTheOutlineButtonRegardlessOfLanguageSettings(bool structureEnabled)
+    {
+        var top = ConfigurationDefaults.CreatePortable().Profiles.Single().Layouts.Top.Single();
+        var layout = new RowLayout(top, ConfigurationDefaults.CreateMachine(), structureEnabled);
+
+        var button = Assert.Single(layout.Items, item => item.Contains(BuiltInElementIds.ShowDocumentOutline));
+        Assert.Equal(layout.SpacerIndex + 1, layout.Items.IndexOf(button));
+    }
+
     [Fact]
     public void EnablingStructureDoesNotAddBreadcrumbsToALayoutWithoutThem()
     {

@@ -383,6 +383,7 @@ public sealed class ConfigurationSerializationTests
                 BuiltInElementIds.LocationBreadcrumbs,
                 BuiltInElementIds.StructureBreadcrumbs,
                 BuiltInElementIds.FlexibleSpace,
+                BuiltInElementIds.ShowDocumentOutline,
                 BuiltInElementIds.LocateInSolutionExplorer,
                 BuiltInElementIds.DebugInformation,
                 BuiltInElementIds.OpenDefaultEditor,
@@ -962,6 +963,58 @@ public sealed class ConfigurationSerializationTests
         (string?)element["elementId"] is BuiltInElementIds.LocationBreadcrumbs or BuiltInElementIds.StructureBreadcrumbs;
 
     [Fact]
+    public void VersionSevenAddsOutlineToTheFirstStructureRowAndRespectsLaterRemoval()
+    {
+        var document = CreateVersionSevenPortableDocument();
+        FindElement(document, BuiltInElementIds.ShowDocumentOutline).Remove();
+        var layouts = document["profiles"]![0]!["layouts"]!;
+        var structure = FindElement(document, BuiltInElementIds.StructureBreadcrumbs);
+        structure.Remove();
+        ((JArray)layouts["bottomControl"]![0]!["elements"]!).Add(structure);
+        var other = (JObject)structure.DeepClone();
+        other["instanceId"] = "bottom-control/show-document-outline";
+        ((JArray)layouts["bottomControlRight"]![0]!["elements"]!).Add(other);
+
+        var upgraded = ConfigurationJsonSerializer.DeserializePortable(document.ToString());
+        var result = upgraded.Profiles.Single().Layouts;
+        var button = Assert.Single(result.AllElements, element => element.ElementId == BuiltInElementIds.ShowDocumentOutline);
+        Assert.Equal("bottom-control/show-document-outline-2", button.InstanceId);
+        Assert.Equal(button, result.BottomControl[0].Elements[^1]);
+
+        var saved = JObject.Parse(ConfigurationJsonSerializer.SerializePortable(upgraded));
+        FindElement(saved, BuiltInElementIds.ShowDocumentOutline).Remove();
+        var reloaded = ConfigurationJsonSerializer.DeserializePortable(saved.ToString());
+        Assert.DoesNotContain(reloaded.Profiles.Single().Layouts.AllElements, element => element.ElementId == BuiltInElementIds.ShowDocumentOutline);
+    }
+
+    [Theory]
+    [InlineData(true)]
+    [InlineData(false)]
+    public void VersionSevenSkipsEmptyAndSpacerOnlyRowsWhenLookingForAnOutlineFallback(bool hasBar)
+    {
+        var document = CreateVersionSevenPortableDocument();
+        var layouts = document["profiles"]![0]!["layouts"]!;
+        var spacer = FindElement(document, BuiltInElementIds.FlexibleSpace);
+        var options = FindElement(document, BuiltInElementIds.Options);
+        layouts["top"]![0]!["elements"] = new JArray(spacer);
+        if (hasBar)
+        {
+            layouts["bottom"]![0]!["elements"] = new JArray(options);
+        }
+
+        var result = ConfigurationJsonSerializer.DeserializePortable(document.ToString()).Profiles.Single().Layouts;
+        Assert.False(result.Top[0].IsDisplayed);
+        if (hasBar)
+        {
+            Assert.Equal([BuiltInElementIds.ShowDocumentOutline, BuiltInElementIds.Options], result.Bottom[0].Elements.Select(e => e.ElementId));
+        }
+        else
+        {
+            Assert.False(result.HasFunctionalElements);
+        }
+    }
+
+    [Fact]
     public void VersionSevenAddsAnEmptyStatusBarToEachLayoutAndKeepsExistingRows()
     {
         var document = CreateVersionSevenPortableDocument();
@@ -971,6 +1024,9 @@ public sealed class ConfigurationSerializationTests
         second["name"] = "Code";
         second["layouts"]!["top"]![0]!["id"] = "status-bar";
         second["layouts"]!["bottom"]![0]!["id"] = "status-bar-2";
+        var outline = FindElement(second, BuiltInElementIds.ShowDocumentOutline);
+        outline.Remove();
+        ((JArray)second["layouts"]!["bottom"]![0]!["elements"]!).Add(outline);
         profiles.Add(second);
 
         var upgraded = ConfigurationJsonSerializer.DeserializePortable(document.ToString());
@@ -1099,6 +1155,7 @@ public sealed class ConfigurationSerializationTests
     private static JObject CreateVersionFourPortableDocument()
     {
         var document = CreateVersionFivePortableDocument();
+        FindElement(document, BuiltInElementIds.ShowDocumentOutline).Remove();
         foreach (var profileToken in (JArray)document["profiles"]!)
         {
             var layouts = (JObject)profileToken["layouts"]!;

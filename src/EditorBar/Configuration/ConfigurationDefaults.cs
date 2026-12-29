@@ -66,6 +66,7 @@ internal static class ConfigurationDefaults
                 Element(BuiltInElementIds.LocationBreadcrumbs),
                 Element(BuiltInElementIds.StructureBreadcrumbs),
                 Element(BuiltInElementIds.FlexibleSpace),
+                Element(BuiltInElementIds.ShowDocumentOutline),
                 Element(BuiltInElementIds.LocateInSolutionExplorer),
                 Element(BuiltInElementIds.DebugInformation),
                 Element(BuiltInElementIds.OpenDefaultEditor),
