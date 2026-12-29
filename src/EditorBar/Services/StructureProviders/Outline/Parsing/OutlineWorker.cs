@@ -13,6 +13,8 @@ namespace JPSoftworks.EditorBar.Services.StructureProviders.Outline.Parsing;
 
 internal static class OutlineWorker
 {
+    internal const string ExecutableName = "JPSoftworks.EditorBar.Worker.exe";
+
     private static readonly Host Default = new();
     private static readonly Host PowerShell = new(PowerShellRuntime.FindPowerShell7);
     private static readonly Host WindowsPowerShell = new(static () => []);
@@ -240,8 +242,8 @@ internal static class OutlineWorker
 #else
             string root = Path.GetDirectoryName(assembly.Location)!;
 #endif
-            string directory = Path.Combine(root, "TreeSitter");
-            startInfo ??= new ProcessStartInfo(Path.Combine(directory, "EditorBar.TreeSitter.exe"));
+            string directory = Path.Combine(root, "Worker");
+            startInfo ??= new ProcessStartInfo(Path.Combine(directory, ExecutableName));
             startInfo.CreateNoWindow = true;
             startInfo.UseShellExecute = false;
             startInfo.WorkingDirectory = directory;

@@ -1,12 +1,12 @@
 <Project>
-  <PropertyGroup Condition="'$(MSBuildProjectName)' != 'EditorBar.TreeSitter'">
+  <PropertyGroup Condition="'$(MSBuildProjectName)' != 'JPSoftworks.EditorBar.Worker'">
     <WorkerDirectory>$(MSBuildThisFileDirectory)bin\$(Configuration)\net48</WorkerDirectory>
-    <WorkerFolder>TreeSitter\</WorkerFolder>
+    <WorkerFolder>Worker\</WorkerFolder>
     <TreeSitterRuntimeRoot>$(WorkerDirectory)</TreeSitterRuntimeRoot>
   </PropertyGroup>
   <ItemGroup Condition="'$(WorkerDirectory)' != ''">
-    <Content Include="$(WorkerDirectory)\EditorBar.TreeSitter.exe;$(WorkerDirectory)\TreeSitter.dll;$(WorkerDirectory)\YamlDotNet.dll"
-             Link="TreeSitter\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" IncludeInVSIX="true" Visible="false" />
+    <Content Include="$(WorkerDirectory)\JPSoftworks.EditorBar.Worker.exe;$(WorkerDirectory)\TreeSitter.dll;$(WorkerDirectory)\YamlDotNet.dll"
+             Link="$(WorkerFolder)%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" IncludeInVSIX="true" Visible="false" />
   </ItemGroup>
   <ItemGroup>
     <_GrammarFile Include="tree-sitter.dll" />

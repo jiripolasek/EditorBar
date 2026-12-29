@@ -19,7 +19,7 @@ internal static class PowerShellRuntime
     private const string Arguments = "-NoLogo -NoProfile -NonInteractive -Command \"" +
         "if ($PSVersionTable.PSVersion.Major -ne 7 -or $PSVersionTable.PSVersion.PreReleaseLabel) { exit 1 }; " +
         "$PSModuleAutoLoadingPreference = 'None'; " +
-        "exit [Reflection.Assembly]::LoadFrom([IO.Path]::GetFullPath('EditorBar.TreeSitter.exe')).EntryPoint.Invoke($null, $null)\"";
+        $"exit [Reflection.Assembly]::LoadFrom([IO.Path]::GetFullPath('{OutlineWorker.ExecutableName}')).EntryPoint.Invoke($null, $null)\"";
 
     public static IReadOnlyList<ProcessStartInfo> FindPowerShell7()
     {

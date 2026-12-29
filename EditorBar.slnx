@@ -12,7 +12,7 @@
     <File Path="Settings.XamlStyler" />
     <File Path="StyleCop.json" />
   </Folder>
-  <Project Path="src/EditorBar.TreeSitter/EditorBar.TreeSitter.csproj" />
+  <Project Path="src/EditorBar.Worker/JPSoftworks.EditorBar.Worker.csproj" />
   <Folder Name="/Tests/">
     <Project Path="src/EditorBar/Tests/JPSoftworks.EditorBar.Configuration.Tests/JPSoftworks.EditorBar.Configuration.Tests.csproj" />
     <Project Path="src/EditorBar/Tests/JPSoftworks.EditorBar.Roslyn.Tests/JPSoftworks.EditorBar.Roslyn.Tests.csproj" />

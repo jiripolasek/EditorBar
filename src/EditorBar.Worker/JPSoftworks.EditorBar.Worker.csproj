@@ -24,5 +24,5 @@
   <PropertyGroup>
     <TreeSitterRuntimeRoot>$(PkgTreeSitter_DotNet)</TreeSitterRuntimeRoot>
   </PropertyGroup>
-  <Import Project="TreeSitterAssets.props" />
+  <Import Project="WorkerAssets.props" />
 </Project>

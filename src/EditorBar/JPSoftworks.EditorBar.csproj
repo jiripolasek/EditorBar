@@ -951,9 +951,9 @@
   </ItemGroup>
   <ItemGroup />
   <ItemGroup>
-    <ProjectReference Include="..\EditorBar.TreeSitter\EditorBar.TreeSitter.csproj" ReferenceOutputAssembly="false" Private="false" />
+    <ProjectReference Include="..\EditorBar.Worker\JPSoftworks.EditorBar.Worker.csproj" ReferenceOutputAssembly="false" Private="false" />
   </ItemGroup>
-  <Import Project="..\EditorBar.TreeSitter\TreeSitterAssets.props" />
+  <Import Project="..\EditorBar.Worker\WorkerAssets.props" />
   <Import Project="$(MSBuildToolsPath)\Microsoft.CSharp.targets" />
   <Import Project="$(VSToolsPath)\VSSDK\Microsoft.VsSDK.targets" Condition="'$(VSToolsPath)' != ''" />
   <!-- To modify your build process, add your task inside one of the targets below and uncomment it. 
