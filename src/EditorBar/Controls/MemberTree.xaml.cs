@@ -25,6 +25,7 @@ namespace JPSoftworks.EditorBar.Controls;
 public partial class MemberTree : UserControl
 {
     private static readonly TimeSpan FilterThrottleDelay = TimeSpan.FromMilliseconds(350);
+    private static readonly TimeSpan OutlineFilterDelay = TimeSpan.FromMilliseconds(150);
 
     private readonly bool _docked;
     private readonly MemberTree? _filterOwner;
@@ -75,7 +76,7 @@ public partial class MemberTree : UserControl
         this._showFilterBoxWhenEmpty = preferences?.Settings.ShowFilterBoxWhenEmpty == true;
         this._defaultListResultsView = preferences?.PreferList == true;
         this._branch = new Branch(this._items);
-        this.TreeView.ItemsSource = this._items;
+        this.SetResultsView(false);
         this.ShowNotice((this._items as StructureTreeItems)?.GetNotice());
         this.Unloaded += (_, _) => this._filterDebounceCancellationTokenSource?.Cancel();
         this.ApplyEmptyFilterVisibilityPreference();
@@ -125,7 +126,6 @@ public partial class MemberTree : UserControl
             return;
         }
 
-        this.TreeView.ItemsSource = this._items;
         this.ResultsListBox.ItemsSource = null;
         this.SetResultsView(false);
         this.ShowNotice((this._items as StructureTreeItems)?.GetNotice());
@@ -142,13 +142,27 @@ public partial class MemberTree : UserControl
     private void CancelPendingSelection()
     {
         this.CancelLocate();
-        this.TreeView.LayoutUpdated -= this._pendingSelectFirstItemHandler;
-        this.ResultsListBox.LayoutUpdated -= this._pendingSelectFirstItemHandler;
-        this.TreeView.LayoutUpdated -= this._pendingSelectSpecificTreeItemHandler;
-        this._pendingSelectFirstItemHandler = this._pendingSelectSpecificTreeItemHandler = null;
+        this.CancelFirstItemSelection();
+        if (this._pendingSelectSpecificTreeItemHandler != null)
+        {
+            this.TreeView.LayoutUpdated -= this._pendingSelectSpecificTreeItemHandler;
+            this._pendingSelectSpecificTreeItemHandler = null;
+        }
     }
 
-    internal bool IsBrowsingBranch => this._branch.Previous != null;
+    private void CancelFirstItemSelection()
+    {
+        if (this._pendingSelectFirstItemHandler != null)
+        {
+            this.TreeView.LayoutUpdated -= this._pendingSelectFirstItemHandler;
+            this.ResultsListBox.LayoutUpdated -= this._pendingSelectFirstItemHandler;
+            this._pendingSelectFirstItemHandler = null;
+        }
+    }
+
+    private OutlinePopupPage? PopupPage => (this._branch.Items as StructureTreeItems)?.Page;
+
+    internal bool IsBrowsingBranch => this._branch.Previous != null || this.PopupPage?.Previous != null;
 
     internal void TrackCaret(OutlineNode? symbol, bool force = false)
     {
@@ -341,8 +355,6 @@ public partial class MemberTree : UserControl
     private void ShowBranch(Branch branch, bool showList = false, MemberTreeItemViewModel? returnTo = null)
     {
         this._branch = branch;
-        this.BranchName.Text = branch.Parent?.PrimaryName ?? (this.IsBrowsingBranch ? "Located symbol" : null);
-        this.TreeView.ItemsSource = branch.Items;
         this.SetResultsView(showList);
         if (returnTo != null)
         {
@@ -368,6 +380,10 @@ public partial class MemberTree : UserControl
                 this.LocationClosed?.Invoke(this, EventArgs.Empty);
             }
         }
+        else if (this._branch.Items is StructureTreeItems items && items.PreviousPage() is { } page)
+        {
+            this.ShowBranch(new Branch(page));
+        }
     }
 
     private void TreeViewItem_OnLoaded(object sender, RoutedEventArgs e)
@@ -379,7 +395,11 @@ public partial class MemberTree : UserControl
                 treeViewItem.IsExpanded = true;
             }
 
-            if (this._docked && this.FilterTextBox.Text.Length == 0 && this.ContainsCaret(item))
+            if (this.PopupPage is { } page && item.Symbol == page.Target)
+            {
+                this.SelectTreeContainer(treeViewItem, expand: false);
+            }
+            else if (this._docked && this.FilterTextBox.Text.Length == 0 && this.ContainsCaret(item))
             {
                 this.RevealCaretItem(treeViewItem, item);
             }
@@ -747,7 +767,8 @@ public partial class MemberTree : UserControl
         {
             if (debounce && !string.IsNullOrWhiteSpace(this.FilterTextBox.Text))
             {
-                await Task.Delay(FilterThrottleDelay, cancellationToken);
+                var delay = !this._docked && this._items is StructureTreeItems ? OutlineFilterDelay : FilterThrottleDelay;
+                await Task.Delay(delay, cancellationToken);
             }
 
             await this.ApplyFilterAsync(version, cancellationToken);
@@ -834,6 +855,9 @@ public partial class MemberTree : UserControl
         bool preferList = false)
     {
         this._branchBeforeSearch ??= this._branch;
+
+        // A search spans all pages. Avoid expanding the full path again unless the user selects Tree.
+        preferList |= this._branchBeforeSearch.Items is StructureTreeItems { Page.Previous: not null };
         this.ResultsListBox.ItemsSource = flatListItems;
         this.ShowBranch(new Branch(filteredItems), this._manualListResultsView ?? (this._defaultListResultsView || preferList));
         this.UpdatePlaceholders(flatListItems.Count > 0);
@@ -941,6 +965,7 @@ public partial class MemberTree : UserControl
 
     private void SelectFirstItem()
     {
+        this.CancelFirstItemSelection();
         if (this.IsListResultsViewActive)
         {
             this.SelectFirstListItem();
@@ -955,11 +980,6 @@ public partial class MemberTree : UserControl
         if (this.TrySelectFirstItem())
         {
             return;
-        }
-
-        if (this._pendingSelectFirstItemHandler != null)
-        {
-            this.TreeView.LayoutUpdated -= this._pendingSelectFirstItemHandler;
         }
 
         this._pendingSelectFirstItemHandler = (_, _) =>
@@ -991,11 +1011,6 @@ public partial class MemberTree : UserControl
             return;
         }
 
-        if (this._pendingSelectFirstItemHandler != null)
-        {
-            this.ResultsListBox.LayoutUpdated -= this._pendingSelectFirstItemHandler;
-        }
-
         this._pendingSelectFirstItemHandler = (_, _) =>
         {
             if (!this.TrySelectFirstListItem())
@@ -1015,6 +1030,11 @@ public partial class MemberTree : UserControl
 
     private bool TrySelectFirstItem()
     {
+        if (this.PopupPage is { } page && this.TreeView.SelectedItem is MemberTreeItemViewModel selected && selected.Symbol == page.Target)
+        {
+            return true;
+        }
+
         if (this.TreeView.ItemContainerGenerator.ContainerFromIndex(0) is not TreeViewItem firstItem)
         {
             return false;
@@ -1166,7 +1186,17 @@ public partial class MemberTree : UserControl
 
     private void SetResultsView(bool showList)
     {
-        var canShowList = showList && this.ResultsListBox.HasItems;
+        bool canShowList = showList && this.ResultsListBox.HasItems;
+
+        // A popup can reuse its tree during a list search. A docked outline may change snapshots.
+        if (!canShowList || this._docked || this._items is not StructureTreeItems)
+        {
+            this.TreeView.ItemsSource = this._branch.Items;
+        }
+
+        this.BranchName.Text = this.PopupPage is { Previous: not null } page
+            ? page.Root.Name
+            : this._branch.Parent?.PrimaryName ?? (this.IsBrowsingBranch ? "Located symbol" : null);
         this.BranchHeader.Visibility = !canShowList && this.IsBrowsingBranch ? Visibility.Visible : Visibility.Collapsed;
         this.TreeView.Visibility = canShowList ? Visibility.Collapsed : Visibility.Visible;
         this.ResultsListBox.Visibility = canShowList ? Visibility.Visible : Visibility.Collapsed;

@@ -2704,6 +2704,47 @@ function Assert-OutlinePopup {
     Invoke-ConfigurationInstanceMethod $popup 'SetPreferredResultsView' @($true)
     Assert-ResultsView $popup $true
     if ($popup.FindName('ResultsListBox').Items.Count -ne 45) { throw 'Switching must preserve all matching headings.' }
+
+    # The popup opens at the caret and searches beyond its initial page.
+    $prefix = '{"outside":1,"inside":' + (('{"' + ((1..19 | ForEach-Object { 'k' + $_ + '":0' }) -join ',"') + ',"nested":') * 12)
+    $text = $prefix + '123456' + ('}' * 12) + '}'
+    $root = $parser.GetMethod('Parse').Invoke($null, @($json, $text, [Threading.CancellationToken]::None))
+    $branch = [Activator]::CreateInstance($hierarchy, @($root, $root, $json, $prefix.Length, [Func[bool]]{ $true }, [Action[int]]{}))
+    $items = [Activator]::CreateInstance($treeItems, $branch)
+    $popup = [JPSoftworks.EditorBar.Controls.MemberTree]::new($items)
+    $tree = $popup.FindName('TreeView')
+    $header = $popup.FindName('BranchHeader')
+    if ($header.Visibility -ne 'Visible' -or $tree.Items.Count -ne 20) { throw 'The caret page must have a Back button.' }
+    $popup.Measure([Windows.Size]::new(510, 480))
+    $popup.Arrange([Windows.Rect]::new(0, 0, 510, 480))
+    $popup.UpdateLayout()
+    $first = $tree.ItemContainerGenerator.ContainerFromIndex(0)
+    Show-OutlineResults $popup $items $root 'outside'
+    Assert-ResultsView $popup $true
+    if ($popup.FindName('ResultsListBox').Items[0].PrimaryName -cne 'outside') {
+        throw 'Search must include earlier pages.'
+    }
+    $null = $clear.Invoke($popup, @(0, [Threading.CancellationToken]::None)).GetAwaiter().GetResult()
+    $popup.UpdateLayout()
+    if ($header.Visibility -ne 'Visible' -or $null -eq $first -or $first -ne $tree.ItemContainerGenerator.ContainerFromIndex(0)) {
+        throw 'Clearing list results must restore the caret page without rebuilding its tree.'
+    }
+
+    Show-OutlineResults $popup $items $root 'outside'
+    Invoke-ConfigurationInstanceMethod $popup 'SetPreferredResultsView' @($false)
+    Assert-ResultsView $popup $false
+    if ($tree.Items[0].PrimaryName -cne 'outside') { throw 'Tree must show the matching branch.' }
+    Show-OutlineResults $popup $items $root 'out*'
+    Assert-ResultsView $popup $false
+    $null = $clear.Invoke($popup, @(0, [Threading.CancellationToken]::None)).GetAwaiter().GetResult()
+
+    $steps = 0
+    while ($header.Visibility -eq 'Visible' -and $steps -lt 12) {
+        $popup.FindName('BranchBackButton').RaiseEvent([Windows.RoutedEventArgs]::new([Windows.Controls.Button]::ClickEvent))
+        $popup.UpdateLayout()
+        $steps++
+    }
+    if ($steps -eq 0 -or $tree.Items[0].PrimaryName -cne 'outside') { throw 'Back must reach the original outline.' }
 }
 function Assert-DockedOutline {
     $providers = 'JPSoftworks.EditorBar.Services.StructureProviders'

@@ -21,7 +21,6 @@ namespace JPSoftworks.EditorBar.ViewModels;
 
 internal sealed class StructureTreeItems : ReadOnlyCollection<MemberTreeItemViewModel>
 {
-    private const int MaxSiblings = 20;
     private readonly StructureHierarchy _hierarchy;
     private readonly IWpfTextView? _view;
     private readonly HashSet<OutlineNode> _activePath;
@@ -37,8 +36,15 @@ internal sealed class StructureTreeItems : ReadOnlyCollection<MemberTreeItemView
         return search?.Notice;
     }
 
+    internal OutlinePopupPage? Page { get; }
+
+    internal StructureTreeItems? PreviousPage() =>
+        this.Page?.Previous is { } previous && this._hierarchy.IsCurrent()
+            ? new StructureTreeItems(this._hierarchy, null, page: previous)
+            : null;
+
     public StructureTreeItems(StructureHierarchy hierarchy)
-        : this(hierarchy, null)
+        : this(hierarchy, null, page: OutlinePopupPage.Create(hierarchy.Root, hierarchy.CaretPosition))
     {
     }
 
@@ -46,13 +52,25 @@ internal sealed class StructureTreeItems : ReadOnlyCollection<MemberTreeItemView
         StructureHierarchy hierarchy,
         IWpfTextView? view,
         OutlineSplit? split = null,
-        OutlineNode? memberScope = null)
+        OutlineNode? memberScope = null,
+        OutlinePopupPage? page = null)
         : base(new List<MemberTreeItemViewModel>())
     {
         this._view = view;
         this._hierarchy = hierarchy;
-        this._activePath = new HashSet<OutlineNode>(hierarchy.Root.PathAt(hierarchy.CaretPosition));
-        var nodes = hierarchy.Root.Children;
+        this.Page = page;
+        var root = page?.Root ?? hierarchy.Root;
+        this._activePath = new HashSet<OutlineNode>();
+        foreach (var node in root.PathAt(hierarchy.CaretPosition))
+        {
+            this._activePath.Add(node);
+            if (node == page?.Target)
+            {
+                break;
+            }
+        }
+
+        var nodes = root.Children;
         if (split != null && memberScope != null)
         {
             nodes = split.Members(memberScope);
@@ -141,14 +159,9 @@ internal sealed class StructureTreeItems : ReadOnlyCollection<MemberTreeItemView
         // Continue deep branches in the same popup without nesting more WPF containers.
         bool newPage = depth >= OutlineSearch.MaxTreeDepth;
         int childDepth = newPage ? 1 : depth + 1;
-        if ((search == null || search.PreferList) && end - start > MaxSiblings)
+        if ((search == null || search.PreferList) && end - start > OutlinePopupPage.MaxSiblings)
         {
-            // Use powers of ten so array ranges have predictable boundaries.
-            int rangeSize = 10;
-            while (end - start > MaxSiblings * rangeSize)
-            {
-                rangeSize *= 10;
-            }
+            int rangeSize = OutlinePopupPage.RangeSize(end - start);
 
             for (int i = start; i < end; i += rangeSize)
             {
@@ -192,7 +205,9 @@ internal sealed class StructureTreeItems : ReadOnlyCollection<MemberTreeItemView
                 ImageMoniker = OutlineStructureProvider.GetIcon(node),
                 Symbol = node,
                 OpenChildrenAsRoot = newPage && hasChildren,
-                AutoExpand = !newPage && hasChildren && (search == null ? this._activePath.Contains(node) : !search.PreferList),
+                AutoExpand = !newPage && hasChildren && (search == null
+                    ? node != this.Page?.Target && this._activePath.Contains(node)
+                    : !search.PreferList),
                 ContextCommand = this.CreateMenuCommand(node),
                 Command = new DispatchedDelegateCommand(_ => this._hierarchy.Navigate(node.NameSpan.Start)),
                 ChildrenProvider = hasChildren
