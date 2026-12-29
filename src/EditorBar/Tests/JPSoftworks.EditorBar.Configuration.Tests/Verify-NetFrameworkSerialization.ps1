@@ -2879,16 +2879,28 @@ function Assert-DockedOutline {
     $viewType = $configurationAssembly.GetType('JPSoftworks.EditorBar.Controls.DocumentOutlineView', $true)
     $view = [Activator]::CreateInstance($viewType, $true)
     $hostControl = $view.FindName('OutlineHost')
+    $outlineTree = $hostControl.Content.FindName('TreeView')
+    $disabledPanel = $view.FindName('DisabledPanel')
+    $enableLink = $view.FindName('EnableOutlineLink')
     $hostControl.Content.GetType().GetMethod('SetOutline', $instanceFlags).Invoke($hostControl.Content, @($items, 'No headings', $true))
     Invoke-ConfigurationInstanceMethod $view 'ShowDisabled' @($markdown)
-    if ($hostControl.Visibility -ne 'Collapsed' -or $hostControl.Content.FindName('TreeView').HasItems -or
-        $view.FindName('DisabledPanel').Visibility -ne 'Visible' -or $view.FindName('EnableOutlineText').Text -cne 'Enable for Markdown' -or
-        $view.FindName('DisabledMessage').Text -cne 'Document structure is disabled for Markdown.') {
+    if ($hostControl.Visibility -ne 'Collapsed' -or $outlineTree.HasItems -or $disabledPanel.Visibility -ne 'Visible' -or
+        $view.FindName('DisabledMessage').Text -cne 'Document structure is disabled.' -or
+        $enableLink -isnot [Windows.Documents.Hyperlink] -or !$enableLink.Focusable -or
+        [Windows.Automation.AutomationProperties]::GetName($enableLink) -cne 'Enable for Markdown' -or
+        $view.FindName('EnableOutlineText').Text -cne 'Enable for Markdown') {
         throw 'A disabled outline must clear previous symbols and allow enabling the current language.'
     }
 
+    foreach ($background in [Windows.Media.Brushes]::White, [Windows.Media.Brushes]::DimGray) {
+        $view.Resources[$dialogColors::ListBoxBrushKey] = $background
+        if ($outlineTree.Background -ne $background -or $disabledPanel.Background -ne $outlineTree.Background) {
+            throw 'The disabled outline must follow the tree background across theme changes.'
+        }
+    }
+
     Invoke-ConfigurationInstanceMethod $view 'Clear' @('Loading outline...')
-    if ($hostControl.Visibility -ne 'Visible' -or $view.FindName('DisabledPanel').Visibility -ne 'Collapsed') {
+    if ($hostControl.Visibility -ne 'Visible' -or $disabledPanel.Visibility -ne 'Collapsed') {
         throw 'Changing documents must restore the enabled outline.'
     }
 }

@@ -66,7 +66,7 @@ internal partial class DocumentOutlineView : Grid
     {
         if (this.DisabledLanguage != null)
         {
-            this.EnableOutlineButton.Focus();
+            this.EnableOutlineLink.Focus();
             return;
         }
 
@@ -79,10 +79,8 @@ internal partial class DocumentOutlineView : Grid
     {
         this.Clear(string.Empty);
         this.DisabledLanguage = language;
-        var name = StructurePreferences.DisplayName(language);
-        this.DisabledMessage.Text = $"Document structure is disabled for {name}.";
-        this.EnableOutlineText.Text = $"Enable for {name}";
-        AutomationProperties.SetName(this.EnableOutlineButton, this.EnableOutlineText.Text);
+        this.EnableOutlineText.Text = $"Enable for {StructurePreferences.DisplayName(language)}";
+        AutomationProperties.SetName(this.EnableOutlineLink, this.EnableOutlineText.Text);
         this.OutlineHost.Visibility = Visibility.Collapsed;
         this.DisabledPanel.Visibility = Visibility.Visible;
     }

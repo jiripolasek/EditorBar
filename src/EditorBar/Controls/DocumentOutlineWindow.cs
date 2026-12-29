@@ -42,7 +42,7 @@ public sealed class DocumentOutlineWindow : ToolWindowPane
         this.Content = this._outline;
         this._outline.IsVisibleChanged += this.OnVisibilityChanged;
         this._outline.LocateRequested += (_, _) => this.LocateAsync().FireAndForget();
-        this._outline.EnableOutlineButton.Click += (_, _) => this.EnableStructureAsync().FireAndForget();
+        this._outline.EnableOutlineLink.Click += (_, _) => this.EnableStructureAsync().FireAndForget();
         this._outline.Filter.TextChanged += (_, _) => this._pendingLocate = null;
         this._outline.IsKeyboardFocusWithinChanged += (_, e) =>
         {
@@ -76,7 +76,7 @@ public sealed class DocumentOutlineWindow : ToolWindowPane
             return;
         }
 
-        this._outline.EnableOutlineButton.IsEnabled = false;
+        this._outline.EnableOutlineLink.IsEnabled = false;
         try
         {
             await ConfigurationHost.UpdateAsync(service => service.UpdatePortableAsync(settings => settings.EnableStructure(language)));
@@ -84,7 +84,7 @@ public sealed class DocumentOutlineWindow : ToolWindowPane
         finally
         {
             await ThreadHelper.JoinableTaskFactory.SwitchToMainThreadAsync();
-            this._outline.EnableOutlineButton.IsEnabled = true;
+            this._outline.EnableOutlineLink.IsEnabled = true;
         }
     }
 
