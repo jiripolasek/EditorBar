@@ -6,7 +6,7 @@
 
 - **Breadcrumb navigation**
   - Show the solution, project, folders and file name. Outside a solution, show the parent folder.
-  - Follow the cursor through types and members, Markdown headings, nested JSON properties and XML elements.
+  - Follow the cursor in **38 languages and file types**, including C#, TypeScript, Python, Markdown and JSON.
   - Browse child items and use context menus on breadcrumbs, including solution folders and folders opened without a solution.
   - In narrow editors, scroll the path with the mouse wheel or click the ellipsis to search hidden breadcrumbs.
 
@@ -62,23 +62,24 @@ Open `Orders.cs` and click **Show Editor Bar Outline** on the bar, or choose **V
 - Right-click a code breadcrumb and choose **Locate in Outline** to select that symbol in the tree.
 - Right-click the file name to choose a **SQL dialect**, **PowerShell version** or **Header language** (C or C++) for that file.
 
-### Choose which languages to analyze
+## Supported languages and file types
 
-In **View > Editor Bar > Options**, open **Settings > Languages**. **Document structure** controls both the outline and structural breadcrumbs. Editor Bar stops analyzing the document when both are hidden.
+**Editor Bar 5.2 adds structural breadcrumbs for 35 more languages and file types.** Jump to a Python function, a Markdown heading or a nested JSON property from the bar or the outline.
 
-- To skip JSON files, clear **Document structure** for **JSON / JSONC** and choose **Apply**. File navigation still works. To turn analysis back on, click **Enable for JSON / JSONC** in the outline.
-- To keep the outline and hide structural breadcrumbs, leave **Document structure** checked and remove **Code structure** from the layout in **Editor bars**.
-
-### Supported languages and file types
-
-| File type | Languages and formats |
+| Category | New in 5.2 |
 | --- | --- |
-| Source code | Blood, C, C++, C# and C# scripts, F#, Go, Java, PHP, Python, Ruby, Rust, VB&period;NET |
-| Web | CSS, HTML, JavaScript and JSX, Less, Razor, SCSS, Svelte, TypeScript and TSX, Vue |
-| Shell | Bash, Windows PowerShell 5.1 and PowerShell 7 |
-| SQL | Generic SQL, SQL Server (T-SQL), PostgreSQL, MySQL and SQLite |
-| Documents and configuration | EditorConfig, `.globalconfig`, INI, JSON, JSONC, Markdown, Protocol Buffers, TOML, XML, XAML and YAML |
-| Build and infrastructure | Bicep, CMake, Containerfile, Dockerfile and MSBuild |
+| Source code | Blood, C, C++, C# scripts (`.csx`), F#, Go, Java, PHP, Python, Ruby, Rust |
+| Web | CSS, HTML, JavaScript (including JSX), Less, Razor, SCSS, Svelte, TypeScript, TSX, Vue |
+| Shell | Bash, Windows PowerShell 5.1 and PowerShell 7, PowerShell data files (`.psd1`) |
+| Databases | SQL, including SQL Server (T-SQL), PostgreSQL, MySQL and SQLite |
+| Documents and configuration | EditorConfig (including `.globalconfig`), INI, JSON (including JSONC), Markdown, Protocol Buffers, TOML, YAML |
+| Build and infrastructure | Bicep, CMake, Dockerfile (including Containerfile) |
+
+Both the outline and breadcrumbs also support C#, VB&period;NET and XML, including XAML and MSBuild files.
+
+In **View > Editor Bar > Options**, open **Settings > Languages**. Clear **Document structure** for a language and choose **Apply** to turn off its outline and structural breadcrumbs. File navigation still works. Use the link in the outline window to enable that language again.
+
+To keep the outline and hide structural breadcrumbs, remove **Code structure** from the layout in **Editor bars**.
 
 ## Quick actions
 
@@ -151,7 +152,7 @@ Open **View > Editor Bar > What's New** to compare C# and JSON layouts and see h
 
 ### v5.2.0
 * **Added: Editor Bar Outline shows the structure of the active file.** Filter symbols, jump to a definition or view classes and their members in separate panes. The window follows Solution Explorer's compact spacing.
-* **Added: Structural breadcrumbs now support more languages and file types.** Follow functions in Python, JavaScript and TypeScript, headings in Markdown or nested properties in JSON and YAML.
+* **Added: Structural breadcrumbs now support 35 more languages and file types.** Follow functions in Python, JavaScript and TypeScript, headings in Markdown or nested properties in JSON and YAML.
 * **Added: You can place a compact Editor Bar row in the Visual Studio status bar.** The row follows the active editor. Choose **Left**, **Center** or **Right** in the layout designer.
 * Added: In **Settings > Languages**, clear **Document structure** to turn off the outline and structural breadcrumbs for a language. You can turn them back on from the outline window.
 * Added: On upgrade, the **Show Editor Bar Outline** button appears on the first row with **Code structure** in each layout, or on the first nonempty bar. Empty layouts stay empty. You can move or remove the button in **Editor bars**.

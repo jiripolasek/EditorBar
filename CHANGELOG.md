@@ -2,7 +2,7 @@
 
 ## 5.2.0
 - [x] **Added: Editor Bar Outline shows the structure of the active file.** Filter symbols, jump to a definition or view classes and their members in separate panes. The window follows Solution Explorer's compact spacing.
-- [x] **Added: Structural breadcrumbs now support more languages and file types.** Follow functions in Python, JavaScript and TypeScript, headings in Markdown or nested properties in JSON and YAML.
+- [x] **Added: Structural breadcrumbs now support 35 more languages and file types.** Follow functions in Python, JavaScript and TypeScript, headings in Markdown or nested properties in JSON and YAML.
 - [x] **Added: You can place a compact Editor Bar row in the Visual Studio status bar.** The row follows the active editor. Choose **Left**, **Center** or **Right** in the layout designer.
 - [x] Added: In **Settings > Languages**, clear **Document structure** to turn off the outline and structural breadcrumbs for a language. You can turn them back on from the outline window.
 - [x] Added: On upgrade, the **Show Editor Bar Outline** button appears on the first row with **Code structure** in each layout, or on the first nonempty bar. Empty layouts stay empty. You can move or remove the button in **Editor bars**.
