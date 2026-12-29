@@ -5,17 +5,44 @@
 #nullable enable
 
 using System;
+using System.Linq;
 using Newtonsoft.Json;
 using Newtonsoft.Json.Linq;
 
 namespace JPSoftworks.EditorBar.Configuration;
 
-/// <summary>Independent settings from newer writers, scoped to the document or one layout.</summary>
+/// <summary>Independent settings scoped to the document or one layout.</summary>
 internal sealed class PortableExtras
 {
     private readonly JObject _value;
 
     private PortableExtras(JObject value) => this._value = (JObject)value.DeepClone();
+
+    internal bool HasUnknownSettings => this._value.Properties().Any(property =>
+        !StructurePreferences.IsKnown(property.Name) || property.Value.Type != JTokenType.Boolean);
+
+    internal bool? GetBoolean(string key) =>
+        this._value[key] is { Type: JTokenType.Boolean } value ? (bool)value : null;
+
+    internal static PortableExtras? WithBoolean(PortableExtras? original, string key, bool? value)
+    {
+        if (original?.GetBoolean(key) == value)
+        {
+            return original;
+        }
+
+        var copy = new PortableExtras(original?._value ?? new JObject());
+        if (value.HasValue)
+        {
+            copy._value[key] = value.Value;
+        }
+        else
+        {
+            copy._value.Remove(key);
+        }
+
+        return copy._value.HasValues ? copy : null;
+    }
 
     internal sealed class Converter : JsonConverter<PortableExtras>
     {

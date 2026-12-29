@@ -9,6 +9,7 @@ using JPSoftworks.EditorBar.Commands.Abstractions;
 using JPSoftworks.EditorBar.Controls;
 using JPSoftworks.EditorBar.Helpers;
 using JPSoftworks.EditorBar.Services.StructureProviders;
+using JPSoftworks.EditorBar.Services.StructureProviders.Outline;
 using JPSoftworks.EditorBar.Services.StructureProviders.Outline.Parsing;
 using Microsoft.CodeAnalysis;
 using Microsoft.CodeAnalysis.Text;
@@ -43,12 +44,13 @@ internal sealed class LocateInOutlineCommand : BaseCommand<LocateInOutlineComman
         // Outline rows share the symbol menu but are already in the outline.
         this.Command.Visible = this.StructureContext is { } context
             ? CanLocate(context)
-            : this.FileContext is null or { View.IsClosed: false };
+            : this.FileContext is not { } file ||
+                (file.View is { IsClosed: false } view && OutlineStructureProviderFactory.IsStructureEnabled(view));
     }
 
     private static bool CanLocate(StructureBreadcrumbMenuContext context)
     {
-        if (context.CurrentTextView is not { IsClosed: false } view ||
+        if (context.CurrentTextView is not { IsClosed: false } view || !OutlineStructureProviderFactory.IsStructureEnabled(view) ||
             context.CurrentBreadcrumb?.AnchorPoint is not { } anchor || !context.Validate())
         {
             return false;
@@ -93,7 +95,7 @@ internal sealed class LocateInOutlineCommand : BaseCommand<LocateInOutlineComman
 
             target = new SnapshotSpan(snapshot, span.Value.Start, span.Value.Length);
         }
-        else if (file != null && view is not { IsClosed: false })
+        else if (file != null && (view is not { IsClosed: false } || !OutlineStructureProviderFactory.IsStructureEnabled(view)))
         {
             return;
         }

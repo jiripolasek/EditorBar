@@ -1017,6 +1017,9 @@ foreach ($available in 800, 122, 800) {
 $optionsShellType = $configurationAssembly.GetType('JPSoftworks.EditorBar.Controls.OptionsShellControl', $true)
 $optionsShell = [Activator]::CreateInstance($optionsShellType)
 if ($null -eq $optionsShell) { throw 'The WPF options shell constructor returned null.' }
+if ($optionsShell.FindName('SettingsListBox').Items.Title -notcontains 'Languages') {
+    throw 'The Settings navigation must include Languages.'
+}
 $layoutPadding = $optionsShell.FindName('LayoutHeader').Padding
 $assignmentKind = $optionsShell.FindName('AssignmentKind')
 $assignmentBox = $optionsShell.FindName('AssignmentPatterns')
@@ -1046,6 +1049,32 @@ if (@(Compare-Object $generalSchemaProperties $generalControlProperties).Count -
 $generalSection = [Activator]::CreateInstance($generalSectionType)
 if ($null -eq $generalSection) { throw 'The WPF General options section constructor returned null.' }
 $generalSection.Dispose()
+$languagesType = $configurationAssembly.GetType('JPSoftworks.EditorBar.Controls.LanguagesOptionsSectionControl', $true)
+$languagesSection = [Activator]::CreateInstance($languagesType, $true)
+$languageRows = $languagesSection.FindName('Languages')
+$languageDefaults = $languagesSection.FindName('Defaults')
+if ($languageRows -isnot [Windows.Controls.ItemsControl] -or $languageRows -is [Windows.Controls.ComboBox] -or
+    $languageRows.ItemTemplate -ne $languageDefaults.ContentTemplate) {
+    throw 'The language list and pinned defaults must use the same row template.'
+}
+$languageRow = $languageRows.ItemTemplate.LoadContent()
+$toggle = $languageRow.FindName('DocumentStructure')
+$reset = $languageRow.FindName('Reset')
+if ($toggle -isnot [Windows.Controls.CheckBox] -or @($languageRow.Children | Where-Object { $_ -is [Windows.Controls.CheckBox] }).Count -ne 1) {
+    throw 'Each language must have one Document structure checkbox.'
+}
+$languageRow.DataContext = [pscustomobject]@{ Name = 'JSON'; Label = 'Document structure for JSON'; Enabled = $false; IsOverride = $true; HelpText = 'Custom'; ResetLabel = 'Reset JSON' }
+$languageRow.Dispatcher.Invoke([Windows.Threading.DispatcherPriority]::Loaded, [Action]{})
+if ($toggle.IsChecked -or $reset.Visibility -ne 'Visible' -or
+    [Windows.Automation.AutomationProperties]::GetName($toggle) -cne 'Document structure for JSON') {
+    throw 'An override must show the language, effective state and reset action.'
+}
+$languageRow.DataContext = [pscustomobject]@{ Name = 'JSON'; Label = 'Document structure for JSON'; Enabled = $true; IsOverride = $false; HelpText = 'Default'; ResetLabel = 'Reset JSON' }
+$languageRow.Dispatcher.Invoke([Windows.Threading.DispatcherPriority]::Loaded, [Action]{})
+if (!$toggle.IsChecked -or $reset.Visibility -ne 'Collapsed') {
+    throw 'An inherited setting must follow the default and hide its reset action.'
+}
+$languagesSection.Dispose()
 $profilesSectionType = $configurationAssembly.GetType('JPSoftworks.EditorBar.Controls.ProfilesOptionsSectionControl', $true)
 $profilesSection = [Activator]::CreateInstance($profilesSectionType)
 if ($null -eq $profilesSection) { throw 'The WPF Profiles options section constructor returned null.' }
@@ -2643,6 +2672,9 @@ function Assert-OutlinePopup {
         if (!$row.HasItems -or $row.DataContext.AutoExpand) {
             throw "Expected a manually expandable outline row at depth $i."
         }
+        if ($row.Template.FindName('SelectionBorder', $row).ActualHeight -lt 28) {
+            throw 'The breadcrumb popup must keep its original row padding.'
+        }
         if ($i -gt 1) {
             $indent = $row.TranslatePoint([Windows.Point]::new(0, 0), $owner).X
             if ([Math]::Abs($indent - 18) -gt 0.5) {
@@ -2660,6 +2692,9 @@ function Assert-OutlinePopup {
 
     Show-OutlineResults $popup $items $root.Children[0] 'target'
     Assert-ResultsView $popup $true
+    if ($popup.FindName('ResultsListBox').ItemContainerGenerator.ContainerFromIndex(0).ActualHeight -lt 28) {
+        throw 'Filtering the breadcrumb popup must keep its original row padding.'
+    }
     Invoke-ConfigurationInstanceMethod $popup 'SetPreferredResultsView' @($false)
     Assert-ResultsView $popup $false
     $owner = $tree
@@ -2846,6 +2881,69 @@ function Assert-DockedOutline {
     if ($null -ne $tree.SelectedItem -or $control.FindName('BranchHeader').Visibility -ne 'Collapsed') {
         throw 'An empty lookup must clear the previous location.'
     }
+
+    $viewType = $configurationAssembly.GetType('JPSoftworks.EditorBar.Controls.DocumentOutlineView', $true)
+    $view = [Activator]::CreateInstance($viewType, $true)
+    $hostControl = $view.FindName('OutlineHost')
+    $outlineTree = $hostControl.Content.FindName('TreeView')
+    $disabledPanel = $view.FindName('DisabledPanel')
+    $enableLink = $view.FindName('EnableOutlineLink')
+    $hostControl.Content.FontSize = 12
+    $hostControl.Content.GetType().GetMethod('SetOutline', $instanceFlags).Invoke($hostControl.Content, @($items, 'No headings', $true))
+    $view.Measure([Windows.Size]::new(320, 320))
+    $view.Arrange([Windows.Rect]::new(0, 0, 320, 320))
+    $view.UpdateLayout()
+    $park = $outlineTree.ItemContainerGenerator.ContainerFromIndex(0)
+    $park.IsExpanded = $true
+    foreach ($compact in $false, $true) {
+        Invoke-ConfigurationInstanceMethod $view 'SetCompactSpacing' @($compact)
+        $view.UpdateLayout()
+        $height = if ($compact) { 20 } else { 24 }
+        $child = $park.ItemContainerGenerator.ContainerFromIndex(0)
+        if (!$park.IsExpanded -or $park.Template.FindName('SelectionBorder', $park).ActualHeight -ne $height -or
+            $child.Template.FindName('SelectionBorder', $child).ActualHeight -ne $height) {
+            throw 'Outline spacing must resize existing rows without collapsing the tree.'
+        }
+    }
+
+    $park.FontSize = 24
+    $view.UpdateLayout()
+    if ($park.Template.FindName('SelectionBorder', $park).ActualHeight -le 24) {
+        throw 'Large text must be able to increase the outline row height.'
+    }
+
+    Show-OutlineResults $hostControl.Content $items $root 'Lake'
+    Invoke-ConfigurationInstanceMethod $hostControl.Content 'SetPreferredResultsView' @($true)
+    $results = $hostControl.Content.FindName('ResultsListBox')
+    foreach ($compact in $true, $false) {
+        Invoke-ConfigurationInstanceMethod $view 'SetCompactSpacing' @($compact)
+        $view.UpdateLayout()
+        $height = if ($compact) { 20 } else { 24 }
+        if ($results.ItemContainerGenerator.ContainerFromIndex(0).ActualHeight -ne $height) {
+            throw 'Filtered outline results must follow Solution Explorer spacing.'
+        }
+    }
+
+    Invoke-ConfigurationInstanceMethod $view 'ShowDisabled' @($markdown)
+    if ($hostControl.Visibility -ne 'Collapsed' -or $outlineTree.HasItems -or $disabledPanel.Visibility -ne 'Visible' -or
+        $view.FindName('DisabledMessage').Text -cne 'Document structure is disabled.' -or
+        $enableLink -isnot [Windows.Documents.Hyperlink] -or !$enableLink.Focusable -or
+        [Windows.Automation.AutomationProperties]::GetName($enableLink) -cne 'Enable for Markdown' -or
+        $view.FindName('EnableOutlineText').Text -cne 'Enable for Markdown') {
+        throw 'A disabled outline must clear previous symbols and allow enabling the current language.'
+    }
+
+    foreach ($background in [Windows.Media.Brushes]::White, [Windows.Media.Brushes]::DimGray) {
+        $view.Resources[$dialogColors::ListBoxBrushKey] = $background
+        if ($outlineTree.Background -ne $background -or $disabledPanel.Background -ne $outlineTree.Background) {
+            throw 'The disabled outline must follow the tree background across theme changes.'
+        }
+    }
+
+    Invoke-ConfigurationInstanceMethod $view 'Clear' @('Loading outline...')
+    if ($hostControl.Visibility -ne 'Visible' -or $disabledPanel.Visibility -ne 'Collapsed') {
+        throw 'Changing documents must restore the enabled outline.'
+    }
 }
 Assert-DockedOutline
 Assert-OutlinePopup
@@ -2883,4 +2981,4 @@ Assert-TrailIcons $lastTrail 'Store'
 Assert-TrailIcons $shortTrail 'Store.cs'
 
 [AppDomain]::CurrentDomain.remove_AssemblyResolve($dependencyResolver)
-Write-Output 'PASS: built VSIX assembly on .NET Framework; codec/color identity, legacy decoding, portable v1 upgrade, cross-version roaming history, fresh-install defaults, aggregate validation, preference-only draft, atomic save/reload, bounded head history, WPF breadcrumb icons and popup preferences, row resize/overflow, status bar placement, sizing and separators, grouped bottom controls, wide and narrow designer panes, dark/light rules and color picker themes, and composed WPF options-shell/General/Profiles/Designer/Matching/Integrations/Advanced construction.'
+Write-Output 'PASS: built VSIX assembly on .NET Framework; codec/color identity, legacy decoding, portable v1 upgrade, cross-version roaming history, fresh-install defaults, aggregate validation, preference-only draft, atomic save/reload, bounded head history, WPF breadcrumb icons and popup preferences, row resize/overflow, status bar placement, sizing and separators, grouped bottom controls, wide and narrow designer panes, dark/light rules and color picker themes, and composed WPF options-shell construction and language overrides.'

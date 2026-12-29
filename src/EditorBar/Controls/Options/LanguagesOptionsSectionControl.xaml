@@ -1,0 +1,168 @@
+<controls:OptionsSectionControlBase
+    x:Class="JPSoftworks.EditorBar.Controls.LanguagesOptionsSectionControl"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:catalog="clr-namespace:Microsoft.VisualStudio.Imaging;assembly=Microsoft.VisualStudio.ImageCatalog"
+    xmlns:controls="clr-namespace:JPSoftworks.EditorBar.Controls"
+    xmlns:imaging="clr-namespace:Microsoft.VisualStudio.Imaging;assembly=Microsoft.VisualStudio.Imaging"
+    xmlns:imagingUI="clr-namespace:Microsoft.VisualStudio.PlatformUI;assembly=Microsoft.VisualStudio.Imaging"
+    xmlns:platformUI="clr-namespace:Microsoft.VisualStudio.PlatformUI;assembly=Microsoft.VisualStudio.Shell.15.0"
+    xmlns:presentation="clr-namespace:JPSoftworks.EditorBar.Presentation"
+    xmlns:shell="clr-namespace:Microsoft.VisualStudio.Shell;assembly=Microsoft.VisualStudio.Shell.15.0"
+    x:ClassModifier="internal"
+    imagingUI:ImageThemingUtilities.ImageBackgroundColor="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBackgroundColorKey}}"
+    AutomationProperties.Name="Language settings"
+    Background="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBackgroundBrushKey}}"
+    FontFamily="{DynamicResource {x:Static shell:VsFonts.EnvironmentFontFamilyKey}}"
+    FontSize="{DynamicResource {x:Static shell:VsFonts.EnvironmentFontSizeKey}}"
+    Foreground="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowTextBrushKey}}">
+    <controls:OptionsSectionControlBase.Resources>
+        <ResourceDictionary>
+            <ResourceDictionary.MergedDictionaries>
+                <ResourceDictionary Source="OptionsFluentStyles.xaml" />
+            </ResourceDictionary.MergedDictionaries>
+            <Style x:Key="LinkButton" BasedOn="{StaticResource FluentButtonStyle}" TargetType="Button">
+                <Setter Property="Background" Value="Transparent" />
+                <Setter Property="BorderThickness" Value="0" />
+                <Setter Property="Foreground" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.PanelHyperlinkBrushKey}}" />
+                <Setter Property="MinWidth" Value="0" />
+                <Setter Property="MinHeight" Value="24" />
+                <Setter Property="Padding" Value="4,2" />
+            </Style>
+            <DataTemplate x:Key="LanguageRow">
+                <Grid x:Name="Row" MinHeight="34" Background="Transparent">
+                    <Grid.ColumnDefinitions>
+                        <ColumnDefinition Width="1.5*" />
+                        <ColumnDefinition Width="*" />
+                    </Grid.ColumnDefinitions>
+                    <TextBlock Margin="12,4,0,4" VerticalAlignment="Center" Text="{Binding Name}" TextWrapping="Wrap" />
+                    <CheckBox
+                        x:Name="DocumentStructure"
+                        Grid.Column="1"
+                        HorizontalAlignment="Center"
+                        VerticalAlignment="Center"
+                        AutomationProperties.HelpText="{Binding HelpText}"
+                        AutomationProperties.Name="{Binding Label}"
+                        IsChecked="{Binding Enabled, Mode=TwoWay, UpdateSourceTrigger=PropertyChanged}"
+                        ToolTip="{Binding HelpText}" />
+                    <Button
+                        x:Name="Reset"
+                        Grid.Column="1"
+                        Margin="0,0,12,0"
+                        HorizontalAlignment="Right"
+                        AutomationProperties.Name="{Binding ResetLabel}"
+                        Click="Reset_OnClick"
+                        Content="Reset"
+                        ToolTip="{Binding ResetLabel}">
+                        <Button.Style>
+                            <Style BasedOn="{StaticResource LinkButton}" TargetType="Button">
+                                <Setter Property="Visibility" Value="Collapsed" />
+                                <Setter Property="FontWeight" Value="Normal" />
+                                <Style.Triggers>
+                                    <DataTrigger Binding="{Binding IsOverride}" Value="True">
+                                        <Setter Property="Visibility" Value="Visible" />
+                                    </DataTrigger>
+                                </Style.Triggers>
+                            </Style>
+                        </Button.Style>
+                    </Button>
+                </Grid>
+                <DataTemplate.Triggers>
+                    <Trigger SourceName="Row" Property="IsMouseOver" Value="True">
+                        <Setter TargetName="Row" Property="Background" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.AccentPaleBrushKey}}" />
+                    </Trigger>
+                    <Trigger SourceName="Row" Property="IsKeyboardFocusWithin" Value="True">
+                        <Setter TargetName="Row" Property="Background" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.AccentPaleBrushKey}}" />
+                    </Trigger>
+                </DataTemplate.Triggers>
+            </DataTemplate>
+        </ResourceDictionary>
+    </controls:OptionsSectionControlBase.Resources>
+
+    <GroupBox Header="Outline and breadcrumbs" Margin="0" Style="{StaticResource FluentGroupBoxStyle}">
+        <Grid>
+            <Grid.RowDefinitions>
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="Auto" />
+                <RowDefinition Height="*" />
+                <RowDefinition Height="Auto" />
+            </Grid.RowDefinitions>
+            <DockPanel Margin="0,0,0,12">
+                <CheckBox
+                    x:Name="OverridesOnly"
+                    DockPanel.Dock="Right"
+                    Margin="16,0,0,0"
+                    VerticalAlignment="Center"
+                    Click="Filter_OnChanged"
+                    Content="Show _overrides only" />
+                <Grid>
+                    <TextBox
+                        x:Name="LanguageSearch"
+                        Padding="28,3,26,3"
+                        VerticalContentAlignment="Center"
+                        AutomationProperties.Name="Filter languages"
+                        PreviewKeyDown="LanguageSearch_OnPreviewKeyDown"
+                        Style="{StaticResource FluentTextBoxStyle}"
+                        TextChanged="Filter_OnChanged" />
+                    <imaging:CrispImage Margin="7,0,0,0" HorizontalAlignment="Left" IsHitTestVisible="False" Moniker="{x:Static catalog:KnownMonikers.Search}" />
+                    <TextBlock x:Name="SearchHint" Margin="29,0,0,0" VerticalAlignment="Center" IsHitTestVisible="False" Style="{StaticResource FluentHintTextStyle}" Text="Filter languages" />
+                    <Button
+                        x:Name="ClearSearch"
+                        Width="24"
+                        Margin="0,0,2,0"
+                        HorizontalAlignment="Right"
+                        AutomationProperties.Name="Clear language filter"
+                        Click="ClearSearch_OnClick"
+                        Content="&#x00D7;"
+                        FontSize="16"
+                        Style="{StaticResource LinkButton}"
+                        ToolTip="Clear filter (Esc)"
+                        Visibility="Collapsed" />
+                </Grid>
+            </DockPanel>
+            <Grid Grid.Row="1" Width="{Binding ViewportWidth, ElementName=LanguageScroll}" Margin="0,0,0,4" HorizontalAlignment="Left" TextElement.FontWeight="SemiBold">
+                <Grid.ColumnDefinitions>
+                    <ColumnDefinition Width="1.5*" />
+                    <ColumnDefinition Width="*" />
+                </Grid.ColumnDefinitions>
+                <TextBlock Margin="12,0,0,0" VerticalAlignment="Center" Text="Language or file type" TextWrapping="Wrap" />
+                <TextBlock Grid.Column="1" VerticalAlignment="Center" Text="Document structure" TextAlignment="Center" TextWrapping="Wrap" />
+            </Grid>
+            <Border
+                Grid.Row="2"
+                Padding="0,2"
+                BorderBrush="{DynamicResource {x:Static platformUI:EnvironmentColors.ControlOutlineBrushKey}}"
+                BorderThickness="0,1">
+                <ContentPresenter
+                    x:Name="Defaults"
+                    Width="{Binding ViewportWidth, ElementName=LanguageScroll}"
+                    HorizontalAlignment="Left"
+                    ContentTemplate="{StaticResource LanguageRow}"
+                    TextElement.FontWeight="SemiBold" />
+            </Border>
+            <Grid Grid.Row="3" Background="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBackgroundBrushKey}}">
+                <ScrollViewer
+                    x:Name="LanguageScroll"
+                    Focusable="False"
+                    HorizontalScrollBarVisibility="Disabled"
+                    Style="{presentation:DialogStyle {x:Static shell:VsResourceKeys.ScrollViewerStyleKey}}"
+                    VerticalScrollBarVisibility="Auto">
+                    <ItemsControl x:Name="Languages" AutomationProperties.Name="Languages" ItemTemplate="{StaticResource LanguageRow}" />
+                </ScrollViewer>
+                <TextBlock
+                    x:Name="EmptyMessage"
+                    Margin="12"
+                    HorizontalAlignment="Center"
+                    VerticalAlignment="Center"
+                    Style="{StaticResource FluentHintTextStyle}"
+                    Visibility="Collapsed" />
+            </Grid>
+            <TextBlock
+                Grid.Row="4"
+                Margin="0,10,0,0"
+                Style="{StaticResource FluentHintTextStyle}"
+                Text="Document structure enables the outline. To show breadcrumbs, add Code structure to your layout in Editor bars." />
+        </Grid>
+    </GroupBox>
+</controls:OptionsSectionControlBase>

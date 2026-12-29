@@ -4,7 +4,7 @@ The package initializes one configuration service per Visual Studio instance. Th
 
 ## Ownership contract
 
-`ConfigurationService` publishes immutable, revisioned snapshots and owns all new-format writes. `OptionsEditingSession` owns one shared preference draft and Apply/Cancel lifecycle for all six sections. The registered page supports Visual Studio XML transfer through `PortableConfigurationTransfer`. [Settings sync](SERVICE.md#settings-sync) uses the same validated portable preferences and keeps the startup switch local.
+`ConfigurationService` publishes immutable, revisioned snapshots and owns all new-format writes. `OptionsEditingSession` owns one shared preference draft and Apply/Cancel lifecycle for all sections. The registered page supports Visual Studio XML transfer through `PortableConfigurationTransfer`. [Settings sync](SERVICE.md#settings-sync) uses the same validated portable preferences and keeps the startup switch local.
 
 | Document | Contents | Options surface |
 | --- | --- | --- |
@@ -59,10 +59,10 @@ The [full property inventory](MIGRATION-INVENTORY.md) records all 69 model prope
 - Enable-before-save/disable-after-save bootstrap projection, with reported repair status.
 - Per-instance Visual Studio settings, portable JSON and XML transfer, legacy XML import and change notifications from the active commit marker.
 - Shared options session with one immutable preference draft, aggregate validation, content-based dirty tracking, one atomic Apply, and discard on Cancel.
-- One dialog coordinator for Editor bars, Appearance, File types and Settings. Settings groups General, External tools and Advanced. Validation errors route to their owning section.
+- One dialog coordinator for Editor bars, Appearance, File types and Settings. Settings groups General, Languages, External tools and Advanced. Validation errors route to their owning section.
 - Visual Studio-themed WPF shell with accessible internal navigation, exact section-content registration, binding commit on navigation, aggregate validation, busy state, and worker-to-UI invalidation marshalling.
-- One `EditorBarOptionsControl` composition root that owns the shell and all six live section instances, with transactional attach/detach and one pending-edit commit boundary for the standalone dialog.
-- General editor for global enable and five document-eligibility switches, backed directly by `Portable.General`; profile, machine, and application-state fields are excluded.
+- One `EditorBarOptionsControl` composition root that owns the shell and all live section instances, with transactional attach/detach and one pending-edit commit boundary for the standalone dialog.
+- General editor for global visibility and document eligibility. Languages controls document structure through a default and language overrides stored in [portable extras](PERSISTENCE.md#new-document-format). Each layout controls where Code structure breadcrumbs appear.
 - Layouts have stable profile IDs. Creating a layout uses current defaults. Duplicating copies the selected layout. The built-in layout, fallback and layouts referenced by rules are protected from deletion.
 - New layouts inherit Appearance from the default layout. Override Breadcrumbs (style, icons and separator), Row background or Breadcrumb colors (both palettes) independently. Each breadcrumb segment can override the style. Adjacent breadcrumb segments share a style while linked.
 - File types checks ordered File name and Content type rules. File name rules can mix extensions, exact names and patterns. The permanent All other files entry selects the fallback layout.
@@ -113,7 +113,7 @@ msbuild .\JPSoftworks.EditorBar.csproj /restore /t:Rebuild /p:Configuration=Rele
 & "$env:WINDIR\System32\WindowsPowerShell\v1.0\powershell.exe" -NoProfile -File .\Tests\JPSoftworks.EditorBar.Configuration.Tests\Verify-NetFrameworkSerialization.ps1 -AssemblyPath .\bin\Release\EditorBar.dll -VerifyPackage
 ```
 
-The smoke script checks configuration codecs, legacy decoding, defaults, validation, the shared draft, atomic saves and recovery in a temporary directory. It exercises resize and overflow, color themes, and all six WPF sections without loading a Visual Studio profile. Omit `-VerifyPackage` for an assembly-only build.
+The smoke script checks configuration codecs, legacy decoding, defaults, validation, the shared draft, atomic saves and recovery in a temporary directory. It exercises resize and overflow, color themes, and all WPF sections without loading a Visual Studio profile. Omit `-VerifyPackage` for an assembly-only build.
 
 The repository's `Set-WhatsNewSeenVersion.ps1` and `Clear-WhatsNewSeen.ps1` scripts target the legacy store. Use them only before migration. Version 5 tracks acknowledgments in application state.
 

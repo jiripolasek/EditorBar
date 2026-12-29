@@ -83,7 +83,11 @@ public sealed class OptionsDialogCoordinatorTests
         var context = await ServiceTestContext.CreateAsync();
         using var coordinator = new OptionsDialogCoordinator(context.Service, context.Reports.Enqueue);
         Assert.Equal(
-            new[] { OptionsSection.Designer, OptionsSection.Profiles, OptionsSection.Matching, OptionsSection.General, OptionsSection.Integrations, OptionsSection.Advanced },
+            new[]
+            {
+                OptionsSection.Designer, OptionsSection.Profiles, OptionsSection.Matching,
+                OptionsSection.General, OptionsSection.Languages, OptionsSection.Integrations, OptionsSection.Advanced
+            },
             OptionsDialogCoordinator.Sections);
         Assert.Equal(OptionsSection.Designer, coordinator.SelectedSection);
         Assert.False(coordinator.NavigateToFirstError());
@@ -122,7 +126,7 @@ public sealed class OptionsDialogCoordinatorTests
             new[] { "Editor bars", "Appearance", "File types", "Settings" },
             OptionsSectionDefinition.MainNavigation.Select(item => item.Title));
         Assert.Equal(
-            new[] { "General", "External tools", "Advanced" },
+            new[] { "General", "Languages", "External tools", "Advanced" },
             OptionsDialogCoordinator.SectionDefinitions.Where(item => item.IsGlobal).Select(item => item.Title));
     }
 

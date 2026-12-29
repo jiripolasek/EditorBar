@@ -17,4 +17,5 @@ internal enum OptionsSection
     Matching,
     Integrations,
     Advanced,
+    Languages,
 }

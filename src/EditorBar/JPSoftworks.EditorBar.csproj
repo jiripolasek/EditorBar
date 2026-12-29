@@ -111,6 +111,7 @@
     <Compile Include="Configuration\FileLabelElementSettings.cs" />
     <Compile Include="Configuration\GeneralConfiguration.cs" />
     <Compile Include="Configuration\GeneralOptionsSectionEditor.cs" />
+    <Compile Include="Configuration\LanguagesOptionsSectionEditor.cs" />
     <Compile Include="Configuration\IConfigurationBootstrap.cs" />
     <Compile Include="Configuration\IntegrationsOptionsSectionEditor.cs" />
     <Compile Include="Configuration\LayoutElement.cs" />
@@ -191,6 +192,7 @@
     <Compile Include="Configuration\StatusBarLayout.cs" />
     <Compile Include="Configuration\SurfaceLayout.cs" />
     <Compile Include="Configuration\StructureBreadcrumbElementSettings.cs" />
+    <Compile Include="Configuration\StructurePreferences.cs" />
     <Compile Include="Configuration\TerminalPresetCatalog.cs" />
     <Compile Include="Configuration\TerminalPresetDefinition.cs" />
     <Compile Include="Configuration\UnavailableLayoutElementSettings.cs" />
@@ -198,6 +200,7 @@
     <Compile Include="Configuration\VisualStudio\VisualStudioSharedSettingsStore.cs" />
     <Compile Include="Configuration\VisualStudio\VisualStudioConfigurationBootstrap.cs" />
     <Compile Include="Configuration\VisualStudio\ConfigurationHost.cs" />
+    <Compile Include="Configuration\VisualStudio\SolutionExplorerSpacing.cs" />
     <Compile Include="Configuration\VisualStudio\VisualStudioConfigurationFactory.cs" />
     <Compile Include="Configuration\VisualStudio\VisualStudioPortableSettings.cs" />
     <Compile Include="Commands\Abstractions\BaseMenuContextCommand`2.cs" />
@@ -394,6 +397,7 @@
       <DependentUpon>DocumentOutlineView.xaml</DependentUpon>
     </Compile>
     <Compile Include="Controls\DocumentOutlineWindow.cs" />
+    <Compile Include="Controls\MemberRow.cs" />
     <Compile Include="Controls\MemberTree.xaml.cs">
       <DependentUpon>MemberTree.xaml</DependentUpon>
     </Compile>
@@ -577,6 +581,9 @@
       <DependentUpon>IntegrationsOptionsSectionControl.xaml</DependentUpon>
     </Compile>
     <Compile Include="Controls\Options\FileTypePatternBox.cs" />
+    <Compile Include="Controls\Options\LanguagesOptionsSectionControl.xaml.cs">
+      <DependentUpon>LanguagesOptionsSectionControl.xaml</DependentUpon>
+    </Compile>
     <Compile Include="Controls\Options\MatchingOptionsSectionControl.xaml.cs">
       <DependentUpon>MatchingOptionsSectionControl.xaml</DependentUpon>
     </Compile>
@@ -780,6 +787,10 @@
       <Generator>MSBuild:Compile</Generator>
     </Page>
     <Page Include="Controls\Options\IntegrationsOptionsSectionControl.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Controls\Options\LanguagesOptionsSectionControl.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>

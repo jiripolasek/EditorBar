@@ -20,6 +20,7 @@
   </ItemGroup>
   <ItemGroup>
     <Compile Include="../../Configuration/**/*.cs" Exclude="../../Configuration/VisualStudio/**/*.cs" LinkBase="Configuration" />
+    <Compile Include="../../Services/StructureProviders/Outline/Parsing/OutlineFormat.cs" Link="OutlineFormat.cs" />
     <Compile Include="../../Configuration/VisualStudio/VisualStudioSharedSettingsStore.cs" Link="Configuration/VisualStudio/VisualStudioSharedSettingsStore.cs" />
     <Compile Include="../../Dialogs/WhatsNewDisplayContext.cs" Link="Dialogs/WhatsNewDisplayContext.cs" />
     <Compile Include="../../Dialogs/WhatsNewPageDefinition.cs" Link="Dialogs/WhatsNewPageDefinition.cs" />

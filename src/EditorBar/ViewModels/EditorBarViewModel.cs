@@ -207,7 +207,6 @@ internal class EditorBarViewModel : ObservableObject, IDisposable
                 this._workspaceMonitor,
                 structureProviderService,
                 settingsRefreshAggregator,
-                this.SuspendedChanged,
                 profile);
             this.StructuralBreadcrumbs.AddTo(this._disposables);
         }

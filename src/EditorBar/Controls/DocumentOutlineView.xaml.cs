@@ -8,6 +8,7 @@ using System.Threading;
 using System.Windows;
 using System.Windows.Automation;
 using System.Windows.Controls;
+using JPSoftworks.EditorBar.Configuration;
 using JPSoftworks.EditorBar.Helpers;
 using JPSoftworks.EditorBar.Services.StructureProviders;
 using JPSoftworks.EditorBar.Services.StructureProviders.Outline;
@@ -59,16 +60,46 @@ internal partial class DocumentOutlineView : Grid
 
     internal TextBox Filter => this._tree.FilterTextBox;
 
+    internal OutlineFormat? DisabledLanguage { get; private set; }
+
+    internal void SetCompactSpacing(bool compact)
+    {
+        this._tree.MemberRowMinHeight = compact ? 20 : 24;
+        if (this._members != null)
+        {
+            this._members.MemberRowMinHeight = this._tree.MemberRowMinHeight;
+        }
+    }
+
     internal void FocusFilter()
     {
+        if (this.DisabledLanguage != null)
+        {
+            this.EnableOutlineLink.Focus();
+            return;
+        }
+
         this._tree.SetShowFilterBoxWhenEmpty(true);
         this.Filter.Focus();
         this.Filter.SelectAll();
     }
 
+    internal void ShowDisabled(OutlineFormat language)
+    {
+        this.Clear(string.Empty);
+        this.DisabledLanguage = language;
+        this.EnableOutlineText.Text = $"Enable for {StructurePreferences.DisplayName(language)}";
+        AutomationProperties.SetName(this.EnableOutlineLink, this.EnableOutlineText.Text);
+        this.OutlineHost.Visibility = Visibility.Collapsed;
+        this.DisabledPanel.Visibility = Visibility.Visible;
+    }
+
     internal void Clear(string message)
     {
         this.CancelLocate();
+        this.DisabledLanguage = null;
+        this.DisabledPanel.Visibility = Visibility.Collapsed;
+        this.OutlineHost.Visibility = Visibility.Visible;
         this._showingLocation = false;
         this._hierarchy = null;
         this._view = null;

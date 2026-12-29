@@ -81,13 +81,16 @@ internal sealed class OutlineStructureProvider : BaseStructureProvider, IHierarc
             .AddTo(this._subscriptions);
     }
 
+    internal bool Matches(ITextView view, OutlineFormat format, string? path) =>
+        this.TextView == view && this._format == format && this._filePath == path;
+
     // The bar and docked outline can independently attach to the same editor.
     internal static OutlineStructureProvider Acquire(ITextView view, OutlineFormat format)
     {
         ThreadHelper.ThrowIfNotOnUIThread();
         var properties = view.Properties!;
         if (properties.TryGetProperty(typeof(OutlineStructureProvider), out OutlineStructureProvider existing) &&
-            existing._format == format && existing._filePath == view.GetTextDocumentFromDocumentBuffer()?.FilePath)
+            existing.Matches(view, format, view.GetTextDocumentFromDocumentBuffer()?.FilePath))
         {
             existing._owners++;
             return existing;

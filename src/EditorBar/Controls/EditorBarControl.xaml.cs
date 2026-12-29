@@ -117,7 +117,7 @@ internal partial class EditorBarControl : IDisposable
         this._disposables.Dispose();
         if (this._visible)
         {
-            this._viewModel.SetRowVisible(false);
+            this.SetRowVisible(false);
         }
     }
 
@@ -501,20 +501,27 @@ internal partial class EditorBarControl : IDisposable
         this.ForceReloadResources();
     }
 
+    private void SetRowVisible(bool visible)
+    {
+        this._visible = visible;
+        this._viewModel.SetRowVisible(visible);
+        if (this._crumbs.ContainsKey(BuiltInElementIds.StructureBreadcrumbs))
+        {
+            this._viewModel.StructuralBreadcrumbs?.SetRowVisible(visible);
+        }
+    }
+
     private void OnIsVisibleChanged(object sender, DependencyPropertyChangedEventArgs e)
     {
         var isVisible = (bool)e.NewValue;
+        this.SetRowVisible(isVisible);
         if (isVisible)
         {
-            this._visible = true;
-            this._viewModel.SetRowVisible(true);
             this._delayedSettingsApplicator.OpenGate();
         }
         else
         {
             this.OverflowPopup.IsOpen = false;
-            this._visible = false;
-            this._viewModel.SetRowVisible(false);
             this._delayedSettingsApplicator.CloseGate();
         }
     }

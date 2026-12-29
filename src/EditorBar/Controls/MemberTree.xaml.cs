@@ -62,6 +62,12 @@ public partial class MemberTree : UserControl
 
     internal bool ShowFilterBoxWhenEmpty => this._showFilterBoxWhenEmpty;
 
+    internal double MemberRowMinHeight
+    {
+        get => (double)this.Resources[nameof(MemberRowMinHeight)];
+        set => this.Resources[nameof(MemberRowMinHeight)] = value;
+    }
+
     public MemberTree(IEnumerable<MemberTreeItemViewModel> items)
         : this(items, null)
     {
@@ -87,7 +93,10 @@ public partial class MemberTree : UserControl
         : this([])
     {
         this._docked = true;
-        this.Resources["TreeRowMargin"] = new Thickness(2, 1, 4, 1);
+        this.MemberRowMinHeight = 20;
+        this.Resources["MemberRowInset"] = new Thickness(1, 0, 1, 0);
+        this.Resources["TreeRowMargin"] = new Thickness(2, 0, 4, 0);
+        this.Resources["PopupMemberItemPadding"] = new Thickness(8, 0, 8, 0);
         this.Resources["TreeIndent"] = new Thickness(13, 0, 0, 0);
         this.OutlineActions.SetBinding(VisibilityProperty, new Binding(nameof(this.FilterTextBox.Visibility)) { Source = this.FilterTextBox });
         this._showFilterBoxWhenEmpty = true;
@@ -106,6 +115,7 @@ public partial class MemberTree : UserControl
         : this()
     {
         this._filterOwner = filterOwner;
+        this.MemberRowMinHeight = filterOwner.MemberRowMinHeight;
         this.CompactMoreOptionsButton.Visibility = Visibility.Collapsed;
         this.SetShowFilterBoxWhenEmpty(false);
     }
