@@ -1,4 +1,4 @@
-**Editor Bar** adds file and code breadcrumbs to Visual Studio 2022 and 2026. Jump to a file or member, keep your Git branch in view or compare the same file across worktrees. Choose which breadcrumbs, labels and actions to show for each file type.
+**Editor Bar** adds breadcrumbs and a searchable document outline to Visual Studio 2022 and 2026. Jump to a file or member, keep your Git branch in view or compare the same file across worktrees. Choose which breadcrumbs, labels and actions to show for each file type.
 
 ![Visual Studio 2026 with Editor Bar below the document tabs showing Find(int) in Orders.cs. Solution Explorer highlights Orders.cs in the Web project under Services.](screenshot.png)
 
@@ -6,12 +6,13 @@
 
 - **Breadcrumb navigation**
   - Show the solution, project, folders and file name. Outside a solution, show the parent folder.
-  - Follow the cursor to a type or member in **C#** and **VB&period;NET**, or a node in **XML**.
+  - Follow the cursor through types and members, Markdown headings, nested JSON properties and XML elements.
   - Browse child items and use context menus on breadcrumbs, including solution folders and folders opened without a solution.
   - In narrow editors, scroll the path with the mouse wheel or click the ellipsis to search hidden breadcrumbs.
 
 - **File and member search**
   - Filter files, types and members by name or with `*` and `?` wildcards.
+  - Keep **Editor Bar Outline** open to search the active file and jump to a definition.
   - Choose a tree or a flat list as the default view. Right-click a result for more commands.
   - Show the filter box immediately or when you start typing. It follows the Visual Studio theme.
 
@@ -24,6 +25,7 @@
 - **Layouts and appearance**
   - Assign layouts by extension, file name, wildcard pattern or Visual Studio content type.
   - Stack **Normal** or **Compact** rows above or below the editor, or place controls on either side of the horizontal scrollbar.
+  - Follow the active editor with one **Compact** row in the Visual Studio status bar.
   - Show the current Git branch, repository or solution alongside breadcrumbs and file actions. Choose which items move to the overflow menu first.
   - Set separate colors for light and dark editors.
 
@@ -51,6 +53,32 @@ Click a breadcrumb and start typing to filter the list.
 Use `*` to match any number of characters or `?` to match one. When browsing files, open **More options** to switch between **Tree results** and **List results**.
 
 Editor Bar also recognizes C# 15 unions and extension indexers in compatible versions of Visual Studio 2026.
+
+## Browse the document outline
+
+Open `Orders.cs` and click **Show Editor Bar Outline** on the bar, or choose **View > Editor Bar > Editor Bar Outline**. Type `FindBy` in the filter, select `FindByDate` and press **Enter** to jump to the method.
+
+- Choose **Split containers and members** to browse the members of one class at a time.
+- Right-click a code breadcrumb and choose **Locate in Outline** to select that symbol in the tree.
+- Right-click the file name to choose a **SQL dialect**, **PowerShell version** or **Header language** (C or C++) for that file.
+
+### Choose which languages to analyze
+
+In **View > Editor Bar > Options**, open **Settings > Languages**. **Document structure** controls both the outline and structural breadcrumbs. Editor Bar stops analyzing the document when both are hidden.
+
+- To skip JSON files, clear **Document structure** for **JSON / JSONC** and choose **Apply**. File navigation still works. To turn analysis back on, click **Enable for JSON / JSONC** in the outline.
+- To keep the outline and hide structural breadcrumbs, leave **Document structure** checked and remove **Code structure** from the layout in **Editor bars**.
+
+### Supported languages and file types
+
+| File type | Languages and formats |
+| --- | --- |
+| Source code | Blood, C, C++, C# and C# scripts, F#, Go, Java, PHP, Python, Ruby, Rust, VB&period;NET |
+| Web | CSS, HTML, JavaScript and JSX, Less, Razor, SCSS, Svelte, TypeScript and TSX, Vue |
+| Shell | Bash, Windows PowerShell 5.1 and PowerShell 7 |
+| SQL | Generic SQL, SQL Server (T-SQL), PostgreSQL, MySQL and SQLite |
+| Documents and configuration | EditorConfig, `.globalconfig`, INI, JSON, JSONC, Markdown, Protocol Buffers, TOML, XML, XAML and YAML |
+| Build and infrastructure | Bicep, CMake, Containerfile, Dockerfile and MSBuild |
 
 ## Quick actions
 
@@ -107,6 +135,7 @@ To hide the bar in generated C# files, assign `*.Designer.cs, *.g.cs` to an empt
 
 ### Customize rows and save your settings
 
+- Drag **Code structure** or another segment to **Status bar** to follow the active editor. Choose **Left**, **Center** or **Right** in the row header. Clear the row to hide it.
 - Search the **Toolbox** and drag a segment onto a row. Use **Separator** to group related actions. Press **Ctrl+Z** to undo a layout edit or **Ctrl+Y** to redo it.
 - Select a segment and set **Responsive overflow** in **Properties** to choose which items move to the overflow menu first.
 - In **Appearance**, choose a breadcrumb style and icons for each layout. Set separate colors for light and dark editors.
@@ -114,11 +143,22 @@ To hide the bar in generated C# files, assign `*.Designer.cs, *.g.cs` to an empt
 
 On each device, sign in to Visual Studio with the same account and enable Visual Studio settings sync. In Editor Bar Settings, open **Settings > Advanced**, select **Sync my Editor Bar settings across devices** and choose **Apply**. Global branch rules sync with your layouts. Solution rules, worktree view preferences, external tools, diagnostics and the Editor Bar on/off switch stay on each device.
 
-**Upgrading from 5.0?** Update Editor Bar on each device before editing synced settings. Version 5.1 can read 5.0 settings. Once 5.1 uploads a change, devices running 5.0 keep their local settings and pause sync until you update them.
+**Upgrading from 5.0 or 5.1?** Update Editor Bar on each device before editing synced settings. Once 5.2 uploads a change, devices running 5.0 or 5.1 keep their local settings and pause sync until you update them.
 
 Open **View > Editor Bar > What's New** to compare C# and JSON layouts and see how to arrange rows.
 
 ## Changes
+
+### v5.2.0
+* **Browse the active file in Editor Bar Outline.** Filter symbols, jump to a definition or view classes and their members in separate panes. The window follows Solution Explorer's compact spacing.
+* **Structural breadcrumbs now work in more languages and file types.** Follow functions in Python, JavaScript and TypeScript, headings in Markdown, or nested properties in JSON and YAML.
+* **Choose which languages to analyze in Settings > Languages.** Clear **Document structure** for a language to turn off its outline and structural breadcrumbs. You can turn it back on from the outline window.
+* **Add a compact row to the Visual Studio status bar.** Drag items onto **Status bar** in the layout designer and choose **Left**, **Center** or **Right**. The row follows the active editor.
+* Upgrading adds **Show Editor Bar Outline** to the first row with **Code structure** in each layout. If no row has it, the button goes on the first nonempty bar. Empty layouts stay empty. You can move or remove the button in **Editor bars**.
+* Right-click the file name to choose the SQL dialect, PowerShell version or C/C++ header language for that file.
+* Code breadcrumb menus open faster in deeply nested files and respond sooner as you type. Member lists and overflow menus now refresh once per filter change.
+* Fixed the **List results** and **Tree results** checkmarks when you open a folder from a filtered list. Your saved search view stays the same.
+* Editor Bar 5.2 reads synced settings from 5.0 and 5.1. After the first upload from 5.2, devices running 5.0 or 5.1 keep their local settings and pause sync until you update them.
 
 ### v5.1.0
 * **Added: Custom text segments can include file, solution, Git and environment variables.**

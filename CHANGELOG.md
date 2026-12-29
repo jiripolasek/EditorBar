@@ -1,5 +1,16 @@
 # Change Log
 
+## 5.2.0
+- [x] **Browse the active file in Editor Bar Outline.** Filter symbols, jump to a definition or view classes and their members in separate panes. The window follows Solution Explorer's compact spacing.
+- [x] **Structural breadcrumbs now work in more languages and file types.** Follow functions in Python, JavaScript and TypeScript, headings in Markdown, or nested properties in JSON and YAML.
+- [x] **Choose which languages to analyze in Settings > Languages.** Clear **Document structure** for a language to turn off its outline and structural breadcrumbs. You can turn it back on from the outline window.
+- [x] **Add a compact row to the Visual Studio status bar.** Drag items onto **Status bar** in the layout designer and choose **Left**, **Center** or **Right**. The row follows the active editor.
+- [x] Upgrading adds **Show Editor Bar Outline** to the first row with **Code structure** in each layout. If no row has it, the button goes on the first nonempty bar. Empty layouts stay empty. You can move or remove the button in **Editor bars**.
+- [x] Right-click the file name to choose the SQL dialect, PowerShell version or C/C++ header language for that file.
+- [x] Code breadcrumb menus open faster in deeply nested files and respond sooner as you type. Member lists and overflow menus now refresh once per filter change.
+- [x] Fixed the **List results** and **Tree results** checkmarks when you open a folder from a filtered list. Your saved search view stays the same.
+- [x] Editor Bar 5.2 reads synced settings from 5.0 and 5.1. After the first upload from 5.2, devices running 5.0 or 5.1 keep their local settings and pause sync until you update them.
+
 ## 5.1.0
 - [x] **Added: Custom text segments can include file, solution, Git and environment variables.**
 - [x] **Added: New segments show the current Git branch, repository and solution name.** Set a color and a shape or emoji for a branch name or pattern. The preview shows which global or solution rule supplies each one.

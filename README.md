@@ -5,7 +5,7 @@
 <h1 align="center">Editor Bar</h1>
 
 <p align="center">
-  File and code breadcrumbs for <strong>Visual Studio 2022 and 2026</strong>
+  Breadcrumbs and a searchable document outline for <strong>Visual Studio 2022 and 2026</strong>
 </p>
 
 <div align="center">
@@ -26,12 +26,13 @@
 
 - **Breadcrumb navigation**
   - Show the solution, project, folders and file name. Outside a solution, show the parent folder.
-  - Follow the cursor to a type or member in **C#** and **VB.NET**, or a node in **XML**.
+  - Follow the cursor through types and members, Markdown headings, nested JSON properties and XML elements.
   - Browse child items and use context menus on breadcrumbs, including solution folders and folders opened without a solution.
   - In narrow editors, scroll the path with the mouse wheel or click the ellipsis to search hidden breadcrumbs.
 
 - **[File and member search](#find-a-file-or-jump-to-a-member)**
   - Filter files, types and members by name or with `*` and `?` wildcards.
+  - Keep [Editor Bar Outline](#browse-the-document-outline) open to search the active file and jump to a definition.
   - Choose a tree or a flat list as the default view. Right-click a result for more commands.
   - Show the filter box immediately or when you start typing. It follows the Visual Studio theme.
 
@@ -77,6 +78,35 @@ Click a breadcrumb on the bar and start typing to filter the drop-down list.
 Use `*` to match any number of characters or `?` to match one. When browsing files, open **More options** to switch between **Tree results** and **List results**.
 
 Editor Bar also recognizes C# 15 unions and extension indexers in compatible versions of Visual Studio 2026.
+
+## Browse the document outline
+
+Open `Orders.cs` and click **Show Editor Bar Outline** on the bar, or choose **View > Editor Bar > Editor Bar Outline**. Type `FindBy` in the filter, select `FindByDate` and press **Enter** to jump to the method.
+
+- Choose **Split containers and members** to browse the members of one class at a time.
+- Right-click a code breadcrumb and choose **Locate in Outline** to select that symbol in the tree.
+- Right-click the file name to choose a **SQL dialect**, **PowerShell version** or **Header language** (C or C++) for that file.
+
+### Choose which languages to analyze
+
+In **View > Editor Bar > Options**, open **Settings > Languages**. **Document structure** controls both the outline and structural breadcrumbs. Editor Bar stops analyzing the document when both are hidden.
+
+- To skip JSON files, clear **Document structure** for **JSON / JSONC** and choose **Apply**. File navigation still works. To turn analysis back on, click **Enable for JSON / JSONC** in the outline.
+- To keep the outline and hide structural breadcrumbs, leave **Document structure** checked and remove **Code structure** from the layout in **Editor bars**.
+
+<details>
+<summary>Supported languages and file types</summary>
+
+| File type | Languages and formats |
+| --- | --- |
+| Source code | Blood, C, C++, C# and C# scripts, F#, Go, Java, PHP, Python, Ruby, Rust, VB.NET |
+| Web | CSS, HTML, JavaScript and JSX, Less, Razor, SCSS, Svelte, TypeScript and TSX, Vue |
+| Shell | Bash, Windows PowerShell 5.1 and PowerShell 7 |
+| SQL | Generic SQL, SQL Server (T-SQL), PostgreSQL, MySQL and SQLite |
+| Documents and configuration | EditorConfig, `.globalconfig`, INI, JSON, JSONC, Markdown, Protocol Buffers, TOML, XML, XAML and YAML |
+| Build and infrastructure | Bicep, CMake, Containerfile, Dockerfile and MSBuild |
+
+</details>
 
 ## Quick actions
 
@@ -152,7 +182,7 @@ On each device, sign in to Visual Studio with the same account and enable Visual
 
 Visual Studio syncs layouts, file type rules, global branch rules, colors and display preferences. Solution rules and worktree view preferences stay local. Each device keeps its own external tools, diagnostics and on/off settings for Editor Bar and sync.
 
-**Upgrading from 5.0 or 5.1?** Update Editor Bar on each device before editing synced settings. Once this version uploads a change, devices running 5.0 or 5.1 keep their local settings and pause sync until you update them.
+**Upgrading from 5.0 or 5.1?** Update Editor Bar on each device before editing synced settings. Once 5.2 uploads a change, devices running 5.0 or 5.1 keep their local settings and pause sync until you update them.
 
 You can also import or export a JSON backup in **Settings > Advanced**.
 
@@ -163,6 +193,8 @@ Open **Tools > Options**, find **Keyboard** and search for `EditorBar.` to assig
 - `EditorBar.FocusProjectCrumb` focuses the project.
 - `EditorBar.FocusOutermostStructureCrumb` focuses the outermost structure breadcrumb.
 - `EditorBar.FocusInnermostCrumb` focuses the innermost breadcrumb with a list.
+- `EditorBar.ShowDocumentOutline` opens the outline and focuses its filter.
+- `EditorBar.LocateInOutline` selects the symbol at the cursor in the outline.
 - `EditorBar.BrowseGitWorktrees` opens the worktree browser.
 - `EditorBar.ToggleEditorBar` shows or hides the bar.
 
