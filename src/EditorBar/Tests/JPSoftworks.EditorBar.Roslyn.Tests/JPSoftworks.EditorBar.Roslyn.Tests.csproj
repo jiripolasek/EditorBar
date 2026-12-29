@@ -41,11 +41,11 @@
     <Reference Include="System.Net.Http" />
     <Compile Include="../../Polyfill/System.Runtime.CompilerServices.IsExternalInit.cs" Link="Polyfill/IsExternalInit.cs" />
     <Compile Remove="CSharp15Tests.cs" />
-    <ProjectReference Include="..\..\..\EditorBar.TreeSitter\EditorBar.TreeSitter.csproj" ReferenceOutputAssembly="false" Private="false" />
+    <ProjectReference Include="..\..\..\EditorBar.Worker\JPSoftworks.EditorBar.Worker.csproj" ReferenceOutputAssembly="false" Private="false" />
   </ItemGroup>
   <ItemGroup Condition="'$(TargetFramework)' == 'net8.0'">
     <PackageReference Include="Microsoft.CodeAnalysis.CSharp" Version="5.12.0" />
     <PackageReference Include="Microsoft.CodeAnalysis.VisualBasic" Version="5.12.0" />
   </ItemGroup>
-  <Import Project="..\..\..\EditorBar.TreeSitter\TreeSitterAssets.props" Condition="'$(TargetFramework)' == 'net48'" />
+  <Import Project="..\..\..\EditorBar.Worker\WorkerAssets.props" Condition="'$(TargetFramework)' == 'net48'" />
 </Project>

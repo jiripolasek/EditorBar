@@ -90,14 +90,14 @@ if ($VerifyPackage -or $ReleaseTag) {
             'Microsoft.IO.Redist.dll'
             'System.Reactive.dll'
         )
-        $workerFiles = @('TreeSitter/EditorBar.TreeSitter.exe', 'TreeSitter/TreeSitter.dll', 'TreeSitter/YamlDotNet.dll')
+        $workerFiles = @('Worker/JPSoftworks.EditorBar.Worker.exe', 'Worker/TreeSitter.dll', 'Worker/YamlDotNet.dll')
         foreach ($arch in 'win-x64', 'win-arm64') {
             foreach ($suffix in '', '-bash', '-c', '-cpp', '-css', '-go', '-html', '-java', '-javascript', '-php', '-python', '-razor', '-ruby', '-rust', '-typescript', '-tsx') {
-                $workerFiles += "TreeSitter/runtimes/$arch/native/tree-sitter$suffix.dll"
+                $workerFiles += "Worker/runtimes/$arch/native/tree-sitter$suffix.dll"
             }
         }
 
-        $actualWorkerFiles = @($package.Entries | Where-Object { $_.FullName -like 'TreeSitter/*' } | ForEach-Object { $_.FullName })
+        $actualWorkerFiles = @($package.Entries | Where-Object { $_.FullName -like 'Worker/*' } | ForEach-Object { $_.FullName })
         if (!$actualWorkerFiles -or (Compare-Object $workerFiles $actualWorkerFiles -CaseSensitive)) {
             throw "Unexpected outline worker payload: $($actualWorkerFiles -join ', ')."
         }
