@@ -1,0 +1,45 @@
+<local:WhatsNewPageControl
+    x:Class="JPSoftworks.EditorBar.Dialogs.WhatsNewPages.WhatsNewLanguagesPage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:catalog="clr-namespace:Microsoft.VisualStudio.Imaging;assembly=Microsoft.VisualStudio.ImageCatalog"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:imaging="clr-namespace:Microsoft.VisualStudio.Imaging;assembly=Microsoft.VisualStudio.Imaging"
+    xmlns:local="clr-namespace:JPSoftworks.EditorBar.Dialogs.WhatsNewPages"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:platformUI="clr-namespace:Microsoft.VisualStudio.PlatformUI;assembly=Microsoft.VisualStudio.Shell.15.0"
+    d:DesignHeight="330"
+    d:DesignWidth="700"
+    Subheading="Structural breadcrumbs now support 35 more languages and file types. Outline supports all 38."
+    mc:Ignorable="d">
+    <StackPanel VerticalAlignment="Center">
+        <ItemsControl x:Name="LanguageGroups" AutomationProperties.Name="Supported languages and file types">
+            <ItemsControl.ItemTemplate>
+                <DataTemplate>
+                    <Grid Margin="0,7">
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="26" />
+                            <ColumnDefinition Width="134" />
+                            <ColumnDefinition Width="*" />
+                        </Grid.ColumnDefinitions>
+                        <imaging:CrispImage HorizontalAlignment="Left" VerticalAlignment="Top" Moniker="{Binding Icon}" />
+                        <TextBlock Grid.Column="1" Margin="0,0,10,0" FontWeight="SemiBold" Text="{Binding Title}" TextWrapping="Wrap" />
+                        <TextBlock Grid.Column="2" Text="{Binding Languages}" TextWrapping="Wrap" />
+                    </Grid>
+                </DataTemplate>
+            </ItemsControl.ItemTemplate>
+        </ItemsControl>
+        <Border
+            Margin="0,11,0,0"
+            Padding="0,11,0,0"
+            BorderBrush="{DynamicResource {x:Static platformUI:EnvironmentColors.ControlOutlineBrushKey}}"
+            BorderThickness="0,1,0,0">
+            <DockPanel>
+                <imaging:CrispImage Margin="0,0,10,0" VerticalAlignment="Top" Moniker="{x:Static catalog:KnownMonikers.Settings}" />
+                <TextBlock TextWrapping="Wrap">
+                    In <Bold>Settings &gt; Languages</Bold>, use <Bold>Document structure</Bold> to turn the outline and structural breadcrumbs on or off for each language. File navigation stays available.
+                </TextBlock>
+            </DockPanel>
+        </Border>
+    </StackPanel>
+</local:WhatsNewPageControl>

@@ -198,7 +198,7 @@ Open **Tools > Options**, find **Keyboard** and search for `EditorBar.` to assig
 - `EditorBar.BrowseGitWorktrees` opens the worktree browser.
 - `EditorBar.ToggleEditorBar` shows or hides the bar.
 
-The **View > Editor Bar** menu lets you toggle the bar, open **Options** or replay the **What's New** tour to compare C# and JSON layouts.
+The **View > Editor Bar** menu lets you toggle the bar, open **Options** or replay the **What's New** tour to try the interactive outline and compare C# and JSON layouts.
 
 Read the [complete changelog](CHANGELOG.md).
 

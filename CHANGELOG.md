@@ -1,5 +1,8 @@
 # Change Log
 
+## 5.2.1
+- [x] Fixed: The welcome tour and **What's New** now show how to use Editor Bar Outline, choose languages and move breadcrumbs to the status bar. You'll see both pages even if you've already used 5.2.0.
+
 ## 5.2.0
 - [x] **Added: Editor Bar Outline shows the structure of the active file.** Filter symbols, jump to a definition or view classes and their members in separate panes. The window follows Solution Explorer's compact spacing.
 - [x] **Added: Structural breadcrumbs now support 35 more languages and file types.** Follow functions in Python, JavaScript and TypeScript, headings in Markdown or nested properties in JSON and YAML.

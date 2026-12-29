@@ -1,0 +1,197 @@
+<local:WhatsNewPageControl
+    x:Class="JPSoftworks.EditorBar.Dialogs.WhatsNewPages.WhatsNewOutlinePage"
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
+    xmlns:catalog="clr-namespace:Microsoft.VisualStudio.Imaging;assembly=Microsoft.VisualStudio.ImageCatalog"
+    xmlns:controls="clr-namespace:JPSoftworks.EditorBar.Controls"
+    xmlns:d="http://schemas.microsoft.com/expression/blend/2008"
+    xmlns:imaging="clr-namespace:Microsoft.VisualStudio.Imaging;assembly=Microsoft.VisualStudio.Imaging"
+    xmlns:local="clr-namespace:JPSoftworks.EditorBar.Dialogs.WhatsNewPages"
+    xmlns:mc="http://schemas.openxmlformats.org/markup-compatibility/2006"
+    xmlns:platformUI="clr-namespace:Microsoft.VisualStudio.PlatformUI;assembly=Microsoft.VisualStudio.Shell.15.0"
+    d:DesignHeight="330"
+    d:DesignWidth="700"
+    Heading="Navigate with Editor Bar Outline"
+    Subheading="Try filtering by name, then click a symbol to jump to its definition in the example."
+    mc:Ignorable="d">
+    <local:WhatsNewPageControl.Resources>
+        <Style x:Key="ToolButton" TargetType="Button">
+            <Setter Property="Padding" Value="4" />
+            <Setter Property="Background" Value="Transparent" />
+            <Setter Property="Foreground" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowButtonActiveGlyphBrushKey}}" />
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="Button">
+                        <Border Padding="{TemplateBinding Padding}" Background="{TemplateBinding Background}" CornerRadius="2">
+                            <ContentPresenter HorizontalAlignment="Center" VerticalAlignment="Center" />
+                        </Border>
+                        <ControlTemplate.Triggers>
+                            <Trigger Property="IsMouseOver" Value="True">
+                                <Setter Property="Background" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowButtonHoverActiveBrushKey}}" />
+                                <Setter Property="Foreground" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowButtonHoverActiveGlyphBrushKey}}" />
+                            </Trigger>
+                            <Trigger Property="IsPressed" Value="True">
+                                <Setter Property="Background" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowButtonDownBrushKey}}" />
+                            </Trigger>
+                        </ControlTemplate.Triggers>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
+    </local:WhatsNewPageControl.Resources>
+    <StackPanel VerticalAlignment="Center">
+        <DockPanel Height="184" AutomationProperties.Name="Interactive outline example">
+            <Button
+                x:Name="HiddenTab"
+                DockPanel.Dock="Right"
+                Margin="5,0,0,0"
+                Padding="4,8"
+                VerticalAlignment="Top"
+                Background="{DynamicResource {x:Static platformUI:EnvironmentColors.AutoHideTabBackgroundBeginBrushKey}}"
+                Click="ShowOutline"
+                Style="{StaticResource ToolButton}"
+                Visibility="Collapsed">
+                <TextBlock Text="Editor Bar Outline">
+                    <TextBlock.LayoutTransform>
+                        <RotateTransform Angle="90" />
+                    </TextBlock.LayoutTransform>
+                </TextBlock>
+            </Button>
+            <Border
+                x:Name="ToolWindow"
+                DockPanel.Dock="Right"
+                Width="258"
+                Margin="6,0,0,0"
+                Background="{DynamicResource {x:Static platformUI:EnvironmentColors.ToolWindowBackgroundBrushKey}}"
+                BorderBrush="{DynamicResource {x:Static platformUI:EnvironmentColors.TitleBarActiveBorderBrushKey}}"
+                BorderThickness="1">
+                <DockPanel>
+                    <DockPanel
+                        DockPanel.Dock="Top"
+                        Height="24"
+                        Background="{DynamicResource {x:Static platformUI:EnvironmentColors.TitleBarActiveGradientBrushKey}}"
+                        TextElement.Foreground="{DynamicResource {x:Static platformUI:EnvironmentColors.TitleBarActiveTextBrushKey}}">
+                        <TextBlock Margin="6,0" VerticalAlignment="Center" Text="Editor Bar Outline" />
+                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
+                            <Button AutomationProperties.Name="Window options" Click="ShowWindowOptions" Style="{StaticResource ToolButton}" ToolTip="Window options">
+                                <Button.ContextMenu>
+                                    <ContextMenu>
+                                        <MenuItem Click="HideOutline" Header="Auto Hide" />
+                                        <MenuItem Click="CloseOutline" Header="Close" />
+                                    </ContextMenu>
+                                </Button.ContextMenu>
+                                <Path Margin="2,0" Data="M0,0 L4,4 L8,0" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                            </Button>
+                            <Button AutomationProperties.Name="Auto Hide" Click="HideOutline" Style="{StaticResource ToolButton}" ToolTip="Auto Hide">
+                                <imaging:CrispImage Moniker="{x:Static catalog:KnownMonikers.Pin}" />
+                            </Button>
+                            <Button AutomationProperties.Name="Close example outline" Click="CloseOutline" Style="{StaticResource ToolButton}" ToolTip="Close">
+                                <Path Margin="3,0" Data="M0,0 L10,10 M10,0 L0,10" Stroke="{Binding Foreground, RelativeSource={RelativeSource AncestorType=Button}}" />
+                            </Button>
+                        </StackPanel>
+                        <Border Margin="0,6" Background="{DynamicResource {x:Static platformUI:EnvironmentColors.TitleBarDragHandleActiveTextureBrushKey}}" />
+                    </DockPanel>
+                    <ContentControl x:Name="OutlineHost" HorizontalContentAlignment="Stretch" VerticalContentAlignment="Stretch" Focusable="False" />
+                </DockPanel>
+            </Border>
+            <Border BorderBrush="{DynamicResource {x:Static platformUI:EnvironmentColors.ControlOutlineBrushKey}}" BorderThickness="1">
+                <DockPanel>
+                    <Border
+                        DockPanel.Dock="Top"
+                        Height="24"
+                        Background="{DynamicResource {x:Static platformUI:EnvironmentColors.FileTabChannelBackgroundBrushKey}}">
+                        <Border
+                            Padding="10,0,14,0"
+                            HorizontalAlignment="Left"
+                            Background="{DynamicResource {x:Static platformUI:EnvironmentColors.FileTabSelectedGradientBrushKey}}"
+                            BorderBrush="{DynamicResource {x:Static platformUI:EnvironmentColors.SystemHighlightBrushKey}}"
+                            BorderThickness="0,0,0,2">
+                            <StackPanel VerticalAlignment="Center" Orientation="Horizontal">
+                                <imaging:CrispImage Margin="0,0,6,0" Moniker="{x:Static catalog:KnownMonikers.TSFileNode}" />
+                                <TextBlock
+                                    x:Name="DocumentName"
+                                    FontWeight="SemiBold"
+                                    Foreground="{DynamicResource {x:Static platformUI:EnvironmentColors.FileTabSelectedTextBrushKey}}"
+                                    Text="orders.ts" />
+                            </StackPanel>
+                        </Border>
+                    </Border>
+                    <Border
+                        DockPanel.Dock="Top"
+                        Padding="9,2,4,2"
+                        Background="{DynamicResource PreviewBarBackground}"
+                        BorderBrush="{DynamicResource {x:Static platformUI:EnvironmentColors.ControlOutlineBrushKey}}"
+                        BorderThickness="0,0,0,1">
+                        <DockPanel>
+                            <Button
+                                x:Name="OutlineButton"
+                                DockPanel.Dock="Right"
+                                AutomationProperties.Name="Show Editor Bar Outline"
+                                Click="ShowOutline"
+                                Style="{StaticResource ToolButton}"
+                                ToolTip="Show Editor Bar Outline">
+                                <imaging:CrispImage Moniker="{x:Static catalog:KnownMonikers.DocumentOutline}" />
+                            </Button>
+                            <StackPanel VerticalAlignment="Center" Orientation="Horizontal">
+                                <imaging:CrispImage Margin="0,0,5,0" Moniker="{x:Static catalog:KnownMonikers.TSFileNode}" />
+                                <TextBlock Text="{Binding Text, ElementName=DocumentName}" />
+                                <StackPanel x:Name="ParentCrumb" Orientation="Horizontal">
+                                    <TextBlock Margin="9,0" Opacity="0.7" Text="&gt;" />
+                                    <imaging:CrispImage Margin="0,0,5,0" Moniker="{x:Static catalog:KnownMonikers.Class}" />
+                                    <TextBlock Text="Orders" />
+                                </StackPanel>
+                                <TextBlock Margin="9,0" Opacity="0.7" Text="&gt;" />
+                                <controls:IconDisplay x:Name="SymbolIcon" Margin="0,0,5,0" Icon="{x:Null}" />
+                                <TextBlock x:Name="SymbolName" FontWeight="SemiBold" />
+                            </StackPanel>
+                        </DockPanel>
+                    </Border>
+                    <ItemsControl x:Name="CodeLines" VerticalAlignment="Center" FontFamily="Consolas" FontSize="13">
+                        <ItemsControl.ItemTemplate>
+                            <DataTemplate>
+                                <Border x:Name="Line" Padding="0,1" BorderThickness="3,0,0,0">
+                                    <DockPanel>
+                                        <TextBlock Width="30" Margin="0,0,14,0" Opacity="0.7" Text="{Binding Number}" TextAlignment="Right" />
+                                        <TextBlock Text="{Binding Code}" />
+                                    </DockPanel>
+                                </Border>
+                                <DataTemplate.Triggers>
+                                    <DataTrigger Binding="{Binding IsCurrent}" Value="True">
+                                        <Setter TargetName="Line" Property="Background" Value="{DynamicResource PreviewBarBackground}" />
+                                        <Setter TargetName="Line" Property="BorderBrush" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.SystemHighlightBrushKey}}" />
+                                    </DataTrigger>
+                                </DataTemplate.Triggers>
+                            </DataTemplate>
+                        </ItemsControl.ItemTemplate>
+                    </ItemsControl>
+                </DockPanel>
+            </Border>
+        </DockPanel>
+
+        <Grid Margin="0,12,0,0">
+            <Grid.ColumnDefinitions>
+                <ColumnDefinition Width="*" />
+                <ColumnDefinition Width="24" />
+                <ColumnDefinition Width="*" />
+            </Grid.ColumnDefinitions>
+            <StackPanel>
+                <DockPanel>
+                    <imaging:CrispImage Margin="0,0,8,0" Moniker="{x:Static catalog:KnownMonikers.DocumentOutline}" />
+                    <TextBlock FontSize="15" FontWeight="SemiBold" Text="Open the outline" TextWrapping="Wrap" />
+                </DockPanel>
+                <TextBlock Margin="0,4,0,0" TextWrapping="Wrap">
+                    Click the outline icon on the bar or choose <Bold>View &gt; Editor Bar &gt; Editor Bar Outline</Bold>.
+                </TextBlock>
+            </StackPanel>
+            <StackPanel Grid.Column="2">
+                <DockPanel>
+                    <imaging:CrispImage Margin="0,0,8,0" Moniker="{x:Static catalog:KnownMonikers.SplitScreenHorizontally}" />
+                    <TextBlock FontSize="15" FontWeight="SemiBold" Text="Use the status bar" TextWrapping="Wrap" />
+                </DockPanel>
+                <TextBlock Margin="0,4,0,0" TextWrapping="Wrap">
+                    In <Bold>Editor bars</Bold>, drag <Bold>Code structure</Bold> to <Bold>Status bar</Bold> to follow the cursor in one compact row.
+                </TextBlock>
+            </StackPanel>
+        </Grid>
+    </StackPanel>
+</local:WhatsNewPageControl>

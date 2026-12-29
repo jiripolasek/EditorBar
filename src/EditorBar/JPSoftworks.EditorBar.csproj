@@ -627,8 +627,14 @@
     <Compile Include="Dialogs\WhatsNewPages\WhatsNewEditorPreview.xaml.cs">
       <DependentUpon>WhatsNewEditorPreview.xaml</DependentUpon>
     </Compile>
+    <Compile Include="Dialogs\WhatsNewPages\WhatsNewLanguagesPage.xaml.cs">
+      <DependentUpon>WhatsNewLanguagesPage.xaml</DependentUpon>
+    </Compile>
     <Compile Include="Dialogs\WhatsNewPages\WhatsNewLayoutsPage.xaml.cs">
       <DependentUpon>WhatsNewLayoutsPage.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Dialogs\WhatsNewPages\WhatsNewOutlinePage.xaml.cs">
+      <DependentUpon>WhatsNewOutlinePage.xaml</DependentUpon>
     </Compile>
     <Compile Include="Dialogs\WhatsNewPages\WhatsNewPageControl.cs" />
     <Compile Include="Dialogs\WhatsNewPages\WhatsNewSearchResultsPage.xaml.cs">
@@ -842,7 +848,15 @@
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>
+    <Page Include="Dialogs\WhatsNewPages\WhatsNewLanguagesPage.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
     <Page Include="Dialogs\WhatsNewPages\WhatsNewLayoutsPage.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Dialogs\WhatsNewPages\WhatsNewOutlinePage.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>

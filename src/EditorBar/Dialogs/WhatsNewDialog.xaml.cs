@@ -76,6 +76,10 @@ public partial class WhatsNewDialog : DialogWindow
         {
             case WhatsNewPage.Breadcrumbs:
                 return new WhatsNewBreadcrumbsPage();
+            case WhatsNewPage.Outline:
+                return new WhatsNewOutlinePage();
+            case WhatsNewPage.Languages:
+                return new WhatsNewLanguagesPage();
             case WhatsNewPage.CompactPosition:
                 var position = new WhatsNewCompactPositionPage();
                 this.LoadFeatureArtwork(position.ArtworkBrush, position.ArtworkBorder, CompactPositionArtworkFileName);

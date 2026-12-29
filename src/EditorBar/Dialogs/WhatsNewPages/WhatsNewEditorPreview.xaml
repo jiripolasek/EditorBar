@@ -87,6 +87,7 @@
                     </ContentControl>
                 </StackPanel>
                 <StackPanel Grid.Column="1" Margin="14,0,6,0" Orientation="Horizontal">
+                    <imaging:CrispImage Margin="0,0,14,0" Moniker="{x:Static catalog:KnownMonikers.DocumentOutline}" />
                     <imaging:CrispImage Margin="0,0,14,0" Moniker="{x:Static catalog:KnownMonikers.OpenFolder}" />
                     <imaging:CrispImage Margin="0,0,14,0" Moniker="{x:Static catalog:KnownMonikers.Console}" />
                     <imaging:CrispImage Moniker="{x:Static catalog:KnownMonikers.Settings}" />

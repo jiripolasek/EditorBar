@@ -148,9 +148,12 @@ On each device, sign in to Visual Studio with the same account and enable Visual
 
 **Upgrading from 5.0 or 5.1?** Update Editor Bar on each device before editing synced settings. Once 5.2 uploads a change, devices running 5.0 or 5.1 keep their local settings and pause sync until you update them.
 
-Open **View > Editor Bar > What's New** to compare C# and JSON layouts and see how to arrange rows.
+Open **View > Editor Bar > What's New** to try the interactive outline and compare C# and JSON layouts.
 
 ## Changes
+
+### v5.2.1
+* Fixed: The welcome tour and **What's New** now show how to use Editor Bar Outline, choose languages and move breadcrumbs to the status bar. You'll see both pages even if you've already used 5.2.0.
 
 ### v5.2.0
 * **Added: Editor Bar Outline shows the structure of the active file.** Filter symbols, jump to a definition or view classes and their members in separate panes. The window follows Solution Explorer's compact spacing.
