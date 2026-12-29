@@ -6,46 +6,55 @@
 
 using System.Collections.Immutable;
 using System.Drawing;
-using System.Windows.Controls;
+using System.Windows;
 using JPSoftworks.EditorBar.Configuration;
 using JPSoftworks.EditorBar.Controls;
+using JPSoftworks.EditorBar.Helpers.Presentation;
+using Microsoft.VisualStudio.PlatformUI;
 
 namespace JPSoftworks.EditorBar.Dialogs.WhatsNewPages;
 
 public partial class WhatsNewGitPage : WhatsNewPageControl
 {
-    private static readonly ContextLabelSettings Rules = new(ImmutableArray.Create(
-        new LabelStyleRule("main", Color.MediumSeaGreen, "\u25CF"),
-        new LabelStyleRule("feature/*", Color.DodgerBlue, "\u2605"),
-        new LabelStyleRule("fix/*", Color.DarkOrange, "\u25C6")));
-
     /// <summary>Initializes a new instance of the <see cref="WhatsNewGitPage" /> class.</summary>
     public WhatsNewGitPage()
     {
         this.InitializeComponent();
-        this.Worktrees.ItemsSource = new[]
+        this.Rules.ItemsSource = new[]
         {
-            new SampleWorktree("main", "Store"),
-            new SampleWorktree("feature/order-history", "Store-History"),
-            new SampleWorktree("fix/checkout", "Store-Checkout")
+            new SampleRule("feature/*", "feature/order-history", "Blue star", Color.DodgerBlue, "\u2605"),
+            new SampleRule("fix/*", "fix/checkout", "Orange diamond", Color.DarkOrange, "\u25C6"),
+            new SampleRule("main", "main", "Green circle", Color.MediumSeaGreen, "\u25CF")
         };
-        this.Worktrees.SelectedIndex = 1;
     }
 
-    private void WorktreeChanged(object sender, SelectionChangedEventArgs e)
+    private sealed class SampleRule(string pattern, string branch, string symbolName, Color accent, string icon) : ObservableObject
     {
-        if (this.Worktrees.SelectedItem is SampleWorktree sample)
+        private readonly ContextLabelSettings _settings = new(ImmutableArray.Create(new LabelStyleRule(pattern, accent, icon)));
+        private bool _enabled = true;
+
+        public string Pattern => pattern;
+
+        public string SymbolName => symbolName;
+
+        public string ToggleName => $"Apply {symbolName} to {pattern}";
+
+        public FrameworkElement? Symbol => LabelSymbols.Create(icon, accent.ToMediaColor());
+
+        public bool Enabled
         {
-            var rule = Rules.MatchBranch(sample.Branch) ?? LabelStyleRule.Default;
-            this.RulePattern.Text = rule.Pattern;
-            this.BranchLabel.Content = ContextLabel.CreateContent(BuiltInElementIds.GitBranchLabel, sample.Branch, rule);
+            get => this._enabled;
+            set => this.SetProperty(ref this._enabled, value);
         }
-    }
 
-    private sealed record SampleWorktree(string Branch, string Folder)
-    {
-        public string Path => $@"C:\Code\{this.Folder}";
-
-        public override string ToString() => this.Branch;
+        [DependsOnProperty(nameof(Enabled))]
+        public FrameworkElement BranchLabel
+        {
+            get
+            {
+                var style = this.Enabled ? this._settings.MatchBranch(branch) : null;
+                return ContextLabel.CreateContent(BuiltInElementIds.GitBranchLabel, branch, style ?? LabelStyleRule.Default);
+            }
+        }
     }
 }

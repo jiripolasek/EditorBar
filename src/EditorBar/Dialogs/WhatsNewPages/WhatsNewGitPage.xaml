@@ -11,53 +11,45 @@
     xmlns:shell="clr-namespace:Microsoft.VisualStudio.Shell;assembly=Microsoft.VisualStudio.Shell.15.0"
     d:DesignHeight="330"
     d:DesignWidth="700"
-    Heading="See which branch you're on"
-    Subheading="Choose a sample worktree to see how branch rules change the color and symbol on the bar."
+    Heading="Mark Git branches with colors and symbols"
+    Subheading="Turn off the feature/* rule to see the blue star change back to the Git branch icon."
     mc:Ignorable="d">
     <StackPanel VerticalAlignment="Center">
-        <Border Style="{DynamicResource PreviewBorderStyle}">
+        <Border Padding="14,10" Style="{DynamicResource PreviewBorderStyle}">
             <StackPanel>
-                <DockPanel Margin="14,10">
-                    <TextBlock FontWeight="SemiBold" Text="Sample worktrees" />
-                    <StackPanel HorizontalAlignment="Right" Orientation="Horizontal">
-                        <TextBlock Margin="0,0,8,0" Opacity="0.8" Text="Matching rule" />
-                        <TextBlock x:Name="RulePattern" FontFamily="Consolas" />
-                    </StackPanel>
+                <DockPanel Margin="0,0,0,6" TextElement.FontWeight="SemiBold">
+                    <TextBlock Width="170" Text="Branch pattern" />
+                    <TextBlock Width="158" Text="Symbol" />
+                    <TextBlock Text="On the editor bar" />
                 </DockPanel>
-                <ListBox
-                    x:Name="Worktrees"
-                    AutomationProperties.Name="Sample worktrees"
-                    BorderThickness="0"
-                    ScrollViewer.HorizontalScrollBarVisibility="Disabled"
-                    SelectionChanged="WorktreeChanged"
-                    Style="{DynamicResource {x:Static shell:VsResourceKeys.ThemedDialogListBoxStyleKey}}">
-                    <ListBox.ItemTemplate>
+                <ItemsControl x:Name="Rules" AutomationProperties.Name="Sample Git branch rules">
+                    <ItemsControl.ItemTemplate>
                         <DataTemplate>
-                            <StackPanel Margin="10,4" Orientation="Horizontal">
-                                <imaging:CrispImage Margin="0,0,8,0" Moniker="{x:Static catalog:KnownMonikers.Branch}" />
-                                <TextBlock Width="218" Text="{Binding Branch}" />
-                                <imaging:CrispImage Margin="0,0,8,0" Moniker="{x:Static catalog:KnownMonikers.FolderClosed}" />
-                                <TextBlock Opacity="0.85" Text="{Binding Path}" />
-                            </StackPanel>
+                            <DockPanel Margin="0,2">
+                                <CheckBox
+                                    Width="170"
+                                    VerticalAlignment="Center"
+                                    AutomationProperties.Name="{Binding ToggleName}"
+                                    IsChecked="{Binding Enabled}"
+                                    Style="{DynamicResource {x:Static shell:VsResourceKeys.ThemedDialogCheckBoxStyleKey}}">
+                                    <TextBlock FontFamily="Consolas" FontSize="14" Text="{Binding Pattern}" />
+                                </CheckBox>
+                                <StackPanel Width="158" VerticalAlignment="Center" Orientation="Horizontal">
+                                    <ContentPresenter Margin="0,0,8,0" Content="{Binding Symbol}" />
+                                    <TextBlock Text="{Binding SymbolName}" />
+                                </StackPanel>
+                                <Border Padding="12,7" Background="{DynamicResource PreviewBarBackground}" CornerRadius="4">
+                                    <DockPanel>
+                                        <imaging:CrispImage Margin="0,0,6,0" Moniker="{x:Static catalog:KnownMonikers.TSFileNode}" />
+                                        <TextBlock Text="orders.ts" />
+                                        <Border Width="1" Margin="14,0,8,0" Background="{DynamicResource {x:Static platformUI:EnvironmentColors.ControlOutlineBrushKey}}" />
+                                        <ContentPresenter AutomationProperties.LiveSetting="Polite" Content="{Binding BranchLabel}" />
+                                    </DockPanel>
+                                </Border>
+                            </DockPanel>
                         </DataTemplate>
-                    </ListBox.ItemTemplate>
-                </ListBox>
-                <Border Padding="14,10" Background="{DynamicResource PreviewBarBackground}" CornerRadius="0,0,5,5">
-                    <DockPanel AutomationProperties.Name="Editor bar preview">
-                        <StackPanel DockPanel.Dock="Right" Orientation="Horizontal">
-                            <imaging:CrispImage Margin="0,0,6,0" Moniker="{x:Static catalog:KnownMonikers.GitRepository}" />
-                            <TextBlock Margin="0,0,14,0" Text="{Binding SelectedItem.Folder, ElementName=Worktrees}" />
-                            <imaging:CrispImage Margin="0,0,6,0" Moniker="{x:Static catalog:KnownMonikers.Solution}" />
-                            <TextBlock Text="Store" />
-                        </StackPanel>
-                        <StackPanel Orientation="Horizontal">
-                            <imaging:CrispImage Margin="0,0,6,0" Moniker="{x:Static catalog:KnownMonikers.TSFileNode}" />
-                            <TextBlock Text="orders.ts" />
-                            <Border Width="1" Margin="14,0,8,0" Background="{DynamicResource {x:Static platformUI:EnvironmentColors.ControlOutlineBrushKey}}" />
-                            <ContentControl x:Name="BranchLabel" AutomationProperties.LiveSetting="Polite" Focusable="False" />
-                        </StackPanel>
-                    </DockPanel>
-                </Border>
+                    </ItemsControl.ItemTemplate>
+                </ItemsControl>
             </StackPanel>
         </Border>
 
@@ -72,10 +64,10 @@
             <StackPanel Grid.Column="0">
                 <DockPanel>
                     <imaging:CrispImage Margin="0,0,8,0" Moniker="{x:Static catalog:KnownMonikers.Branch}" />
-                    <TextBlock FontSize="15" FontWeight="SemiBold" Text="Mark a branch" TextWrapping="Wrap" />
+                    <TextBlock FontSize="15" FontWeight="SemiBold" Text="Set up a rule" TextWrapping="Wrap" />
                 </DockPanel>
                 <TextBlock Margin="0,6,0,0" TextWrapping="Wrap">
-                    Drag <Bold>Git branch</Bold> from the <Bold>Toolbox</Bold> onto a row. Right-click it to set a color or symbol for branches like <Bold>feature/*</Bold>.
+                    Add <Bold>Git branch</Bold> from the <Bold>Toolbox</Bold>. Right-click the branch on the bar to open <Bold>Git Branch Rules</Bold>.
                 </TextBlock>
             </StackPanel>
             <StackPanel Grid.Column="2">
