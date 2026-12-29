@@ -31,6 +31,7 @@ public sealed class DocumentOutlineWindow : ToolWindowPane
     private ITextDocument? _document;
     private OutlineStructureProvider? _provider;
     private IDisposable? _subscription;
+    private IDisposable? _spacingSubscription;
     private int _selectionVersion;
     private Action? _pendingLocate;
 
@@ -108,6 +109,7 @@ public sealed class DocumentOutlineWindow : ToolWindowPane
             VS.Events.WindowEvents.ActiveFrameChanged += this.OnFrameChanged;
             EditorBarViewSession.Focused += this.OnFocused;
             ConfigurationHost.SettingsChanged += this.OnSettingsChanged;
+            this._spacingSubscription = SolutionExplorerSpacing.Observe(this._outline.SetCompactSpacing);
             this.SelectDocumentAsync().FireAndForget();
         }
         else
@@ -123,6 +125,8 @@ public sealed class DocumentOutlineWindow : ToolWindowPane
         VS.Events.WindowEvents.ActiveFrameChanged -= this.OnFrameChanged;
         EditorBarViewSession.Focused -= this.OnFocused;
         ConfigurationHost.SettingsChanged -= this.OnSettingsChanged;
+        this._spacingSubscription?.Dispose();
+        this._spacingSubscription = null;
         this.SelectView(null);
     }
 

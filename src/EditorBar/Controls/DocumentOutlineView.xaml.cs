@@ -62,6 +62,15 @@ internal partial class DocumentOutlineView : Grid
 
     internal OutlineFormat? DisabledLanguage { get; private set; }
 
+    internal void SetCompactSpacing(bool compact)
+    {
+        this._tree.MemberRowMinHeight = compact ? 20 : 24;
+        if (this._members != null)
+        {
+            this._members.MemberRowMinHeight = this._tree.MemberRowMinHeight;
+        }
+    }
+
     internal void FocusFilter()
     {
         if (this.DisabledLanguage != null)

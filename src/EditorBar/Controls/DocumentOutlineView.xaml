@@ -4,7 +4,9 @@
     xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml"
     xmlns:platformUI="clr-namespace:Microsoft.VisualStudio.PlatformUI;assembly=Microsoft.VisualStudio.Shell.15.0"
     xmlns:shell="clr-namespace:Microsoft.VisualStudio.Shell;assembly=Microsoft.VisualStudio.Shell.15.0"
-    x:ClassModifier="internal">
+    x:ClassModifier="internal"
+    TextOptions.TextFormattingMode="Display"
+    UseLayoutRounding="True">
     <Grid.RowDefinitions>
         <RowDefinition x:Name="OutlineRow" Height="*" />
         <RowDefinition Height="Auto" />

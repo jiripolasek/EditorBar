@@ -12,6 +12,7 @@
     xmlns:platofrmUIUtilities="clr-namespace:Microsoft.VisualStudio.PlatformUI;assembly=Microsoft.VisualStudio.Utilities"
     xmlns:presentation="clr-namespace:JPSoftworks.EditorBar.Presentation"
     xmlns:shell="clr-namespace:Microsoft.VisualStudio.Shell;assembly=Microsoft.VisualStudio.Shell.15.0"
+    xmlns:sys="clr-namespace:System;assembly=mscorlib"
     xmlns:viewModels="clr-namespace:JPSoftworks.EditorBar.ViewModels"
     d:DesignHeight="450"
     d:DesignWidth="800"
@@ -25,6 +26,8 @@
             </ResourceDictionary.MergedDictionaries>
             <platofrmUIUtilities:BrushToColorConverter x:Key="BrushToColorConverter" />
 
+            <sys:Double x:Key="MemberRowMinHeight">0</sys:Double>
+            <Thickness x:Key="MemberRowInset">1</Thickness>
             <Thickness x:Key="TreeRowMargin">6,5,6,5</Thickness>
             <Thickness x:Key="TreeIndent">18,0,0,0</Thickness>
             <Style x:Key="OutlineButton" TargetType="ButtonBase">
@@ -156,19 +159,19 @@
                 <Setter Property="FocusVisualStyle" Value="{x:Null}" />
                 <Setter Property="HorizontalContentAlignment" Value="Stretch" />
                 <Setter Property="Margin" Value="{StaticResource PopupMemberListItemMargin}" />
-                <Setter Property="Padding" Value="{StaticResource PopupMemberItemPadding}" />
+                <Setter Property="Padding" Value="{DynamicResource PopupMemberItemPadding}" />
                 <Setter Property="SnapsToDevicePixels" Value="True" />
                 <Setter Property="Template">
                     <Setter.Value>
                         <ControlTemplate TargetType="ListBoxItem">
-                            <Border
-                                x:Name="ItemBorder"
-                                Background="{TemplateBinding Background}"
-                                BorderBrush="{TemplateBinding BorderBrush}"
-                                BorderThickness="{TemplateBinding BorderThickness}"
-                                CornerRadius="6"
-                                SnapsToDevicePixels="True">
-                                <Grid>
+                            <Grid SnapsToDevicePixels="True">
+                                <Border
+                                    x:Name="ItemBorder"
+                                    Background="{TemplateBinding Background}"
+                                    BorderBrush="{TemplateBinding BorderBrush}"
+                                    BorderThickness="{TemplateBinding BorderThickness}"
+                                    CornerRadius="6" />
+                                <controls:MemberRow Margin="{DynamicResource MemberRowInset}" MinHeight="{DynamicResource MemberRowMinHeight}">
                                     <Grid.ColumnDefinitions>
                                         <ColumnDefinition Width="10" />
                                         <ColumnDefinition Width="*" />
@@ -186,9 +189,9 @@
                                         Grid.Column="1"
                                         Margin="{TemplateBinding Padding}"
                                         HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                        VerticalAlignment="{TemplateBinding VerticalContentAlignment}" />
-                                </Grid>
-                            </Border>
+                                        VerticalAlignment="Center" />
+                                </controls:MemberRow>
+                            </Grid>
                             <ControlTemplate.Triggers>
                                 <Trigger Property="IsMouseOver" Value="True">
                                     <Setter TargetName="ItemBorder" Property="Background" Value="{DynamicResource {x:Static platformUI:EnvironmentColors.AccentLightBrushKey}}" />
@@ -353,37 +356,36 @@
                                             BorderBrush="{TemplateBinding BorderBrush}"
                                             BorderThickness="1"
                                             CornerRadius="6"
-                                            SnapsToDevicePixels="True">
-                                            <Grid>
-                                                <Grid.ColumnDefinitions>
-                                                    <ColumnDefinition Width="10" />
-                                                    <ColumnDefinition Width="18" />
-                                                    <ColumnDefinition Width="*" />
-                                                </Grid.ColumnDefinitions>
-                                                <Border
-                                                    x:Name="SelectionIndicator"
-                                                    Grid.Column="0"
-                                                    Width="4"
-                                                    Margin="{StaticResource PopupMemberTreeSelectionIndicatorMargin}"
-                                                    HorizontalAlignment="Center"
-                                                    VerticalAlignment="Stretch"
-                                                    Background="Transparent"
-                                                    CornerRadius="2"
-                                                    Visibility="Visible" />
-                                                <ToggleButton
-                                                    x:Name="Expander"
-                                                    Grid.Column="1"
-                                                    Margin="{StaticResource PopupMemberTreeExpanderMargin}"
-                                                    IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}}"
-                                                    Style="{StaticResource TreeItemExpanderStyle}" />
-                                                <ContentPresenter
-                                                    x:Name="PART_Header"
-                                                    Grid.Column="2"
-                                                    ContentSource="Header"
-                                                    HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
-                                                    SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}" />
-                                            </Grid>
-                                        </Border>
+                                            SnapsToDevicePixels="True" />
+                                        <controls:MemberRow Margin="{DynamicResource MemberRowInset}" MinHeight="{DynamicResource MemberRowMinHeight}">
+                                            <Grid.ColumnDefinitions>
+                                                <ColumnDefinition Width="10" />
+                                                <ColumnDefinition Width="18" />
+                                                <ColumnDefinition Width="*" />
+                                            </Grid.ColumnDefinitions>
+                                            <Border
+                                                x:Name="SelectionIndicator"
+                                                Grid.Column="0"
+                                                Width="4"
+                                                Margin="{StaticResource PopupMemberTreeSelectionIndicatorMargin}"
+                                                HorizontalAlignment="Center"
+                                                VerticalAlignment="Stretch"
+                                                Background="Transparent"
+                                                CornerRadius="2"
+                                                Visibility="Visible" />
+                                            <ToggleButton
+                                                x:Name="Expander"
+                                                Grid.Column="1"
+                                                Margin="{StaticResource PopupMemberTreeExpanderMargin}"
+                                                IsChecked="{Binding IsExpanded, RelativeSource={RelativeSource TemplatedParent}}"
+                                                Style="{StaticResource TreeItemExpanderStyle}" />
+                                            <ContentPresenter
+                                                x:Name="PART_Header"
+                                                Grid.Column="2"
+                                                ContentSource="Header"
+                                                HorizontalAlignment="{TemplateBinding HorizontalContentAlignment}"
+                                                SnapsToDevicePixels="{TemplateBinding SnapsToDevicePixels}" />
+                                        </controls:MemberRow>
                                         <ItemsPresenter
                                             x:Name="ItemsHost"
                                             Grid.Row="1"

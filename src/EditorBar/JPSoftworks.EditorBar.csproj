@@ -200,6 +200,7 @@
     <Compile Include="Configuration\VisualStudio\VisualStudioSharedSettingsStore.cs" />
     <Compile Include="Configuration\VisualStudio\VisualStudioConfigurationBootstrap.cs" />
     <Compile Include="Configuration\VisualStudio\ConfigurationHost.cs" />
+    <Compile Include="Configuration\VisualStudio\SolutionExplorerSpacing.cs" />
     <Compile Include="Configuration\VisualStudio\VisualStudioConfigurationFactory.cs" />
     <Compile Include="Configuration\VisualStudio\VisualStudioPortableSettings.cs" />
     <Compile Include="Commands\Abstractions\BaseMenuContextCommand`2.cs" />
@@ -396,6 +397,7 @@
       <DependentUpon>DocumentOutlineView.xaml</DependentUpon>
     </Compile>
     <Compile Include="Controls\DocumentOutlineWindow.cs" />
+    <Compile Include="Controls\MemberRow.cs" />
     <Compile Include="Controls\MemberTree.xaml.cs">
       <DependentUpon>MemberTree.xaml</DependentUpon>
     </Compile>

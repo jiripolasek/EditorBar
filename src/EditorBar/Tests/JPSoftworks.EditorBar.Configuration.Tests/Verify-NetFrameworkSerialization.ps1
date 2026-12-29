@@ -2672,6 +2672,9 @@ function Assert-OutlinePopup {
         if (!$row.HasItems -or $row.DataContext.AutoExpand) {
             throw "Expected a manually expandable outline row at depth $i."
         }
+        if ($row.Template.FindName('SelectionBorder', $row).ActualHeight -lt 28) {
+            throw 'The breadcrumb popup must keep its original row padding.'
+        }
         if ($i -gt 1) {
             $indent = $row.TranslatePoint([Windows.Point]::new(0, 0), $owner).X
             if ([Math]::Abs($indent - 18) -gt 0.5) {
@@ -2689,6 +2692,9 @@ function Assert-OutlinePopup {
 
     Show-OutlineResults $popup $items $root.Children[0] 'target'
     Assert-ResultsView $popup $true
+    if ($popup.FindName('ResultsListBox').ItemContainerGenerator.ContainerFromIndex(0).ActualHeight -lt 28) {
+        throw 'Filtering the breadcrumb popup must keep its original row padding.'
+    }
     Invoke-ConfigurationInstanceMethod $popup 'SetPreferredResultsView' @($false)
     Assert-ResultsView $popup $false
     $owner = $tree
@@ -2882,7 +2888,42 @@ function Assert-DockedOutline {
     $outlineTree = $hostControl.Content.FindName('TreeView')
     $disabledPanel = $view.FindName('DisabledPanel')
     $enableLink = $view.FindName('EnableOutlineLink')
+    $hostControl.Content.FontSize = 12
     $hostControl.Content.GetType().GetMethod('SetOutline', $instanceFlags).Invoke($hostControl.Content, @($items, 'No headings', $true))
+    $view.Measure([Windows.Size]::new(320, 320))
+    $view.Arrange([Windows.Rect]::new(0, 0, 320, 320))
+    $view.UpdateLayout()
+    $park = $outlineTree.ItemContainerGenerator.ContainerFromIndex(0)
+    $park.IsExpanded = $true
+    foreach ($compact in $false, $true) {
+        Invoke-ConfigurationInstanceMethod $view 'SetCompactSpacing' @($compact)
+        $view.UpdateLayout()
+        $height = if ($compact) { 20 } else { 24 }
+        $child = $park.ItemContainerGenerator.ContainerFromIndex(0)
+        if (!$park.IsExpanded -or $park.Template.FindName('SelectionBorder', $park).ActualHeight -ne $height -or
+            $child.Template.FindName('SelectionBorder', $child).ActualHeight -ne $height) {
+            throw 'Outline spacing must resize existing rows without collapsing the tree.'
+        }
+    }
+
+    $park.FontSize = 24
+    $view.UpdateLayout()
+    if ($park.Template.FindName('SelectionBorder', $park).ActualHeight -le 24) {
+        throw 'Large text must be able to increase the outline row height.'
+    }
+
+    Show-OutlineResults $hostControl.Content $items $root 'Lake'
+    Invoke-ConfigurationInstanceMethod $hostControl.Content 'SetPreferredResultsView' @($true)
+    $results = $hostControl.Content.FindName('ResultsListBox')
+    foreach ($compact in $true, $false) {
+        Invoke-ConfigurationInstanceMethod $view 'SetCompactSpacing' @($compact)
+        $view.UpdateLayout()
+        $height = if ($compact) { 20 } else { 24 }
+        if ($results.ItemContainerGenerator.ContainerFromIndex(0).ActualHeight -ne $height) {
+            throw 'Filtered outline results must follow Solution Explorer spacing.'
+        }
+    }
+
     Invoke-ConfigurationInstanceMethod $view 'ShowDisabled' @($markdown)
     if ($hostControl.Visibility -ne 'Collapsed' -or $outlineTree.HasItems -or $disabledPanel.Visibility -ne 'Visible' -or
         $view.FindName('DisabledMessage').Text -cne 'Document structure is disabled.' -or
