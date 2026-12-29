@@ -12,8 +12,30 @@ namespace JPSoftworks.EditorBar.Configuration.Tests;
 public sealed class WhatsNewTests
 {
     [Theory]
+    [InlineData("5.0")]
     [InlineData("5.0.0")]
+    [InlineData("5.0.0.0")]
+    [InlineData("5.0.1")]
+    public void UpgradeFrom50ShowsBothReleasesOnce(string previous)
+    {
+        var state = new ApplicationState(ConfigurationSchema.ApplicationState, true, previous, 0, false);
+        var automatic = new WhatsNewDisplayContext(state, "5.2.1", isAutomatic: true);
+        var manual = new WhatsNewDisplayContext(state, "5.2.1", isAutomatic: false);
+
+        Assert.Equal(
+            [WhatsNewPage.Outline, WhatsNewPage.Languages, WhatsNewPage.Git, WhatsNewPage.CustomLabels],
+            WhatsNewPageDefinition.For(automatic));
+        Assert.Equal(WhatsNewPageDefinition.For(automatic), WhatsNewPageDefinition.For(manual));
+
+        var seen = automatic.Acknowledge(state);
+        Assert.Equal("5.2.1", seen.LastAcknowledgedReleaseVersion);
+        Assert.Empty(WhatsNewPageDefinition.For(new WhatsNewDisplayContext(seen, "5.2.1", isAutomatic: true)));
+    }
+
+    [Theory]
+    [InlineData("5.1")]
     [InlineData("5.1.0")]
+    [InlineData("5.1.0.0")]
     [InlineData("5.2.0")]
     [InlineData("5.2.0.0")]
     public void UpgradeShowsOutlineAndLanguagesOnce(string previous)
@@ -51,7 +73,10 @@ public sealed class WhatsNewTests
 
         Assert.Equal(WhatsNewPageAudience.Manual, context.Audience);
         Assert.Equal(
-            [WhatsNewPage.Outline, WhatsNewPage.Languages, WhatsNewPage.Layouts, WhatsNewPage.Customization, WhatsNewPage.Sync],
+            [
+                WhatsNewPage.Outline, WhatsNewPage.Languages, WhatsNewPage.Git, WhatsNewPage.CustomLabels,
+                WhatsNewPage.Layouts, WhatsNewPage.Customization, WhatsNewPage.Sync
+            ],
             WhatsNewPageDefinition.For(context));
     }
 

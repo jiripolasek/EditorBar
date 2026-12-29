@@ -42,9 +42,9 @@ public partial class WhatsNewDialog : DialogWindow
         this.LoadEditorBarIcon();
         this.LoadHeaderArtwork();
 
-        var product = $"{Vsix.Name} {context.CurrentVersion.ToString(2)}";
-        this.Title = context.Audience == WhatsNewPageAudience.FirstRun ? $"Welcome to {product}" : $"What's New in {product}";
-        this.DialogMonikerTextBlock.Text = this.Title.ToUpperInvariant();
+        var caption = context.Audience == WhatsNewPageAudience.FirstRun ? $"Welcome to {Vsix.Name}" : $"What's New in {Vsix.Name}";
+        this.Title = $"{caption} {context.CurrentVersion.ToString(2)}";
+        this.DialogMonikerTextBlock.Text = caption.ToUpperInvariant();
 
         this._pages = WhatsNewPageDefinition.For(context).Select(page => this.CreatePage(page, context)).ToArray();
         this._pageIndicators = this.CreatePageIndicators();
@@ -80,6 +80,10 @@ public partial class WhatsNewDialog : DialogWindow
                 return new WhatsNewOutlinePage();
             case WhatsNewPage.Languages:
                 return new WhatsNewLanguagesPage();
+            case WhatsNewPage.Git:
+                return new WhatsNewGitPage();
+            case WhatsNewPage.CustomLabels:
+                return new WhatsNewCustomLabelsPage();
             case WhatsNewPage.CompactPosition:
                 var position = new WhatsNewCompactPositionPage();
                 this.LoadFeatureArtwork(position.ArtworkBrush, position.ArtworkBorder, CompactPositionArtworkFileName);

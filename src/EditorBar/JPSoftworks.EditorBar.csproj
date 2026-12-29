@@ -624,8 +624,14 @@
     <Compile Include="Dialogs\WhatsNewPages\WhatsNewCustomizationPage.xaml.cs">
       <DependentUpon>WhatsNewCustomizationPage.xaml</DependentUpon>
     </Compile>
+    <Compile Include="Dialogs\WhatsNewPages\WhatsNewCustomLabelsPage.xaml.cs">
+      <DependentUpon>WhatsNewCustomLabelsPage.xaml</DependentUpon>
+    </Compile>
     <Compile Include="Dialogs\WhatsNewPages\WhatsNewEditorPreview.xaml.cs">
       <DependentUpon>WhatsNewEditorPreview.xaml</DependentUpon>
+    </Compile>
+    <Compile Include="Dialogs\WhatsNewPages\WhatsNewGitPage.xaml.cs">
+      <DependentUpon>WhatsNewGitPage.xaml</DependentUpon>
     </Compile>
     <Compile Include="Dialogs\WhatsNewPages\WhatsNewLanguagesPage.xaml.cs">
       <DependentUpon>WhatsNewLanguagesPage.xaml</DependentUpon>
@@ -844,7 +850,15 @@
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>
+    <Page Include="Dialogs\WhatsNewPages\WhatsNewCustomLabelsPage.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
     <Page Include="Dialogs\WhatsNewPages\WhatsNewEditorPreview.xaml">
+      <SubType>Designer</SubType>
+      <Generator>MSBuild:Compile</Generator>
+    </Page>
+    <Page Include="Dialogs\WhatsNewPages\WhatsNewGitPage.xaml">
       <SubType>Designer</SubType>
       <Generator>MSBuild:Compile</Generator>
     </Page>
