@@ -12,6 +12,7 @@
     { "pathOnDisk": "assets/screenshot.png", "targetPath": "screenshot.png" },
     { "pathOnDisk": "assets/breadcrumbs.png", "targetPath": "breadcrumbs.png" },
     { "pathOnDisk": "assets/dropdown.png", "targetPath": "dropdown.png" },
+    { "pathOnDisk": "assets/outline.png", "targetPath": "outline.png" },
     { "pathOnDisk": "assets/file-label.png", "targetPath": "file-label.png" },
     { "pathOnDisk": "assets/branch-rules.png", "targetPath": "branch-rules.png" },
     { "pathOnDisk": "assets/stacked-rows.png", "targetPath": "stacked-rows.png" },

@@ -56,7 +56,9 @@ Editor Bar also recognizes C# 15 unions and extension indexers in compatible ver
 
 ## Browse the document outline
 
-Open `Orders.cs` and click **Show Editor Bar Outline** on the bar, or choose **View > Editor Bar > Editor Bar Outline**. Type `FindBy` in the filter, select `FindByDate` and press **Enter** to jump to the method.
+Open `orders.ts` and click **Show Editor Bar Outline** on the bar, or choose **View > Editor Bar > Editor Bar Outline**. Type `findBy` in the filter, select `findByDate` and press **Enter** to jump to the method.
+
+![In orders.ts, the breadcrumbs and Editor Bar Outline both point to findByDate in the Orders class. The outline also lists the OrderStatus enum and the Order interface.](outline.png)
 
 - Choose **Split containers and members** to browse the members of one class at a time.
 - Right-click a code breadcrumb and choose **Locate in Outline** to select that symbol in the tree.
