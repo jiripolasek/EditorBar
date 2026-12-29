@@ -1,5 +1,17 @@
 # Change Log
 
+## 5.2.0
+- [x] **Added: Editor Bar Outline shows the structure of the active file.** Filter symbols, jump to a definition or view classes and their members in separate panes. The window follows Solution Explorer's compact spacing.
+- [x] **Added: Structural breadcrumbs now support 35 more languages and file types.** Follow functions in Python, JavaScript and TypeScript, headings in Markdown or nested properties in JSON and YAML.
+- [x] **Added: You can place a compact Editor Bar row in the Visual Studio status bar.** The row follows the active editor. Choose **Left**, **Center** or **Right** in the layout designer.
+- [x] Added: In **Settings > Languages**, clear **Document structure** to turn off the outline and structural breadcrumbs for a language. You can turn them back on from the outline window.
+- [x] Added: On upgrade, the **Show Editor Bar Outline** button appears on the first row with **Code structure** in each layout, or on the first nonempty bar. Empty layouts stay empty. You can move or remove the button in **Editor bars**.
+- [x] Added: Right-click the file name to choose the SQL dialect, PowerShell version or C/C++ header language for that file.
+- [x] Changed: Code breadcrumb menus open faster in deeply nested files and respond sooner as you type.
+- [x] Changed: Member lists and overflow menus now refresh once per filter change.
+- [x] Changed: Editor Bar 5.2 reads synced settings from 5.0 and 5.1. After the first upload from 5.2, devices running 5.0 or 5.1 keep their local settings and pause sync until you update them.
+- [x] Fixed: The **List results** and **Tree results** checkmarks now match the view when you open a folder from a filtered list. Your saved search view stays the same.
+
 ## 5.1.0
 - [x] **Added: Custom text segments can include file, solution, Git and environment variables.**
 - [x] **Added: New segments show the current Git branch, repository and solution name.** Set a color and a shape or emoji for a branch name or pattern. The preview shows which global or solution rule supplies each one.
