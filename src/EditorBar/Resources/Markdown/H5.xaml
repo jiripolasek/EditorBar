@@ -1,0 +1,14 @@
+<Viewbox
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    Width="16"
+    Height="16">
+    <Canvas Width="16" Height="16">
+        <Path Data="M0,3 H2 V7 H6 V3 H8 V13 H6 V9 H2 V13 H0 Z" Fill="#424242" />
+        <Path
+            Data="M9.7,3 H15.5 V5 H11.4 L11.25,6.75 Q11.85,6.55 12.55,6.55
+                  C14.65,6.55 16,7.75 16,9.7 C16,11.85 14.55,13.15 12.1,13.15
+                  Q10.2,13.15 9,12.2 L9.8,10.55 Q10.95,11.35 12.05,11.35
+                  Q14,11.35 14,9.8 Q14,8.3 12,8.3 Q11,8.3 10.2,8.7 L9.25,8.1 Z"
+            Fill="#005A9E" />
+    </Canvas>
+</Viewbox>

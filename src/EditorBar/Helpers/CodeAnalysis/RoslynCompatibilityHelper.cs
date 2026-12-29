@@ -35,6 +35,9 @@ internal static class RoslynCompatibilityHelper
         };
     }
 
+    internal static string GetUnionCaseName(this TypeSyntax syntax) =>
+        syntax.ReplaceTrivia(syntax.DescendantTrivia(), static (_, _) => default).NormalizeWhitespace().ToString();
+
     internal static string? GetTypeSecondaryName(this INamedTypeSymbol type)
     {
         var namespaceName = type.ContainingNamespace?.ToDisplayString();
@@ -55,8 +58,7 @@ internal static class RoslynCompatibilityHelper
             var names = cases.Parameters.Select(static parameter => parameter.Type)
                 .OfType<TypeSyntax>()
                 .Where(static syntax => !syntax.IsMissing)
-                .Select(static syntax => syntax.ReplaceTrivia(syntax.DescendantTrivia(), static (_, _) => default)
-                    .NormalizeWhitespace().ToString());
+                .Select(static syntax => syntax.GetUnionCaseName());
             var caseList = string.Join(", ", names);
             if (caseList.Length > 0)
             {

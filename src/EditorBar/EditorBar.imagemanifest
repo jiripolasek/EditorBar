@@ -1,0 +1,33 @@
+<?xml version="1.0" encoding="utf-8"?>
+<ImageManifest xmlns="http://schemas.microsoft.com/VisualStudio/ImageManifestSchema/2014">
+  <Symbols>
+    <Guid Name="MarkdownHeadings" Value="{667D4E20-B0A4-42CC-8F82-230E41FFA078}" />
+    <String Name="Icons" Value="/EditorBar;Component/Resources/Markdown" />
+    <ID Name="Heading1" Value="1" />
+    <ID Name="Heading2" Value="2" />
+    <ID Name="Heading3" Value="3" />
+    <ID Name="Heading4" Value="4" />
+    <ID Name="Heading5" Value="5" />
+    <ID Name="Heading6" Value="6" />
+  </Symbols>
+  <Images>
+    <Image Guid="$(MarkdownHeadings)" ID="$(Heading1)">
+      <Source Uri="$(Icons)/H1.xaml" />
+    </Image>
+    <Image Guid="$(MarkdownHeadings)" ID="$(Heading2)">
+      <Source Uri="$(Icons)/H2.xaml" />
+    </Image>
+    <Image Guid="$(MarkdownHeadings)" ID="$(Heading3)">
+      <Source Uri="$(Icons)/H3.xaml" />
+    </Image>
+    <Image Guid="$(MarkdownHeadings)" ID="$(Heading4)">
+      <Source Uri="$(Icons)/H4.xaml" />
+    </Image>
+    <Image Guid="$(MarkdownHeadings)" ID="$(Heading5)">
+      <Source Uri="$(Icons)/H5.xaml" />
+    </Image>
+    <Image Guid="$(MarkdownHeadings)" ID="$(Heading6)">
+      <Source Uri="$(Icons)/H6.xaml" />
+    </Image>
+  </Images>
+</ImageManifest>

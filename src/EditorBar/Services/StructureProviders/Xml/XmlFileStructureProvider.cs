@@ -9,6 +9,7 @@ using System.Threading;
 using System.Xml;
 using System.Xml.Linq;
 using JPSoftworks.EditorBar.Helpers;
+using JPSoftworks.EditorBar.Services.StructureProviders.Outline.Parsing;
 using JPSoftworks.EditorBar.Services.StructureProviders.Xml.Models;
 using Microsoft;
 using Microsoft.VisualStudio.Imaging;
@@ -18,31 +19,19 @@ using Microsoft.VisualStudio.Text.Editor;
 
 namespace JPSoftworks.EditorBar.Services.StructureProviders.Xml;
 
-internal sealed class XmlFileStructureProvider : StructuredDocumentStructureProvider<XDocument>
+internal sealed class XmlFileStructureProvider : StructuredDocumentStructureProvider<XmlBreadcrumbIndex>
 {
     public XmlFileStructureProvider(ITextView textTextView)
         : base(textTextView)
     {
     }
 
-    protected override Task<XDocument> ParseDocumentAsync(string text, CancellationToken cancellationToken)
-    {
-        try
-        {
-            var parsedDocument = XDocument.Parse(
-                text,
-                LoadOptions.PreserveWhitespace | LoadOptions.SetBaseUri | LoadOptions.SetLineInfo);
-            return Task.FromResult(parsedDocument);
-        }
-        catch (Exception)
-        {
-            return Task.FromResult(new XDocument());
-        }
-    }
+    protected override Task<XmlBreadcrumbIndex> ParseDocumentAsync(ITextSnapshot snapshot, CancellationToken cancellationToken) =>
+        Task.Run(() => new XmlBreadcrumbIndex(snapshot.GetText() ?? string.Empty, cancellationToken), cancellationToken);
 
     protected override Task<(IEnumerable<BaseStructureModel> Structure, bool RootHasChildren)> GetFileStructureCoreAsync(
             int caretPosition,
-            XDocument document,
+            XmlBreadcrumbIndex document,
             ITextSnapshot textSnapshot,
             string filePath,
             CancellationToken cancellationToken)
@@ -50,19 +39,18 @@ internal sealed class XmlFileStructureProvider : StructuredDocumentStructureProv
         Requires.NotNull(textSnapshot);
         Requires.NotNull(document);
 
-        var xPathSegmentsArray = CalculateXPath(caretPosition, document, textSnapshot);
-        var xPathSegments = xPathSegmentsArray!.AsSpan();
-        if (xPathSegments == null)
-        {
-            return Task.FromResult<(IEnumerable<BaseStructureModel> Structure, bool RootHasChildren)>(([], false));
-        }
-
+        var element = document.ElementAt(caretPosition);
+        var xPathSegments = GetXPath(element);
         var result = new BaseStructureModel[xPathSegments.Length];
-        for (var index = 0; index < xPathSegments.Length; index++)
+        for (int index = result.Length - 1; index >= 0; index--)
         {
             var segment = xPathSegments[index];
-            var segments = xPathSegments.Slice(0, index + 1);
-            var xmlStructureModel = new XmlNodeStructureModel(filePath, segment.ToDisplayString(), segments)
+            var segments = new ArraySegment<XPathSegment>(xPathSegments, 0, index + 1);
+            AnchorPoint anchor = element!.Annotation<XmlBreadcrumbIndex.ElementSource>() is { } source
+                ? new XmlNodeStructureModel.ElementAnchor(filePath, source, textSnapshot.Version.VersionNumber)
+                : new AnchorPoint(filePath);
+            element = element!.Parent;
+            var xmlStructureModel = new XmlNodeStructureModel(anchor, segment.ToDisplayString(), segments)
             {
                 ImageMoniker = KnownMonikers.MarkupXML,
                 CanHaveChildren = segment.CanHaveChildren
@@ -75,68 +63,67 @@ internal sealed class XmlFileStructureProvider : StructuredDocumentStructureProv
 
     protected override async Task<ImmutableList<FileStructureElementModel>> GetChildItemsCoreAsync(
         BaseStructureModel parentModel,
-        XDocument document,
+        XmlBreadcrumbIndex document,
         ITextSnapshot textSnapshot,
         CancellationToken cancellationToken)
     {
-        var path = parentModel switch
-        {
-            FileModel => [],
-            XmlNodeStructureModel xmlStructureModel => xmlStructureModel.Path,
-            _ => null
-        };
-
-        if (path is null)
-        {
-            return ImmutableList<FileStructureElementModel>.Empty;
-        }
-
         try
         {
-            // find element using parentXPath and return its children
-            XContainer? parentContainer;
-            if (path.Length == 0)
+            XContainer? parentContainer = parentModel switch
             {
-                parentContainer = document;
-            }
-            else
-            {
-                parentContainer = XPathSelectElement(document, path) as XElement;
-            }
+                FileModel => document.Document,
+                XmlNodeStructureModel { AnchorPoint: XmlNodeStructureModel.ElementAnchor anchor } =>
+                    document.Resolve(anchor.Source),
+                XmlNodeStructureModel { Path: { } path } => XPathSelectElement(document.Document, path),
+                _ => null
+            };
 
             if (parentContainer != null)
             {
+                int version = textSnapshot.Version.VersionNumber;
                 List<FileStructureElementModel> items = [];
                 if (parentContainer is XElement parentElement)
                 {
-                    var attributes = parentElement.Attributes();
-                    var temp = attributes.Select(a => new FileStructureElementModel
+                    foreach (var attribute in parentElement.Attributes())
                     {
-                        ImageMoniker = KnownMonikers.XMLAttribute,
-                        PrimaryName = a.Name.LocalName,
-                        SearchText = a.Value,
-                        SecondaryName = a.Value.CropSafe(25),
-                        NavigationAction = _ => this.NavigateTo(a)
-                    });
-                    items.AddRange(temp);
+                        cancellationToken.ThrowIfCancellationRequested();
+                        var name = XmlBreadcrumbIndex.QualifiedName(attribute);
+                        items.Add(new FileStructureElementModel
+                        {
+                            ImageMoniker = KnownMonikers.XMLAttribute,
+                            PrimaryName = name,
+                            SearchText = name + " " + attribute.Value,
+                            SecondaryName = attribute.Value.CropSafe(25),
+                            NavigationAction = CreateNavigation(attribute, version)
+                        });
+                    }
                 }
 
-                // get all child elements of parentElement (across all namespaces)
-                var elements = parentContainer.Elements();
-                items.AddRange(
-                    elements.Select(e => new FileStructureElementModel
+                foreach (var element in parentContainer.Elements())
+                {
+                    cancellationToken.ThrowIfCancellationRequested();
+                    var name = XmlBreadcrumbIndex.QualifiedName(element);
+                    var (identity, detail) = XmlBreadcrumbIndex.Describe(element, cancellationToken);
+                    string? secondary = identity == null ? null : DescribeAttribute(identity);
+                    if (detail != null)
+                    {
+                        secondary += " " + DescribeAttribute(detail);
+                    }
+
+                    items.Add(new FileStructureElementModel
                     {
                         ImageMoniker = KnownMonikers.MarkupXML,
-                        PrimaryName = e.Name.LocalName,
-                        SearchText = e.Name.LocalName,
-                        SecondaryName = GetFirstAttributeNameAndValue(e),
-                        NavigationAction = _ => this.NavigateTo(e)
-                    }));
+                        PrimaryName = name,
+                        SearchText = identity == null ? name : $"{name} {identity.Value} {detail?.Value}",
+                        SecondaryName = secondary,
+                        NavigationAction = CreateNavigation(element, version)
+                    });
+                }
 
                 return items.ToImmutableList();
             }
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is not OperationCanceledException)
         {
             await ex.LogAsync();
         }
@@ -144,9 +131,9 @@ internal sealed class XmlFileStructureProvider : StructuredDocumentStructureProv
         return ImmutableList<FileStructureElementModel>.Empty;
     }
 
-    private static XObject? XPathSelectElement(XDocument doc, XPathSegment[] path)
+    private static XContainer? XPathSelectElement(XDocument doc, XPathSegment[] path)
     {
-        var currentElement = doc as XObject;
+        XContainer? currentElement = doc;
 
         foreach (var segment in path)
         {
@@ -166,117 +153,26 @@ internal sealed class XmlFileStructureProvider : StructuredDocumentStructureProv
         return currentElement;
     }
 
-    private static string? GetFirstAttributeNameAndValue(XElement? element)
+    private static string DescribeAttribute(XAttribute attribute) =>
+        $"{XmlBreadcrumbIndex.QualifiedName(attribute)}=\"{attribute.Value.CropSafe(48)}\"";
+
+    private static Action<IWpfTextView> CreateNavigation(IXmlLineInfo location, int version)
     {
-        if (element?.HasAttributes == false)
+        if (!location.HasLineInfo())
         {
-            return null;
+            return static _ => { };
         }
 
-        // wasting cycles :(
-        // var index = parentElement.Elements(element.Name).ToList().IndexOf(element);
-        var firstAttribute = element!.Attributes().First();
-        return $"""
-                {firstAttribute.Name.LocalName}="{firstAttribute.Value.CropSafe(25)}"
-                """;
-    }
-
-    private void NavigateTo(XObject xmlObject)
-    {
-        if (xmlObject is IXmlLineInfo li && li.HasLineInfo())
+        // Keep only the coordinates, so a menu item cannot retain the entire XML tree.
+        int line = location.LineNumber - 1;
+        int column = location.LinePosition - 1;
+        return view =>
         {
-            this.TextView
-                .GetTextNavigationService()
-                .NavigateToPositionAsync(li.LineNumber - 1, li.LinePosition - 1)
-                .FireAndForget();
-        }
-    }
-
-    private static XPathSegment[]? CalculateXPath(int position, XDocument document, ITextSnapshot textSnapshot)
-    {
-        try
-        {
-            var element = FindElementAtPosition(document, position, textSnapshot);
-            return GetXPath(element);
-        }
-        catch
-        {
-            return null;
-        }
-    }
-
-    private static (int Line, int Column) GetLineColumnFromPosition(ITextSnapshot textSnapshot, int position)
-    {
-        // Grab the line that contains 'position'
-        var snapshotLine = textSnapshot.GetLineFromPosition(position);
-
-        if (snapshotLine is null)
-        {
-            return (0, 0);
-        }
-
-        // Convert to 1-based line
-        var lineNumber = snapshotLine.LineNumber + 1;
-
-        // Convert to 1-based column (distance from line start)
-        var columnNumber = position - snapshotLine.Start.Position + 1;
-
-        return (lineNumber, columnNumber);
-    }
-
-    private static XElement? FindElementAtPosition(
-        XDocument document,
-        int absoluteCaretPosition,
-        ITextSnapshot textSnapshot)
-    {
-        if (document.Root is null)
-        {
-            return null;
-        }
-
-        // Convert caret absolute offset to line/column
-        var (caretLine, caretCol) = GetLineColumnFromPosition(textSnapshot, absoluteCaretPosition);
-
-        XElement? bestMatch = null;
-
-        // Iterate over all elements in the doc (including the root)
-        foreach (var element in document.Root.DescendantsAndSelf())
-        {
-            if (element is not IXmlLineInfo lineInfo || !lineInfo.HasLineInfo())
+            if (!view.IsClosed && view.TextSnapshot.Version.VersionNumber == version)
             {
-                continue;
+                view.GetTextNavigationService().NavigateToPositionAsync(line, column).FireAndForget();
             }
-
-            var startLine = lineInfo.LineNumber;
-            var startCol = lineInfo.LinePosition;
-
-            // We'll accept this element if it starts on or before the caret line/column
-            // (caretLine > startLine) or (caretLine == startLine && caretCol >= startCol)
-            if (caretLine > startLine
-                || (caretLine == startLine && caretCol >= startCol))
-            {
-                // If we don't yet have a best match, or if this one starts later, pick it
-                if (bestMatch == null)
-                {
-                    bestMatch = element;
-                }
-                else
-                {
-                    var bestLineInfo = (IXmlLineInfo)bestMatch;
-                    var bestLine = bestLineInfo.LineNumber;
-                    var bestCol = bestLineInfo.LinePosition;
-
-                    // We pick the one that starts *after* the current best but still <= caret
-                    // i.e., the "closest" in the textual sense
-                    if (startLine > bestLine || (startLine == bestLine && startCol > bestCol))
-                    {
-                        bestMatch = element;
-                    }
-                }
-            }
-        }
-
-        return bestMatch;
+        };
     }
 
     private static XPathSegment[] GetXPath(XElement? element)
@@ -289,13 +185,14 @@ internal sealed class XmlFileStructureProvider : StructuredDocumentStructureProv
         var segments = new List<XPathSegment>();
         while (element != null)
         {
-            var prefix = element.GetPrefixOfNamespace(element.GetDefaultNamespace());
-            var name = element.Name.ToString();
-            var index = element.Parent?.Elements(element.Name).ToList().IndexOf(element) ?? 0;
-            segments.Insert(0, new XPathSegment(name, index, prefix) { CanHaveChildren = true });
+            var prefix = XmlBreadcrumbIndex.GetPrefix(element);
+            var name = element.Name;
+            var index = element.Annotation<XmlBreadcrumbIndex.ElementSource>()?.SiblingIndex ?? 0;
+            segments.Add(new XPathSegment(name, index, prefix) { CanHaveChildren = element.HasElements || element.HasAttributes });
             element = element.Parent;
         }
 
+        segments.Reverse();
         return [.. segments];
     }
 }

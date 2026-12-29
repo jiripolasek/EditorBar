@@ -8,16 +8,20 @@ using System.Drawing;
 using JPSoftworks.EditorBar.Commands.Abstractions;
 using JPSoftworks.EditorBar.Helpers;
 using Microsoft.VisualStudio.Text;
+using Microsoft.VisualStudio.Text.Editor;
 
 namespace JPSoftworks.EditorBar.Commands;
 
 [MenuId(PackageGuids.EditorBarCmdSetString, PackageIds.EditorBarFileActionMenu)]
 internal sealed record FileActionMenuContext(ITextDocument? CurrentDocument, string? FilePath) : MenuContext
 {
-    public FileActionMenuContext(ITextDocument? currentDocument)
-        : this(currentDocument, currentDocument?.FilePath)
+    public FileActionMenuContext(ITextDocument currentDocument, IWpfTextView view)
+        : this(currentDocument, currentDocument.FilePath)
     {
+        this.View = view;
     }
+
+    internal IWpfTextView? View { get; }
 
     public FileActionMenuContext(string? filePath)
         : this(null, filePath)
@@ -53,6 +57,11 @@ internal sealed record FileActionMenuContext(ITextDocument? CurrentDocument, str
 
         // A slow disk should not hold up the other file actions.
         var lookup = GitRepository.FindAsync(this.TargetFilePath);
+        if (this.CurrentDocument != null)
+        {
+            this.SubmenuContext = await OutlineDialectMenu.CreateAsync(this.CurrentDocument);
+        }
+
         this.Repository = await Task.WhenAny(lookup, Task.Delay(150)) == lookup ? await lookup : null;
     }
 

@@ -181,6 +181,9 @@ public sealed class ProfileLayoutsOptionsEditorTests
                 BuiltInElementIds.CustomLabel,
                 BuiltInElementIds.LocationBreadcrumbs,
                 BuiltInElementIds.StructureBreadcrumbs,
+                BuiltInElementIds.OutlineDialect,
+                BuiltInElementIds.ShowDocumentOutline,
+                BuiltInElementIds.LocateInOutline,
                 BuiltInElementIds.FileLabel,
                 BuiltInElementIds.GitBranchLabel,
                 BuiltInElementIds.GitRepositoryLabel,
@@ -202,6 +205,8 @@ public sealed class ProfileLayoutsOptionsEditorTests
             LayoutElementCatalog.All.Select(definition => definition.ElementId));
         Assert.Equal(
             [
+                BuiltInElementIds.ShowDocumentOutline,
+                BuiltInElementIds.LocateInOutline,
                 BuiltInElementIds.LocateInSolutionExplorer,
                 BuiltInElementIds.DebugInformation,
                 BuiltInElementIds.OpenDefaultEditor,
@@ -367,6 +372,33 @@ public sealed class ProfileLayoutsOptionsEditorTests
         Assert.Equal(2, dialog.ValidationErrors.Length);
         Assert.True(dialog.NavigateToFirstError());
         Assert.Equal(OptionsSection.Designer, dialog.SelectedSection);
+    }
+
+    [Theory]
+    [InlineData("navigation sql powershell", BuiltInElementIds.OutlineDialect, "Dropdown")]
+    [InlineData("navigation document outline", BuiltInElementIds.ShowDocumentOutline, "Button")]
+    [InlineData("navigation locate outline", BuiltInElementIds.LocateInOutline, "Button")]
+    public async Task OutlineElementIsOptionalAndPersistsBeforeSettings(string search, string elementId, string kind)
+    {
+        var context = await ServiceTestContext.CreateAsync();
+        using var dialog = new OptionsDialogCoordinator(context.Service, context.Reports.Enqueue);
+        var editor = new ProfileLayoutsOptionsEditor(dialog.ProfilesEditor);
+        var tool = Assert.Single(Assert.Single(LayoutElementCatalog.GetToolboxGroups(search)));
+        Assert.Equal(elementId, tool.ElementId);
+        Assert.Equal(kind, tool.ToolboxKind);
+        Assert.DoesNotContain(editor.Elements, item => item.ElementId == tool.ElementId);
+        Assert.Equal(BuiltInElementIds.Options, editor.Elements.Last().ElementId);
+        editor.AddElement(tool, TopRow, editor.Elements.Length - 1);
+        Assert.Equal(LayoutOverflowBehavior.Automatic, editor.SelectedElementOverflowBehavior);
+        editor.SelectedElementOverflowBehavior = LayoutOverflowBehavior.OverflowFirst;
+        await dialog.ApplyAsync();
+
+        var service = context.CreateService();
+        await service.InitializeAsync();
+        var row = service.Current.Configuration.Portable.Profiles.Single().Layouts.GetRow(TopRow);
+        Assert.Equal(tool.ElementId, row.Elements[^2].ElementId);
+        Assert.Equal(LayoutOverflowBehavior.OverflowFirst, row.Elements[^2].OverflowBehavior);
+        Assert.Equal(BuiltInElementIds.Options, row.Elements[^1].ElementId);
     }
 
     [Fact]
@@ -808,8 +840,11 @@ public sealed class ProfileLayoutsOptionsEditorTests
                 BuiltInElementIds.GitRepositoryLabel],
             labels.Select(item => item.ElementId));
         var dropdowns = Assert.Single(LayoutElementCatalog.GetToolboxGroups("dropdown"));
-        Assert.Equal([BuiltInElementIds.LocationBreadcrumbs, BuiltInElementIds.StructureBreadcrumbs], dropdowns.Select(item => item.ElementId));
-        Assert.Equal(dropdowns.ToArray(), Assert.Single(LayoutElementCatalog.GetToolboxGroups("breadcrumbs")).ToArray());
+        Assert.Equal(
+            [BuiltInElementIds.LocationBreadcrumbs, BuiltInElementIds.StructureBreadcrumbs, BuiltInElementIds.OutlineDialect],
+            dropdowns.Select(item => item.ElementId));
+        var breadcrumbs = Assert.Single(LayoutElementCatalog.GetToolboxGroups("breadcrumbs"));
+        Assert.Equal([BuiltInElementIds.LocationBreadcrumbs, BuiltInElementIds.StructureBreadcrumbs], breadcrumbs.Select(item => item.ElementId));
         var commands = LayoutElementCatalog.GetToolboxGroups("button").SelectMany(group => group);
         Assert.Equal(LayoutElementCatalog.All.Where(item => item.IsIconButton).OrderBy(item => item.ElementId),
             commands.OrderBy(item => item.ElementId));

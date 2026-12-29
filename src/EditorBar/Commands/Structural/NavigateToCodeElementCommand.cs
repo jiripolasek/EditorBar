@@ -5,17 +5,22 @@
 #nullable enable
 
 using Community.VisualStudio.Toolkit;
+using JPSoftworks.EditorBar.Commands.Abstractions;
 using JPSoftworks.EditorBar.Services;
-using JPSoftworks.EditorBar.Services.StructureProviders;
-using Microsoft.VisualStudio.Text.Editor;
 
 namespace JPSoftworks.EditorBar.Commands;
 
 [Command(PackageGuids.EditorBarCmdSetString, PackageIds.EditorBarStructureBreadcrumbMenuNavigateToCodeElementCommand)]
-internal sealed class NavigateToCodeElementCommand : BaseStructureMenuContextCommand<NavigateToCodeElementCommand>
+internal sealed class NavigateToCodeElementCommand : BaseMenuContextCommand<StructureBreadcrumbMenuContext, NavigateToCodeElementCommand>
 {
-    protected override async Task ExecuteCoreAsync(BaseStructureModel baseStructureModel, IWpfTextView wpfTextView)
+    protected override async Task ExecuteCoreAsync(StructureBreadcrumbMenuContext context)
     {
-        await Navigator.NavigateToAnchorAsync(baseStructureModel.AnchorPoint);
+        if (context.Outline is { } outline)
+        {
+            outline.Navigate(outline.Root.NameSpan.Start);
+            return;
+        }
+
+        await Navigator.NavigateToAnchorAsync(context.CurrentBreadcrumb!.AnchorPoint);
     }
 }

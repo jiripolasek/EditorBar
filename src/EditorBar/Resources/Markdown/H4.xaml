@@ -1,0 +1,12 @@
+<Viewbox
+    xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+    Width="16"
+    Height="16">
+    <Canvas Width="16" Height="16">
+        <Path Data="M0,3 H2 V7 H6 V3 H8 V13 H6 V9 H2 V13 H0 Z" Fill="#424242" />
+        <Path
+            Data="M12.9,3 H15 V9 H16 V10.75 H15 V13 H13 V10.75 H9 V9 Z
+                  M13,5.55 L10.8,9 H13 Z"
+            Fill="#005A9E" />
+    </Canvas>
+</Viewbox>

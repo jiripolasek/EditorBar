@@ -15,6 +15,7 @@ using Microsoft;
 using Microsoft.IO;
 using Microsoft.VisualStudio.PlatformUI;
 using Microsoft.VisualStudio.Text;
+using Microsoft.VisualStudio.Text.Editor;
 
 namespace JPSoftworks.EditorBar.ViewModels;
 
@@ -50,7 +51,7 @@ internal class LegacyLabelViewModel : ObservableObject
         private set => this.SetProperty(ref this._label, value);
     }
 
-    public LegacyLabelViewModel(ITextDocument textDocument, FileLabelElementSettings settings)
+    public LegacyLabelViewModel(ITextDocument textDocument, IWpfTextView textView, FileLabelElementSettings settings)
     {
         Requires.NotNull(textDocument);
         this._settings = settings;
@@ -59,7 +60,7 @@ internal class LegacyLabelViewModel : ObservableObject
         this.PrimaryCommand = new DispatchedDelegateCommand(_ => this.ExecuteFileAction(false));
         this.SecondaryCommand = new DispatchedDelegateCommand(_ => this.ExecuteFileAction(true));
         this.ContextMenuCommand
-            = new DispatchedDelegateCommand(_ => new FileActionMenuContext(textDocument).ShowMenu());
+            = new DispatchedDelegateCommand(_ => new FileActionMenuContext(textDocument, textView).ShowMenu());
     }
 
     private void UpdateLabel()

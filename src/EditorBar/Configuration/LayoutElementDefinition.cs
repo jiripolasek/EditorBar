@@ -33,7 +33,7 @@ internal sealed record LayoutElementDefinition(
 
     public string ToolboxKind => this.IsIconButton ? "Button" : this.ElementId switch
     {
-        BuiltInElementIds.LocationBreadcrumbs or BuiltInElementIds.StructureBreadcrumbs => "Dropdown",
+        BuiltInElementIds.LocationBreadcrumbs or BuiltInElementIds.StructureBreadcrumbs or BuiltInElementIds.OutlineDialect => "Dropdown",
         BuiltInElementIds.FlexibleSpace or BuiltInElementIds.Separator => "Layout",
         _ => "Label",
     };
@@ -41,8 +41,9 @@ internal sealed record LayoutElementDefinition(
     internal ToolboxCategory ToolboxGroup => this.ElementId switch
     {
         BuiltInElementIds.FlexibleSpace or BuiltInElementIds.Separator or BuiltInElementIds.CustomLabel => ToolboxCategory.Layout,
-        BuiltInElementIds.LocationBreadcrumbs or BuiltInElementIds.StructureBreadcrumbs or
-            BuiltInElementIds.FileLabel or BuiltInElementIds.SolutionLabel or BuiltInElementIds.LocateInSolutionExplorer => ToolboxCategory.Navigation,
+        BuiltInElementIds.LocationBreadcrumbs or BuiltInElementIds.StructureBreadcrumbs or BuiltInElementIds.OutlineDialect or
+            BuiltInElementIds.ShowDocumentOutline or BuiltInElementIds.LocateInOutline or BuiltInElementIds.FileLabel or
+            BuiltInElementIds.SolutionLabel or BuiltInElementIds.LocateInSolutionExplorer => ToolboxCategory.Navigation,
         BuiltInElementIds.GitBranchLabel or BuiltInElementIds.GitRepositoryLabel or BuiltInElementIds.AgentStatus or
             BuiltInElementIds.CopyGitBranchName or BuiltInElementIds.CopyGitRepositoryPath or BuiltInElementIds.CopyGitRelativePath or
             BuiltInElementIds.OpenGitRepositoryFolder or BuiltInElementIds.OpenGitRepositoryTerminal or BuiltInElementIds.ShowGitWorktrees => ToolboxCategory.Git,
@@ -66,6 +67,9 @@ internal sealed record LayoutElementDefinition(
         BuiltInElementIds.CustomLabel => "text message variables environment template",
         BuiltInElementIds.AgentStatus => "chat activity",
         BuiltInElementIds.StructureBreadcrumbs => "breadcrumbs members",
+        BuiltInElementIds.OutlineDialect => "sql powershell version parser language header c++",
+        BuiltInElementIds.ShowDocumentOutline => "document outline structure symbols tool window",
+        BuiltInElementIds.LocateInOutline => "current symbol caret reveal",
         BuiltInElementIds.FileLabel => this.InitialSettings switch
         {
             FileLabelElementSettings { Display: FileLabelDisplay.RelativePathInSolution } => "file filepath project solution copy double-click ctrl",

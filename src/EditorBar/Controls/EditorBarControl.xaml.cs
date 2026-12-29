@@ -186,6 +186,7 @@ internal partial class EditorBarControl : IDisposable
 
                 return crumbs;
 
+            case BuiltInElementIds.OutlineDialect:
             case BuiltInElementIds.CustomLabel or BuiltInElementIds.AgentStatus or BuiltInElementIds.GitBranchLabel or
                 BuiltInElementIds.GitRepositoryLabel or BuiltInElementIds.SolutionLabel:
                 return this.CreateContextLabel(item);
@@ -207,6 +208,21 @@ internal partial class EditorBarControl : IDisposable
             this._viewModel.ObserveCustomLabel(customLabel).Subscribe(text =>
             {
                 label.ShowCustomText(text);
+                CloseOverflow();
+            }).AddTo(this._disposables);
+        }
+        else if (id == BuiltInElementIds.OutlineDialect)
+        {
+            this._viewModel.DialectMenu.Subscribe(menu =>
+            {
+                label.ShowDialect(menu?.Status, new DispatchedDelegateCommand(_ =>
+                {
+                    if (!this._disposed && menu != null && menu.Validate())
+                    {
+                        var location = GetMenuLocation(label) ?? GetMenuLocation(this._moreButton);
+                        (menu with { Location = location }).ShowMenu();
+                    }
+                }));
                 CloseOverflow();
             }).AddTo(this._disposables);
         }
@@ -287,6 +303,8 @@ internal partial class EditorBarControl : IDisposable
     {
         (ImageMoniker Icon, ICommand Command) action = element.ElementId switch
         {
+            BuiltInElementIds.ShowDocumentOutline => (KnownMonikers.DocumentOutline, this._viewModel.ShowDocumentOutlineCommand),
+            BuiltInElementIds.LocateInOutline => (KnownMonikers.GoToCurrentLine, this._viewModel.LocateInOutlineCommand),
             BuiltInElementIds.LocateInSolutionExplorer => (KnownMonikers.SwitchSourceOrTarget, this._viewModel.LocateInSolutionExplorerCommand),
             BuiltInElementIds.DebugInformation => (KnownMonikers.StatusInformation, this._viewModel.ShowDebugInformationCommand),
             BuiltInElementIds.OpenDefaultEditor => (KnownMonikers.OpenFile, this._viewModel.OpenDefaultEditorCommand),

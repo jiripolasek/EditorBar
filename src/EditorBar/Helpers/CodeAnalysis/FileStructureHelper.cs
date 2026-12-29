@@ -23,7 +23,7 @@ namespace JPSoftworks.EditorBar.Helpers;
 
 internal static class FileStructureHelper
 {
-    internal const string TopLevelStatementMainMethodName = "<Main>$";
+    internal const string TopLevelStatementMainMethodName = CSharpDefinition.TopLevelStatementMainMethodName;
 
     /// <summary>
     /// Finds the nearest semantic symbol under (or near) the given caret position,

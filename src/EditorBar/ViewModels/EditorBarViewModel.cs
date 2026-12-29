@@ -52,11 +52,17 @@ internal class EditorBarViewModel : ObservableObject, IDisposable
 
     internal IObservable<WorktreeChat?> AgentChat { get; }
 
+    internal IObservable<OutlineDialectMenu?> DialectMenu { get; }
+
     internal IObservable<string?> SolutionPath { get; }
 
     internal IObservable<(GitRepository? Repository, LabelStyleRule? Mark)> BranchLabel { get; }
 
     public ICommand ShowDebugInformationCommand { get; }
+
+    public ICommand ShowDocumentOutlineCommand { get; }
+
+    public ICommand LocateInOutlineCommand { get; }
 
     public ICommand LocateInSolutionExplorerCommand { get; }
 
@@ -131,6 +137,21 @@ internal class EditorBarViewModel : ObservableObject, IDisposable
             .Replay(1)
             .RefCount();
 
+        this.DialectMenu = this.SuspendedChanged
+            .Select(suspended => suspended
+                ? Observable.Return<OutlineDialectMenu?>(null)
+                : Observable.Defer(() =>
+                    {
+                        ThreadHelper.ThrowIfNotOnUIThread();
+                        return OutlineDialectMenu.Observe(textDocument);
+                    })
+                    .Catch<OutlineDialectMenu?, Exception>(LabelUnavailable<OutlineDialectMenu>))
+            .Switch()
+            .ObserveOnDispatcher()
+            .DistinctUntilChanged()
+            .Replay(1)
+            .RefCount();
+
         this.AgentChat = this.Repository
             .DistinctUntilChanged(repository => repository?.Root, StringComparer.OrdinalIgnoreCase)
             .Select(repository => !FeatureFlags.AgentIntegration || repository == null
@@ -196,6 +217,15 @@ internal class EditorBarViewModel : ObservableObject, IDisposable
         }
 
         this.ShowDebugInformationCommand = new DispatchedDelegateCommand(this.ExecuteShowDebugInfo);
+        this.ShowDocumentOutlineCommand = new DispatchedDelegateCommand(
+            _ => VS.Commands.ExecuteAsync(PackageGuids.EditorBarCmdSet, PackageIds.ShowDocumentOutlineCommand).FireAndForget());
+        this.LocateInOutlineCommand = new DispatchedDelegateCommand(
+            _ =>
+            {
+                // In a split editor, the other view may still own the active caret.
+                this._textView.VisualElement?.Focus();
+                VS.Commands.ExecuteAsync(PackageGuids.EditorBarCmdSet, PackageIds.LocateInOutlineCommand).FireAndForget();
+            });
         this.LocateInSolutionExplorerCommand = new DispatchedDelegateCommand(
             _ => ProjectProperties.SelectInSolutionExplorerAsync(textDocument.FilePath).FireAndForget());
         this.OpenContainingFolderCommand

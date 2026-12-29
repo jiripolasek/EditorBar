@@ -1,0 +1,28 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <TargetFramework>net48</TargetFramework>
+    <OutputType>Exe</OutputType>
+    <Prefer32Bit>false</Prefer32Bit>
+    <LangVersion>12.0</LangVersion>
+    <Nullable>enable</Nullable>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <RootNamespace>JPSoftworks.EditorBar.Worker</RootNamespace>
+  </PropertyGroup>
+  <ItemGroup>
+    <PackageReference Include="YamlDotNet" Version="18.1.2" PrivateAssets="all" />
+    <PackageReference Include="TreeSitter.DotNet" Version="1.3.0" GeneratePathProperty="true" ExcludeAssets="all" PrivateAssets="all" />
+    <Reference Include="System.Management.Automation" Private="false"
+               HintPath="$(MSBuildProgramFiles32)\Reference Assemblies\Microsoft\WindowsPowerShell\3.0\System.Management.Automation.dll" />
+    <Reference Include="TreeSitter" HintPath="$(PkgTreeSitter_DotNet)\lib\netstandard2.0\TreeSitter.dll" />
+    <Compile Include="..\EditorBar\Services\StructureProviders\Abstractions\AnchorPointTextSpan.cs" Link="AnchorPointTextSpan.cs" />
+    <Compile Include="..\EditorBar\Services\StructureProviders\Outline\Parsing\StylesheetOutlineParser.cs" Link="StylesheetOutlineParser.cs" />
+    <Compile Include="..\EditorBar\Services\StructureProviders\Outline\Parsing\OutlineNode.cs" Link="OutlineNode.cs" />
+    <Compile Include="..\EditorBar\Services\StructureProviders\Outline\Parsing\OutlineFormat.cs" Link="OutlineFormat.cs" />
+    <Compile Include="..\EditorBar\Services\StructureProviders\Outline\Parsing\OutlineKind.cs" Link="OutlineKind.cs" />
+    <Compile Include="..\EditorBar\Services\StructureProviders\Outline\Parsing\OutlineProtocol.cs" Link="OutlineProtocol.cs" />
+  </ItemGroup>
+  <PropertyGroup>
+    <TreeSitterRuntimeRoot>$(PkgTreeSitter_DotNet)</TreeSitterRuntimeRoot>
+  </PropertyGroup>
+  <Import Project="TreeSitterAssets.props" />
+</Project>

@@ -26,6 +26,33 @@
 				</Strings>
 			</Menu>
 
+			<Menu guid="EditorBarCmdSet" id="EditorBarOutlineDialectMenu" type="Context">
+				<Strings>
+					<ButtonText>Outline dialect</ButtonText>
+				</Strings>
+			</Menu>
+
+			<Menu guid="EditorBarCmdSet" id="EditorBarSqlDialectMenu" priority="0x0100" type="Menu">
+				<Parent guid="EditorBarCmdSet" id="EditorBarDialectGroup" />
+				<Strings>
+					<ButtonText>SQL &amp;dialect</ButtonText>
+				</Strings>
+			</Menu>
+
+			<Menu guid="EditorBarCmdSet" id="EditorBarPowerShellVersionMenu" priority="0x0200" type="Menu">
+				<Parent guid="EditorBarCmdSet" id="EditorBarDialectGroup" />
+				<Strings>
+					<ButtonText>PowerShell &amp;version</ButtonText>
+				</Strings>
+			</Menu>
+
+			<Menu guid="EditorBarCmdSet" id="EditorBarHeaderLanguageMenu" priority="0x0300" type="Menu">
+				<Parent guid="EditorBarCmdSet" id="EditorBarDialectGroup" />
+				<Strings>
+					<ButtonText>Header &amp;language</ButtonText>
+				</Strings>
+			</Menu>
+
 			<Menu guid="EditorBarCmdSet" id="EditorBarGitMenu" priority="0x0100" type="Menu">
 				<Parent guid="EditorBarCmdSet" id="EditorBarFileActionMenuGitGroup" />
 				<Strings>
@@ -43,6 +70,12 @@
 			<Menu guid="EditorBarCmdSet" id="EditorBarStructureBreadcrumbMenu" type="Context">
 				<Strings>
 					<ButtonText>Structure Breadcrumb Menu</ButtonText>
+				</Strings>
+			</Menu>
+
+			<Menu guid="EditorBarCmdSet" id="EditorBarXmlBreadcrumbMenu" type="Context">
+				<Strings>
+					<ButtonText>XML Breadcrumb Menu</ButtonText>
 				</Strings>
 			</Menu>
 
@@ -159,6 +192,20 @@
 			<Group guid="EditorBarCmdSet" id="EditorBarFileActionMenuLocateGroup" priority="0x400">
 				<Parent guid="EditorBarCmdSet" id="EditorBarFileActionMenu" />
 			</Group>
+			<Group guid="EditorBarCmdSet" id="EditorBarDialectGroup" priority="0x600">
+				<Parent guid="EditorBarCmdSet" id="EditorBarFileActionMenu" />
+			</Group>
+			<Group guid="EditorBarCmdSet" id="EditorBarSqlDialectGroup" priority="0x100">
+				<Parent guid="EditorBarCmdSet" id="EditorBarSqlDialectMenu" />
+			</Group>
+			<Group guid="EditorBarCmdSet" id="EditorBarPowerShellVersionGroup" priority="0x100">
+				<Parent guid="EditorBarCmdSet" id="EditorBarPowerShellVersionMenu" />
+			</Group>
+
+			<Group guid="EditorBarCmdSet" id="EditorBarHeaderLanguageGroup" priority="0x100">
+				<Parent guid="EditorBarCmdSet" id="EditorBarHeaderLanguageMenu" />
+			</Group>
+
 			<Group guid="EditorBarCmdSet" id="EditorBarFileActionMenuGitGroup" priority="0x500">
 				<Parent guid="EditorBarCmdSet" id="EditorBarFileActionMenu" />
 			</Group>
@@ -170,6 +217,10 @@
 			</Group>
 
 			<!-- Structure breadcrumb context menu -->
+			<Group guid="EditorBarCmdSet" id="EditorBarXmlBreadcrumbMenuCommandsGroup" priority="0x0100">
+				<Parent guid="EditorBarCmdSet" id="EditorBarXmlBreadcrumbMenu" />
+			</Group>
+
 			<Group guid="EditorBarCmdSet" id="EditorBarStructureBreadcrumbMenuStaticCommandsGroup" priority="0x100">
 				<Parent guid="EditorBarCmdSet" id="EditorBarStructureBreadcrumbMenu" />
 			</Group>
@@ -286,6 +337,31 @@
 					<CommandName>Browse Git Worktrees</CommandName>
 					<CanonicalName>EditorBar.BrowseGitWorktrees</CanonicalName>
 					<LocCanonicalName>EditorBar.BrowseGitWorktrees</LocCanonicalName>
+				</Strings>
+			</Button>
+
+			<Button guid="EditorBarCmdSet" id="ShowDocumentOutlineCommand" priority="0x0400" type="Button">
+				<Parent guid="EditorBarCmdSet" id="EditorBarViewSubMenuGroup" />
+				<Icon guid="ImageCatalogGuid" id="DocumentOutline" />
+				<CommandFlag>IconIsMoniker</CommandFlag>
+				<Strings>
+					<ButtonText>Editor Bar Out&amp;line</ButtonText>
+					<CommandName>Show Editor Bar Outline</CommandName>
+					<CanonicalName>EditorBar.ShowDocumentOutline</CanonicalName>
+					<LocCanonicalName>EditorBar.ShowDocumentOutline</LocCanonicalName>
+				</Strings>
+			</Button>
+
+			<Button guid="EditorBarCmdSet" id="LocateInOutlineCommand" priority="0x0400" type="Button">
+				<Parent guid="EditorBarCmdSet" id="EditorBarViewFocusGroup" />
+				<Icon guid="ImageCatalogGuid" id="GoToCurrentLine" />
+				<CommandFlag>IconIsMoniker</CommandFlag>
+				<CommandFlag>DynamicVisibility</CommandFlag>
+				<Strings>
+					<ButtonText>Locate in Outline</ButtonText>
+					<CommandName>Locate in Outline</CommandName>
+					<CanonicalName>EditorBar.LocateInOutline</CanonicalName>
+					<LocCanonicalName>EditorBar.LocateInOutline</LocCanonicalName>
 				</Strings>
 			</Button>
 
@@ -442,6 +518,131 @@
 				</Strings>
 			</Button>
 
+			<Button guid="EditorBarCmdSet" id="EditorBarDialect_HeaderAuto" priority="0x0100" type="Button">
+				<Parent guid="EditorBarCmdSet" id="EditorBarHeaderLanguageGroup" />
+				<CommandFlag>DynamicVisibility</CommandFlag>
+				<CommandFlag>DefaultInvisible</CommandFlag>
+				<CommandFlag>TextChanges</CommandFlag>
+				<CommandFlag>NoKeyCustomize</CommandFlag>
+				<CommandFlag>NoCustomize</CommandFlag>
+				<Strings>
+					<ButtonText>Automatic</ButtonText>
+				</Strings>
+			</Button>
+			<Button guid="EditorBarCmdSet" id="EditorBarDialect_C" priority="0x0200" type="Button">
+				<Parent guid="EditorBarCmdSet" id="EditorBarHeaderLanguageGroup" />
+				<CommandFlag>DynamicVisibility</CommandFlag>
+				<CommandFlag>DefaultInvisible</CommandFlag>
+				<CommandFlag>NoKeyCustomize</CommandFlag>
+				<CommandFlag>NoCustomize</CommandFlag>
+				<Strings>
+					<ButtonText>C</ButtonText>
+				</Strings>
+			</Button>
+			<Button guid="EditorBarCmdSet" id="EditorBarDialect_Cpp" priority="0x0300" type="Button">
+				<Parent guid="EditorBarCmdSet" id="EditorBarHeaderLanguageGroup" />
+				<CommandFlag>DynamicVisibility</CommandFlag>
+				<CommandFlag>DefaultInvisible</CommandFlag>
+				<CommandFlag>NoKeyCustomize</CommandFlag>
+				<CommandFlag>NoCustomize</CommandFlag>
+				<Strings>
+					<ButtonText>C++</ButtonText>
+				</Strings>
+			</Button>
+			<Button guid="EditorBarCmdSet" id="EditorBarDialect_SqlAuto" priority="0x0100" type="Button">
+				<Parent guid="EditorBarCmdSet" id="EditorBarSqlDialectGroup" />
+				<CommandFlag>DynamicVisibility</CommandFlag>
+				<CommandFlag>DefaultInvisible</CommandFlag>
+				<CommandFlag>TextChanges</CommandFlag>
+				<CommandFlag>NoKeyCustomize</CommandFlag>
+				<CommandFlag>NoCustomize</CommandFlag>
+				<Strings>
+					<ButtonText>Automatic</ButtonText>
+				</Strings>
+			</Button>
+			<Button guid="EditorBarCmdSet" id="EditorBarDialect_GenericSql" priority="0x0200" type="Button">
+				<Parent guid="EditorBarCmdSet" id="EditorBarSqlDialectGroup" />
+				<CommandFlag>DynamicVisibility</CommandFlag>
+				<CommandFlag>DefaultInvisible</CommandFlag>
+				<CommandFlag>NoKeyCustomize</CommandFlag>
+				<CommandFlag>NoCustomize</CommandFlag>
+				<Strings>
+					<ButtonText>Generic SQL</ButtonText>
+				</Strings>
+			</Button>
+			<Button guid="EditorBarCmdSet" id="EditorBarDialect_TransactSql" priority="0x0300" type="Button">
+				<Parent guid="EditorBarCmdSet" id="EditorBarSqlDialectGroup" />
+				<CommandFlag>DynamicVisibility</CommandFlag>
+				<CommandFlag>DefaultInvisible</CommandFlag>
+				<CommandFlag>NoKeyCustomize</CommandFlag>
+				<CommandFlag>NoCustomize</CommandFlag>
+				<Strings>
+					<ButtonText>SQL Server</ButtonText>
+				</Strings>
+			</Button>
+			<Button guid="EditorBarCmdSet" id="EditorBarDialect_PostgreSql" priority="0x0400" type="Button">
+				<Parent guid="EditorBarCmdSet" id="EditorBarSqlDialectGroup" />
+				<CommandFlag>DynamicVisibility</CommandFlag>
+				<CommandFlag>DefaultInvisible</CommandFlag>
+				<CommandFlag>NoKeyCustomize</CommandFlag>
+				<CommandFlag>NoCustomize</CommandFlag>
+				<Strings>
+					<ButtonText>PostgreSQL</ButtonText>
+				</Strings>
+			</Button>
+			<Button guid="EditorBarCmdSet" id="EditorBarDialect_MySql" priority="0x0500" type="Button">
+				<Parent guid="EditorBarCmdSet" id="EditorBarSqlDialectGroup" />
+				<CommandFlag>DynamicVisibility</CommandFlag>
+				<CommandFlag>DefaultInvisible</CommandFlag>
+				<CommandFlag>NoKeyCustomize</CommandFlag>
+				<CommandFlag>NoCustomize</CommandFlag>
+				<Strings>
+					<ButtonText>MySQL / MariaDB</ButtonText>
+				</Strings>
+			</Button>
+			<Button guid="EditorBarCmdSet" id="EditorBarDialect_Sqlite" priority="0x0600" type="Button">
+				<Parent guid="EditorBarCmdSet" id="EditorBarSqlDialectGroup" />
+				<CommandFlag>DynamicVisibility</CommandFlag>
+				<CommandFlag>DefaultInvisible</CommandFlag>
+				<CommandFlag>NoKeyCustomize</CommandFlag>
+				<CommandFlag>NoCustomize</CommandFlag>
+				<Strings>
+					<ButtonText>SQLite</ButtonText>
+				</Strings>
+			</Button>
+			<Button guid="EditorBarCmdSet" id="EditorBarDialect_PowerShellAuto" priority="0x0100" type="Button">
+				<Parent guid="EditorBarCmdSet" id="EditorBarPowerShellVersionGroup" />
+				<CommandFlag>DynamicVisibility</CommandFlag>
+				<CommandFlag>DefaultInvisible</CommandFlag>
+				<CommandFlag>TextChanges</CommandFlag>
+				<CommandFlag>NoKeyCustomize</CommandFlag>
+				<CommandFlag>NoCustomize</CommandFlag>
+				<Strings>
+					<ButtonText>Automatic</ButtonText>
+				</Strings>
+			</Button>
+			<Button guid="EditorBarCmdSet" id="EditorBarDialect_PowerShell7" priority="0x0200" type="Button">
+				<Parent guid="EditorBarCmdSet" id="EditorBarPowerShellVersionGroup" />
+				<CommandFlag>DynamicVisibility</CommandFlag>
+				<CommandFlag>DefaultInvisible</CommandFlag>
+				<CommandFlag>TextChanges</CommandFlag>
+				<CommandFlag>NoKeyCustomize</CommandFlag>
+				<CommandFlag>NoCustomize</CommandFlag>
+				<Strings>
+					<ButtonText>PowerShell 7</ButtonText>
+				</Strings>
+			</Button>
+			<Button guid="EditorBarCmdSet" id="EditorBarDialect_WindowsPowerShell" priority="0x0300" type="Button">
+				<Parent guid="EditorBarCmdSet" id="EditorBarPowerShellVersionGroup" />
+				<CommandFlag>DynamicVisibility</CommandFlag>
+				<CommandFlag>DefaultInvisible</CommandFlag>
+				<CommandFlag>NoKeyCustomize</CommandFlag>
+				<CommandFlag>NoCustomize</CommandFlag>
+				<Strings>
+					<ButtonText>Windows PowerShell 5.1</ButtonText>
+				</Strings>
+			</Button>
+
 			<Button guid="EditorBarCmdSet" id="EditorBarFileAction_CopyGitBranchNameCommand" priority="0x0100" type="Button">
 				<Parent guid="EditorBarCmdSet" id="EditorBarGitCopyGroup" />
 				<Icon guid="ImageCatalogGuid" id="Branch" />
@@ -588,6 +789,50 @@
 				</Strings>
 			</Button>
 
+			<Button guid="EditorBarCmdSet" id="EditorBarStructureBreadcrumbMenuCopyName" priority="0x0200" type="Button">
+				<Parent guid="EditorBarCmdSet" id="EditorBarStructureBreadcrumbMenuStaticCommandsGroup" />
+				<Icon guid="ImageCatalogGuid" id="Copy" />
+				<CommandFlag>IconIsMoniker</CommandFlag>
+				<CommandFlag>NoKeyCustomize</CommandFlag>
+				<CommandFlag>NoCustomize</CommandFlag>
+				<Strings>
+					<ButtonText>Copy Name</ButtonText>
+					<CommandName>Copy Name</CommandName>
+					<CanonicalName>EditorBar.CopyOutlineName</CanonicalName>
+					<LocCanonicalName>EditorBar.CopyOutlineName</LocCanonicalName>
+				</Strings>
+			</Button>
+
+			<Button guid="EditorBarCmdSet" id="EditorBarStructureBreadcrumbMenuSelectDefinition" type="Button">
+				<Icon guid="ImageCatalogGuid" id="SelectAll" />
+				<CommandFlag>IconIsMoniker</CommandFlag>
+				<CommandFlag>DynamicVisibility</CommandFlag>
+				<CommandFlag>DefaultInvisible</CommandFlag>
+				<CommandFlag>NoKeyCustomize</CommandFlag>
+				<CommandFlag>NoCustomize</CommandFlag>
+				<Strings>
+					<ButtonText>Select Definition</ButtonText>
+					<CommandName>Select Definition</CommandName>
+					<CanonicalName>EditorBar.SelectDefinition</CanonicalName>
+					<LocCanonicalName>EditorBar.SelectDefinition</LocCanonicalName>
+				</Strings>
+			</Button>
+
+			<Button guid="EditorBarCmdSet" id="EditorBarStructureBreadcrumbMenuCopyDefinition" type="Button">
+				<Icon guid="ImageCatalogGuid" id="Copy" />
+				<CommandFlag>IconIsMoniker</CommandFlag>
+				<CommandFlag>DynamicVisibility</CommandFlag>
+				<CommandFlag>DefaultInvisible</CommandFlag>
+				<CommandFlag>NoKeyCustomize</CommandFlag>
+				<CommandFlag>NoCustomize</CommandFlag>
+				<Strings>
+					<ButtonText>Copy Definition</ButtonText>
+					<CommandName>Copy Definition</CommandName>
+					<CanonicalName>EditorBar.CopyDefinition</CanonicalName>
+					<LocCanonicalName>EditorBar.CopyDefinition</LocCanonicalName>
+				</Strings>
+			</Button>
+
 			<!-- 2) Dynamic / Children elemenets -->
 			<Button guid="EditorBarCmdSet" id="EditorBarStructureBreadcrumbMenuChildrenElementsCommand" priority="0x0100"
 			        type="Button" fMoniker="true">
@@ -595,6 +840,7 @@
 				<CommandFlag>IconIsMoniker</CommandFlag>
 				<CommandFlag>NoKeyCustomize</CommandFlag>
 				<CommandFlag>NoCustomize</CommandFlag>
+				<CommandFlag>DefaultInvisible</CommandFlag>
 				<CommandFlag>DynamicItemStart</CommandFlag>
 				<Icon guid="ImageCatalogGuid" id="Copy" />
 				<Strings>
@@ -981,6 +1227,33 @@
 
 
 	<CommandPlacements>
+		<CommandPlacement guid="EditorBarCmdSet" id="EditorBarSqlDialectGroup" priority="0x0100">
+			<Parent guid="EditorBarCmdSet" id="EditorBarOutlineDialectMenu" />
+		</CommandPlacement>
+		<CommandPlacement guid="EditorBarCmdSet" id="EditorBarPowerShellVersionGroup" priority="0x0200">
+			<Parent guid="EditorBarCmdSet" id="EditorBarOutlineDialectMenu" />
+		</CommandPlacement>
+		<CommandPlacement guid="EditorBarCmdSet" id="EditorBarHeaderLanguageGroup" priority="0x0300">
+			<Parent guid="EditorBarCmdSet" id="EditorBarOutlineDialectMenu" />
+		</CommandPlacement>
+		<CommandPlacement guid="EditorBarCmdSet" id="EditorBarStructureBreadcrumbMenuNavigateToCodeElementCommand" priority="0x0100">
+			<Parent guid="EditorBarCmdSet" id="EditorBarStructureBreadcrumbMenuStaticCommandsGroup" />
+		</CommandPlacement>
+		<CommandPlacement guid="EditorBarCmdSet" id="EditorBarStructureBreadcrumbMenuSelectDefinition" priority="0x0150">
+			<Parent guid="EditorBarCmdSet" id="EditorBarStructureBreadcrumbMenuStaticCommandsGroup" />
+		</CommandPlacement>
+		<CommandPlacement guid="EditorBarCmdSet" id="EditorBarStructureBreadcrumbMenuCopyFullName" priority="0x0300">
+			<Parent guid="EditorBarCmdSet" id="EditorBarStructureBreadcrumbMenuStaticCommandsGroup" />
+		</CommandPlacement>
+		<CommandPlacement guid="EditorBarCmdSet" id="EditorBarStructureBreadcrumbMenuCopyDefinition" priority="0x0400">
+			<Parent guid="EditorBarCmdSet" id="EditorBarStructureBreadcrumbMenuStaticCommandsGroup" />
+		</CommandPlacement>
+		<CommandPlacement guid="EditorBarCmdSet" id="EditorBarDialectGroup" priority="0x0300">
+			<Parent guid="EditorBarCmdSet" id="EditorBarStructureBreadcrumbMenu" />
+		</CommandPlacement>
+		<CommandPlacement guid="EditorBarCmdSet" id="EditorBarDialectGroup" priority="0x0280">
+			<Parent guid="EditorBarCmdSet" id="EditorBarSettingsMenu" />
+		</CommandPlacement>
 		<CommandPlacement guid="EditorBarCmdSet" id="BrowseGitWorktreesCommand" priority="0x0300">
 			<Parent guid="VisualStudioGit" id="GitChangesBranchesGroup" />
 		</CommandPlacement>
@@ -989,6 +1262,37 @@
 		</CommandPlacement>
 		<CommandPlacement guid="EditorBarCmdSet" id="EditorBarGitOpenGroup" priority="0x0200">
 			<Parent guid="EditorBarCmdSet" id="EditorBarGitContextMenu" />
+		</CommandPlacement>
+
+		<CommandPlacement guid="EditorBarCmdSet" id="LocateInOutlineCommand" priority="0x0120">
+			<Parent guid="EditorBarCmdSet" id="EditorBarTypeBreadcrumbMenu_GotoGroup" />
+		</CommandPlacement>
+		<CommandPlacement guid="EditorBarCmdSet" id="LocateInOutlineCommand" priority="0x0120">
+			<Parent guid="EditorBarCmdSet" id="EditorBarMemberBreadcrumbMenu_GotoGroup" />
+		</CommandPlacement>
+		<CommandPlacement guid="EditorBarCmdSet" id="LocateInOutlineCommand" priority="0x0120">
+			<Parent guid="EditorBarCmdSet" id="EditorBarStructureBreadcrumbMenuStaticCommandsGroup" />
+		</CommandPlacement>
+		<CommandPlacement guid="EditorBarCmdSet" id="LocateInOutlineCommand" priority="0x0120">
+			<Parent guid="EditorBarCmdSet" id="EditorBarXmlBreadcrumbMenuCommandsGroup" />
+		</CommandPlacement>
+		<CommandPlacement guid="EditorBarCmdSet" id="EditorBarStructureBreadcrumbMenuSelectDefinition" priority="0x0150">
+			<Parent guid="EditorBarCmdSet" id="EditorBarXmlBreadcrumbMenuCommandsGroup" />
+		</CommandPlacement>
+		<CommandPlacement guid="EditorBarCmdSet" id="EditorBarStructureBreadcrumbMenuCopyFullName" priority="0x0300">
+			<Parent guid="EditorBarCmdSet" id="EditorBarXmlBreadcrumbMenuCommandsGroup" />
+		</CommandPlacement>
+		<CommandPlacement guid="EditorBarCmdSet" id="EditorBarStructureBreadcrumbMenuCopyDefinition" priority="0x0400">
+			<Parent guid="EditorBarCmdSet" id="EditorBarXmlBreadcrumbMenuCommandsGroup" />
+		</CommandPlacement>
+		<CommandPlacement guid="EditorBarCmdSet" id="LocateInOutlineCommand" priority="0x0300">
+			<Parent guid="EditorBarCmdSet" id="EditorBarFileActionMenuLocateGroup" />
+		</CommandPlacement>
+		<CommandPlacement guid="EditorBarCmdSet" id="ShowDocumentOutlineCommand" priority="0x0100">
+			<Parent guid="guidSHLMainMenu" id="IDG_VS_WNDO_OTRWNDWS1" />
+		</CommandPlacement>
+		<CommandPlacement guid="EditorBarCmdSet" id="ShowDocumentOutlineCommand" priority="0x0050">
+			<Parent guid="EditorBarCmdSet" id="EditorBarSettingsMenu_OptionsGroup" />
 		</CommandPlacement>
 
 		<!-- ToggleEditorBarCommand -->
@@ -1008,8 +1312,10 @@
 		+++++++
 		- Copy Documentation Comment ID
 		- Copy Full Name
+		- Copy Definition
 		+++++++
 		- Go To Definition
+		- Select Definition
 		+++++++
 		-->
 		<CommandPlacement guid="EditorBarCmdSet" id="EditorBarStructureBreadcrumbMenuCopyDocIdCommand" priority="0x0200">
@@ -1018,8 +1324,14 @@
 		<CommandPlacement guid="EditorBarCmdSet" id="EditorBarStructureBreadcrumbMenuCopyFullName" priority="0x0300">
 			<Parent guid="EditorBarCmdSet" id="EditorBarTypeBreadcrumbMenu_PrimaryGroup" />
 		</CommandPlacement>
+		<CommandPlacement guid="EditorBarCmdSet" id="EditorBarStructureBreadcrumbMenuCopyDefinition" priority="0x0400">
+			<Parent guid="EditorBarCmdSet" id="EditorBarTypeBreadcrumbMenu_PrimaryGroup" />
+		</CommandPlacement>
 		<CommandPlacement guid="EditorBarCmdSet" id="EditorBarStructureBreadcrumbMenuNavigateToCodeElementCommand"
 		                  priority="0x0100">
+			<Parent guid="EditorBarCmdSet" id="EditorBarTypeBreadcrumbMenu_GotoGroup" />
+		</CommandPlacement>
+		<CommandPlacement guid="EditorBarCmdSet" id="EditorBarStructureBreadcrumbMenuSelectDefinition" priority="0x0200">
 			<Parent guid="EditorBarCmdSet" id="EditorBarTypeBreadcrumbMenu_GotoGroup" />
 		</CommandPlacement>
 
@@ -1029,8 +1341,10 @@
 		++++++++
 		- Copy Documentation Comment ID
 		- Copy Full Name
+		- Copy Definition
 		++++++++
 		- Go To Definition
+		- Select Definition
 		++++++++
 		-->
 		<CommandPlacement guid="EditorBarCmdSet" id="EditorBarStructureBreadcrumbMenuCopyDocIdCommand" priority="0x0200">
@@ -1039,8 +1353,14 @@
 		<CommandPlacement guid="EditorBarCmdSet" id="EditorBarStructureBreadcrumbMenuCopyFullName" priority="0x0300">
 			<Parent guid="EditorBarCmdSet" id="EditorBarMemberBreadcrumbMenu_PrimaryGroup" />
 		</CommandPlacement>
+		<CommandPlacement guid="EditorBarCmdSet" id="EditorBarStructureBreadcrumbMenuCopyDefinition" priority="0x0400">
+			<Parent guid="EditorBarCmdSet" id="EditorBarMemberBreadcrumbMenu_PrimaryGroup" />
+		</CommandPlacement>
 		<CommandPlacement guid="EditorBarCmdSet" id="EditorBarStructureBreadcrumbMenuNavigateToCodeElementCommand"
 		                  priority="0x0100">
+			<Parent guid="EditorBarCmdSet" id="EditorBarMemberBreadcrumbMenu_GotoGroup" />
+		</CommandPlacement>
+		<CommandPlacement guid="EditorBarCmdSet" id="EditorBarStructureBreadcrumbMenuSelectDefinition" priority="0x0200">
 			<Parent guid="EditorBarCmdSet" id="EditorBarMemberBreadcrumbMenu_GotoGroup" />
 		</CommandPlacement>
 
@@ -1139,6 +1459,8 @@
 			<IDSymbol name="FocusEditorBarInnermostTypeCrumbCommand" value="0x0104" />
 			<IDSymbol name="ShowWhatsNewCommand" value="0x0105" />
 			<IDSymbol name="BrowseGitWorktreesCommand" value="0x0106" />
+			<IDSymbol name="ShowDocumentOutlineCommand" value="0x0107" />
+			<IDSymbol name="LocateInOutlineCommand" value="0x0108" />
 			<IDSymbol name="EditorBarGitMenuGroup" value="0x1150" />
 
 			<IDSymbol name="EditorBarFileActionMenu" value="0x2000" />
@@ -1170,13 +1492,41 @@
 			<IDSymbol name="EditorBarFileAction_EditBranchMarksCommand" value="0x2026" />
 			<IDSymbol name="EditorBarFileAction_ShowGitBranchCommand" value="0x2027" />
 
+			<IDSymbol name="EditorBarDialectGroup" value="0x2040" />
+			<IDSymbol name="EditorBarSqlDialectMenu" value="0x2041" />
+			<IDSymbol name="EditorBarPowerShellVersionMenu" value="0x2042" />
+			<IDSymbol name="EditorBarSqlDialectGroup" value="0x2043" />
+			<IDSymbol name="EditorBarPowerShellVersionGroup" value="0x2044" />
+			<IDSymbol name="EditorBarOutlineDialectMenu" value="0x2045" />
+			<IDSymbol name="EditorBarDialect_SqlAuto" value="0x2050" />
+			<IDSymbol name="EditorBarDialect_GenericSql" value="0x2051" />
+			<IDSymbol name="EditorBarDialect_TransactSql" value="0x2052" />
+			<IDSymbol name="EditorBarDialect_PostgreSql" value="0x2053" />
+			<IDSymbol name="EditorBarDialect_MySql" value="0x2054" />
+			<IDSymbol name="EditorBarDialect_Sqlite" value="0x2055" />
+			<IDSymbol name="EditorBarDialect_PowerShellAuto" value="0x2056" />
+			<IDSymbol name="EditorBarDialect_PowerShell7" value="0x2057" />
+			<IDSymbol name="EditorBarDialect_WindowsPowerShell" value="0x2058" />
+
+			<IDSymbol name="EditorBarHeaderLanguageMenu" value="0x2046" />
+			<IDSymbol name="EditorBarHeaderLanguageGroup" value="0x2047" />
+			<IDSymbol name="EditorBarDialect_HeaderAuto" value="0x2059" />
+			<IDSymbol name="EditorBarDialect_C" value="0x205a" />
+			<IDSymbol name="EditorBarDialect_Cpp" value="0x205b" />
+
 			<!-- context menu: structure model  -->
+			<IDSymbol name="EditorBarXmlBreadcrumbMenu" value="0x3100" />
+			<IDSymbol name="EditorBarXmlBreadcrumbMenuCommandsGroup" value="0x3101" />
+
 			<IDSymbol name="EditorBarStructureBreadcrumbMenu" value="0x3000" />
 
 			<IDSymbol name="EditorBarStructureBreadcrumbMenuStaticCommandsGroup" value="0x3001" />
 			<IDSymbol name="EditorBarStructureBreadcrumbMenuDynamicCommandsGroup" value="0x3002" />
 
 			<IDSymbol name="EditorBarStructureBreadcrumbMenuNavigateToCodeElementCommand" value="0x3010" />
+			<IDSymbol name="EditorBarStructureBreadcrumbMenuCopyName" value="0x3011" />
+			<IDSymbol name="EditorBarStructureBreadcrumbMenuSelectDefinition" value="0x3012" />
+			<IDSymbol name="EditorBarStructureBreadcrumbMenuCopyDefinition" value="0x3013" />
 			<IDSymbol name="EditorBarStructureBreadcrumbMenuChildrenElementsCommand" value="0x3020" />
 			<IDSymbol name="EditorBarStructureBreadcrumbMenuCopyDocIdCommand" value="0x3030" />
 			<IDSymbol name="EditorBarStructureBreadcrumbMenuCopyFullName" value="0x3040" />

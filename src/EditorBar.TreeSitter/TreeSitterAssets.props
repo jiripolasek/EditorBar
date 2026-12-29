@@ -1,0 +1,21 @@
+<Project>
+  <PropertyGroup Condition="'$(MSBuildProjectName)' != 'EditorBar.TreeSitter'">
+    <WorkerDirectory>$(MSBuildThisFileDirectory)bin\$(Configuration)\net48</WorkerDirectory>
+    <WorkerFolder>TreeSitter\</WorkerFolder>
+    <TreeSitterRuntimeRoot>$(WorkerDirectory)</TreeSitterRuntimeRoot>
+  </PropertyGroup>
+  <ItemGroup Condition="'$(WorkerDirectory)' != ''">
+    <Content Include="$(WorkerDirectory)\EditorBar.TreeSitter.exe;$(WorkerDirectory)\TreeSitter.dll;$(WorkerDirectory)\YamlDotNet.dll"
+             Link="TreeSitter\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" IncludeInVSIX="true" Visible="false" />
+  </ItemGroup>
+  <ItemGroup>
+    <_GrammarFile Include="tree-sitter.dll" />
+    <_GrammarFile Include="tree-sitter-bash.dll;tree-sitter-c.dll;tree-sitter-cpp.dll;tree-sitter-css.dll;tree-sitter-go.dll" />
+    <_GrammarFile Include="tree-sitter-html.dll;tree-sitter-java.dll;tree-sitter-javascript.dll;tree-sitter-php.dll" />
+    <_GrammarFile Include="tree-sitter-python.dll;tree-sitter-razor.dll;tree-sitter-ruby.dll;tree-sitter-rust.dll;tree-sitter-typescript.dll;tree-sitter-tsx.dll" />
+    <Content Include="@(_GrammarFile->'$(TreeSitterRuntimeRoot)\runtimes\win-x64\native\%(Identity)')"
+             Link="$(WorkerFolder)runtimes\win-x64\native\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" IncludeInVSIX="true" Visible="false" />
+    <Content Include="@(_GrammarFile->'$(TreeSitterRuntimeRoot)\runtimes\win-arm64\native\%(Identity)')"
+             Link="$(WorkerFolder)runtimes\win-arm64\native\%(Filename)%(Extension)" CopyToOutputDirectory="PreserveNewest" IncludeInVSIX="true" Visible="false" />
+  </ItemGroup>
+</Project>

@@ -25,7 +25,7 @@ internal static class Navigator
         }
     }
 
-    private static async Task<DocumentView?> TryOpenDocumentViewAsync(string file)
+    internal static async Task<DocumentView?> TryOpenDocumentViewAsync(string file)
     {
         var isOpen = await VS.Documents.IsOpenAsync(file);
         if (!isOpen)

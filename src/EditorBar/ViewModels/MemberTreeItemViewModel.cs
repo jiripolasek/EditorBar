@@ -7,6 +7,8 @@
 using System.Collections.ObjectModel;
 using System.Windows.Input;
 using JPSoftworks.EditorBar.Helpers;
+using JPSoftworks.EditorBar.Services.StructureProviders;
+using JPSoftworks.EditorBar.Services.StructureProviders.Outline.Parsing;
 
 namespace JPSoftworks.EditorBar.ViewModels;
 
@@ -21,6 +23,8 @@ public sealed class MemberTreeItemViewModel
     public required string SearchText { get; init; }
 
     public string? SecondaryName { get; init; }
+
+    public string? Signature { get; init; }
 
     public ICommand? Command { get; init; }
 
@@ -37,6 +41,14 @@ public sealed class MemberTreeItemViewModel
     public bool ExpandOnActivate { get; init; }
 
     public bool InvokeOnActivate { get; init; }
+
+    internal AnchorPointTextSpan? GroupSpan { get; init; }
+
+    internal OutlineNode? Symbol { get; init; }
+
+    internal bool OpenChildrenAsRoot { get; init; }
+
+    internal bool? WasExpanded { get; set; }
 
     internal bool IsPlaceholder { get; init; }
 

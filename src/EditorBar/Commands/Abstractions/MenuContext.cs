@@ -21,6 +21,9 @@ internal abstract record MenuContext
 
     public virtual MenuId MenuId => this.ContextId;
 
+    // A shared command group can have its own context in several menus.
+    public MenuContext? SubmenuContext { get; protected set; }
+
     /// <summary>
     /// Gets an optional screen location where the menu should be shown.
     /// </summary>

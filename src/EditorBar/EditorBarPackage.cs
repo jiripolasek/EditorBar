@@ -18,6 +18,7 @@ using JPSoftworks.EditorBar.Services;
 using JPSoftworks.EditorBar.Services.LocationProviders;
 using Microsoft.VisualStudio.Language.Intellisense;
 using Microsoft.VisualStudio.Shell;
+using Microsoft.VisualStudio.Shell.Interop;
 
 namespace JPSoftworks.EditorBar;
 
@@ -48,6 +49,7 @@ namespace JPSoftworks.EditorBar;
 [ProvideOptionPage(typeof(GeneralOptionPage), "Editor Bar", "General", 1000, 1001, true)]
 [ProvideProfile(typeof(GeneralOptionPage), "Editor Bar", "Settings", 1000, 1002, true, DescriptionResourceID = 1003)]
 [ProvideMenuResource("Menus.ctmenu", 1)]
+[ProvideToolWindow(typeof(DocumentOutlineWindow), Style = VsDockStyle.Tabbed, Window = ToolWindowGuids80.SolutionExplorer)]
 [ProvideService(typeof(IMenuContextService), IsAsyncQueryable = true)]
 [ProvideService(typeof(ILocationProvider), IsAsyncQueryable = true)]
 [ProvideAutoLoad(PackageGuids.EditorBarAutoloadUIContextGuidString, PackageAutoLoadFlags.BackgroundLoad)]
